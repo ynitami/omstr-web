@@ -8,9 +8,9 @@
 - `../omstr`（Swift 版）は読むだけ。変更・コミット・ブランチの切り替え・worktree の追加をしない。Swift 版を動かし、テストと正解を取るのは、下の「ux4 の扱い」で作る使い捨てのコピーだけ
 - このリポジトリでも git stash・git reset・ブランチの切り替えをしない。main のまま作業する
 - 権限の設定（`.claude/settings*.json`）を書き換えない
-- 次を書き換えない: `tmp/stages/`、`tmp/owner-inbox.md`、`docs/migration-plan.md`、`docs/progress.md`、`docs/owner-checks.md`、`.claude/`、ほかの段の報告。計画に書き足したいこと（変えた許容の値、Swift 版と違えた規則とその理由）は、報告の「計画への追記」の節に書く。司令塔が写す
+- 次を書き換えない: `tmp/stages/`、`tmp/owner-inbox.md`、`CLAUDE.md`、`docs/migration-plan.md`、`docs/progress.md`、`docs/owner-checks.md`、`.claude/`、ほかの段の報告。計画に書き足したいこと（変えた許容の値、Swift 版と違えた規則とその理由）は、報告の「計画への追記」の節に書く。司令塔が写す
 - GPL・LGPL・AGPL のソースコード（OpenOrienteering Mapper、ocad2geojson など）は読まない。wiki やマニュアルなど、コードではない文書は読んでよい
-- 依存に足してよいのは、ライセンスが MIT・Apache-2.0・BSD・ISC・zlib・Unlicense・BSL-1.0 のもの、または変更せずに使う MPL-2.0 のもの（フォントは OFL と Apache-2.0）。版を固定する。足したら `THIRD_PARTY_NOTICES.md` に書く
+- 依存に足してよいのは、ライセンスが MIT・Apache-2.0・BSD・ISC・zlib・Unlicense・BSL-1.0・Unicode-3.0 のもの、または変更せずに使う MPL-2.0 のもの（フォントは OFL と Apache-2.0）。版を固定する。足したら `THIRD_PARTY_NOTICES.md` に書く。この一覧で縛るのは、直接足す依存と、配信の成果物に入る物だけ。ビルドとテストの道具の推移的な依存（成果物に入らない物）は止まる理由にしない
 - 地図の実データとそこから作ったもの（PNG・PDF・切り出し・写したプロジェクト）はコミットしない。`tmp/<段>/` に置き、報告からはパスで指す。ビルドの成果物（`web/dist/`）にも入れない。合成のデータで作ったテストの見本はコミットしてよい
 - 報告とコミットには人名を書かない。入力のファイル名に含まれる人名も書かない
 - コードコメントは書かない。How は命名と構造で、What はテストで表す。Purple Pen から移植したファイルの冒頭の著作権表示とライセンス文、取得元（リポジトリ名とコミット）は例外として残す
