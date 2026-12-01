@@ -1,6 +1,6 @@
 ---
 name: port-conductor
-description: 「移行を通しで進めて」「移行の続きを」「続けて」（移行の司令塔として動いているとき）「移行の状況は」で起動。omstr の Swift 版から Web 版（omstr-web）への移行を、docs/migration-plan.md の段の順に、段ごとに別のセッションへ任せて最後まで通す司令塔。段ごとにゴールプロンプトを書き、批判的レビューを通し、セッションを起こし、終わったら自分で確かめ、配信用のビルドを作って確かめ、記録して次の段を起こす。持ち主に聞くのは「持ち主に聞く場面」の 4 つだけ。司令塔はアプリのコードを書かない。移行計画そのものの書き直しや、1 コミットで済む修正には使わない。
+description: 「移行を通しで進めて」「移行の続きを」「続けて」（移行の司令塔として動いているとき）「移行の状況は」で起動。omstr の Swift 版から Web 版（omstr-web）への移行を、docs/migration-plan.md の段の順に、段ごとに別のセッションへ任せて最後まで通す司令塔。段ごとにゴールプロンプトを書き、批判的レビューを通し、セッションを起こし、終わったら自分で確かめ、記録して GitHub に push し（配信は Cloudflare Pages の Git 連携が行う）、次の段を起こす。持ち主に聞くのは「持ち主に聞く場面」の 4 つだけ。司令塔はアプリのコードを書かない。移行計画そのものの書き直しや、1 コミットで済む修正には使わない。
 ---
 
 # port-conductor
@@ -21,7 +21,7 @@ description: 「移行を通しで進めて」「移行の続きを」「続け�
 | `references/constraints.md` | 段のセッションが守る制約、止まって聞く条件、ux4 の扱いの正本 |
 | `references/review-prompts.md` | レビュー役と確かめ役への頼み方 |
 | `references/session-brief.md` | ツールの読み込み、`start_session` の引数、起こしたあとの扱い |
-| `references/verify.md` | 段が終わったときの確かめ、配信用のビルド、記録 |
+| `references/verify.md` | 段が終わったときの確かめ、記録、push |
 
 ## 頼まれ方で分ける
 
@@ -130,7 +130,7 @@ description: 「移行を通しで進めて」「移行の続きを」「続け�
 
 ## 7. 確かめて次へ
 
-`references/verify.md` のとおりに確かめ、配信用のビルドを作り、記録してコミットする。
+`references/verify.md` のとおりに確かめ、記録してコミットし、push する。
 
 - 確かめで落ちたら、落ちた項目と証拠を同じセッションに `SendMessage` で渡して直してもらう。2 回直してもらっても落ちるなら、要対応にする。落ちているテストの名前を `docs/progress.md` の「知られた失敗」に書き、後の段の完了条件と確かめは「知られた失敗のほかに落ちるテストが無い」で判定する。それから手順 1 に戻る（その段に依存しない段を先に進める）。要対応の段を直す段（`<段>-fix`）が通ったら、その行を消す
 - 通ったら、利用者に 2〜3 行（終わった段、次に起こす段、持ち主の確認待ちの件数）で言い、同じターンのまま手順 1 に戻って次の段を起こす
@@ -146,7 +146,7 @@ description: 「移行を通しで進めて」「移行の続きを」「続け�
 - 司令塔はアプリのコード（`core/`・`web/`・`scripts/`・`fixtures/`・`goldens/`）を書かない。書くのは `tmp/`、`docs/progress.md`、`docs/owner-checks.md`、計画の持ち込みの表・決定・許容の追記、`docs/reports/summary.md`、このスキルの `references/constraints.md`、`.gitignore` だけ
 - コミットはいつも `git add <パス>` のあと `git commit --only <パス>` で、自分が書いたファイルだけを入れる（新しいファイルは add しないと `--only` で入らない）。段が動いている間は `docs/` を書かない
 - `../omstr` は読むだけ。Swift 版を動かすのは使い捨てのコピーだけ
-- push しない。Cloudflare にログインせず、配信もしない（`wrangler login` や API トークンを使わない）。配信は持ち主が、司令塔の確かめたビルドをダッシュボードから上げる
+- push は `references/verify.md` の 7 の手順でだけ、`origin` の main と段の名前のブランチに行う。force push しない。Cloudflare にログインしない（`wrangler login` や API トークンを使わない）。配信は Cloudflare Pages の Git 連携が行う
 - `references/constraints.md` の「制約: いつも」を司令塔も守る
 - テストは一度に一組だけ流し、並列はコア数の半分までに抑える
 - 報告・コミット・ゴールプロンプトに人名を書かない

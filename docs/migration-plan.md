@@ -86,8 +86,8 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 
 | 項目 | 内容 |
 |---|---|
-| 届けるもの | Rust のワークスペースを crate に分ける（OCAD の読み込み・パスと幾何・地図の記号化・モデル・編集・出力・WebAssembly の境界）。試作の OCAD の読み込みを crate に移す。重い処理を Worker で行い、終わったら Worker ごと捨てる仕組み。TypeScript の土台。Service Worker と manifest。配信するビルドに実地図が入らない仕組み（`web/public/maps/` は開発用の配信だけで使い、ビルドの成果物に .ocd が一つも無いことをテストで確かめる）。テストを一つのスクリプトで回す（`cargo test`・型検査・Playwright の WebKit と Chromium）。配信のビルドのコマンド（`git archive` で取り出したコミット済みの中身だけから通るもの）。配信そのものは持ち主が行う |
-| 前提 | 配信先は Cloudflare Pages に決めた（確認 1）。配信は Decisions の「配信」のとおり、司令塔が確かめたビルドを持ち主が上げる。Playwright の土台は .ocd を使わない画面で確かめる（合成の .ocd は W0c で作る） |
+| 届けるもの | Rust のワークスペースを crate に分ける（OCAD の読み込み・パスと幾何・地図の記号化・モデル・編集・出力・WebAssembly の境界）。試作の OCAD の読み込みを crate に移す。重い処理を Worker で行い、終わったら Worker ごと捨てる仕組み。TypeScript の土台。Service Worker と manifest。配信するビルドに実地図が入らない仕組み（`web/public/maps/` は開発用の配信だけで使い、ビルドの成果物に .ocd が一つも無いことをテストで確かめる）。テストを一つのスクリプトで回す（`cargo test`・型検査・Playwright の WebKit と Chromium）。配信のビルドのコマンド（`git archive` で取り出したコミット済みの中身だけから通るもの）。配信は Cloudflare Pages の Git 連携が行うので、ビルドのコマンドは Cloudflare のビルド環境（Linux。Rust は入っていない）で、ツールチェーンの導入を含めて通るものにする |
+| 前提 | 配信先は Cloudflare Pages に決めた（確認 1）。配信は Decisions の「配信」のとおり、司令塔の push を受けて Cloudflare が行う。Playwright の土台は .ocd を使わない画面で確かめる（合成の .ocd は W0c で作る） |
 | 機械で判定 | 全テストが一つのスクリプトで通る |
 | 持ち主の確認点 | iPad で HTTPS の配信先を開き、ホーム画面に追加し、機内モードで起動できる |
 
@@ -299,7 +299,7 @@ ux4 のコミットに混ざっていて、まるごと戻したために持ち�
 | Mac と Windows | まず PWA で配る。Chrome と Edge では File System Access で元のファイルに上書き保存できる。Tauri は、収益化やファイルの関連付けが必要になった時点で見直す | 最初から Tauri で包む案。Mac で警告なしに配るには Apple の年会費と公証が要り、Windows も署名なしでは警告が出る。WKWebView と WebView2 の二つでテストを回す手間も増える |
 | PDF | pdf-writer で Rust から書く | ブラウザの印刷機能。紙の寸法と色の再現を制御できない |
 | Swift 版との突き合わせ | 正解は、使い捨てのコピーのテストターゲットに書き出し用のテストを足して書き出す（「Swift 版から正解を取り出す」）。段ごとに追いつくコミットで作り直す。編集の規則は XCTest をメソッド単位で Rust に書き写す | 正解の入力の作り方を別の Swift パッケージに写す案。テストの中の作り方は `@testable import` で内部の API を使っていて、写すと Swift 版の変更に追いつけない。`../omstr` に書き出し用の CLI を足す案は、並行して開発中の Swift 版に移植のための変更を混ぜることになる |
-| 配信 | 司令塔はコミット済みの中身だけからビルドし、実地図が入っていないことと手元で開けることを確かめ、段ごとに `tmp/deploy-ready/<段>/dist` に残す。持ち主が、実機で確かめたいときに Cloudflare のダッシュボードの Direct Upload で Pages の `omstr` に上げる。司令塔は Cloudflare の資格情報を持たない | 司令塔が `wrangler login` で配る案。OAuth の許可がアカウント全体に及び、権限が広すぎる（持ち主が却下）。Pages だけに絞った API トークンの案。それでもアカウントの他の Pages のプロジェクトを書き換えられる。リポジトリを Cloudflare につなぐ Git 連携。push が要り、移行の間は push しないので使えない |
+| 配信 | GitHub の非公開リポジトリ `ynitami/omstr-web` を Cloudflare Pages の `omstr` に Git 連携でつなぐ。司令塔は段の完了ごとに、手元で同じ中身をビルドして実地図が入らないことを確かめてから、main と段の名前のブランチに push する。Cloudflare がビルドして、main を本番、ブランチをプレビュー（段の時点の版）として配る。Cloudflare の GitHub アプリは、このリポジトリだけに許可する。誰も Cloudflare の API トークンを持たない | 司令塔が `wrangler login` で配る案。OAuth の許可がアカウント全体に及び、権限が広すぎる（持ち主が却下）。GitHub Actions から wrangler で配る案。secrets に置く API トークンが、アカウントの他の Pages のプロジェクトも書き換えられる。司令塔が確かめたビルドを持ち主がダッシュボードから上げる案。実機で確かめるたびに持ち主の手が要る |
 | zip 形式と版の番号 | zip の中に、Swift 版と同じ形の project.json（版の番号も Swift 版に従う）と地図のファイルと、zip 形式の版を書いた目録を入れる。版 9 は名乗らない | Web 版が project.json の版 9 を名乗る案。並行して開発する Swift 版が版を上げると番号が衝突し、そのたびに持ち主に決めてもらうことになる |
 | 実地図 | git に入れない。テストは W0c で作る合成の .ocd で行い、実地図は環境変数で渡したときだけ使う | 実地図をコミットする案。他人の地図で、権利の確認が要る |
 
