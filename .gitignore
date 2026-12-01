@@ -8,3 +8,5 @@ web/public/maps/
 web/results/
 .playwright-mcp/
 .chrome-bench-profile/
+tmp/
+.claude/settings.local.json
