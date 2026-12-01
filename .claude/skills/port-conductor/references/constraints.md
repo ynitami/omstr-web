@@ -4,7 +4,7 @@
 
 ## 制約: いつも
 
-- push しない。PR も作らない。Cloudflare Pages への配信は司令塔が行うので、段のセッションは配信しない
+- push しない。PR も作らない。Cloudflare にログインせず、配信もしない（配信は持ち主が行う）
 - `../omstr`（Swift 版）は読むだけ。変更・コミット・ブランチの切り替え・worktree の追加をしない。Swift 版を動かし、テストと正解を取るのは、下の「ux4 の扱い」で作る使い捨てのコピーだけ
 - このリポジトリでも git stash・git reset・ブランチの切り替えをしない。main のまま作業する
 - 権限の設定（`.claude/settings*.json`）を書き換えない
