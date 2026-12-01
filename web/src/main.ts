@@ -1,4 +1,4 @@
-import init, { MapDocument } from "./pkg/omstr_core.js";
+import init, { MapDocument } from "./pkg/omstr_wasm.js";
 import { Camera, type Extent } from "./camera";
 import { FrameWindow, round, summarize } from "./frameStats";
 import { MapRenderer } from "./renderer";

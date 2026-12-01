@@ -1,8 +1,11 @@
-pub mod geometry;
-pub mod ocd;
-pub mod scene;
-
+use omstr_ocad as ocd;
+use omstr_symbolize::{geometry, scene};
 use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub fn core_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
 
 #[wasm_bindgen]
 pub struct MapDocument {

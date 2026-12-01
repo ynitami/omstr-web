@@ -1,16 +1,20 @@
-[package]
-name = "omstr-core"
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.100"
 license = "BSD-3-Clause"
+publish = false
 
-[lib]
-crate-type = ["cdylib", "rlib"]
-
-[dependencies]
+[workspace.dependencies]
+omstr-ocad = { path = "crates/omstr-ocad" }
+omstr-symbolize = { path = "crates/omstr-symbolize" }
 wasm-bindgen = "=0.2.130"
-js-sys = "0.3"
-earcutr = "0.4"
+js-sys = "=0.3.107"
+earcutr = "=0.4.3"
 
 [profile.release]
 opt-level = 3

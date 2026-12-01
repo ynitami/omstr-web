@@ -90,11 +90,40 @@ dependencies = [
 ]
 
 [[package]]
-name = "omstr-core"
+name = "omstr-edit"
+version = "0.1.0"
+
+[[package]]
+name = "omstr-export"
+version = "0.1.0"
+
+[[package]]
+name = "omstr-model"
+version = "0.1.0"
+
+[[package]]
+name = "omstr-ocad"
+version = "0.1.0"
+
+[[package]]
+name = "omstr-path"
+version = "0.1.0"
+
+[[package]]
+name = "omstr-symbolize"
 version = "0.1.0"
 dependencies = [
  "earcutr",
+ "omstr-ocad",
+]
+
+[[package]]
+name = "omstr-wasm"
+version = "0.1.0"
+dependencies = [
  "js-sys",
+ "omstr-ocad",
+ "omstr-symbolize",
  "wasm-bindgen",
 ]
 

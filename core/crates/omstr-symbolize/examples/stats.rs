@@ -1,6 +1,7 @@
 use std::time::Instant;
 
-use omstr_core::{geometry::FLOATS_PER_VERTEX, ocd::OcdFile, scene::Symbolizer};
+use omstr_ocad::OcdFile;
+use omstr_symbolize::{geometry::FLOATS_PER_VERTEX, scene::Symbolizer};
 
 fn main() {
     for path in std::env::args().skip(1) {

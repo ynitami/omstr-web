@@ -5,7 +5,7 @@ use crate::geometry::{
     bounds, circle_outline, fill_circle, fill_rings, flatten, push_vertex, rotate, scanline_intervals, stroke,
     subpaths, Point, Polyline, FLOATS_PER_VERTEX,
 };
-use crate::ocd::{AreaSymbol, Coord, Element, ElementKind, LineSymbol, OcdFile, Object, SymbolKind};
+use omstr_ocad::{AreaSymbol, Coord, Element, ElementKind, LineSymbol, OcdFile, Object, SymbolKind};
 
 const MAX_PATTERN_PLACEMENTS: usize = 2_000_000;
 

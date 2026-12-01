@@ -1,4 +1,4 @@
-use crate::ocd::Coord;
+use omstr_ocad::Coord;
 
 pub type Point = [f32; 2];
 
