@@ -11,7 +11,7 @@ mkdir -p "$(dirname "$results")"
 touch "$results"
 
 open_page() {
-  url="$base/?map=$2&bench=1&snapshot=$1&label=mac-$1"
+  url="$base/bench.html?map=$2&bench=1&snapshot=$1&label=mac-$1"
   case "$1" in
     chrome)
       open -na "Google Chrome" --args --user-data-dir="$chrome_profile" --no-first-run --no-default-browser-check \

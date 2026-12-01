@@ -1,45 +1,33 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig } from "vite";
+import { benchResults } from "./build/benchResults.ts";
+import { resolveBuildMark } from "./build/buildMark.ts";
+import { devOnlyMaps, MAPS_DIR_VARIABLE } from "./build/devMaps.ts";
+import { serviceWorker } from "./build/serviceWorker.ts";
+import { thirdPartyNotices } from "./build/thirdPartyNotices.ts";
 
-const resultsDir = resolve(import.meta.dirname, "results");
-
-function saveResults(): Plugin {
-  return {
-    name: "save-benchmark-results",
-    configureServer(server) {
-      server.middlewares.use("/api/results", (req, res) => {
-        if (req.method !== "POST") {
-          res.statusCode = 405;
-          res.end();
-          return;
-        }
-        let body = "";
-        req.on("data", (chunk: Buffer) => (body += chunk));
-        req.on("end", () => {
-          mkdirSync(resultsDir, { recursive: true });
-          appendFileSync(resolve(resultsDir, "results.jsonl"), JSON.stringify(JSON.parse(body)) + "\n");
-          res.statusCode = 204;
-          res.end();
-        });
-      });
-      server.middlewares.use("/api/snapshot", (req, res) => {
-        const name = new URL(req.url ?? "", "http://x").searchParams.get("name") ?? "snapshot";
-        const chunks: Buffer[] = [];
-        req.on("data", (chunk: Buffer) => chunks.push(chunk));
-        req.on("end", () => {
-          mkdirSync(resultsDir, { recursive: true });
-          const dataUrl = Buffer.concat(chunks).toString();
-          writeFileSync(resolve(resultsDir, `${name.replace(/[^\w.-]/g, "_")}.png`), Buffer.from(dataUrl.split(",")[1], "base64"));
-          res.statusCode = 204;
-          res.end();
-        });
-      });
-    },
-  };
-}
+const webRoot = import.meta.dirname;
+const repositoryRoot = resolve(webRoot, "..");
+const buildMark = resolveBuildMark(process.env, webRoot);
 
 export default defineConfig({
-  plugins: [saveResults()],
+  define: {
+    __OMSTR_BUILD_MARK__: JSON.stringify(buildMark),
+  },
+  plugins: [
+    devOnlyMaps(process.env[MAPS_DIR_VARIABLE] || undefined),
+    benchResults(resolve(webRoot, "results")),
+    thirdPartyNotices(resolve(repositoryRoot, "THIRD_PARTY_NOTICES.md")),
+    serviceWorker(resolve(webRoot, "src/sw/serviceWorker.ts"), buildMark),
+  ],
+  worker: {
+    format: "es",
+  },
+  build: {
+    target: "es2022",
+    assetsInlineLimit: 0,
+    chunkSizeWarningLimit: 2048,
+  },
   server: { port: 5173, strictPort: true },
+  preview: { port: 4173, strictPort: true },
 });

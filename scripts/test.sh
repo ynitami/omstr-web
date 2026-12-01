@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+. "$root/scripts/lib/jobs.sh"
+jobs=$(half_of_cores)
+
+export OMSTR_TEST_OUT="${OMSTR_TEST_OUT:-$root/tmp/W0a}"
+export OMSTR_UPDATE_MARK_A=aaaaaaa0000000000000000000000000000000a
+export OMSTR_UPDATE_MARK_B=bbbbbbb0000000000000000000000000000000b
+maps_fixture="$OMSTR_TEST_OUT/maps-fixture"
+vite="$root/web/node_modules/.bin/vite"
+
+step() {
+  printf '\n==> %s\n' "$1"
+}
+
+step "cargo test（並列 $jobs）"
+cargo test --manifest-path "$root/core/Cargo.toml" --workspace --locked -j "$jobs" -- --test-threads="$jobs"
+
+step "cargo build（wasm32-unknown-unknown、ワークスペースの全部）"
+cargo build --manifest-path "$root/core/Cargo.toml" --workspace --locked --target wasm32-unknown-unknown -j "$jobs"
+
+step "境界の crate の WebAssembly"
+"$root/scripts/build-wasm.sh"
+
+step "npm の依存"
+(cd "$root/web" && pnpm install --frozen-lockfile)
+
+step "型検査"
+(cd "$root/web" && pnpm run typecheck)
+
+step "第三者の告知の一覧"
+node "$root/scripts/third-party-list.mjs" --check
+
+step "実地図の環境変数とダミーの .ocd を渡した配信のビルド（web/dist）"
+mkdir -p "$maps_fixture"
+printf 'omstr dummy map for build isolation test\n' > "$maps_fixture/dummy-map.ocd"
+(cd "$root/web" && OMSTR_MAPS_DIR="$maps_fixture" "$vite" build --logLevel warn)
+
+step "自動更新の確かめに使う二つのビルド"
+(cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_A" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-a")
+(cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_B" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-b")
+
+for project in webkit chromium; do
+  step "Playwright $project（並列 $jobs）"
+  (cd "$root/web" && ./node_modules/.bin/playwright test --project="$project" --workers="$jobs")
+done
+
+step "すべて通った"

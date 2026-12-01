@@ -1,0 +1,49 @@
+import { availableParallelism } from "node:os";
+import { resolve } from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+import { mapsFixtureDir, ports, testOutDir, urls } from "./tests/support/environment.ts";
+
+const workers = Math.max(1, Math.floor(availableParallelism() / 2));
+const vite = "./node_modules/.bin/vite";
+
+export default defineConfig({
+  testDir: "tests",
+  outputDir: resolve(testOutDir, "playwright"),
+  fullyParallel: true,
+  forbidOnly: true,
+  retries: 0,
+  workers,
+  reporter: [["list"]],
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
+  use: {
+    viewport: { width: 1280, height: 800 },
+    trace: "retain-on-failure",
+  },
+  projects: [
+    { name: "webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+  ],
+  webServer: [
+    {
+      command: `${vite} --port ${ports.devWithoutMaps} --strictPort --bypass-lock`,
+      url: `${urls.devWithoutMaps}/`,
+      env: { OMSTR_MAPS_DIR: "" },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: `${vite} --port ${ports.devWithMaps} --strictPort --bypass-lock`,
+      url: `${urls.devWithMaps}/`,
+      env: { OMSTR_MAPS_DIR: mapsFixtureDir },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: `${vite} preview --port ${ports.preview} --strictPort --bypass-lock`,
+      url: `${urls.preview}/`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
+});

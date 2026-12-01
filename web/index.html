@@ -2,36 +2,61 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-    <title>omstr web bench</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>omstr コース設定</title>
+    <meta name="description" content="オリエンテーリングのコース設定アプリ" />
+    <meta name="theme-color" content="#a626ff" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; font: 12px/1.4 -apple-system, system-ui, sans-serif; }
-      #map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-      #panel { position: fixed; top: 8px; left: 8px; max-width: min(380px, calc(100vw - 16px)); background: rgba(255,255,255,.92); border: 1px solid #ccc; border-radius: 6px; padding: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
-      #panel.collapsed #body { display: none; }
-      #stats { font-family: ui-monospace, Menlo, monospace; white-space: pre; margin: 6px 0; overflow-x: auto; }
-      #result { width: 100%; height: 160px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; display: none; }
-      button, select { font: inherit; padding: 4px 8px; }
-      .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      :root {
+        color-scheme: light dark;
+        --text: #1d1d1f;
+        --muted: #5f5f66;
+        --line: #d9d9de;
+        --background: #ffffff;
+        --accent: #8a1fd6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: #f2f2f5;
+          --muted: #a8a8b0;
+          --line: #3a3a40;
+          --background: #18181b;
+          --accent: #c98bff;
+        }
+      }
+      html, body { margin: 0; background: var(--background); color: var(--text); }
+      body { font: 15px/1.6 -apple-system, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif; }
+      main { max-width: 640px; margin: 0 auto; padding: 48px 24px; }
+      h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: 0.02em; }
+      .lead { color: var(--muted); margin: 0 0 32px; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0 0 32px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 8px; }
+      dt { color: var(--muted); }
+      dd { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      footer { font-size: 13px; }
+      a { color: var(--accent); }
     </style>
   </head>
   <body>
-    <canvas id="map"></canvas>
-    <div id="panel">
-      <div class="row">
-        <button id="toggle">計測パネル</button>
-        <input id="file" type="file" accept=".ocd" />
-      </div>
-      <div id="body">
-        <div id="stats">地図ファイル (.ocd) を選んでください</div>
-        <div class="row">
-          <button id="bench" disabled>自動計測（20 秒）</button>
-          <button id="fit" disabled>全体表示</button>
-          <button id="copy" disabled>結果をコピー</button>
-        </div>
-        <textarea id="result" readonly></textarea>
-      </div>
-    </div>
-    <script type="module" src="/src/main.ts"></script>
+    <main>
+      <h1>omstr</h1>
+      <p class="lead">オリエンテーリングのコース設定アプリ（Web 版・準備中）</p>
+      <dl>
+        <dt>ビルド</dt>
+        <dd data-testid="build-mark">―</dd>
+        <dt>中核の版</dt>
+        <dd data-testid="core-version">読み込み中…</dd>
+        <dt>Worker での処理</dt>
+        <dd data-testid="worker-result">実行中…</dd>
+        <dt>動いている Worker</dt>
+        <dd data-testid="live-workers">―</dd>
+      </dl>
+      <footer>
+        <a href="/third-party-notices.txt" data-testid="third-party-notices">第三者のライセンス</a>
+      </footer>
+    </main>
+    <script type="module" src="/src/app/main.ts"></script>
   </body>
 </html>
