@@ -1,71 +1,337 @@
 # Swift 版から Web 版への移行計画
 
-2026-12-01 に、omstr を Web 版一本で作り直すと決めた。この文書は、Swift 版の機能をどの順で、どの区切りで Web 版へ移すかを決める。各段は別のセッションに丸ごと任せる単位で、段ごとにこの文書を読んでから始める。
+2026-12-01 に、omstr を Web 版で作り直すと決めた。この文書は、Swift 版の機能をどの順で、どの区切りで Web 版へ移すかを決める。各段は別のセッションに丸ごと任せる単位で、段ごとにこの文書を読んでから始める。
 
 ## 前提
 
-- **構成**: 中核は Rust で書き、WebAssembly にする。描画は WebGL2。画面は TypeScript。Windows と Mac は Tauri で包み、iPad は PWA（ホーム画面に置ける Web アプリ）で配る
+- **構成**: 中核は Rust で書き、WebAssembly にする。描画は WebGL2。画面は TypeScript。iPad・Mac・Windows とも、まず PWA（ホーム画面に置ける Web アプリ）で配る
 - **置き場所**: このリポジトリ（`omstr-web`）を本体として育てる。計測用の試作（`core/`・`web/`）が出発点になる
-- **Swift 版**: `../omstr` は新しい機能を足さず、移植元として読むだけにする。HEAD は c066669 で、約 4.0 万行（画面 1.6 万行）、テスト約 2.7 万行
-- **軽さの裏付け**: 試作で、実地図 3 枚（最大 3MB・頂点 216 万）が iPad Safari 27.2 で毎秒 60 フレーム、1 フレームの描画 5ms 前後、読み込み 0.7 秒以内、メモリ一定だった（README の計測結果）。文字と破線の隙間は未描画で、その分の余裕は未確認
-- **iPad と出力**: iPad 版は自分用のコース設定が目的。出力は Mac と Windows で足りるが、Web 一本なので iPad でも出力が動いて困ることはない
+- **Swift 版**: `../omstr` は並行して開発を続ける。移植の起点はタグ `web-port-base`（c066669）。起点より後の変更は「Swift 版の変更の持ち込み」の手順で Web 版へ持ち込む。段のセッションは `../omstr` を読むだけで、そこへの変更・コミット・worktree の追加はしない。Swift 版を動かす必要があるときは、使い捨てのコピーで行う（「Swift 版から正解を取り出す」）
+- **軽さの裏付け**: 試作で、実地図 3 枚（最大 3MB・頂点 216 万）が iPad Safari 27.2 で毎秒 60 フレーム、1 フレームの描画 3.4〜4.8ms、読み込み 0.7 秒以内、メモリ一定だった（`web/results/results.jsonl`）。ただし文字と破線の隙間は未描画で、地図は 1 枚ずつ新しいタブで開いた。開き直しや長時間の利用でのメモリは未確認。配信は LAN の http で、HTTPS が前提の Service Worker・OPFS は iPad で試していない
+- **終わりの条件の書き方**: 実機の iPad での速さ・タッチの感触・保存の挙動は、任せたセッションだけでは判定できない。各段の終わりの条件は「機械で判定するもの」と「持ち主の確認点」に分ける。セッションは機械の条件を満たし、持ち主の確認点の手順を報告に書いて終える
+- **計画の更新**: 段を起こす前に、この文書の変更をコミットしておく。段のセッションはコミット済みの版を読む
+
+## 共通の決まり
+
+### Swift 版のテストの書き写し
+
+テストはファイルではなくテストメソッドの単位で扱う。Swift 版のテストファイルは、一つの中に後の段の機能を使うメソッドを含むことが多いからだ。
+
+- 各段の表の「割り当てるテストファイル」が出発点になる。各段は始めに、そのメソッドを「この段で書き写す」「後の段へ保留」「W4 の Playwright で置き換え」に振り分け、`docs/test-port/<段>.md` に一覧で書く
+- 保留したメソッドは、引き取る段の名前を添える。引き取る段は、始めに自分あての保留を一覧に加える
+- 機械の判定には「この段で書き写すと決めたメソッドが全部通る」ことを必ず含める。正解との一致はその上に加える条件で、書き写しの代わりにはしない
+- 段の表に挙げていないテストファイルも、始めに自分の範囲に関わるメソッドがないかを確かめる。OmstrAppTests には、画面を使う準備（`AppHarness`）を呼んでいても中身はモデルの検査であるもの（`MaskUndoTests`・`OmstrAppTests.swift` の取り消しなど）や、画面を使わないもの（`SheetStateTests`・`EveryCourseFindingsTests`・`StageTests` など）が混ざっている
+
+### Swift 版から正解を取り出す
+
+「Swift 版と一致」で判定する段のために、Swift 版の結果をファイルに書き出して固定する。正解の入力の多くは Swift 版のテストの中にしかなく（`RelayCaseGenerator`・`MaskCaseGenerator`・`SyntheticProject`・`CanvasPictures` など）、`@testable import` で内部の API を使っている。そこで、テストターゲットの中で書き出す。
+
+- 書き出し用のテストファイルは、このリポジトリの `goldens/swift/<Swift のテストターゲット名>/Golden*.swift` に置く
+- 書き出すときは、`git clone --shared ../omstr` で指定したコミットの使い捨てのコピーを scratch の場所に作り、上のファイルを同じ名前のテストターゲットへ写し、`swift test --filter Golden` で書き出す。コピーはコミットせずに捨てる
+- 窓を開いて撮る正解（WC の画面の基準 PNG）も、OmstrAppTests の中で同じ準備（`AppHarness`）を使えば撮れる
+- 書き出したものは `fixtures/` に置き、作ったコミットを記録する
+- 書き出すものは各段の表の「Swift 版から取り出す正解」に書く。W0c が仕組みと最初の分を作り、後の段は必要な分を足す
+- Swift のテストの中で乱数から作っている入力（分岐の性質テストの 400 件など）は、乱数の種ではなく、作られた入力と結果をそのまま書き出す。Rust の乱数は、同じ種でも Swift と同じ値を作らない
 
 ## 段の一覧
 
 ```mermaid
 flowchart LR
-  W0[W0 土台] --> W1[W1 地図の描画]
-  W0 --> W2[W2 保存形式とモデル]
-  W2 --> W3[W3 編集の中核]
-  W1 --> W4[W4 画面]
-  W3 --> W4
-  W4 --> W5[W5 出力]
-  W4 --> W6[W6 配布]
-  W5 --> W6
+  W0a[W0a 土台] --> W0b[W0b パスの部品]
+  W0a --> W0c[W0c 正解の書き出し]
+  W0c --> V[V iPad 縦通し]
+  W0b --> W1[W1 地図の描画]
+  W0c --> W1
+  W0b --> W2a[W2a 形式と分岐]
+  W0c --> W2a
+  W2a --> W2b[W2b 配置とマスク]
+  W2b --> W2c[W2c 検査]
+  W1 --> WT[WT 文字]
+  W2b --> WT
+  W1 --> WU[WU 下絵]
+  W2a --> WU
+  W2c --> WU
+  V --> W2d[W2d 端末内の保存]
+  W2a --> W2d
+  W2b --> W3a[W3a 選択と取り消し]
+  V --> W3a
+  W3a --> W3b[W3b コース・レッグ・曲線]
+  W3a --> W3c[W3c 分岐・リレー・クラス]
+  W2c --> W3c
+  W3a --> W3d[W3d マスク・シート・分割]
+  W3c --> WC[WC コースの描画]
+  WT --> WC
+  WU --> WC
+  WC --> W4a[W4a 骨格と地図]
+  W2d --> W4a
+  W4a --> W4b[W4b コース]
+  W3b --> W4b
+  W4a --> W4c[W4c 分岐・リレー・クラス]
+  W4a --> W4d[W4d マスク・シート・分割]
+  W3d --> W4d
+  WC --> W5a[W5a PDF]
+  W3b --> W5a
+  W3d --> W5a
+  W3c --> W5b[W5b IOF XML と .ocd]
+  W4b --> W6[W6 配布]
+  W4c --> W6
+  W4d --> W6
+  W5a --> W6
+  W5b --> W6
 ```
 
-W1 と W2 は互いに依存しないので、同時に別のセッションで進められる。
+W0a の後、W0b と W0c は同時に進められる。W0c の後、V・W1・W2a は同時に進められる。出力（W5a・W5b）は画面（W4）を待たず、モデルとコースの描画ができた時点で並行して進められる。段の中の「Swift 版のファイル」は、断りがない限りタグ `web-port-base` の時点のもの。
 
-| 段 | 届けるもの | 移植元（Swift 版） | 終わりの条件 |
+### W0a 土台
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | Rust のワークスペースを crate に分ける（OCAD の読み込み・パスと幾何・地図の記号化・モデル・編集・出力・WebAssembly の境界）。試作の OCAD の読み込みを crate に移す。重い処理を Worker で行い、終わったら Worker ごと捨てる仕組み。TypeScript の土台。Service Worker と manifest。テストを一つのスクリプトで回す（`cargo test`・型検査・Playwright の WebKit と Chromium）。持ち主が用意した HTTPS の配信先への配置 |
+| 前提 | 持ち主の決定（確認 1）。配信先が用意できるまでは、配置以外を先に進める。Playwright の土台は .ocd を使わない画面で確かめる（合成の .ocd は W0c で作る） |
+| 機械で判定 | 全テストが一つのスクリプトで通る |
+| 持ち主の確認点 | iPad で HTTPS の配信先を開き、ホーム画面に追加し、機内モードで起動できる |
+
+### W0b パスの部品
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | パスの型と、ブール演算・開いた線を面で切る処理（MaskGeneration の `lineSubtracting`）・輪郭化（線の太さの外形）の部品。候補（i_overlay、Clipper2 の Rust 実装など）を比べて一つ選ぶ。破線は OCAD の線記号の値から作る独自の処理なので、この段では扱わず W1 が持つ |
+| 前提 | 持ち主の決定（確認 3）。ux4 は Geometry に `PathFollower` を足している |
+| Swift 版のファイル | Geometry（SegmentedPath・Region・FillDifference） |
+| 割り当てるテストファイル | GeometryTests（FillDifferenceTests・LoopAreaTests・RegionCorrectnessTests・RegistrationTests・SegmentedPathTests） |
+| 選ぶ条件 | `wasm32-unknown-unknown` でビルドできる。開いた線を面で切れる。輪郭化で丸い端（コリドー）と切りっぱなしの端（帯）を作れる（`Sources/Geometry/Region.swift`）。GeometryTests の場面で、Swift 版の結果との面積の差が 0.1% 以下、ハウスドルフ距離が 0.05mm 以下 |
+| Swift 版から取り出す正解 | GeometryTests の場面の入力と結果の形（W0c の仕組みができるまでは、テストの期待値を書き写して先に進める） |
+| 機械で判定 | 書き写すと決めたメソッドと、上の比較が通る |
+
+### W0c 正解の書き出し
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | 「Swift 版から正解を取り出す」の仕組み。Swift 版の `OcadWriter`（`Sources/OCADKit/OcadWriter.swift`）で、記号の種類（点・線・面・文字・破線・二重線・ハッチ・模様）を網羅した合成の .ocd を作る。ocad-render で 200dpi 相当の基準 PNG を、文字ありと文字なしの 2 通り作る |
+| 機械で判定 | コミットを指定して、スクリプト一つで正解を作り直せる。作り直した結果が固定したものと一致する。窓を開いて撮る正解を 1 枚（`canvas-unmasked` のうち 1 枚）書き出せる |
+
+### V iPad 縦通し試作
+
+最小の画面で、捨ててよいコードとして作る。保存の方式と、タッチの操作の規則を決めるための材料を集める。
+
+| 項目 | 内容 |
+|---|---|
+| 最初の手順 | Playwright の WebKit で OPFS（`createWritable` を含む）と `navigator.storage.persist()` が動くかを確かめる。動かなければ、下の機械の判定は Chromium で行い、WebKit での保存は持ち主の確認点に移す |
+| 届けるもの | .ocd を開く → 指でコントロールを置き、レッグを結ぶ → 端末内（OPFS）に保存 → 開き直す → 書き出して共有する |
+| 機械で判定 | Playwright で、ファイル入力に W0c の合成の .ocd を直接渡し、コントロールを置き、OPFS に保存し、ページを読み込み直して同じ内容が開ける |
+| 持ち主の確認点 | 実機で、ファイルアプリから実地図を開く・共有シートで書き出す・機内モードで再起動して開き直す、が通る。タップの許容幅・長押し・ホバーがないことで困る点を書き出す |
+| 報告に書くこと | OPFS・`persist()`・ホーム画面のアプリのデータが残る条件について、実機で分かったこと。Swift 版の押した物の規則（`Sources/CourseEditor/PressRules.swift`）のうち、タッチ向けに変える規則の一覧と理由。この一覧が W3 で変えてよい範囲になる |
+
+### W1 地図の描画
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | 記号をパスの列にする層を作り、そこから WebGL 用の三角形と、出力用のベクター（SVG で確かめる）の両方を作る二層構造にする。破線の隙間・二重線の側線・紫の差し込み・面の差し引き・画面外の省略。破線は Swift 版の LineLayout と PathMetrics（`Sources/MapRender/Symbolizer.swift` の `DashSpec`）を書き写して作る。ブール演算と輪郭化は W0b の部品を使う。文字は WT に回す |
+| Swift 版のファイル | OCADKit、MapRender（FontResolver・LineLayout の文字の部分を除く） |
+| 割り当てるテストファイル | OCADKitTests（OcadFileTests・OcadFuzzTests・OcadScaleParametersTests・OcadSymbolHidingTests・OcadWriterTests）、MapRenderTests（AlignmentTests・LineLayoutTests・PathMetricsTests・PurpleInsertionTests・SceneOrderTests・TiledRendererTests） |
+| 機械で判定 | 書き写すと決めたメソッドが通る。W0c の文字なしの基準 PNG と比べ、初期値は「RGB の各成分の差が 16 を超える画素が全体の 1% 以下」。初期値で通らず、目で見て差が許せる場合は、値と理由をこの文書に書いて変える |
+| 持ち主の確認点 | 実地図 3 枚を順に開き直し、拡大縮小を 10 分続けてもタブが落ちず、毎秒 60 フレームを保つ |
+
+### WT 文字
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | 欧文と日本語の字形。地図の文字・コース番号・シートの題・定義表の文字。WebGL と出力で同じ字形を使う。W2b が仮に置いた番号の字形の部品を差し替える |
+| Swift 版のファイル | MapRender の FontResolver・LineLayout、CourseModel の NumberGlyphs・SheetTitle、Export の OcadFonts |
+| 最初に確かめる前提 | SDF（距離場の文字テクスチャ）で描くか、字形の輪郭を三角形にして使い回すか。日本語は字数が多く、全部を前もって焼くことはできない |
+| 機械で判定 | W0c の文字ありの基準 PNG と比べる。Swift 版は Mac に入っている Arial などを使い、Web 版は同梱のフォントを使うので、字形が少し違う。初期値は「差の大きい画素が 3% 以下」とし、W1 より緩める。字の位置（基準点と幅）は 0.05mm 以内で一致させる |
+| 持ち主の確認点 | 日本語のコース名を入れた地図が iPad で滑らかに動く。フォントの読み込みが待てる長さか |
+
+### WU 下絵
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | PDF と画像の下絵の表示。出力での扱いは持ち主の決定（確認 5）に従い、W5a で実装する |
+| Swift 版のファイル | OmstrApp/Model/UnderlayLibrary.swift（この段が持つ。下絵の地図から検査用の `MapFeature` を取り出す部分は W2c の型を使う）、Export/UnderlayRendering |
+| Swift 版から取り出す正解 | 画像の下絵と PDF の下絵を置いた見本の、下絵入りの基準 PNG |
+| 最初に確かめる前提 | PDF を描く部品（pdf.js、PDFium の WebAssembly 版など）を、容量・Worker で動くか・iPad でのメモリで比べて選ぶ |
+| 機械で判定 | 下絵入りの基準 PNG と W1 と同じ条件で一致する |
+| 持ち主の確認点 | PDF の下絵を開いても iPad のタブが落ちない |
+
+### W2a 形式と分岐
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | 保存形式の読み込み（版 0〜8 の移行を含む）と版 9 の読み書き、Event の型、分岐の列挙、リレーと個人の割り当て、緯度経度（TM 投影の逆算と座標系の表）、定義記号のデータ |
+| 前提 | 持ち主の決定（確認 3）。版 9 の形は持ち主の決定（確認 2）に従い、決定が出るまでは版 0〜8 の読み込みを先に進める。Swift の JSONEncoder の書式（`"key" : value` など）にバイト単位で合わせることはしない |
+| Swift 版のファイル | CourseModel の ProjectFormat・Version*Migration・Event・Forking・Variations・Relay・Individual・Georeferencing、Geodesy、Symbology |
+| 割り当てるテストファイル | ProjectFormatTests・SheetFormatTests・SplitFormatTests・SymbolHidingFormatTests・NorthLineFormatTests・ForkingTests・ForkingPropertyTests・IndividualAssignmentTests・GeoreferenceComparisonTests、GeodesyTests、SymbologyTests |
+| Swift 版から取り出す正解 | 版 0〜8 の見本（`Tests/CourseModelTests/Fixtures/format-v0`〜`v8`）を Swift 版で読んだ結果の JSON、分岐の列挙、リレーの性質テストの 400 件の入力と結果、緯度経度（AgencyCheckPointTests の点） |
+| 機械で判定 | 書き写すと決めたメソッドが通る。版 0〜8 を読んだ結果が、正規化した JSON（キーを並べ替え、数値を同じ書式にしたもの）で正解と一致する。版 9 で書いて読み直すと元に戻る。分岐・リレー・緯度経度が正解と一致する |
+
+### W2b 配置とマスク
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | コースの配置、番号の配置、マスクの生成（window・コリドー）、記号を隠す規則、シートと窓の配置、分割範囲、磁北線を描かない規則、コースの長さ |
+| Swift 版のファイル | CourseModel の CourseLayout・NumberPlacement・MaskGeneration・ShapeRules・SymbolHidingRules・Sheet・SheetLayout・SplitRanges ほか、W2a に入らない残り |
+| 番号の字形 | コースの配置（`CourseLayout.swift`）は番号の字形（`NumberGlyphs`）の大きさと形を使う。この段では字形を部品の境界の向こうに置き、Swift 版から書き出した字幅の表で仮に埋める。WT が本物に差し替える |
+| 割り当てるテストファイル | CourseLayoutTests・CourseLengthTests・MaskGenerationTests・CorridorEdgeTests・CorridorEdgeShapeTests・SheetLayoutTests・SplitRangeTests・SymbolHidingRulesTests・NorthLineOmissionTests |
+| Swift 版から取り出す正解 | マスクの形（`MaskCaseGenerator` の場面）、配置の結果、番号の字幅の表 |
+| 機械で判定 | 書き写すと決めたメソッドが通る。マスクの形は面積の差が 0.1% 以下、ハウスドルフ距離が 0.05mm 以下 |
+
+### W2c 検査
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | 交差・分岐・コントロールの検査と規則セット v1・v2 |
+| Swift 版のファイル | Rules（`MapFeature.swift` は OCAD の読み込みの crate を使う） |
+| 割り当てるテストファイル | RulesTests（ControlCheckerTests・ForkingCheckerTests・RulesTests） |
+| Swift 版から取り出す正解 | 合成の .ocd と見本のプロジェクトに対する検査の結果 |
+| 機械で判定 | 書き写すと決めたメソッドが通る。検査の結果が正解と一致する |
+
+### W2d 端末内の保存
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | 端末内のプロジェクトの一覧、ファイルとの取り込みと書き出し、自動保存、書き出しを促す仕組み、Chrome・Edge での元のファイルへの上書き保存。PWA を更新したときに、端末内のデータを新しい版へ移す仕組み |
+| 前提 | 持ち主の決定（確認 2）と V の報告に従う |
+| 機械で判定 | Playwright で、保存・開き直し・書き出し・取り込みが通る（WebKit で OPFS が動かなければ V と同じ扱い）。古い版のデータを入れた状態で新しい版を開いても読める |
+| 持ち主の確認点 | iPad で数日使ってもデータが残る |
+
+### W3 編集の中核
+
+Swift 版の取り消しは、編集のたびに Event 全体を控える方式（`Sources/OmstrApp/Model/DocumentModel.swift` の `perform` と `record`）で、Foundation の UndoManager に頼っている。Web 版では Rust で同じ「まるごと控える」方式を作る（Decisions）。Swift 版の DocumentModel は文書と画面の状態を一つの型に混ぜているので、Decisions の「画面の状態の持ち主」に従って分ける。
+
+OmstrApp/Model のファイルは次のように分ける。
+
+| 扱い | ファイル |
+|---|---|
+| 画面のマスクの白なので WC へ | DocumentModel+CanvasWhite |
+| 出力・下絵に触るので W5a・W5b・WU へ | DocumentModel+NorthLines、+Ocad（W5b）、+PDFExport、+Print、+SheetExport、PaperPictures（W5a）、UnderlayLibrary（WU） |
+| 編集の部分は W3、出力の部分は W5a・W5b へ | DocumentModel.swift、+Classes、+Custom、+Descriptions、+MaskTools、+Sheets、+SymbolHiding |
+| TypeScript が持つ画面の状態なので W4 へ | Dock、SidebarPage、SidebarLayout、OutlinePreference、DocumentModel+Pages、+Status、+MapWindows、+SplitTags |
+| 残りは W3a〜d のうち中身が合う段へ | 各段の始めに振り分ける。下の表の「Swift 版のファイル」に当たらない CourseEditor のファイル（CourseStructure・EventEditing・FinishConversion・OtherBranches など）も同じ |
+
+| 段 | 届けるもの | Swift 版のファイル | 割り当てるテストファイル |
 |---|---|---|---|
-| W0 土台 | Rust のワークスペースを crate に分け、WebAssembly の境界と TypeScript の土台、テストの仕組み、Swift 版との突き合わせ（基準ファイルの生成）を用意する | Package.swift のモジュール分け、開発用 CLI | `cargo test`・型検査・ブラウザのテストが一つのスクリプトで回る。Swift 版の CLI から基準ファイルを作る手順がある |
-| W1 地図の描画 | OCAD 地図の見た目を Swift 版と揃える。文字、破線の隙間、二重線の側線、紫の差し込み、画面外の省略。iPad で再計測する | OCADKit、MapRender | Swift 版の基準 PNG と許容差内で一致する。iPad Safari で毎秒 60 フレームを保つ |
-| W2 保存形式とモデル | 保存形式の読み書き（版 0〜8 の移行を含む）、コースのモデル、パスのブール演算、緯度経度、検査の規則 | CourseModel、Geometry、Geodesy、Rules、Symbology | 版 0〜8 の見本を読め、版 8 の書き出しが見本と 1 バイトずつ一致する。分岐の列挙・リレーの公平さ・緯度経度・検査の結果が Swift 版と一致する |
-| W3 編集の中核 | 押した物で動きを決める規則、選択、分岐・シート・分割・マスクの編集、曲線の当てはめ、取り消しとやり直し | CourseEditor | 画面なしのテストで、Swift 版の編集テストと同じ結果になる |
-| W4 画面 | 段階（地図〜出力）ごとの画面、ツールの台、左の目次と 1 ページずつのサイドバー、カード、定義の記号の格子、コースの重ね描き、iPad のタッチ操作 | OmstrApp（作り直し）、docs/ux1〜ux3 の報告 | 地図を開いてコースを組み、保存して開き直せる。同じ操作が Mac のブラウザと iPad でできる |
-| W5 出力 | PDF（コース地図・定義表・シート・分割範囲）、IOF XML 3.0、OCAD 2018 の .ocd | Export | 同じ入力から、Swift 版と同じ内容の出力になる（PDF は絵の比較、XML は一致と XSD の検証、.ocd は読み直して中身を比較） |
-| W6 配布 | PWA（通信なしで動く、更新の配信）、Tauri で Mac と Windows のアプリにする、自動更新 | scripts/build-app.sh | 知人に URL か配布ファイルを渡せば使える |
+| W3a 選択と取り消し | 文書の状態、取り消しとやり直し、選択、段階と道具、押した物の判定の規則、カード、Esc の順 | CourseEditor の PressRules・Picking・PickOrder・SelectionGroup・InsertionAnchor・MapMenu、OmstrApp/Model の DocumentModel.swift の編集の部分・Tool・Tool+Stage・+Stage・+Card・MapPress・CanvasGestures | PressRulesTests、PickOrderTests、SelectionGroupTests、InsertionAnchorTests、CourseEditorTests、MapMenuTests、OmstrAppTests.swift、MaskUndoTests、EscapeEntryTests、SelfTestPressRulesTests、ToolModeTests、StageTests |
+| W3b コース・レッグ・曲線 | コントロールの配置と番号、レッグ、曲げ点と曲線の当てはめ、定義、カスタムのオブジェクト | CourseEditor の Control*・Leg*・Trace*・Description*・Custom* | ControlCodeEditingTests、ControlListTests、LegHandleTests、LegPlusTests、LegReplacementTests、LegTraceTests、RecordedTraceTests、TraceTargetTests、DescriptionEditingTests、DescriptionCellTests、DescriptionLinesTests、RecentDescriptionSymbolsTests、CustomEditingTests |
+| W3c 分岐・リレー・クラス | 分岐の木の編集、リレーの割り当て、クラス、検査の結果の案内 | CourseEditor の Fork*・OtherBranches・Relay*・Class*・CourseChecks・Finding*、DocumentModel+Forks・+RuleSet・+Settings・+Classes | ForkEditingTests、ForkTreeTests、RelaySpecificationTests、ClassEditingTests、CourseChecksRuleSetTests、FindingDestinationsTests、FindingStagesTests、FindingSummaryTests、NorthLineNoticeTests、EveryCourseFindingsTests |
+| W3d マスク・シート・分割 | マスクの編集、シートと窓、分割範囲、記号を隠す | CourseEditor の Mask*・Sheet*・Split*・SymbolHiding*・PrintArea*、DocumentModel+MaskTools・+Sheets・+SymbolHiding | MaskEditingTests、MaskLinesTests、SheetEditingTests、SheetPaperPressTests、SheetSpecificationTests、SplitEditingTests、SplitSpecificationTests、SymbolHidingListTests、PrintAreaHandlesTests、SheetStateTests |
 
-PDF や画像を下絵にする機能（Swift 版の UnderlayLibrary）は W1 に入れず、W4 か W5 の途中で pdf.js などを使って足す。
+- テストは「Swift 版のテストの書き写し」の決まりでメソッド単位に振り分ける。例えば CourseEditorTests には曲線・隙間・緯度経度の登録のメソッドがあり、MapMenuTests には分岐の操作、MaskUndoTests にはマスクの編集がある。これらは W3a で保留にし、W3b・W3c・W3d が引き取る
+- V の報告でタッチ向けに変えた規則のテストは、Swift 版と期待値が違ってよい。違えたテストは、変えた理由と一緒にこの文書の末尾の「Swift 版と違えた規則」に書く
+
+### WC コースの描画
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | コースをパスの列にする層（W1 の地図と同じく、三角形とベクターの両方に使う）。それを使って地図の上のコース（円・レッグ・番号・他の分岐・クラスの札・カスタムのオブジェクト・磁北線・マスクの白・シートの枠・検査の印）を WebGL で描く層と、画面の座標から押した物を求める処理。W5a の PDF は同じパスの層を使う。選択の取っ手と＋（LegHandle・LegPlus・PrintAreaHandles）は W4b・W4d が、この層の上に描く |
+| Swift 版のファイル | Export のうちコースを描く部分（CourseMapComposer の CoursePainter・CustomObjectPainting・MaskPainting・DrawnNorthLinePainting・ClassLabel）、OmstrApp/Canvas（CanvasScene・CanvasOverlay*・TileCompositor など約 2,100 行）のうち取っ手と＋を除く部分、DocumentModel+CanvasWhite |
+| Swift 版から取り出す正解 | 画面の基準 PNG（`Tests/OmstrAppTests/Fixtures/canvas-unmasked` の 9 枚）と、その入力のプロジェクト（`SyntheticProject`・`CanvasPictures` が作るもの）を書き出したもの |
+| 機械で判定 | 基準 PNG と、文字を含むので WT と同じ条件で一致する。押した物の判定が W3a の規則と同じ結果になる |
+| 持ち主の確認点 | コースを重ねても、iPad で毎秒 60 フレームを保つ |
+
+### W4 画面
+
+各段の初めに、Playwright で通す操作の流れを `docs/test-port/<段>.md` に一覧にしてから作る。流れの元は次の二つで、その段の範囲に入るものは全部、流れに対応づけるか、理由を書いて除外する。
+
+- ux1〜ux3 の報告（`../omstr/docs/ux1-report.md`〜`ux3-report.md`）の操作と規則の表の各行
+- W3 で「W4 の Playwright で置き換え」にしたテストのメソッドと、Swift 版の UI テスト（OmstrAppTests のうち画面を使うもの）
+
+W4b・W4c・W4d は W4a の骨格の上に作る。移植元の画面のコードは Sidebar 約 4,300 行・App 約 2,200 行・Window 約 1,300 行。
+
+| 段 | 届けるもの | 機械で判定 | 持ち主の確認点 |
+|---|---|---|---|
+| W4a 骨格と地図の段階 | 段階の切り替え、左の目次と 1 ページずつのサイドバー、ツールの台、地図の段階のページ、下絵の追加 | 一覧の元の全部が流れか除外の理由に対応づいている。流れが Playwright の WebKit と Chromium で通る | iPad とブラウザで同じ操作ができる |
+| W4b コースの段階 | コントロールとレッグの配置・カード・定義の記号の格子・曲線の編集・レッグの取っ手と＋ | 同上 | 同上 |
+| W4c 分岐・リレー・クラス | 分岐の編集、リレーの割り当て、クラス、検査の結果の案内 | 同上 | 同上 |
+| W4d マスク・シート・分割 | マスクの編集、シートと窓、分割範囲、記号を隠す、印刷範囲の取っ手 | 同上 | 同上 |
+
+### W5 出力
+
+出力は画面（W4）を待たない。モデル（W2・W3）とコースのパスの層（WC）ができていれば進められる。出力の操作を画面に出すのは W4 の各段が行う。ExportTests（181 メソッド）は、中身に応じて W5a と W5b に振り分ける。
+
+| 段 | 届けるもの | Swift 版のファイル | Swift 版から取り出す正解 | 機械で判定 | 持ち主の確認点 |
+|---|---|---|---|---|---|
+| W5a PDF | コース地図・定義表・シート・分割範囲の PDF。日本語は部分フォントを埋め込む（pdf-writer は切り出しをしないので、切り出しの crate を合わせて選ぶ） | Export の CoursePDF・DescriptionPDF・DescriptionSheet・SheetPainter・MapSheets・UnderlayRendering など、OmstrApp/Model の +PDFExport・+Print・+SheetExport・PaperPictures | 見本のプロジェクトから出した PDF を 200dpi にした画像 | 書き写すと決めたメソッドが通る。PDF の画像は W1 と同じ条件（文字は WT の条件）で一致する | 印刷して見る |
+| W5b IOF XML と .ocd | IOF XML 3.0 の CourseData、OCAD 2018 の .ocd（コースだけを書き、地図は背景テンプレートとして参照する） | Export の IOFCourseData・IOFCourseDataValidator・Ocad*、OmstrApp/Model の +Ocad・+NorthLines | IOF XML、.ocd を読み直した中身 | 書き写すと決めたメソッドが通る。XML は内容が一致し、開発時に XSD で検証が通る。.ocd は読み直した中身が一致する | OCAD 2018 で開く |
+
+### W6 配布
+
+| 項目 | 内容 |
+|---|---|
+| 届けるもの | 本番の配信、更新の通知、第三者の権利表示の画面。収益化を決めた場合はライセンスの確認 |
+| 機械で判定 | 古い版のキャッシュから新しい版へ更新しても、端末内のデータが読める。権利表示に、同梱した全部の第三者の告知が出る |
+| 持ち主の確認点 | 知人に URL を渡せば使える |
+
+## Swift 版の変更の持ち込み
+
+Swift 版は並行して開発を続けるので、移植元が動く。次の手順で追いかける。
+
+- 各段は、始めるときに追いつく Swift 版のコミット（X とする）を決める
+- その段の移植元のパスについて、下の表の記録から X までの変更を範囲に入れる
+- その段が依存する段（図で上流にある段）の領域についても、表の記録が X より古ければ、記録から X までの変更を先に持ち込む。上流が古いままだと、X で作り直した正解と書き写したテストが通らないからだ。持ち込みが大きすぎて段の範囲を超えるなら、上流の領域を追いつかせる段を別に挟むよう持ち主に提案する
+- 正解は、X の Swift 版から W0c の仕組みで作り直す
+- 段が終わったら、下の表に領域（段の名前）ごとに 1 行ずつ、追いついたコミットと正解を作ったコミットを書く
+- 保存形式の版を Swift 版で上げたら、W2a に移行の処理を足す。版 9 は Web 版が先に使うので、Swift 版で版を上げるときは番号の扱いをそのとき決める
+
+| 領域 | 追いついた Swift 版のコミット | 正解を作ったコミット |
+|---|---|---|
+| すべて | c066669（`web-port-base`） | まだ作っていない |
 
 ## 決めたこと（Decisions）
 
 | 論点 | 決めたこと | 採らなかった案と理由 |
 |---|---|---|
-| 状態の持ち主 | 文書（コース・取り消しの履歴）は Rust が持つ。TypeScript は表示と入力の受け渡しだけをする | TypeScript で状態を持つ案。Swift 版の CourseEditor の規則を二つの言語に分けると、規則の正本が割れる |
-| パスのブール演算 | i_overlay か Clipper2（Rust 版）のどちらかを W2 の最初に Swift 版のマスクの基準で比べて決める | 自作。マスク・記号を隠す・シートの切り抜きの精度を自分で保証するのは重い |
-| 文字 | rustybuzz と ttf-parser で字形を組み、SDF（距離場の文字テクスチャ）で WebGL に描く。フォントは Arial と寸法が同じ Liberation Sans（SIL OFL）を同梱する | ブラウザの Canvas で文字を描く案。WebAssembly からは OS のフォントを選べず、PDF・.ocd の出力と字幅がずれる |
+| 状態の持ち主 | 文書（コース・取り消しの履歴）は Rust が持つ。TypeScript は表示と入力の受け渡しだけをする | TypeScript で状態を持つ案。編集の規則の正本が二つの言語に割れる |
+| 画面の状態の持ち主 | 編集の規則が読む状態（選択・段階・道具・カード・Esc の順・置きかけの点）は Rust が持つ。規則が読まない表示の状態（サイドバーのページ・目次の開閉・窓の配置・台の表示）は TypeScript が持つ | すべて TypeScript に持たせる案。押した物の規則が段階と道具を読むので、規則が二つの言語に割れる |
+| 取り消し | Swift 版と同じく、編集のたびに文書全体を控える。控える数には上限を設ける。見本の文書は JSON で約 26KB で、控えても重くない | 操作ごとに逆の操作を書くコマンド方式。編集の種類ごとに逆の処理が要り、Swift 版のテストとも対応しなくなる |
+| 地図とコースの表現 | 地図の記号（W1）もコース（WC）も、いったんパスの列にし、そこから三角形（画面）とベクター（PDF・SVG）を作る | 試作のように三角形へ直接変換する案。PDF の出力に使えず、W5a で W1 と WC をやり直すことになる |
+| パスの部品 | W0b で一つ選び、他の段はそれを使う。Swift 版との点単位の一致は求めず、面積の差とハウスドルフ距離で比べる | 自作。精度を自分で保証するのは重い。CGPath は曲線のまま演算するので、点単位では元から一致しない |
+| メモリ | 図形化・出力・PDF の読み込みは Worker で行い、終わったら Worker ごと捨てる | 本体の WebAssembly ですべて行う案。WebAssembly のメモリは一度伸びると縮まず、開き直すたびに最大値が上がる |
+| 欧文フォント | Arial と字幅が同じフォント（Liberation Sans か Arimo）を同梱する。どちらにするかは WT で決める | Arial を同梱する案。配布の許諾がない |
+| Mac と Windows | まず PWA で配る。Chrome と Edge では File System Access で元のファイルに上書き保存できる。Tauri は、収益化やファイルの関連付けが必要になった時点で見直す | 最初から Tauri で包む案。Mac で警告なしに配るには Apple の年会費と公証が要り、Windows も署名なしでは警告が出る。WKWebView と WebView2 の二つでテストを回す手間も増える |
 | PDF | pdf-writer で Rust から書く | ブラウザの印刷機能。紙の寸法と色の再現を制御できない |
-| Swift 版との突き合わせ | Swift 版の CLI（omstr-project・omstr-export・ocad-render など）で基準ファイルを作り、このリポジトリの fixtures に固定する。Swift 版はその後動かさない | 毎回 Swift 版を動かして比べる案。Swift 版の開発を止めるので、手元で常に動く保証がない |
-| 実地図 | git に入れない。テストは合成の .ocd で行い、実地図は環境変数で渡したときだけ使う（Swift 版と同じ） | 実地図をコミットする案。他人の地図で、権利の確認が要る |
+| Swift 版との突き合わせ | 正解は、使い捨てのコピーのテストターゲットに書き出し用のテストを足して書き出す（「Swift 版から正解を取り出す」）。段ごとに追いつくコミットで作り直す。編集の規則は XCTest をメソッド単位で Rust に書き写す | 正解の入力の作り方を別の Swift パッケージに写す案。テストの中の作り方は `@testable import` で内部の API を使っていて、写すと Swift 版の変更に追いつけない。`../omstr` に書き出し用の CLI を足す案は、並行して開発中の Swift 版に移植のための変更を混ぜることになる |
+| 実地図 | git に入れない。テストは W0c で作る合成の .ocd で行い、実地図は環境変数で渡したときだけ使う | 実地図をコミットする案。他人の地図で、権利の確認が要る |
 
-## 着手前にユーザーへ確かめること
+## 着手前に持ち主へ確かめること
 
-次は戻すと手戻りが大きいので、該当する段を始める前に確かめる。
+戻すと手戻りが大きいので、該当する段を始める前に確かめる。
 
-1. **保存形式（W2 の前）**: Swift 版の `.omstr` はフォルダで、地図は `../maps/MAP.ocd` のように外を相対パスで指す。ブラウザ（特に iPad の Safari）はフォルダを開けず、相対パスもたどれない。推奨は、版 9 として一つのファイル（zip で、中に project.json と地図そのものを入れる）に変え、版 0〜8 のフォルダは読み込み時に変換する案。地図を同梱しない案（開くたびに地図を選ばせる）と比べて決める
-2. **Swift 版の未コミットの変更（W0 の前）**: `../omstr` にサイドバーの作り替えの途中の変更が残っている。コミットして区切るか、破棄するかを決める
-3. **iPad で出力を見せるか（W4 の前）**: 以前は「iPad は出力なし」としていた。Web 一本なら出せるが、画面を絞るために隠すかどうか
+1. **開発と試用の HTTPS の配信先（W0a の配置の前）**: Service Worker と OPFS は HTTPS でしか動かないので、iPad から開ける配信先が要る。配信先のアカウント作成は持ち主が行う
+   - GitHub Pages: 無料。非公開リポジトリから配信するには有料の契約が要る（未確認）
+   - Cloudflare Pages: 無料枠がある。リポジトリは非公開のままでよい（未確認）
+   - LAN で mkcert の証明書を使う: 無料で外に出ない。iPad に証明書を入れて信頼させる手間がある
+2. **保存形式と保存の方式（V の報告を見て、W2a の版 9 と W2d の前）**
+   - 今の `.omstr` はフォルダで、地図を `../maps/MAP.ocd` のような相対パスで指す。iPad の Safari はフォルダを開けず、相対パスもたどれず、ファイルアプリの元のファイルを上書きできない（書き出しはダウンロードか共有になる）
+   - 推奨は二つの組み合わせ。一つは、版 9 として地図ごと一つのファイル（zip）に入れる形。もう一つは、端末内（OPFS）にプロジェクトの一覧を持ち、ファイルとは取り込みと書き出しでやりとりする形
+   - 比べる案は、地図を同梱せず開くたびに選ばせる案と、毎回ファイルを選んで開く案
+   - 併せて決めること: Swift 版と Web 版でファイルをやりとりするか（Web 版が版 8 のフォルダも書き出すか、Swift 版が版 9 を読めるようにするか）
+3. **ux4（Swift 版で進行中の隙間の切り取り）の扱い（W0b と W2a の前）**: ux4 は Geometry（`PathFollower`）、CourseModel（`CourseLayout`・`SheetLayout`）、CourseEditor、OmstrApp/Model（`MapPress`）とそのテストを変えている。Swift 版で終えてコミットしてから各段が持ち込むか、Web 版では後回しにして持ち込みの範囲から外すか
+4. **日本語フォントの配り方（WT の前）**: 日本語のフォントは太さごとに数 MB ある。必要な字だけを切り出して同梱するか、初回に取得して端末に保存するか
+5. **PDF の下絵を出力でどう扱うか（WU の前）**: ベクターのまま PDF に重ねるか（lopdf などでページを取り込む実装が要る）、画像にして重ねるか（解像度の基準を決める）
+6. **iPad で出力を見せるか（W4a の前）**: 以前は「iPad は出力なし」としていた。Web 版なら出せるが、画面を絞るために隠すかどうか
+7. **収益化（W6 の前）**: 有料にする場合、通信なしで動くこととライセンスの確認をどう両立させるか（確認が何日まで有効か、アカウントとサーバーを持つか）
 
 ## 移さない・後回しにするもの
 
 - Swift 版の開発用 CLI のうち計測用のもの（ocad-bench など）。必要になった時点で Rust の examples に作る
 - Swift 版でも未完成のもの（両面の刷り分け、分割範囲ごとの定義表、シート上の定義表、窓ごとの縮尺、多角形の窓、OCAD へのシートの書き出し）。Web 版で同じ機能に追いついてから考える
 - Swift 版の既知の不具合（色の表によっては紫の差し込みが崩れる、など）は、移植の途中で再現したら直す。わざわざ再現させない
+- IOF XML の XSD 検証は、Swift 版と同じく開発時だけ行う。アプリには入れない
+
+## 権利
+
+- Purple Pen から移植した OCAD の読み書き・番号の配置と、定義記号のデータは BSD 3 条項。WebAssembly で配っても、著作権表示とライセンス文をアプリの中に出す。宣伝に Purple Pen の名前は使えない
+- 同梱するフォント（欧文・日本語）の告知も同じ画面に出す
+
+## Swift 版と違えた規則
+
+W3 で、タッチ向けに Swift 版と違えた規則をここに書く（まだない）。
 
 ## 参照
 
 - 各段の報告: `../omstr/docs/m0-report.md`〜`m6-report.md`、`ux1-report.md`〜`ux3-report.md`
-- 保存形式: `../omstr/Sources/CourseModel/ProjectFormat.swift` と `Version*Migration.swift`、見本は `../omstr/Tests/CourseModelTests/Fixtures/format-v0`〜`v8`
-- 同梱データと権利: `../omstr/THIRD_PARTY_NOTICES.md`（Purple Pen 由来の記号と OCAD の読み書きは BSD 3 条項）
+- 保存形式: `../omstr/Sources/CourseModel/ProjectFormat.swift` と `Version*Migration.swift`
+- 同梱データと権利: `../omstr/THIRD_PARTY_NOTICES.md`
+- 日本語フォントの対応: `../omstr/Sources/Export/OcadFonts.swift`
+- iPad 操作の代替案: `../omstr/docs/ux1-report.md` の「iPad に向けて」
 - 外部の設計書: ryusui-seikuken の `docs/mvp-design.md`（コミット 468f53e）
