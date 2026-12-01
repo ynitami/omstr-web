@@ -5,7 +5,7 @@
 次のツールは deferred のことが多い。使う前に `ToolSearch` の `select:` で 1 回にまとめて読み込む。すでに読み込まれているものは結果に出なくてよい。`PushNotification` が無い環境では、知らせを省く。
 
 ```
-select:mcp__ccd_session__start_session,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__set_session_effort,mcp__ccd_host__request_keep_awake,SendMessage,PushNotification,AskUserQuestion
+select:mcp__ccd_session__start_session,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__set_session_effort,mcp__ccd_host__request_keep_awake,mcp__ccd_session__dismiss_task,SendMessage,ListAgents,PushNotification,AskUserQuestion
 ```
 
 ## 起動前の確かめ
@@ -19,9 +19,9 @@ select:mcp__ccd_session__start_session,mcp__ccd_session_mgmt__list_sessions,mcp_
 
 | 引数 | 値 |
 |---|---|
-| `initiation` | `"user_asked"`（利用者が「通しで進めて」「続けて」と頼んだ流れの中で起こすとき）。「状況は」と聞かれただけのときは起こさない |
+| `initiation` | `"user_asked"`（利用者が「通しで進めて」「続けて」と頼んだ流れの中で起こすとき）。「状況は」と聞かれただけのときは起こさない。拒まれたら `"own_initiative"` のカードに回す（SKILL.md の手順 5） |
 | `title` | 段の名前と一言（60 字未満。例:「W1 地図の描画を移す」） |
-| `name` | 段の名前を小文字にし `-port` を付けたもの（例: `w1-port`、`w2b-sync-port`） |
+| `name` | 段の名前を小文字にし `-port` を付けたもの（例: `w1-port`、`w2b-sync-port`）。通らず、アプリが付けた名前（例: `w0a`）になることがあるので、あとで名前では探さない |
 | `context` | `"fresh"` |
 | `use_worktree` | `false`。同じチェックアウトの main で進める。worktree を使うと結果が別のブランチに載り、つなぐたびに持ち主の許しが要る |
 | `permission_mode` | 渡さない（司令塔と同じモードを引き継ぐ。違うモードだと、司令塔からのメッセージが承認待ちになる） |
@@ -43,7 +43,9 @@ select:mcp__ccd_session__start_session,mcp__ccd_session_mgmt__list_sessions,mcp_
 
 ## 起こしたあと
 
-- 「[タイトル](#<session_id>) を立ち上げました」とだけ言う。続けて `SendMessage {"to": <id>, "notify_when_idle": true}` を送り、止まったときの知らせを受ける形にする
+- 「[タイトル](#<session_id>) を立ち上げました」とだけ言う。続けて `SendMessage` に `notify_when_idle: true` を付けて送り、止まったときの知らせを受ける形にする
+- `SendMessage` の `to` は session_id では受け付けられない。`ListAgents` に出る「名前 [ref]」の形（例: `W0a 土台を作る [803456]`）で送る。行の名前はタイトルになることがある。`tmp/stages/<段>-session.txt` の id を `get_session` で引いてタイトルを得て、`ListAgents` でそのタイトルの行を探す。同じタイトルの行が二つあれば、`get_session` の開始時刻と行の started で見分ける
+- 段のセッションを探すときは、いつも `tmp/stages/<段>-session.txt` の id を正にする。`start_session` の `name` は通らないことがあるので、名前では探さない
 - ポーリングしない。セッションが手を止めると知らせが届く
-- 続きや直しを頼むときは、新しいセッションではなく同じセッションに `SendMessage`（`to` はセッションの id）
+- 続きや直しを頼むときは、新しいセッションではなく同じセッションに、上の宛先の形で `SendMessage`
 - 走っている間は、セッションをアーカイブしない（アーカイブは持ち主の承認が要り、承認を待って止まるため）。終わった段のセッションは、最後の `docs/reports/summary.md` に一覧にし、持ち主がアーカイブする
