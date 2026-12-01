@@ -5,7 +5,7 @@
 | 段 | 状態 | セッション | 起こしたときのコミット | 追いついた Swift 版のコミット | 完了のコミット | 備考 |
 |---|---|---|---|---|---|---|
 | W0a | 完了 | local_52556f53-c0e4-4500-a383-132eed9315d8 | 18fb8a9 | c066669 | 16fb465 | 配信のビルドは 268KB・10 ファイル。一つ前の配信は無い（最初の push）。報告は `docs/reports/W0a.md` |
-| W0b | 未着手 | | | | | |
+| W0b | 実行中 | | | c066669 | | |
 | W0c | 未着手 | | | | | |
 | V | 未着手 | | | | | |
 | W1 | 未着手 | | | | | `omstr-symbolize` の `geometry.rs`・`scene.rs` は試作の三角形への直接の変換で、置き換える前提の仮のもの。計測ページ（`web/bench.html`・`web/src/bench/`）がこれと境界の crate の `MapDocument`・`MapMesh` を使うので、新しい記号化に合わせるか、比べ終わったら捨てる |
@@ -34,7 +34,7 @@
 
 詳しくは `docs/reports/W0a.md` の「全体の決まり」。
 
-- 全テストのスクリプト: `scripts/test.sh`。出力は `tmp/W0a/`（`OMSTR_TEST_OUT` で変えられる）。並列はコア数の半分。Playwright が立てるサーバーのポートは、開発サーバー 5273（実地図なし）・5274（ダミーの実地図あり）、`vite preview` 4273
+- 全テストのスクリプト: `scripts/test.sh`。出力は `tmp/W0a/`（`OMSTR_TEST_OUT` で変えられる。変えるときは `OMSTR_TEST_OUT="$PWD/tmp/<段>"` のように絶対パスで渡す。相対だと Playwright が `web/` からの相対で解いて落ちる）。並列はコア数の半分。Playwright が立てるサーバーのポートは、開発サーバー 5273（実地図なし）・5274（ダミーの実地図あり）、`vite preview` 4273
 - 開発サーバーの起動のコマンドとポート: `pnpm --dir web dev`、ポート 5173、入口は `http://localhost:5173/`。計測ページは開発サーバーだけで `/bench.html`（記録は `docs/bench.md`）
 - 配信のビルドのコマンドと出力先: `scripts/build-deploy.sh`、出力先は `web/dist`。Cloudflare Pages の設定は、ルートのディレクトリが空、環境変数が `NODE_VERSION` = `24`。成果物の中の manifest は `manifest.webmanifest`、Service Worker は `sw.js`、第三者の告知は `third-party-notices.txt`
 - 実地図を渡す環境変数: `OMSTR_MAPS_DIR`（`OMSTR_MAPS_DIR=/path/to/maps pnpm --dir web dev`）。開発サーバーだけが `/maps/<ファイル名>` で配り、ビルドには入らない。`web/public/maps/` は使わない
