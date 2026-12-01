@@ -5,7 +5,7 @@ results="$root/web/results/results.jsonl"
 base=${BASE_URL:-http://localhost:5173}
 browsers=${BROWSERS:-"chrome safari"}
 maps=${MAPS:-"jynkanvuori.ocd rautaniemi.ocd puijo.ocd"}
-chrome_profile="$root/web/results/chrome-profile"
+chrome_profile="$root/.chrome-bench-profile"
 
 mkdir -p "$(dirname "$results")"
 touch "$results"

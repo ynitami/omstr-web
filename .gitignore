@@ -7,3 +7,4 @@ web/dist/
 web/public/maps/
 web/results/
 .playwright-mcp/
+.chrome-bench-profile/
