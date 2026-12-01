@@ -4,3 +4,6 @@ node_modules/
 web/src/pkg/
 web/dist/
 .DS_Store
+web/public/maps/
+web/results/
+.playwright-mcp/
