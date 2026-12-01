@@ -1,0 +1,18 @@
+[package]
+name = "omstr-core"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+earcutr = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

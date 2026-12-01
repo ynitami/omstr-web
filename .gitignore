@@ -1,0 +1,6 @@
+*.ocd
+target/
+node_modules/
+web/src/pkg/
+web/dist/
+.DS_Store
