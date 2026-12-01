@@ -19,11 +19,9 @@
 
 テストが流れ終わってから、`review-prompts.md` の「段の結果の確かめ役」に頼む。blocker と major は直しを頼む対象にする。指摘は、根拠を自分で開いて確かめてから渡す。
 
-## 4. iPad のシミュレーターで一度開く（画面に触る段だけ）
+## 4. PC のブラウザで一度開く（画面に触る段だけ）
 
-このセッションが最初のターンでシミュレーターの `attach` に通っているときだけ行う（SKILL.md の手順 0）。それ以外は飛ばし、記録のコミットの本文にそう書く。
-
-`docs/progress.md` の「全体の決まり」の開発サーバーの起動のコマンドを、Bash の `run_in_background` で起動する。`mcp__Claude_Code_iOS_Simulator__control` で iPad を `attach` し、`open_url` で `http://localhost:<port>/` を開き、段の流れの入口を一度 `screenshot` で見る。終わったら起動した開発サーバーを止める（`TaskStop`）。崩れていれば確かめ役の指摘と同じく直しを頼む。
+`docs/progress.md` の「全体の決まり」の開発サーバーの起動のコマンドを、Bash の `run_in_background` で起動する。Playwright（`mcp__plugin_playwright_playwright__browser_navigate` と `browser_take_screenshot`）で `http://localhost:<port>/` を開き、段の流れの入口を一度見る。終わったら起動した開発サーバーを止める（`TaskStop`）。崩れていれば確かめ役の指摘と同じく直しを頼む。
 
 ## 5. 配信の前の確かめ（W0a が完了してから）
 
@@ -66,7 +64,7 @@ du -sh tmp/deploy/web/dist && find tmp/deploy/web/dist -type f | wc -l && find t
 - `docs/owner-checks.md`: 報告の「持ち主の確認」と、計画の段の表の「持ち主の確認点」を行にして足す。`tmp/owner-inbox.md` の控えを表に写し、控えを空にする。`<段>-fix` が完了したら、元の行の結果を「直した（<段>-fix、<コミット>）。もう一度確かめてほしい」に書き直す
 - 報告の「次の段へ」で、まだ始めていない段に効くものは、`docs/progress.md` のその段の備考に一行で書く
 - この段の実機の確認の行の「開き方と操作」に、プレビューの URL（`https://<段の小文字>.omstr.pages.dev` の形。実際の形は持ち主が初めて接続したときに `docs/progress.md` に書いたもの）を書く
-- `git commit --only` で、書いたファイルだけを 1 つのコミットにする。件名は「Record <段> as done」の形で、本文に確かめた結果（テスト・確かめ役の件数・シミュレーター・ビルドの確かめ）と、直しを頼んだ経緯を書く
+- `git commit --only` で、書いたファイルだけを 1 つのコミットにする。件名は「Record <段> as done」の形で、本文に確かめた結果（テスト・確かめ役の件数・ブラウザで開いた結果・ビルドの確かめ）と、直しを頼んだ経緯を書く
 
 ## 7. push（W0a が完了してから）
 
