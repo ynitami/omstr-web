@@ -86,8 +86,8 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後、V・W1・W2a
 
 | 項目 | 内容 |
 |---|---|
-| 届けるもの | Rust のワークスペースを crate に分ける（OCAD の読み込み・パスと幾何・地図の記号化・モデル・編集・出力・WebAssembly の境界）。試作の OCAD の読み込みを crate に移す。重い処理を Worker で行い、終わったら Worker ごと捨てる仕組み。TypeScript の土台。Service Worker と manifest。テストを一つのスクリプトで回す（`cargo test`・型検査・Playwright の WebKit と Chromium）。持ち主が用意した HTTPS の配信先への配置 |
-| 前提 | 持ち主の決定（確認 1）。配信先が用意できるまでは、配置以外を先に進める。Playwright の土台は .ocd を使わない画面で確かめる（合成の .ocd は W0c で作る） |
+| 届けるもの | Rust のワークスペースを crate に分ける（OCAD の読み込み・パスと幾何・地図の記号化・モデル・編集・出力・WebAssembly の境界）。試作の OCAD の読み込みを crate に移す。重い処理を Worker で行い、終わったら Worker ごと捨てる仕組み。TypeScript の土台。Service Worker と manifest。テストを一つのスクリプトで回す（`cargo test`・型検査・Playwright の WebKit と Chromium）。Cloudflare Pages への配置（持ち主の o-training リポジトリと同じ配信先） |
+| 前提 | 配信先は Cloudflare Pages に決めた（確認 1）。Cloudflare 側のプロジェクトの作成とリポジトリの接続は持ち主が行い、それまでは配置以外を先に進める。Playwright の土台は .ocd を使わない画面で確かめる（合成の .ocd は W0c で作る） |
 | 機械で判定 | 全テストが一つのスクリプトで通る |
 | 持ち主の確認点 | iPad で HTTPS の配信先を開き、ホーム画面に追加し、機内モードで起動できる |
 
@@ -96,7 +96,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後、V・W1・W2a
 | 項目 | 内容 |
 |---|---|
 | 届けるもの | パスの型と、ブール演算・開いた線を面で切る処理（MaskGeneration の `lineSubtracting`）・輪郭化（線の太さの外形）の部品。候補（i_overlay、Clipper2 の Rust 実装など）を比べて一つ選ぶ。破線は OCAD の線記号の値から作る独自の処理なので、この段では扱わず W1 が持つ |
-| 前提 | 持ち主の決定（確認 3）。ux4 は Geometry に `PathFollower` を足している |
+| 前提 | ux4 は持ち込まない（確認 3）。ux4 が Geometry に足した `PathFollower` は扱わない |
 | Swift 版のファイル | Geometry（SegmentedPath・Region・FillDifference） |
 | 割り当てるテストファイル | GeometryTests（FillDifferenceTests・LoopAreaTests・RegionCorrectnessTests・RegistrationTests・SegmentedPathTests） |
 | 選ぶ条件 | `wasm32-unknown-unknown` でビルドできる。開いた線を面で切れる。輪郭化で丸い端（コリドー）と切りっぱなしの端（帯）を作れる（`Sources/Geometry/Region.swift`）。GeometryTests の場面で、Swift 版の結果との面積の差が 0.1% 以下、ハウスドルフ距離が 0.05mm 以下 |
@@ -158,7 +158,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後、V・W1・W2a
 | 項目 | 内容 |
 |---|---|
 | 届けるもの | 保存形式の読み込み（版 0〜8 の移行を含む）と版 9 の読み書き、Event の型、分岐の列挙、リレーと個人の割り当て、緯度経度（TM 投影の逆算と座標系の表）、定義記号のデータ |
-| 前提 | 持ち主の決定（確認 3）。版 9 の形は持ち主の決定（確認 2）に従い、決定が出るまでは版 0〜8 の読み込みを先に進める。Swift の JSONEncoder の書式（`"key" : value` など）にバイト単位で合わせることはしない |
+| 前提 | ux4 は持ち込まない（確認 3）。版 9 の形は持ち主の決定（確認 2）に従い、決定が出るまでは版 0〜8 の読み込みを先に進める。Swift の JSONEncoder の書式（`"key" : value` など）にバイト単位で合わせることはしない |
 | Swift 版のファイル | CourseModel の ProjectFormat・Version*Migration・Event・Forking・Variations・Relay・Individual・Georeferencing、Geodesy、Symbology |
 | 割り当てるテストファイル | ProjectFormatTests・SheetFormatTests・SplitFormatTests・SymbolHidingFormatTests・NorthLineFormatTests・ForkingTests・ForkingPropertyTests・IndividualAssignmentTests・GeoreferenceComparisonTests、GeodesyTests、SymbologyTests |
 | Swift 版から取り出す正解 | 版 0〜8 の見本（`Tests/CourseModelTests/Fixtures/format-v0`〜`v8`）を Swift 版で読んだ結果の JSON、分岐の列挙、リレーの性質テストの 400 件の入力と結果、緯度経度（AgencyCheckPointTests の点） |
@@ -270,11 +270,13 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 - その段が依存する段（図で上流にある段）の領域についても、表の記録が X より古ければ、記録から X までの変更を先に持ち込む。上流が古いままだと、X で作り直した正解と書き写したテストが通らないからだ。持ち込みが大きすぎて段の範囲を超えるなら、上流の領域を追いつかせる段を別に挟むよう持ち主に提案する
 - 正解は、X の Swift 版から W0c の仕組みで作り直す
 - 段が終わったら、下の表に領域（段の名前）ごとに 1 行ずつ、追いついたコミットと正解を作ったコミットを書く
+- ux4（隙間の切り取り）は Web 版では後回しにした（確認 3）。ux4 のコミットは持ち込みの範囲から外し、外したコミットを下の表の「ux4」の行に書き足していく。ux4 以外の変更が ux4 の上に作られていて、外すと持ち込めないときは、その段で持ち主に相談する
 - 保存形式の版を Swift 版で上げたら、W2a に移行の処理を足す。版 9 は Web 版が先に使うので、Swift 版で版を上げるときは番号の扱いをそのとき決める
 
 | 領域 | 追いついた Swift 版のコミット | 正解を作ったコミット |
 |---|---|---|
 | すべて | c066669（`web-port-base`） | まだ作っていない |
+| ux4（持ち込まない） | なし（起点の時点では未コミット） | ― |
 
 ## 決めたこと（Decisions）
 
@@ -296,16 +298,13 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 
 戻すと手戻りが大きいので、該当する段を始める前に確かめる。
 
-1. **開発と試用の HTTPS の配信先（W0a の配置の前）**: Service Worker と OPFS は HTTPS でしか動かないので、iPad から開ける配信先が要る。配信先のアカウント作成は持ち主が行う
-   - GitHub Pages: 無料。非公開リポジトリから配信するには有料の契約が要る（未確認）
-   - Cloudflare Pages: 無料枠がある。リポジトリは非公開のままでよい（未確認）
-   - LAN で mkcert の証明書を使う: 無料で外に出ない。iPad に証明書を入れて信頼させる手間がある
+1. **開発と試用の HTTPS の配信先（W0a の配置の前）**: 決定（2026-12-01）。Cloudflare Pages を使う。持ち主は o-training リポジトリでも Cloudflare Pages で配信している。採らなかった案は GitHub Pages（非公開リポジトリからの配信に有料の契約が要るかもしれない）と、LAN で mkcert の証明書を使う案（iPad に証明書を入れて信頼させる手間がある）
 2. **保存形式と保存の方式（V の報告を見て、W2a の版 9 と W2d の前）**
    - 今の `.omstr` はフォルダで、地図を `../maps/MAP.ocd` のような相対パスで指す。iPad の Safari はフォルダを開けず、相対パスもたどれず、ファイルアプリの元のファイルを上書きできない（書き出しはダウンロードか共有になる）
    - 推奨は二つの組み合わせ。一つは、版 9 として地図ごと一つのファイル（zip）に入れる形。もう一つは、端末内（OPFS）にプロジェクトの一覧を持ち、ファイルとは取り込みと書き出しでやりとりする形
    - 比べる案は、地図を同梱せず開くたびに選ばせる案と、毎回ファイルを選んで開く案
    - 併せて決めること: Swift 版と Web 版でファイルをやりとりするか（Web 版が版 8 のフォルダも書き出すか、Swift 版が版 9 を読めるようにするか）
-3. **ux4（Swift 版で進行中の隙間の切り取り）の扱い（W0b と W2a の前）**: ux4 は Geometry（`PathFollower`）、CourseModel（`CourseLayout`・`SheetLayout`）、CourseEditor、OmstrApp/Model（`MapPress`）とそのテストを変えている。Swift 版で終えてコミットしてから各段が持ち込むか、Web 版では後回しにして持ち込みの範囲から外すか
+3. **ux4（Swift 版で進行中の隙間の切り取り）の扱い（W0b と W2a の前）**: ux4 は Geometry（`PathFollower`）、CourseModel（`CourseLayout`・`SheetLayout`）、CourseEditor、OmstrApp/Model（`MapPress`）とそのテストを変えている。決定（2026-12-01）。Web 版では後回しにし、持ち込みの範囲から外す。Swift 版だけで進める。採らなかった案は、Swift 版で終えてから各段が持ち込む案（W0b と W2b が ux4 の完了を待つことになる）
 4. **日本語フォントの配り方（WT の前）**: 日本語のフォントは太さごとに数 MB ある。必要な字だけを切り出して同梱するか、初回に取得して端末に保存するか
 5. **PDF の下絵を出力でどう扱うか（WU の前）**: ベクターのまま PDF に重ねるか（lopdf などでページを取り込む実装が要る）、画像にして重ねるか（解像度の基準を決める）
 6. **iPad で出力を見せるか（W4a の前）**: 以前は「iPad は出力なし」としていた。Web 版なら出せるが、画面を絞るために隠すかどうか
@@ -316,6 +315,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 - Swift 版の開発用 CLI のうち計測用のもの（ocad-bench など）。必要になった時点で Rust の examples に作る
 - Swift 版でも未完成のもの（両面の刷り分け、分割範囲ごとの定義表、シート上の定義表、窓ごとの縮尺、多角形の窓、OCAD へのシートの書き出し）。Web 版で同じ機能に追いついてから考える
 - Swift 版の既知の不具合（色の表によっては紫の差し込みが崩れる、など）は、移植の途中で再現したら直す。わざわざ再現させない
+- ux4（隙間の切り取り）。Swift 版だけで進め、Web 版で扱うかは後で決める（確認 3）
 - IOF XML の XSD 検証は、Swift 版と同じく開発時だけ行う。アプリには入れない
 
 ## 権利
