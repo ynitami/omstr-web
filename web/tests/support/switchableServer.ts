@@ -19,13 +19,36 @@ export type SwitchableServer = {
   close(): Promise<void>;
 };
 
-export async function startSwitchableServer(initialDir: string): Promise<SwitchableServer> {
+export type ServerOptions = {
+  pagesRedirects?: boolean;
+};
+
+const isFileInside = (root: string, path: string) =>
+  path.startsWith(root + sep) && Boolean(statSync(path, { throwIfNoEntry: false })?.isFile());
+
+function prettyUrlFor(pathname: string): string | null {
+  if (pathname.endsWith("/index.html")) return pathname.slice(0, -"index.html".length);
+  if (pathname.endsWith(".html")) return pathname.slice(0, -".html".length);
+  return null;
+}
+
+export async function startSwitchableServer(initialDir: string, options: ServerOptions = {}): Promise<SwitchableServer> {
   let root = resolve(initialDir);
   const server = createServer((req, res) => {
-    const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
-    const path = resolve(root, `.${pathname === "/" ? "/index.html" : pathname}`);
-    const isInside = path.startsWith(root + sep);
-    const isFile = isInside && statSync(path, { throwIfNoEntry: false })?.isFile();
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const pathname = decodeURIComponent(url.pathname);
+    let path = resolve(root, `.${pathname.endsWith("/") ? `${pathname}index.html` : pathname}`);
+    if (options.pagesRedirects) {
+      const pretty = prettyUrlFor(pathname);
+      if (pretty !== null && isFileInside(root, path)) {
+        res.statusCode = 308;
+        res.setHeader("Location", `${pretty}${url.search}`);
+        res.end();
+        return;
+      }
+      if (extname(pathname) === "" && !pathname.endsWith("/")) path = resolve(root, `.${pathname}.html`);
+    }
+    const isFile = isFileInside(root, path);
     if (!isFile) {
       res.statusCode = 404;
       res.end();
