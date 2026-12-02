@@ -2,24 +2,26 @@
 
 Swift 版の Geometry モジュールが出した形を、Rust の `omstr-path` と突き合わせるための正解データ。`core/crates/omstr-path/tests/swift_golden.rs`（場面ごと）と `tests/primitives.rs`（基本の形の要素の並び）が読む。
 
+使う段は W0b（`omstr-path` の比較）。後の段で面の演算を Swift 版と比べるときにも読める。
+
 ## 出どころ
 
 | 項目 | 値 |
 |---|---|
-| 元のコミット | omstr の `c066669`（`c06666992efba8a220a3dd9fd99d70e928282ac4`） |
+| 元のコミット | `fixtures/goldens-source.json` の `commit`（今は omstr の `c06666992efba8a220a3dd9fd99d70e928282ac4`） |
 | 書き出したテスト | `goldens/swift/GeometryTests/GoldenGeometryTests.swift`（`testGoldenWriteGeometry`） |
 | 平らにする細かさ | 0.0002（Swift の `RegionMeasure` と同じ） |
 | 丸めた桁 | 結果の輪郭の座標だけ小数 7 桁。面積・入力・基本の形の要素の座標は丸めない |
 
-使い捨ての複製（`tmp/swift/c066669-W0b`）に上のテストのファイルを足して、次の手順で書き出した。複製に足したファイルはこの一つだけで、Swift 版のコードは変えていない。
+JSON の `source` は「Swift c066669」で固定の文字列になっている。本当に書き出したコミットは `fixtures/goldens-source.json` の `commit` を見る。
+
+作り直すコマンドは次の通り（リポジトリの根で）。clone の元の既定は `../omstr`。スクリプトは使い捨てのコピーに上のテストを写して書き出し、Swift 版のコードは変えない。
 
 ```bash
-git clone -q tmp/swift/c066669 tmp/swift/c066669-W0b
-git -C tmp/swift/c066669-W0b checkout -q --detach c066669
-cp goldens/swift/GeometryTests/GoldenGeometryTests.swift tmp/swift/c066669-W0b/Tests/GeometryTests/
-(cd tmp/swift/c066669-W0b && swift build --build-tests -j 5)
-(cd tmp/swift/c066669-W0b && OMSTR_GOLDEN_OUT="$PWD/../../../fixtures/geometry" swift test --skip-build --filter GeometryTests.Golden)
+scripts/swift-goldens.sh --commit c066669 --out "$PWD/fixtures"
 ```
+
+スクリプトは `SWIFT_DETERMINISTIC_HASHING=1` を付けて書き出す。付けないと、`fillDifferenceBoundsFromPrevious` の値が実行ごとに最後の桁で変わることがある。Swift の辞書の並びが実行ごとに変わり、範囲を足し合わせる順で丸めが変わるため。
 
 ## 件数
 

@@ -377,7 +377,7 @@ final class GoldenGeometryTests: XCTestCase {
 
     func testGoldenWriteGeometry() throws {
         let outPath = try XCTUnwrap(ProcessInfo.processInfo.environment["OMSTR_GOLDEN_OUT"], "OMSTR_GOLDEN_OUT is not set")
-        let dir = URL(fileURLWithPath: outPath, isDirectory: true)
+        let dir = URL(fileURLWithPath: outPath, isDirectory: true).appendingPathComponent("geometry", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var scenes: [GoldenJSON] = []
         for (name, shape) in Self.regionScenes() { scenes.append(Self.scene(name, shape)) }

@@ -1,0 +1,21 @@
+{
+  "commit": "c06666992efba8a220a3dd9fd99d70e928282ac4",
+  "reverts": [],
+  "skipped": [],
+  "targets": {
+    "GeometryTests": [
+      "geometry/primitives.json",
+      "geometry/scenes.json"
+    ],
+    "MapRenderTests": [
+      "ocad/render.json",
+      "ocad/synthetic-with-text.ocd",
+      "ocad/synthetic-with-text.png",
+      "ocad/synthetic-without-text.ocd",
+      "ocad/synthetic-without-text.png"
+    ],
+    "OmstrAppTests": [
+      "canvas-unmasked/image-course-A.png"
+    ]
+  }
+}

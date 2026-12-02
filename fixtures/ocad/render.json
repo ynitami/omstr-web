@@ -1,0 +1,37 @@
+{
+  "checks" : [
+    {
+      "images" : [
+        "synthetic-with-text.png",
+        "synthetic-without-text.png"
+      ],
+      "kind" : "differ"
+    },
+    {
+      "images" : [
+        "synthetic-with-text.png"
+      ],
+      "kind" : "non-white"
+    },
+    {
+      "images" : [
+        "synthetic-without-text.png"
+      ],
+      "kind" : "non-white"
+    }
+  ],
+  "renders" : [
+    {
+      "dpi" : 200,
+      "input" : "synthetic-with-text.ocd",
+      "output" : "synthetic-with-text.png",
+      "region" : "-0.8,-0.8,100.8,100.8"
+    },
+    {
+      "dpi" : 200,
+      "input" : "synthetic-without-text.ocd",
+      "output" : "synthetic-without-text.png",
+      "region" : "-0.8,-0.8,100.8,100.8"
+    }
+  ]
+}
