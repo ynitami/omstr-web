@@ -1,6 +1,7 @@
 use omstr_path::{Path, PathElement, Point};
 
-pub const PIXELS_PER_UNIT: f64 = 40.0;
+pub const ROWS_PER_UNIT: f64 = 40.0;
+pub const SCANLINE_TOLERANCE: f64 = 1e-5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measure {
@@ -12,10 +13,15 @@ pub struct Measure {
 
 impl Measure {
     pub fn of(path: &Path) -> Measure {
-        Measure::of_contours(&contours(path))
+        let finely: Vec<Vec<Point>> = path.flatten(SCANLINE_TOLERANCE).into_iter().map(|line| line.points).collect();
+        Measure::of_contours_and_scanline(&contours(path), &finely)
     }
 
     pub fn of_contours(contours: &[Vec<Point>]) -> Measure {
+        Measure::of_contours_and_scanline(contours, contours)
+    }
+
+    fn of_contours_and_scanline(contours: &[Vec<Point>], scanned: &[Vec<Point>]) -> Measure {
         let kept: Vec<&Vec<Point>> = contours.iter().filter(|c| c.len() > 2 && signed_area(c).abs() > 1e-9).collect();
         let depths: Vec<usize> = (0..kept.len())
             .map(|i| (0..kept.len()).filter(|&j| j != i && contains(sample_point(kept[i], kept[j]), kept[j])).count())
@@ -25,7 +31,7 @@ impl Measure {
             area,
             components: depths.iter().filter(|d| *d % 2 == 0).count(),
             holes: depths.iter().filter(|d| *d % 2 == 1).count(),
-            scanline_area: scanline_area(contours, PIXELS_PER_UNIT),
+            scanline_area: scanline_area(scanned, ROWS_PER_UNIT),
         }
     }
 }
@@ -124,22 +130,22 @@ pub fn distance_to_segment(p: Point, a: Point, b: Point) -> f64 {
     (p.x - (a.x + t * dx)).hypot(p.y - (a.y + t * dy))
 }
 
-pub fn scanline_area(contours: &[Vec<Point>], pixels_per_unit: f64) -> f64 {
+pub fn scanline_area(contours: &[Vec<Point>], rows_per_unit: f64) -> f64 {
     let points = contours.iter().flatten();
     let min_y = points.clone().map(|p| p.y).fold(f64::INFINITY, f64::min);
     let max_y = points.map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
     if !min_y.is_finite() || max_y <= min_y {
         return 0.0;
     }
-    let rows = ((max_y - min_y) * pixels_per_unit).ceil() as usize;
-    let row_y = |k: usize| min_y + (k as f64 + 0.5) / pixels_per_unit;
+    let rows = ((max_y - min_y) * rows_per_unit).ceil() as usize;
+    let row_y = |k: usize| min_y + (k as f64 + 0.5) / rows_per_unit;
     let mut crossings: Vec<Vec<f64>> = vec![Vec::new(); rows];
     for contour in contours.iter().filter(|c| c.len() > 2) {
         let n = contour.len();
         for i in 0..n {
             let (a, b) = (contour[i], contour[(i + 1) % n]);
             let (lo, hi) = (a.y.min(b.y), a.y.max(b.y));
-            let first = (((lo - min_y) * pixels_per_unit - 0.5).ceil().max(0.0)) as usize;
+            let first = (((lo - min_y) * rows_per_unit - 0.5).ceil().max(0.0)) as usize;
             for (k, row) in crossings.iter_mut().enumerate().skip(first) {
                 let y = row_y(k);
                 if y >= hi {
@@ -158,5 +164,5 @@ pub fn scanline_area(contours: &[Vec<Point>], pixels_per_unit: f64) -> f64 {
             xs.chunks_exact(2).map(|pair| pair[1] - pair[0]).sum::<f64>()
         })
         .sum::<f64>()
-        / pixels_per_unit
+        / rows_per_unit
 }
