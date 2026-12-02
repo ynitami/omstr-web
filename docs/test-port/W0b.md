@@ -6,7 +6,7 @@
 
 | Swift のファイル | Swift のメソッド | Rust のテスト名 | Rust のファイル | 書き写し方 |
 |---|---|---|---|---|
-| RegionCorrectnessTests | tangentCirclesKeepBothDiscs | `tangent_circles_keep_both_discs` | `tests/region_correctness.rs` | CoreGraphics で塗った面積の代わりに、走査線で数えた面積（40 px/単位）を使う。許容の 1% はそのまま。RegionCorrectness の 16 件すべて同じ |
+| RegionCorrectnessTests | tangentCirclesKeepBothDiscs | `tangent_circles_keep_both_discs` | `tests/region_correctness.rs` | CoreGraphics で塗った面積の代わりに、走査線で数えた面積（1 単位あたり 40 行の走査線で、x は交点を解析で求める）を使う。許容の 1% はそのまま。RegionCorrectness の 16 件すべて同じ |
 | RegionCorrectnessTests | ringOfTangentCirclesLeavesTheMiddleUncovered | `ring_of_tangent_circles_leaves_the_middle_uncovered` | `tests/region_correctness.rs` |  |
 | RegionCorrectnessTests | ringOfSlightlyOverlappingCirclesEnclosesOneHole | `ring_of_slightly_overlapping_circles_encloses_one_hole` | `tests/region_correctness.rs` |  |
 | RegionCorrectnessTests | nearlyOverlappingCirclesMergeIntoOne | `nearly_overlapping_circles_merge_into_one` | `tests/region_correctness.rs` |  |

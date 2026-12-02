@@ -2,7 +2,20 @@
 
 ## 引き継ぎ
 
-終わった。完了条件 1〜8 はすべて満たした。正解との比較では、41 場面のうち対称差の 5 場面が許容を超えたので `#[ignore]` で外し、「未検証の一覧」に並べた。5 場面とも Swift 版の結果の側に、動いていない円弧に沿った細い切れ端が残っていることが原因で、比べた二つの部品（i_overlay と clipper2-rust）がどちらも同じ値を出す。Swift の自分用の複製 `tmp/swift/c066669-W0b` の削除は権限で止められたので残っている（コミットには入らない）。
+終わった。完了条件 1〜8 はすべて満たした。正解との比較では、41 場面のうち対称差の 5 場面が許容を超えたので `swift_golden.rs` では `#[ignore]` で外し、「未検証の一覧」に並べた。5 場面とも、Swift 版の結果の側に細い切れ端と主の輪郭に付いた尾があり、2 場面はさらに成分と穴の表し方が部品で違う。同じ 5 場面は、入力の Bézier の円から数えた面積と Swift の輪郭への片側の距離で、ignore 無しの別のファイル `tests/symmetric_difference_scenes.rs` が確かめる。Swift の自分用の複製 `tmp/swift/c066669-W0b` は持ち主が消すので残している（コミットには入らない）。
+
+司令塔のレビューを受けて、次を直した。
+
+| 指摘 | 直したこと |
+|---|---|
+| miter の上限を超えた角 | エラーにせず、CoreGraphics と同じく bevel にする。bevel で輪郭化し、上限の内側の角にだけ miter の三角を足して winding で正規化する。`StrokeError::MiterLimitExceeded` は無くした |
+| 対称差の 5 場面の説明 | 入力と同じ Bézier の円で数え直し、切れ端の幅・尾・成分の表し方の違いを書き直した（ignore の文も） |
+| 対称差の 5 場面の確かめ | `tests/symmetric_difference_scenes.rs` を足した。面積が Bézier の円から数えた走査線の面積の 0.1% 以内、Rust の点から Swift の輪郭への片側のハウスドルフ距離が 0.05 以下 |
+| 塗りの差の範囲の正解 | `fillDifferenceBoundsFromPrevious` を使うテストを足した。Rust の範囲が Rust の対称差の外接矩形を含み、Swift の範囲に含まれる |
+| 線の場面の数と閉じ方 | 線の場面で本数と `closed` も比べる。これで閉じた線を切ると始点で 2 本に分かれる違いが見つかったので、始点でつなぐよう直した |
+| 対応の表のテスト名 | Rust の名前を実際に呼ぶテストに替え、無いものは足した |
+| 走査線の面積の出どころ | `Measure::of` の走査線の面積を、細かさ 1e-5 で平らにした点列から数える |
+| 文言 | 走査線と格子の説明を実装に合わせた |
 
 ## 完了条件ごとの結果と根拠
 
@@ -23,7 +36,7 @@
 cargo test --manifest-path core/Cargo.toml -p omstr-path
 ```
 
-116 件のうち 111 件が通り、5 件が ignore（どれも `swift_golden.rs` の対称差の場面）。`docs/test-port/W0b.md` の 36 件の Rust のテスト名は、すべて `-- --list` に出る。
+128 件のうち 123 件が通り、5 件が ignore（どれも `swift_golden.rs` の対称差の場面）。`docs/test-port/W0b.md` の 36 件の Rust のテスト名は、すべて `-- --list` に出る。
 
 ```bash
 grep -rn '#\[ignore' core/crates/omstr-path --include='*.rs' | grep -v 'tests/swift_golden.rs'
@@ -90,9 +103,9 @@ cargo tree --manifest-path core/Cargo.toml -p omstr-path -e normal,no-proc-macro
 | 線の内側だけ残す | できる | できる | ― | ― |
 | 成分の分離 | できる（結果が成分ごと） | できる（PolyTree から組む） | ― | ― |
 | 端（butt・round・square） | できる | できる | ― | ― |
-| 角（round・miter・bevel）と miter の上限 | できる | できる。上限を超えた角は四角く切る（CoreGraphics は bevel） | ― | ― |
+| 角（round・miter・bevel）と miter の上限 | できる | できる。上限を超えた角は四角く切る（CoreGraphics は bevel）。`JoinType::Bevel` があるので、bevel と miter の三角の組み合わせで CoreGraphics と同じ形にした | ― | ― |
 | 丸い端と角の細かさ | 1.8° より細かくしない。半径 5mm で弦のずれ 0.00062、40mm で 0.0025（許容 0.0002 を超える） | 渡した許容（0.0002）をどの半径でも守る | ― | ― |
-| 変わらない輪郭が同じ点列で出る | 格子を固定すれば出る（呼び出しごとの外接矩形で格子を決めると出ない） | 出る（格子は小数 6 桁で固定） | ― | ― |
+| 変わらない輪郭が同じ点列で出る | 格子を固定すれば出る（呼び出しごとの外接矩形で格子を決めると出ない） | 出る（格子は 2^-20 で固定） | ― | ― |
 | 依存の数（wasm32） | 5 crate（i_float・i_key_sort・i_shape・i_tree・libm） | 1 crate（num-traits） | ― | ― |
 | 速さ（全場面の比較、1 スレッド） | 0.78 秒 | 0.75 秒 | ― | ― |
 | 形を比べなかった理由 | ― | ― | wasm32 で通らない | 面の演算と輪郭化は i_overlay を包むだけで、結果は i_overlay と同じ。既定の機能が rayon を入れる |
@@ -103,7 +116,8 @@ cargo tree --manifest-path core/Cargo.toml -p omstr-path -e normal,no-proc-macro
 
 | 機能 | 補い方 |
 |---|---|
-| miter の上限を超える角 | Clipper2 は四角く切るが、CoreGraphics は bevel にする。違う形を黙って返さないよう、上限を超える角があれば `StrokeError::MiterLimitExceeded` を返す。上限が 1 以下なら全部の角を bevel にする |
+| miter の角と上限 | Clipper2 の miter は上限を超えた角を四角く切るが、CoreGraphics は bevel にする。そこで角を `JoinType::Bevel` で輪郭化し、miter 比（1/sin(内角/2)）が上限以下の角にだけ、外側の二つのずらした点と miter の先で作る三角を足して winding で正規化する |
+| 閉じた線を面で切る | Clipper2 は閉じた線を始点で切った開いた線として扱うので、始点が残る側にあると 2 本に分かれる。始点で終わる片と始点から始まる片を 1 本につなぐ |
 | 成分の分離 | `boolean_op_tree_d` の木から、外側の輪郭とその穴を一組ずつ取り出す |
 | 点の内外・面積の有無・外接矩形 | 平らにした輪郭から自前で求める |
 | 塗りの差の範囲・輪の面積・相似変換・SegmentedPath・CircleArcs | Swift 版を書き写した。部品は使わない |
@@ -117,9 +131,10 @@ Swift 版の `CGPath` の演算（CoreGraphics の `union`・`subtracting` な�
 | Swift 版 | Rust | 確かめるテスト |
 |---|---|---|
 | `CGPath`（要素の列） | `Path`・`PathElement` | `paths_transform_and_report_their_current_point` |
-| `CGMutablePath.move/addLine/addQuadCurve/addCurve/closeSubpath` | `Path::move_to`・`line_to`・`quad_to`・`cubic_to`・`close` | `flattening_follows_the_tolerance` |
+| `CGMutablePath.move/addLine/addQuadCurve/addCurve/closeSubpath` | `Path::move_to`・`line_to`・`quad_to`・`cubic_to`・`close` | `paths_transform_and_report_their_current_point` |
 | `addRect`・`addEllipse`・`addArc`（CoreGraphics と同じ始点と向き） | `Path::add_rect`・`add_ellipse`・`add_arc` | `every_primitive_matches_the_core_graphics_element_sequence` |
-| `addLines`・`addPath` | `Path::add_lines`・`add_path` | `line_subtracting_keeps_the_pieces_outside_the_area` |
+| `addLines` | `Path::add_lines` | `line_clipping_includes_the_closing_edge_of_a_closed_subpath` |
+| `addPath` | `Path::add_path` | `the_fill_rule_decides_whether_a_nested_square_is_a_hole` |
 | `currentPoint`・`copy(using:)` | `Path::current_point`・`transformed` | `paths_transform_and_report_their_current_point` |
 | `boundingBoxOfPath` | `Path::bounding_box` | `bounding_box_follows_curve_extrema` |
 | （平らにする処理） | `Path::flatten`・`Polyline`・`DEFAULT_TOLERANCE` | `flattening_follows_the_tolerance` |
@@ -127,14 +142,15 @@ Swift 版の `CGPath` の演算（CoreGraphics の `union`・`subtracting` な�
 | `union`・`subtracting` | `Path::union`・`subtracting` | `union_and_difference_of_two_squares` |
 | `intersection` | `Path::intersection` | `intersection_of_two_squares_is_their_overlap` |
 | `symmetricDifference` | `Path::symmetric_difference` | `symmetric_difference_of_two_squares_leaves_two_pieces` |
-| `lineSubtracting` | `Path::line_subtracting` | `line_subtracting_keeps_the_pieces_outside_the_area` |
+| `lineSubtracting` | `Path::line_subtracting` | `line_subtracting_keeps_the_pieces_outside_the_area`・`line_clipping_keeps_a_closed_outline_in_one_piece_across_its_start` |
 | `lineIntersection` | `Path::line_intersection` | `line_clipping_includes_the_closing_edge_of_a_closed_subpath` |
 | `componentsSeparated` | `Path::components_separated` | `components_keep_each_hole_with_its_outline` |
 | `contains(_:using:)` | `Path::contains` | `the_fill_rule_decides_whether_a_nested_square_is_a_hole` |
 | （面積の有無） | `Path::has_area` | `has_area_is_false_for_lines_and_empty_paths` |
-| `CGPathFillRule` | `FillRule`・`Fill` | `components_keep_each_hole_with_its_outline` |
-| `copy(strokingWithWidth:lineCap:lineJoin:miterLimit:)` | `Path::stroked`・`StrokeStyle`・`LineCap`・`LineJoin`・`StrokeError` | `joins_fill_the_outer_corner_differently` |
-| （miter の上限） | `StrokeStyle::miter_limit` | `a_corner_beyond_the_miter_limit_is_an_error` |
+| `CGPathFillRule` | `FillRule`・`Fill` | `components_keep_each_hole_with_its_outline`・`the_fill_rule_decides_whether_a_nested_square_is_a_hole` |
+| `copy(strokingWithWidth:lineCap:lineJoin:miterLimit:)` | `Path::stroked`・`StrokeStyle`・`LineCap`・`LineJoin` | `joins_fill_the_outer_corner_differently`・`square_caps_extend_half_the_width` |
+| （幅と細かさの誤り） | `StrokeError` | `invalid_widths_and_tolerances_are_errors` |
+| （miter の上限） | `StrokeStyle::miter_limit` | `a_corner_beyond_the_miter_limit_is_beveled` |
 | `Region.circle` | `region::circle` | `pairwise_union_agrees_with_single_normalisation` |
 | `Region.rectangle` | `region::rectangle` | `an_unchanged_hole_keeps_its_point_list_after_another_hole_moves` |
 | `Region.polyline` | `region::polyline` | `acute_dogleg_leaves_no_sliver` |
@@ -146,31 +162,31 @@ Swift 版の `CGPath` の演算（CoreGraphics の `union`・`subtracting` な�
 | `Region.window` | `region::window` | `coincident_circles_count_once` |
 | `Region.visibleArea` | `region::visible_area` | `legs_through_the_same_point_form_one_cross` |
 | `Region.mask` | `region::mask` | `mask_has_one_hole_per_separate_window` |
-| `fillDifferenceBounds` | `Path::fill_difference_bounds` | `moving_one_hole_bounds_only_that_hole_before_and_after` |
+| `fillDifferenceBounds` | `Path::fill_difference_bounds` | `moving_one_hole_bounds_only_that_hole_before_and_after`・`bounds_cover_the_rust_symmetric_difference_inside_the_swift_bounds` |
 | （テストの補助の輪） | `Path::loops`・`Loop` | `the_area_of_curved_and_straight_loops_matches_their_shapes` |
 | `droppingClosedLoops(enclosingLessThan:)` | `Path::dropping_closed_loops` | `only_closed_loops_smaller_than_the_limit_are_dropped` |
 | `PointCorrespondence` | `registration::PointCorrespondence` | `two_points_recover_rotation_scale_and_shift` |
-| `RegistrationFit`（`rootMeanSquare`・`scale`・`rotationDegrees`） | `registration::RegistrationFit`（`root_mean_square`・`scale`・`rotation_degrees`） | `more_points_average_the_error_and_report_residuals` |
+| `RegistrationFit`（`rootMeanSquare`・`scale`・`rotationDegrees`） | `registration::RegistrationFit`（`root_mean_square`・`scale`・`rotation_degrees`） | `more_points_average_the_error_and_report_residuals`・`two_points_recover_rotation_scale_and_shift` |
 | `Registration.similarity` | `registration::similarity` | `one_point_or_coincident_points_are_not_enough` |
 | `Registration.minimumPoints` | `registration::MINIMUM_POINTS` | `named_steps_and_tolerance_keep_the_swift_values` |
 | `CGAffineTransform`（適用・`concatenating`・`inverted`） | `AffineTransform`（`apply`・`concatenating`・`inverted`） | `transforms_apply_concatenate_and_invert` |
-| `CGAffineTransform.scaledBy/rotated/translatedBy` | `AffineTransform::scaled_by`・`rotated_by`・`translated_by` | `prepended_transforms_act_first_like_core_graphics` |
-| `CGPoint`・`distance(to:)`・`lerp` | `Point`・`distance`・`lerp` | `flattening_follows_the_tolerance` |
+| `CGAffineTransform.scaledBy/rotated/translatedBy` | `AffineTransform::scaled_by`・`rotated_by`・`translated_by` | `prepended_transforms_act_first_like_core_graphics`・`transforms_apply_concatenate_and_invert` |
+| `CGPoint`・`distance(to:)`・`lerp` | `Point`・`distance`・`lerp` | `points_measure_distance_and_interpolate` |
 | `CGRect`（`union`・`insetBy`・`contains`） | `Rect`・`bounds_of` | `rects_union_contain_and_inset` |
-| `PathSegment`・`end` | `PathSegment`・`end` | `flattened_samples_use_the_requested_step` |
+| `PathSegment`・`end` | `PathSegment`・`end` | `path_segments_end_at_their_last_point` |
 | `CubicBezier`（`point`・`split`・`portion`） | `CubicBezier`（`point`・`split`・`portion`） | `bezier_split_and_portion_stay_on_the_curve` |
-| `SegmentedPath.init`・`straight`・`polyline` | `SegmentedPath::new`・`straight`・`polyline` | `straight_length_is_the_distance_between_ends` |
+| `SegmentedPath.init`・`straight`・`polyline` | `SegmentedPath::new`・`straight`・`polyline` | `straight_length_is_the_distance_between_ends`・`path_segments_end_at_their_last_point`・`nearest_projects_onto_the_leg` |
 | `SegmentedPath.init?(cgPath:)`・`cgPath` | `SegmentedPath::from_path`・`to_path` | `path_round_trip` |
 | `length` | `SegmentedPath::length` | `bezier_length_matches_the_arc_it_approximates` |
 | `distance(toBend:)`・`isStraight` | `SegmentedPath::distance_to_bend`・`is_straight` | `nearest_projects_onto_the_leg` |
 | `point(atDistance:)` | `SegmentedPath::point_at_distance` | `trimming_keeps_the_requested_arc_length_on_a_curve` |
-| `flattened(maxStep:)` | `SegmentedPath::flattened`・`ARC_LENGTH_STEP` | `flattened_samples_use_the_requested_step` |
+| `flattened(maxStep:)` | `SegmentedPath::flattened`・`ARC_LENGTH_STEP` | `flattened_samples_use_the_requested_step`・`named_steps_and_tolerance_keep_the_swift_values` |
 | `trimmed(from:to:)` | `SegmentedPath::trimmed` | `trimming_keeps_the_requested_arc_length_on_a_curve` |
 | `removing(_:)` | `SegmentedPath::removing` | `removing_gaps_splits_the_leg` |
 | `distanceLeaving(circleAt:radius:)` | `SegmentedPath::distance_leaving_circle` | `leaving_a_circle_along_a_curve` |
 | `distanceEntering(circleAt:radius:)` | `SegmentedPath::distance_entering_circle` | `leaving_and_entering_circles_at_the_ends_of_a_straight_leg` |
 | `insideRanges(circleAt:radius:)` | `SegmentedPath::inside_ranges_of_circle` | `inside_ranges_give_the_chord_through_a_circle` |
-| `nearest(to:)` | `SegmentedPath::nearest`・`Nearest`・`NEAREST_STEP` | `nearest_projects_onto_the_leg` |
+| `nearest(to:)` | `SegmentedPath::nearest`・`Nearest`・`NEAREST_STEP` | `nearest_projects_onto_the_leg`・`named_steps_and_tolerance_keep_the_swift_values` |
 | `intersections(with:)` | `SegmentedPath::intersections` | `intersections_between_crossing_legs` |
 | `tangentAngle(atDistance:)` | `SegmentedPath::tangent_angle_at_distance` | `tangent_angle_follows_the_leg` |
 | `CircleArcs.overlapGap` | `circle_arcs::overlap_gap` | `overlapping_circles_cut_each_other_symmetrically` |
@@ -200,7 +216,7 @@ ROOT=$PWD; (cd tmp/swift/c066669-W0b && OMSTR_GOLDEN_OUT="$ROOT/fixtures/geometr
 | `scenes.json` | 場面ごとに `name`、組み立て直せる入力 `input`（演算の名前 `op` と引数。パスは CoreGraphics の要素の列）、結果 `result`（平らにした輪郭・面積・成分の数・穴の数）。輪郭は細かさ 0.0002 で平らにし、座標は小数 7 桁に丸める |
 | `primitives.json` | 円・矩形・`CircleArcs.path`・`addArc` の、平らにする前の要素の列（丸めない） |
 
-場面ごとの差は次の通り。面積の差は両側の点列を同じ関数で測った差の絶対値、成分と穴は「Rust/Swift」。
+場面ごとの差は次の通り。面積の差は両側の点列を同じ関数で測った差の絶対値、成分と穴は「Rust/Swift」。線の場面は、本数と `closed` の並びも比べる（2 場面とも開いた線 1 本で一致）。
 
 | 場面 | Swift の面積 | 面積の差 | 相対 | ハウスドルフ距離 | 成分・穴 | 判定 |
 |---|---|---|---|---|---|---|
@@ -246,28 +262,30 @@ ROOT=$PWD; (cd tmp/swift/c066669-W0b && OMSTR_GOLDEN_OUT="$ROOT/fixtures/geometr
 | extra_band_along_the_x_axis | 10.000000 | 0.00e0 | 0.0000% | 2.66e-15 | 1/1 0/0 | 通る |
 | extra_band_on_a_slant | 10.000000 | 3.81e-6 | 0.0000% | 4.26e-7 | 1/1 0/0 | 通る |
 
-超えた 5 場面は、どれも二つのマスクの対称差。真の円で面積を細かく数え直すと（`tmp/W0b/probe-examples/probe_xor.rs`、刻み 0.004）、5 場面とも Rust の面積のほうが真の値に近い。
+超えた 5 場面は、どれも二つのマスクの対称差。入力と同じ Bézier の円（`region::circle`）を細かさ 1e-6 で平らにし、1 単位あたり 100 行の走査線で対称差の面積を数え直した（`tests/support/circle_holes.rs`）。Rust は 5 場面とも 1e-3 mm² より近く、Swift は 0.03〜0.1 mm² ずれる。
 
-| 場面 | 数え直した面積 | Rust | Swift |
-|---|---|---|---|
-| random_move_0 | 21.6136 | 21.6032 | 21.6712 |
-| random_move_1 | 94.3401 | 94.3457 | 94.3928 |
-| random_move_2 | 246.4791 | 246.5262 | 246.4299 |
-| random_move_3 | 207.6611 | 207.6769 | 207.6401 |
-| random_move_4 | 16.1999 | 16.1976 | 16.2319 |
+| 場面 | 数え直した面積 | Rust との差 | Swift との差 | Swift にだけある片 |
+|---|---|---|---|---|
+| random_move_0 | 21.6024 | +8.1e-4 | +0.0688 | 主の輪郭に長さ約 4.2 の尾。幅約 4e-3 の切れ端 1 つ |
+| random_move_1 | 94.3466 | -8.3e-4 | +0.0462 | 幅約 1e-3 と約 4e-3 の切れ端 2 つ |
+| random_move_2 | 246.5253 | +8.4e-4 | -0.0954 | 二つの三日月を「外の輪郭と、点で接するレンズ形の穴」で返す（Rust は成分 2 つ）。面積がほぼ 0 の切れ端 3 つ |
+| random_move_3 | 207.6770 | -5.6e-5 | -0.0368 | 同じく外の輪郭とレンズ形の穴。面積がほぼ 0 の切れ端 4 つ |
+| random_move_4 | 16.1976 | -7.0e-5 | +0.0343 | 二つの三日月を尾でつないだ 1 つの輪郭。幅約 2e-3 の切れ端 1 つ |
 
-Swift 版の結果は、動いていない円弧に沿って幅の無い切れ端を残すので、成分の数が増え、ハウスドルフ距離が切れ端の長さの分だけ大きくなる。
+切れ端の幅は「2 × 面積 ÷ 周長」で見積もった。成分の数とハウスドルフ距離の差は、この切れ端と尾から来る。random_move_2 と 3 の穴の数の違いは切れ端ではなく表し方の違いで、点で接する形を CoreGraphics は穴を持つ一つの輪郭で、Clipper2 は別々の成分で返す。Rust の点から Swift の輪郭への片側のハウスドルフ距離は 5 場面とも 0.0164 以下で、Rust の輪郭は Swift の輪郭の上に乗っている。
 
 ## 推奨案で決めたことと採らなかった案
 
 | 論点 | 決めたこと | 採らなかった案と理由 |
 |---|---|---|
 | 部品 | clipper2-rust 1.3.0 | i_overlay 9.2.1。形と速さは同じだが、太い線の丸い端が渡した細かさを守れない。i_overlay で面の演算をして丸い端と角を自前の円で足す案は、二つの部品を混ぜることになり、曲線を平らにした頂点ごとに円が要る |
-| 格子 | 小数 6 桁の固定の格子（1e-6 mm）。クレートの外からは見えない | 呼び出しごとの外接矩形で格子を決める案。局所の変更で変わらない輪郭の点列が変わり、対称差に細い切れ端が出る（i_overlay で確かめた） |
-| miter の上限を超えた角 | エラーを返す | Clipper2 の四角い切り方をそのまま返す案。CoreGraphics の bevel と形が違うのに、呼び出し側が気付けない |
+| 格子 | 2^-20（約 9.54e-7）の固定の格子。Clipper2 に精度 6 桁を渡すと、10^6 以上で最小の 2 の冪の目盛りになる。クレートの外からは見えない | 呼び出しごとの外接矩形で格子を決める案。局所の変更で変わらない輪郭の点列が変わり、対称差に細い切れ端が出る（i_overlay で確かめた） |
+| miter の上限を超えた角 | CoreGraphics と同じく bevel にする（bevel の輪郭に、上限の内側の角だけ miter の三角を足す） | エラーを返す案。既定の `StrokeStyle::new(1.0)` でも折り返す線が誤りになり、Swift 版の W1 の描画（miter の上限 4）が描けない。Clipper2 の四角い切り方をそのまま返す案は、CoreGraphics と形が違う |
+| 閉じた線を面で切った片 | 始点で分かれた 2 本を 1 本につなぐ | Clipper2 の返すまま 2 本にする案。Swift 版の結果と本数が違い、線の場面の比較で落ちる |
 | 平らにする既定の細かさ | 0.0002（Swift の `RegionMeasure` と同じ） | 推奨の上限の 0.0005。正解と同じ値にすると、場面の差に平らにする差が混ざらない |
 | 正解の JSON の読み込み | テストの補助に小さな読み込みを書く | serde_json。テストにしか使わない依存で `Cargo.lock` が増える |
-| 面積を数える処理（テスト） | 走査線で数える（40 px/単位） | CoreGraphics の塗り。Rust には無い。許容の 1% はそのまま |
+| 面積を数える処理（テスト） | 1 単位あたり 40 行の走査線で数える（x は交点を解析で求める）。`Measure::of` は細かさ 1e-5 で平らにした点列を数える | CoreGraphics の塗り。Rust には無い。許容の 1% はそのまま |
+| 対称差の 5 場面の確かめ | `swift_golden.rs` の ignore は残し、入力の円から数えた面積と片側の距離で別のファイルが確かめる | ignore を外して許容を広げる案。切れ端と尾のある Swift の輪郭に合わせることになる |
 | 乱数（テスト） | 種を固定した SplitMix64 | rand。テストにしか使わない依存が増え、`getrandom` が木に入るおそれがある |
 | 保留してよいメソッド | 書き写して通した | 保留。clipper2-rust の固定の格子で通るので、保留にする理由が無い |
 | 告知 | `omstr-path` の依存を別の節に置き、`num-traits` の全文も繰り返す | 既存の WebAssembly の節に足す案。まだモジュールに入らず、`scripts/third-party-list.mjs` の照合とずれる |
@@ -275,30 +293,34 @@ Swift 版の結果は、動いていない円弧に沿って幅の無い切れ�
 ## 計画への追記
 
 - W0b の表の「Swift 版のファイル」を「Geometry（SegmentedPath・Region・FillDifference・LoopArea・Registration）」に直す。実在する Geometry のファイルは五つで、テストも五つのファイルに分かれている
-- 許容の値は変えていない。書き写したテストのうち RegionCorrectnessTests の 16 件は、CoreGraphics で塗った面積の代わりに走査線で数えた面積（40 px/単位）を同じ 1% の許容で比べる
+- 許容の値は変えていない。書き写したテストのうち RegionCorrectnessTests の 16 件は、CoreGraphics で塗った面積の代わりに走査線で数えた面積（1 単位あたり 40 行の走査線で、x は交点を解析で求める）を同じ 1% の許容で比べる
 - `primitives.json` との突き合わせは、計画どおり要素の種類・座標（1e-9 以内）・始点・終点・回る向きで一致した。ハウスドルフ距離に落とす逃げ道は使っていない
-- Swift 版と違えた規則: 輪郭化で miter の上限を超える角は、CoreGraphics のように bevel にせずエラーにする（部品が bevel に対応しないため）
+- Swift 版と違えた規則は無い。輪郭化で miter の上限を超える角は CoreGraphics と同じく bevel になる
+- 点で接する形の成分と穴の数は、部品で違うことがある（対称差の 2 場面で、CoreGraphics は穴を持つ一つの輪郭、Clipper2 は別々の成分）。面積と輪郭の位置は一致する
 
 ## 次の段へ
 
-- W1（地図の描画）: 輪郭化で miter の上限を超える角は `StrokeError::MiterLimitExceeded` になる。OCAD の線記号で上限を超える角を bevel にしたいときは、W1 がその角だけ bevel の角で輪郭化し直すか、角を切った線を渡す。上限が 1 以下なら全部の角が bevel になる。描画で粗い細かさを渡すときは `StrokeStyle::tolerance` と `Fill::tolerance` で渡す
-- W1・W2b: 面の演算と輪郭化の結果の点は 1e-6 mm の格子に乗る
-- W2b（マスク）: `region::corridor` と `region::visible_area` は Swift 版と同じく winding で正規化する。`lineSubtracting` は `Path::line_subtracting` で、閉じた部分パスの閉じる辺も線として切られる。MaskCaseGenerator の場面を比べるときは、この段の `tests/support/`（輪郭の面積・ハウスドルフ距離・JSON の読み込み）が使える
+- W1（地図の描画）: `Path::stroked` の miter の角は CoreGraphics と同じく、上限を超えると bevel になる。Swift 版の `ctx.setMiterLimit(4)` は `StrokeStyle::miter_limit(4.0)` で渡す。`StrokeStyle::new` の既定の上限は 10。描画で粗い細かさを渡すときは `StrokeStyle::tolerance` と `Fill::tolerance` で渡す
+- W1・W2b: 面の演算と輪郭化の結果の点は 2^-20（約 9.54e-7）の格子に乗る
+- W2b（マスク）: `region::corridor` と `region::visible_area` は Swift 版と同じく winding で正規化する。`lineSubtracting` は `Path::line_subtracting` で、閉じた部分パスの閉じる辺も線として切られ、始点をまたぐ片は 1 本で返る。MaskCaseGenerator の場面を比べるときは、この段の `tests/support/`（輪郭の面積・ハウスドルフ距離・JSON の読み込み）が使える
+- W2b: 点で接する形では、成分と穴の数が CoreGraphics と Clipper2 で違うことがある（対称差の 2 場面で、CoreGraphics は点で接するレンズ形の穴を持つ一つの輪郭、Clipper2 は二つの成分）。成分や穴の数で比べる場面は、面積と輪郭の位置も合わせて見る
+- W3（コースの検査）: `Path::has_area` は面積が正かどうかを見る。Swift 版の `MaskNotices.hasArea`（`MaskNotices.swift` の 75〜78 行）は外接矩形の幅と高さが `noticeSliver` を超えるかを見るので、W3 は `Path::bounding_box` で書き写す
 - W5b（.ocd）: 輪の向きはこの段のテストで確かめていない。書き出しで向きが要るときは、入れ子の深さから決めるか、向きを確かめるテストを足す
 - WC: 対称差は、変わらない輪郭が同じ点列で出るので、白の変わった範囲を `Path::symmetric_difference` で求めても細い切れ端は出ない（`an_unchanged_hole_keeps_its_point_list_after_another_hole_moves`）
 - W0c（正解の仕組み）: 書き出しのテストは `goldens/swift/GeometryTests/GoldenGeometryTests.swift`。`OMSTR_GOLDEN_OUT` は omstr-web の根で展開した絶対パスで渡す。Swift のフルビルドはこの機械で約 15 分かかった
-- 比べる観点のうち選んだ部品が満たさないものは、miter の上限を超えた角の bevel だけ（W1 が補う）
+- 比べる観点のうち選んだ部品が満たさないものは無い。miter の上限を超えた角の bevel は Clipper2 に無いが、`omstr-path` が bevel と miter の三角で補った
 
 ## 未検証の一覧
 
 | 項目 | 理由 | 埋めるのに要るもの |
 |---|---|---|
-| `fill_difference_random_move_0_symmetric_difference` | 面積の差 6.79e-2（0.31%）、ハウスドルフ距離 4.18、成分 1/2。Swift 版の結果に切れ端が残る | Swift 版で対称差のあとに切れ端を落とした正解か、真の円で数えた面積との比較に替えること（W0c で決める） |
-| `fill_difference_random_move_1_symmetric_difference` | ハウスドルフ距離 8.30、成分 2/4。同上 | 同上 |
-| `fill_difference_random_move_2_symmetric_difference` | ハウスドルフ距離 13.85、成分 2/3、穴 0/1。同上 | 同上 |
-| `fill_difference_random_move_3_symmetric_difference` | ハウスドルフ距離 16.42、成分 2/5、穴 0/1。同上 | 同上 |
-| `fill_difference_random_move_4_symmetric_difference` | 面積の差 3.43e-2（0.21%）、ハウスドルフ距離 3.71。同上 | 同上 |
-| 自分用の複製 `tmp/swift/c066669-W0b` の削除 | 削除のコマンドが権限で止められた | 持ち主が `rm -rf tmp/swift/c066669-W0b` を流す。`tmp/` の下なのでコミットには影響しない |
+| `fill_difference_random_move_0_symmetric_difference` | 面積の差 6.79e-2（0.31%）、ハウスドルフ距離 4.18、成分 1/2。Swift の輪郭に尾と幅約 4e-3 の切れ端がある | Swift 版で切れ端と尾を落とした正解（W0c で決める）。それまでは `random_move_0_follows_the_bezier_circles` が入力の円と比べる |
+| `fill_difference_random_move_1_symmetric_difference` | ハウスドルフ距離 8.30、成分 2/4。Swift に幅約 1e-3 と 4e-3 の切れ端がある | 同上（`random_move_1_follows_the_bezier_circles`） |
+| `fill_difference_random_move_2_symmetric_difference` | ハウスドルフ距離 13.85、成分 2/3、穴 0/1。点で接する形の表し方の違いと、面積がほぼ 0 の切れ端 | 同上（`random_move_2_follows_the_bezier_circles`）。穴の数は表し方の違いなので、正解を直しても残る |
+| `fill_difference_random_move_3_symmetric_difference` | ハウスドルフ距離 16.42、成分 2/5、穴 0/1。同上 | 同上（`random_move_3_follows_the_bezier_circles`） |
+| `fill_difference_random_move_4_symmetric_difference` | 面積の差 3.43e-2（0.21%）、ハウスドルフ距離 3.71。Swift の輪郭が二つの三日月を尾でつなぎ、幅約 2e-3 の切れ端がある | 同上（`random_move_4_follows_the_bezier_circles`） |
+| 走査線の面積の独立性 | `Measure::of` の走査線は細かさ 1e-5 で平らにした点列を数えるが、面の演算の結果はもともと折れ線なので、輪郭の面積と同じ多角形を別の数え方で数えることになる。形そのものの正しさは、解析で決まる期待値と、入力の円から数える対称差の確かめが受け持つ | 面の演算の入力から数える走査線を RegionCorrectness の場面ごとに書くこと |
+| 自分用の複製 `tmp/swift/c066669-W0b` の削除 | 持ち主が消す | 持ち主が `rm -rf tmp/swift/c066669-W0b` を流す。`tmp/` の下なのでコミットには影響しない |
 | clippy と rustfmt | このツールチェーン（1.100.0）に入っていない | `rustup component add clippy rustfmt` |
 
 ## コミットの件名と変更ファイルの一覧
@@ -327,7 +349,35 @@ Swift 版の結果は、動いていない円弧に沿って幅の無い切れ�
 - `docs/test-port/W0b.md`
 - `fixtures/geometry/README.md`
 
-### （このコミット）Write the W0b report and check the remaining named constants
+### 14e7846 Write the W0b report and check the remaining named constants
 
 - `docs/reports/W0b.md`
 - `core/crates/omstr-path/tests/types.rs`
+
+### f592c12 Bevel miter corners beyond the limit like CoreGraphics
+
+- `core/crates/omstr-path/src/engine.rs`・`core/crates/omstr-path/src/stroke.rs`・`core/crates/omstr-path/src/region.rs`
+- `core/crates/omstr-path/tests/stroke.rs`
+
+### 22a6aad Keep a clipped closed line in one piece across its start
+
+- `core/crates/omstr-path/src/engine.rs`・`core/crates/omstr-path/src/ops.rs`
+- `core/crates/omstr-path/tests/operations.rs`・`core/crates/omstr-path/tests/support/scene.rs`
+
+### f741a3b Check the five XOR scenes against the input Bézier circles
+
+- `core/crates/omstr-path/tests/symmetric_difference_scenes.rs`・`core/crates/omstr-path/tests/swift_golden.rs`
+- `core/crates/omstr-path/tests/support/circle_holes.rs`・`core/crates/omstr-path/tests/support/mod.rs`
+
+### ec5ab59 Count the scanline area of a path from a fine flattening
+
+- `core/crates/omstr-path/tests/support/measure.rs`
+
+### e04c2ba Test the fill-difference golden bounds and the mapped calls directly
+
+- `core/crates/omstr-path/tests/fill_difference.rs`・`core/crates/omstr-path/tests/types.rs`・`core/crates/omstr-path/tests/segmented_path.rs`
+
+### （このコミット）Update the W0b report after the review
+
+- `docs/reports/W0b.md`
+- `docs/test-port/W0b.md`
