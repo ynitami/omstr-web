@@ -35,23 +35,23 @@ scenes! {
     fill_difference_moving_one_hole_after,
     fill_difference_random_move_0_before,
     fill_difference_random_move_0_after,
-    #[ignore = "fill_difference_random_move_0_symmetric_difference: area diff 6.79e-2 (0.31%), hausdorff 4.18: Swift keeps slivers along unchanged arcs, components 1 vs 2"]
+    #[ignore = "fill_difference_random_move_0_symmetric_difference: area diff 6.79e-2 (0.31%), hausdorff 4.18, components 1 vs 2: the Swift result keeps slivers along arcs that did not move"]
     fill_difference_random_move_0_symmetric_difference,
     fill_difference_random_move_1_before,
     fill_difference_random_move_1_after,
-    #[ignore = "fill_difference_random_move_1_symmetric_difference: hausdorff 8.25: Swift keeps slivers along unchanged arcs, components 2 vs 4"]
+    #[ignore = "fill_difference_random_move_1_symmetric_difference: hausdorff 8.30, components 2 vs 4: the Swift result keeps slivers along arcs that did not move"]
     fill_difference_random_move_1_symmetric_difference,
     fill_difference_random_move_2_before,
     fill_difference_random_move_2_after,
-    #[ignore = "fill_difference_random_move_2_symmetric_difference: hausdorff 13.85: Swift keeps slivers along unchanged arcs, two touching pieces vs one ring with a hole"]
+    #[ignore = "fill_difference_random_move_2_symmetric_difference: hausdorff 13.85, components 2 vs 3, holes 0 vs 1: the Swift result keeps slivers along arcs that did not move"]
     fill_difference_random_move_2_symmetric_difference,
     fill_difference_random_move_3_before,
     fill_difference_random_move_3_after,
-    #[ignore = "fill_difference_random_move_3_symmetric_difference: hausdorff 16.42: Swift keeps slivers along unchanged arcs, two touching pieces vs one ring with a hole"]
+    #[ignore = "fill_difference_random_move_3_symmetric_difference: hausdorff 16.42, components 2 vs 5, holes 0 vs 1: the Swift result keeps slivers along arcs that did not move"]
     fill_difference_random_move_3_symmetric_difference,
     fill_difference_random_move_4_before,
     fill_difference_random_move_4_after,
-    #[ignore = "fill_difference_random_move_4_symmetric_difference: area diff 3.43e-2 (0.21%), hausdorff 3.76: Swift keeps slivers along unchanged arcs"]
+    #[ignore = "fill_difference_random_move_4_symmetric_difference: area diff 3.43e-2 (0.21%), hausdorff 3.71: the Swift result keeps slivers along arcs that did not move"]
     fill_difference_random_move_4_symmetric_difference,
     extra_line_subtracting_circle_outline_by_circle,
     extra_line_subtracting_window_outline_by_circle,

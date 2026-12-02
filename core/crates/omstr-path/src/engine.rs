@@ -1,17 +1,7 @@
 use crate::geometry::Point;
 use crate::ops::FillRule;
-use crate::stroke::{LineCap, LineJoin, StrokeError, StrokeStyle};
-use i_overlay::core::fill_rule::FillRule as EngineFill;
-use i_overlay::core::overlay::ShapeType;
-use i_overlay::core::overlay_rule::OverlayRule;
-use i_overlay::float::clip::FloatClip;
-use i_overlay::float::overlay::FloatOverlay;
-use i_overlay::i_float::adapter::FloatPointAdapter;
-use i_overlay::i_float::float::rect::FloatRect;
-use i_overlay::mesh::float::stroke::offset::StrokeOffset;
-use i_overlay::mesh::float::style::{LineCap as EngineCap, LineJoin as EngineJoin, StrokeStyle as EngineStroke};
-use i_overlay::mesh::math::MathMode;
-use i_overlay::string::clip::ClipRule;
+use crate::stroke::{LineCap, LineJoin, StrokeStyle};
+use clipper2_rust as clipper;
 
 pub(crate) type Ring = Vec<Point>;
 pub(crate) type Shape = Vec<Ring>;
@@ -31,103 +21,109 @@ pub(crate) enum LineKeep {
     Outside,
 }
 
-type Contour = Vec<[f64; 2]>;
+pub(crate) const GRID_DECIMAL_PLACES: i32 = 6;
 
-pub(crate) const FIXED_GRID_EXTENT: f64 = 4096.0;
-
-fn grid(contours: &[&[Contour]]) -> FloatPointAdapter<[f64; 2], i32> {
-    let points = || contours.iter().flat_map(|set| set.iter()).flatten();
-    if points().all(|p| p[0].abs() <= FIXED_GRID_EXTENT && p[1].abs() <= FIXED_GRID_EXTENT) {
-        let fixed = FloatRect::new(-FIXED_GRID_EXTENT, FIXED_GRID_EXTENT, -FIXED_GRID_EXTENT, FIXED_GRID_EXTENT)
-            .expect("the fixed grid extent is a valid rectangle");
-        FloatPointAdapter::new_conservative(fixed)
-    } else {
-        FloatPointAdapter::with_iter_conservative(points())
-    }
+fn paths(lines: &[Vec<Point>], min_points: usize) -> clipper::PathsD {
+    lines
+        .iter()
+        .filter(|line| line.len() >= min_points)
+        .map(|line| line.iter().map(|p| clipper::PointD::new(p.x, p.y)).collect())
+        .collect()
 }
 
-fn contours(rings: &[Ring]) -> Vec<Contour> {
-    rings.iter().filter(|r| r.len() > 2).map(|r| r.iter().map(|p| [p.x, p.y]).collect()).collect()
+fn points(path: &clipper::PathD) -> Vec<Point> {
+    path.iter().map(|p| Point::new(p.x, p.y)).collect()
 }
 
-fn ring(contour: &[[f64; 2]]) -> Ring {
-    contour.iter().map(|p| Point::new(p[0], p[1])).collect()
-}
-
-fn engine_fill(rule: FillRule) -> EngineFill {
+fn engine_fill(rule: FillRule) -> clipper::FillRule {
     match rule {
-        FillRule::Winding => EngineFill::NonZero,
-        FillRule::EvenOdd => EngineFill::EvenOdd,
+        FillRule::Winding => clipper::FillRule::NonZero,
+        FillRule::EvenOdd => clipper::FillRule::EvenOdd,
     }
+}
+
+fn collect_shapes(tree: &clipper::PolyTreeD, outer: usize, shapes: &mut Vec<Shape>) {
+    let node = &tree.nodes[outer];
+    let mut shape = vec![points(node.polygon())];
+    for &hole in node.children() {
+        shape.push(points(tree.nodes[hole].polygon()));
+        for &island in tree.nodes[hole].children() {
+            collect_shapes(tree, island, shapes);
+        }
+    }
+    shapes.push(shape);
 }
 
 pub(crate) fn overlay(subject: &[Ring], clip: &[Ring], operation: Operation, rule: FillRule) -> Vec<Shape> {
-    let subject = contours(subject);
-    let clip = contours(clip);
+    let subject = paths(subject, 3);
+    let clip = paths(clip, 3);
     if subject.is_empty() && clip.is_empty() {
         return Vec::new();
     }
-    let overlay_rule = match operation {
-        Operation::Normalize => OverlayRule::Subject,
-        Operation::Union => OverlayRule::Union,
-        Operation::Intersection => OverlayRule::Intersect,
-        Operation::Difference => OverlayRule::Difference,
-        Operation::SymmetricDifference => OverlayRule::Xor,
+    let (clip_type, clip) = match operation {
+        Operation::Normalize => (clipper::ClipType::Union, clipper::PathsD::new()),
+        Operation::Union => (clipper::ClipType::Union, clip),
+        Operation::Intersection => (clipper::ClipType::Intersection, clip),
+        Operation::Difference => (clipper::ClipType::Difference, clip),
+        Operation::SymmetricDifference => (clipper::ClipType::Xor, clip),
     };
-    let capacity = subject.iter().chain(&clip).map(Vec::len).sum();
-    let mut overlay = FloatOverlay::with_adapter(grid(&[&subject, &clip]), capacity);
-    for contour in &subject {
-        overlay = overlay.unsafe_add_contour(contour, ShapeType::Subject);
+    let mut tree = clipper::PolyTreeD::new();
+    clipper::boolean_op_tree_d(clip_type, engine_fill(rule), &subject, &clip, &mut tree, GRID_DECIMAL_PLACES);
+    let mut shapes = Vec::new();
+    for &outer in tree.nodes[0].children() {
+        collect_shapes(&tree, outer, &mut shapes);
     }
-    for contour in &clip {
-        overlay = overlay.unsafe_add_contour(contour, ShapeType::Clip);
-    }
-    let shapes = overlay.overlay(overlay_rule, engine_fill(rule));
-    shapes.iter().map(|shape| shape.iter().map(|c| ring(c)).collect()).collect()
+    shapes
 }
 
 pub(crate) fn clip_lines(lines: &[Vec<Point>], area: &[Ring], rule: FillRule, keep: LineKeep) -> Vec<Vec<Point>> {
-    let lines: Vec<Contour> = lines.iter().filter(|l| l.len() > 1).map(|l| l.iter().map(|p| [p.x, p.y]).collect()).collect();
+    let lines = paths(lines, 2);
     if lines.is_empty() {
         return Vec::new();
     }
-    let area = contours(area);
+    let area = paths(area, 3);
     if area.is_empty() {
         return match keep {
             LineKeep::Inside => Vec::new(),
-            LineKeep::Outside => lines.iter().map(|l| ring(l)).collect(),
+            LineKeep::Outside => lines.iter().map(points).collect(),
         };
     }
-    let clip_rule = ClipRule { invert: keep == LineKeep::Outside, boundary_included: false };
-    lines.clip_by(&area, engine_fill(rule), clip_rule).iter().map(|l| ring(l)).collect()
+    let mut engine = clipper::ClipperD::new(GRID_DECIMAL_PLACES);
+    engine.add_open_subject(&lines);
+    engine.add_clip(&area);
+    let clip_type = match keep {
+        LineKeep::Inside => clipper::ClipType::Intersection,
+        LineKeep::Outside => clipper::ClipType::Difference,
+    };
+    let mut closed = clipper::PathsD::new();
+    let mut open = clipper::PathsD::new();
+    engine.execute(clip_type, engine_fill(rule), &mut closed, Some(&mut open));
+    open.iter().map(points).collect()
 }
 
-pub(crate) fn round_step(radius: f64, tolerance: f64) -> f64 {
-    if radius <= tolerance {
-        std::f64::consts::FRAC_PI_4
-    } else {
-        2.0 * (1.0 - tolerance / radius).acos()
-    }
-}
-
-pub(crate) fn stroke(line: &[Point], closed: bool, style: &StrokeStyle) -> Result<Vec<Shape>, StrokeError> {
+pub(crate) fn stroke(line: &[Point], closed: bool, style: &StrokeStyle) -> Vec<Ring> {
     if line.len() < 2 || style.width <= 0.0 {
-        return Ok(Vec::new());
+        return Vec::new();
     }
-    let radius = style.width / 2.0;
-    let step = round_step(radius, style.tolerance);
-    let cap = match style.cap {
-        LineCap::Butt => EngineCap::Butt,
-        LineCap::Round => EngineCap::Round(step),
-        LineCap::Square => EngineCap::Square,
-    };
     let join = match style.join {
-        LineJoin::Bevel => EngineJoin::Bevel,
-        LineJoin::Round => EngineJoin::Round(step),
-        LineJoin::Miter => EngineJoin::Miter(2.0 * (1.0 / style.miter_limit.max(1.0)).asin()),
+        LineJoin::Bevel => clipper::JoinType::Bevel,
+        LineJoin::Round => clipper::JoinType::Round,
+        LineJoin::Miter => clipper::JoinType::Miter,
     };
-    let engine_style = EngineStroke::new(style.width).start_cap(cap.clone()).end_cap(cap).line_join(join).math(MathMode::Float);
-    let path: Contour = line.iter().map(|p| [p.x, p.y]).collect();
-    let shapes = path.stroke(engine_style, closed);
-    Ok(shapes.iter().map(|shape| shape.iter().map(|c| ring(c)).collect()).collect())
+    let end = match (closed, style.cap) {
+        (true, _) => clipper::EndType::Joined,
+        (false, LineCap::Butt) => clipper::EndType::Butt,
+        (false, LineCap::Round) => clipper::EndType::Round,
+        (false, LineCap::Square) => clipper::EndType::Square,
+    };
+    let outline = clipper::inflate_paths_d(
+        &paths(&[line.to_vec()], 2),
+        style.width / 2.0,
+        join,
+        end,
+        style.miter_limit.max(1.0),
+        GRID_DECIMAL_PLACES,
+        style.tolerance,
+    );
+    outline.iter().map(points).collect()
 }

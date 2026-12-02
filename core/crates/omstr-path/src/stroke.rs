@@ -96,9 +96,7 @@ impl Path {
             if style.join == LineJoin::Miter {
                 check_miter_limit(&points, line.closed, style.miter_limit)?;
             }
-            for shape in engine::stroke(&points, line.closed, &style)? {
-                rings.extend(shape);
-            }
+            rings.extend(engine::stroke(&points, line.closed, &style));
         }
         Ok(Path::from_shapes(&engine::overlay(&rings, &[], Operation::Normalize, FillRule::Winding)))
     }

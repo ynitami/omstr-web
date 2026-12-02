@@ -69,15 +69,25 @@ fn invalid_widths_and_tolerances_are_errors() {
 }
 
 #[test]
-fn round_joins_stay_within_the_flattening_tolerance() {
+fn round_caps_stay_within_the_flattening_tolerance_at_every_width() {
     let tolerance = 0.0002;
-    let grid = 1e-5;
-    let style = StrokeStyle::new(1.0).cap(LineCap::Round).join(LineJoin::Round).tolerance(tolerance);
-    let stroke = segment().stroked(&style).expect("stroke");
-    for line in stroke.flatten(tolerance) {
-        for q in &line.points {
-            let nearest = if q.x < 0.0 { q.distance(p(0.0, 0.0)) } else if q.x > 10.0 { q.distance(p(10.0, 0.0)) } else { q.y.abs() };
-            assert!(nearest <= 0.5 + grid && nearest >= 0.5 - tolerance - grid, "{q:?} is {nearest} from the line");
+    let grid = 2e-6;
+    for width in [1.0, 5.0, 40.0] {
+        let radius = width / 2.0;
+        let style = StrokeStyle::new(width).cap(LineCap::Round).join(LineJoin::Round).tolerance(tolerance);
+        let stroke = segment().stroked(&style).expect("stroke");
+        for line in stroke.flatten(tolerance) {
+            let n = line.points.len();
+            for i in 0..n {
+                let (a, b) = (line.points[i], line.points[(i + 1) % n]);
+                for q in [a, p((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)] {
+                    let nearest = if q.x < 0.0 { q.distance(p(0.0, 0.0)) } else if q.x > 10.0 { q.distance(p(10.0, 0.0)) } else { q.y.abs() };
+                    assert!(
+                        nearest <= radius + grid && nearest >= radius - tolerance - grid,
+                        "width {width}: {q:?} is {nearest} from the line"
+                    );
+                }
+            }
         }
     }
 }

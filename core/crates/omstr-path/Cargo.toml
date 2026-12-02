@@ -7,5 +7,5 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-i_overlay = { workspace = true }
+clipper2-rust = { workspace = true }
 
