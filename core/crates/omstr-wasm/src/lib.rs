@@ -1,4 +1,4 @@
-use omstr_ocad as ocd;
+use omstr_ocad::OcadFile;
 use omstr_symbolize::{geometry, scene};
 use wasm_bindgen::prelude::*;
 
@@ -9,14 +9,14 @@ pub fn core_version() -> String {
 
 #[wasm_bindgen]
 pub struct MapDocument {
-    file: ocd::OcadFile,
+    file: OcadFile,
 }
 
 #[wasm_bindgen]
 impl MapDocument {
     #[wasm_bindgen(constructor)]
     pub fn new(bytes: &[u8]) -> Result<MapDocument, JsError> {
-        ocd::OcadFile::parse(bytes).map(|file| MapDocument { file }).map_err(|e| JsError::new(&e.to_string()))
+        OcadFile::parse(bytes).map(|file| MapDocument { file }).map_err(|e| JsError::new(&e.to_string()))
     }
 
     pub fn version(&self) -> i32 {

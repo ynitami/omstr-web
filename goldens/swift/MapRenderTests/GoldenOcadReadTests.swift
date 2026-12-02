@@ -194,6 +194,146 @@ enum GoldenOcadRead {
         }
     }
 
+    typealias RichElement = (kind: Int, flags: UInt16, color: Int, lineWidth: Int, diameter: Int, coords: [OcadCoordinate])
+
+    static let richLineElements: [RichElement] = [
+        (1, 0x0001, 8, 31, 37, [origin(0, 0), origin(150, 60), origin(300, 0)]),
+        (2, 0x0002, 9, 32, 38, [origin(-40, -30), origin(40, -30), origin(40, 30), origin(-40, 30)]),
+        (3, 0x0004, 10, 33, 39, [origin(10, 20)]),
+        (4, 0x0008, 11, 34, 41, [origin(-20, 5), origin(-60, 5)]),
+        (1, 0x0101, 12, 36, 42, [origin(0, -70), origin(90, 0), origin(0, 70), origin(-90, 0), origin(0, -70)]),
+    ]
+
+    static let richStructureElement: RichElement = (4, 0x8002, 15, 48, 49, [origin(30, -25)])
+
+    static let richColors: [(name: String, number: Int, cmyk: (Int, Int, Int, Int))] = [
+        ("Purple", 50, (35, 85, 0, 0)), ("Black", 1, (0, 0, 0, 100)), ("Yellow", 2, (0, 27, 79, 0)),
+    ] + (3...17).map { n in ("Rich \(n)", n, (n, 2 * n, 3 * n, 4 * n)) }
+
+    static func write(_ element: RichElement, to w: inout ByteWriter) -> Int {
+        w.i16(element.kind)
+        w.u16(element.flags)
+        w.i16(element.color)
+        w.i16(element.lineWidth)
+        w.i16(element.diameter)
+        w.i16(element.coords.count)
+        w.zeros(4)
+        for c in element.coords { w.coordinate(c) }
+        return 2 + element.coords.count
+    }
+
+    static func richLineSymbol() -> FixtureSymbol {
+        FixtureSymbol(number: 801_000, otp: 2, description: "Rich line") { w in
+            w.i16(3)
+            w.i16(35)
+            w.u16(2)
+            w.i16(120)
+            w.i16(130)
+            w.i16(600)
+            w.i16(300)
+            w.i16(80)
+            w.i16(45)
+            w.i16(55)
+            w.i16(22)
+            w.i16(23)
+            w.i16(140)
+            w.u16(1)
+            w.u16(19)
+            w.i16(4)
+            w.i16(5)
+            w.i16(6)
+            w.i16(90)
+            w.i16(24)
+            w.i16(26)
+            w.i16(700)
+            w.i16(60)
+            w.zeros(6)
+            w.u16(20)
+            w.i16(27)
+            w.zeros(2)
+            w.i16(7)
+            w.i16(28)
+            w.i16(29)
+            var elements = ByteWriter()
+            let units = richLineElements.map { write($0, to: &elements) }
+            for u in units { w.i16(u) }
+            w.u8(15)
+            w.u8(0)
+            w.bytes += elements.bytes
+        }
+    }
+
+    static func richAreaSymbol() -> FixtureSymbol {
+        FixtureSymbol(number: 802_000, otp: 3, description: "Rich area") { w in
+            w.i32(801_000)
+            w.i16(13)
+            w.i16(2)
+            w.i16(14)
+            w.i16(43)
+            w.i16(250)
+            w.i16(450)
+            w.i16(-300)
+            w.u8(1)
+            w.u8(1)
+            w.u8(3)
+            w.u8(4)
+            w.i16(400)
+            w.i16(350)
+            w.i16(150)
+            w.u8(44)
+            w.u8(46)
+            w.i16(47)
+            w.zeros(2)
+            var elements = ByteWriter()
+            let units = write(richStructureElement, to: &elements)
+            w.u16(UInt16(units))
+            w.bytes += elements.bytes
+        }
+    }
+
+    static func richTextSymbol() -> FixtureSymbol {
+        FixtureSymbol(number: 803_000, otp: 4, description: "Rich text") { w in
+            shortString(&w, Array("Rich Sans".utf8), capacity: 31)
+            w.i16(16)
+            w.i16(115)
+            w.i16(700)
+            w.u8(1)
+            w.u8(238)
+            w.i16(51)
+            w.i16(105)
+            w.i16(2)
+            w.i16(125)
+            w.zeros(2 * 4)
+            w.zeros(4 * 32)
+            w.zeros(2 * 5)
+            w.u8(2)
+            w.u8(0)
+            w.u8(1)
+            w.i32(109_000)
+            shortString(&w, [], capacity: 18)
+            w.zeros(2 * 4)
+            w.i16(17)
+            w.i16(52)
+            w.zeros(2 * 4)
+        }
+    }
+
+    static func richSymbolsMap() -> [UInt8] {
+        OcadFixture.build(
+            colors: richColors,
+            symbols: [
+                OcadFixture.pointSymbol(number: 109_000, color: 1, diameter: 50),
+                richLineSymbol(), richAreaSymbol(), richTextSymbol(),
+            ],
+            objects: [
+                FixtureObject(symbol: 801_000, type: .line, coordinates: [origin(0, 0), origin(1500, 0), origin(1500, 1200)]),
+                FixtureObject(symbol: 802_000, type: .area, coordinates: [
+                    origin(2000, 0), origin(4000, 0), origin(4000, 2000), origin(2000, 2000),
+                ]),
+                FixtureObject(symbol: 803_000, type: .unformattedText, coordinates: [origin(500, 3000)], text: "Rich"),
+            ])
+    }
+
     static func origin(_ x: Int32, _ y: Int32) -> OcadCoordinate {
         OcadCoordinate(xHundredthsMm: x, yHundredthsMm: y)
     }
@@ -225,6 +365,7 @@ enum GoldenOcadRead {
                         origin(0, 0), origin(3000, 0), origin(3000, 2000), origin(0, 2000),
                     ]),
                 ])),
+            ("fixture-rich-symbols", richSymbolsMap()),
         ]
     }
 
@@ -263,5 +404,10 @@ final class GoldenOcadReadTests: XCTestCase {
             try GoldenOcadRead.write(try GoldenOcadRead.mapJSON(map.bytes), to: dir.appendingPathComponent("\(map.name).json"))
             try Data(map.bytes).write(to: dir.appendingPathComponent("\(map.name).ocd"))
         }
+
+        let rich = GoldenOcadRead.richSymbolsMap()
+        let richRewritten = try GoldenOcadRead.rewrite(rich)
+        XCTAssertEqual(try OcadFile(bytes: richRewritten).symbols.map(\.kind), try OcadFile(bytes: rich).symbols.map(\.kind))
+        try Data(richRewritten).write(to: dir.appendingPathComponent("rewrite-fixture-rich-symbols.ocd"))
     }
 }
