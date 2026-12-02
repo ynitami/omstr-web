@@ -1,6 +1,6 @@
 # レビュー役と確かめ役への頼み方
 
-どれも `Agent`（`subagent_type` は `general-purpose`）で頼み、結果を待つ形で呼ぶ。`run_in_background` を付けず、裏に回さない。裏で走らせると、その報告で新しいターンが始まる。そのターンは利用者の発言で始まったターンではないので、`start_session`（`user_asked`）が拒まれ、段の起動が持ち主の「始めて」待ちで止まる。2 回目以降も同じで、`SendMessage` で裏のレビュー役に続きを頼まず、新しいレビュー役を待つ形で呼んでよい。司令塔の結論は渡さず、読むものを渡す。レビュー役に渡す前に、ux4 を戻したコピーを constraints.md の手順で作っておく。テストを流させるのは、司令塔がテストを流していない間だけにする。
+どれも `Agent`（`subagent_type` は `general-purpose`）で頼む。このアプリでは、`run_in_background` を付けなくてもサブエージェントは裏で走り、報告が届くと新しいターンが始まる。そのターンでは `start_session` が拒まれるので、レビューのあとの起動は開始カードに回る（SKILL.md の手順 5）。司令塔の結論は渡さず、読むものを渡す。レビュー役に渡す前に、ux4 を戻したコピーを constraints.md の手順で作っておく。テストを流させるのは、司令塔がテストを流していない間だけにする。
 
 ## ゴールプロンプトのレビュー（1 回目）
 
@@ -23,7 +23,7 @@ omstr の Swift 版（/Users/yuki56/ghq/github.com/ynitami/omstr）を Web 版�
 
 ## 2 回目から
 
-前の回を知らない新しいレビュー役に、待つ形で頼む。1 回目と同じ文面に次を足す。
+同じレビュー役に `SendMessage` で頼む。
 
 ```
 直した点: <一覧>
@@ -34,7 +34,7 @@ omstr の Swift 版（/Users/yuki56/ghq/github.com/ynitami/omstr）を Web 版�
 
 ## 確かめの回
 
-前の回を知らない新しいレビュー役に、待つ形で頼む。1 回目と同じ文面に次を足す。
+前の回を知らない新しいレビュー役に、1 回目と同じ文面に次を足して頼む。
 
 ```
 これまでのレビューで退けた指摘と、レビューで決めたことは次のとおり。蒸し返さず、それ以外に blocker か major が無いかだけを見てほしい。
@@ -43,7 +43,7 @@ omstr の Swift 版（/Users/yuki56/ghq/github.com/ynitami/omstr）を Web 版�
 
 ## 段の結果の確かめ役
 
-段が終わったとき（`verify.md` の 3）に、前の経緯を知らない新しい確かめ役に、待つ形で頼む。
+段が終わったとき（`verify.md` の 3）に、前の経緯を知らない新しい確かめ役に頼む。
 
 ```
 omstr-web/docs/migration-plan.md の <段> を、別のセッションが終えたと報告している。リポジトリは /Users/yuki56/ghq/github.com/ynitami/omstr-web。報告は docs/reports/<段>.md、ゴールプロンプトは tmp/stages/<段>-goal-prompt.md、変更は `git -C /Users/yuki56/ghq/github.com/ynitami/omstr-web log --stat <起こしたときのコミット>..HEAD`（範囲の始めは司令塔の記録のコミットなので、その中身は見なくてよい）。報告は自己申告なので、鵜呑みにせずに確かめてほしい。ファイルは書き換えない。テストを流すときは並列をコア数の半分までにする。
