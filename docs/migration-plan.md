@@ -136,6 +136,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | Swift 版のファイル | OCADKit、MapRender（FontResolver・LineLayout の文字の部分を除く） |
 | 割り当てるテストファイル | OCADKitTests（OcadFileTests・OcadFuzzTests・OcadScaleParametersTests・OcadSymbolHidingTests・OcadWriterTests）、MapRenderTests（AlignmentTests・LineLayoutTests・PathMetricsTests・PurpleInsertionTests・SceneOrderTests・TiledRendererTests） |
 | 機械で判定 | 書き写すと決めたメソッドが通る。W0c の文字なしの基準 PNG と比べ、初期値は「RGB の各成分の差が 16 を超える画素が全体の 1% 以下」。初期値で通らず、目で見て差が許せる場合は、値と理由を報告の「計画への追記」に書いて変える（司令塔がこの表に写す） |
+| Swift 版から取り出す正解 | OCADKit で読んだ結果の JSON と、Swift 版の `OcadMapWriter` で書き直した .ocd（`fixtures/ocad-read/`、W1-1 が作った）。全部の項目を完全な一致で比べ、許容は無い |
 | 持ち主の確認点 | PC の Chrome と Safari で、実地図 3 枚を順に開き直し、拡大縮小を 10 分続けてもタブが落ちず、滑らかに動く |
 
 ### WT 文字
@@ -297,6 +298,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W0b（Geometry） | c066669 | c066669（`fixtures/geometry/`、W0c の仕組みを待たずに手で一度書き出した） |
 | W0c | c066669（Swift 版から移すパスは無い） | c066669（`fixtures/ocad/`・`fixtures/canvas-unmasked/` を作り、`fixtures/geometry/` を同じスクリプトで作り直して一致した） |
 | V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
+| W1（W1-1 の OCADKit の分。MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -355,7 +357,10 @@ ux4 のコミットに混ざっていて、まるごと戻したために持ち�
 
 ## Swift 版と違えた規則
 
-WM の報告の「計画への追記」から、司令塔がタッチ向けに Swift 版と違えた規則をここに写す（まだない）。
+WM の報告の「計画への追記」から、司令塔がタッチ向けに Swift 版と違えた規則をここに写す（まだない）。ほかの段が Swift 版と違えた規則も、段の報告の「計画への追記」からここに写す。
+
+- W1-1: 値の文字列のフィールドの種類は、Swift 版では先頭の 1 書記素。Rust は依存を足さず「先頭の文字と、続く結合の文字の小さな表」で近づけた。`\r\n`、表に無い結合の文字（SpacingMark など）、字母で組んだハングルの音節、地域の指示の文字の組、肌の色の修飾は、Swift 版と区切りが違う。実際の種類は ASCII 一文字なので、地図の読み方には効かない
+- W1-1: Swift 版の書き出しが範囲の外の値で止まる所（`preconditionFailure` や整数の変換）は、Rust では止めずに範囲の端に寄せるかエラーで返す。書けない記号の種類（線の文字と四角）は `OcadWriteError::UnsupportedSymbolKind` を返す
 
 ## 参照
 
