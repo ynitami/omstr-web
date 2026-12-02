@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod circle_holes;
 pub mod hausdorff;
 pub mod json;
 pub mod measure;

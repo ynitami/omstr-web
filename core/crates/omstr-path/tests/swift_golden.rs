@@ -35,23 +35,23 @@ scenes! {
     fill_difference_moving_one_hole_after,
     fill_difference_random_move_0_before,
     fill_difference_random_move_0_after,
-    #[ignore = "fill_difference_random_move_0_symmetric_difference: area diff 6.79e-2 (0.31%), hausdorff 4.18, components 1 vs 2: the Swift result keeps slivers along arcs that did not move"]
+    #[ignore = "fill_difference_random_move_0_symmetric_difference: area diff 6.79e-2 (0.31%), hausdorff 4.18, components 1 vs 2: the Swift outline carries a tail and a separate sliver about 4e-3 wide, and its area is 0.069 above the input circles; symmetric_difference_scenes.rs checks it against the input Bézier circles"]
     fill_difference_random_move_0_symmetric_difference,
     fill_difference_random_move_1_before,
     fill_difference_random_move_1_after,
-    #[ignore = "fill_difference_random_move_1_symmetric_difference: hausdorff 8.30, components 2 vs 4: the Swift result keeps slivers along arcs that did not move"]
+    #[ignore = "fill_difference_random_move_1_symmetric_difference: hausdorff 8.30, components 2 vs 4: the Swift result adds two slivers 1e-3 to 4e-3 wide; symmetric_difference_scenes.rs checks it against the input Bézier circles"]
     fill_difference_random_move_1_symmetric_difference,
     fill_difference_random_move_2_before,
     fill_difference_random_move_2_after,
-    #[ignore = "fill_difference_random_move_2_symmetric_difference: hausdorff 13.85, components 2 vs 3, holes 0 vs 1: the Swift result keeps slivers along arcs that did not move"]
+    #[ignore = "fill_difference_random_move_2_symmetric_difference: hausdorff 13.85, components 2 vs 3, holes 0 vs 1: Swift returns the two crescents as one outline with a lens hole touching it at points where Clipper2 returns two components, and adds slivers of near zero area; symmetric_difference_scenes.rs checks it against the input Bézier circles"]
     fill_difference_random_move_2_symmetric_difference,
     fill_difference_random_move_3_before,
     fill_difference_random_move_3_after,
-    #[ignore = "fill_difference_random_move_3_symmetric_difference: hausdorff 16.42, components 2 vs 5, holes 0 vs 1: the Swift result keeps slivers along arcs that did not move"]
+    #[ignore = "fill_difference_random_move_3_symmetric_difference: hausdorff 16.42, components 2 vs 5, holes 0 vs 1: Swift returns the two crescents as one outline with a lens hole touching it at points where Clipper2 returns two components, and adds slivers of near zero area; symmetric_difference_scenes.rs checks it against the input Bézier circles"]
     fill_difference_random_move_3_symmetric_difference,
     fill_difference_random_move_4_before,
     fill_difference_random_move_4_after,
-    #[ignore = "fill_difference_random_move_4_symmetric_difference: area diff 3.43e-2 (0.21%), hausdorff 3.71: the Swift result keeps slivers along arcs that did not move"]
+    #[ignore = "fill_difference_random_move_4_symmetric_difference: area diff 3.43e-2 (0.21%), hausdorff 3.71: the Swift outline joins the two crescents with a tail and adds a sliver about 2e-3 wide; symmetric_difference_scenes.rs checks it against the input Bézier circles"]
     fill_difference_random_move_4_symmetric_difference,
     extra_line_subtracting_circle_outline_by_circle,
     extra_line_subtracting_window_outline_by_circle,
