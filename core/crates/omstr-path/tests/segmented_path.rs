@@ -9,6 +9,13 @@ fn quarter_circle() -> SegmentedPath {
     SegmentedPath::new(p(10.0, 0.0), vec![PathSegment::Cubic { control1: p(10.0, k), control2: p(k, 10.0), to: p(0.0, 10.0) }])
 }
 
+#[test]
+fn path_segments_end_at_their_last_point() {
+    assert_eq!(PathSegment::Line { to: p(3.0, 4.0) }.end(), p(3.0, 4.0));
+    assert_eq!(PathSegment::Cubic { control1: p(1.0, 1.0), control2: p(2.0, 1.0), to: p(3.0, 0.0) }.end(), p(3.0, 0.0));
+    assert_eq!(quarter_circle().end(), p(0.0, 10.0));
+}
+
 fn hundred_long_leg() -> SegmentedPath {
     SegmentedPath::straight(p(0.0, 0.0), p(100.0, 0.0))
 }

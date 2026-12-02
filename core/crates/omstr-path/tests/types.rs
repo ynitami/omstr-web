@@ -42,8 +42,16 @@ fn rects_union_contain_and_inset() {
 }
 
 #[test]
+fn points_measure_distance_and_interpolate() {
+    assert_eq!(p(1.0, 1.0).distance(p(4.0, 5.0)), 5.0);
+    assert_eq!(p(4.0, 5.0).distance(p(1.0, 1.0)), 5.0);
+    assert_eq!(p(2.0, 2.0).distance(p(2.0, 2.0)), 0.0);
+    assert_eq!(p(0.0, 0.0).lerp(p(4.0, 8.0), 0.25), p(1.0, 2.0));
+}
+
+#[test]
 fn flattening_follows_the_tolerance() {
-    let tolerance = 0.0002;
+    let tolerance = DEFAULT_TOLERANCE;
     let mut circle = Path::new();
     circle.add_ellipse(Rect::new(-10.0, -10.0, 20.0, 20.0));
     let lines = circle.flatten(tolerance);

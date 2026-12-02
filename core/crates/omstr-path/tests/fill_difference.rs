@@ -66,3 +66,29 @@ fn every_point_outside_the_bounds_is_filled_alike_after_random_moves() {
         }
     }
 }
+
+#[test]
+fn bounds_cover_the_rust_symmetric_difference_inside_the_swift_bounds() {
+    let scenes = support::scene::scenes().get("scenes").array();
+    let mut checked = 0;
+    for (index, scene) in scenes.iter().enumerate() {
+        let Some(swift) = scene.find("fillDifferenceBoundsFromPrevious") else { continue };
+        let name = scene.get("name").text();
+        let previous = support::scene::build(scenes[index - 1].get("input"));
+        let current = support::scene::build(scene.get("input"));
+        let bounds = previous.fill_difference_bounds(&current);
+        let changed = previous.symmetric_difference(&current, Fill::WINDING).bounding_box();
+        if matches!(swift, support::json::Json::Text(text) if text == "null") {
+            assert_eq!((bounds, changed), (None, None), "{name}");
+            continue;
+        }
+        let grid = 2f64.powi(-20);
+        let swift = support::scene::rect(swift);
+        let bounds = bounds.unwrap_or_else(|| panic!("{name}: no bounds"));
+        let changed = changed.unwrap_or_else(|| panic!("{name}: no symmetric difference"));
+        assert!(bounds.inset_by(-grid, -grid).contains_rect(&changed), "{name}: {bounds:?} does not cover {changed:?}");
+        assert!(swift.inset_by(-grid, -grid).contains_rect(&bounds), "{name}: {bounds:?} is not inside the Swift {swift:?}");
+        checked += 1;
+    }
+    assert_eq!(checked, 5);
+}
