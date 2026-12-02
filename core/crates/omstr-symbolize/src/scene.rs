@@ -19,6 +19,7 @@ pub struct Scene {
     pub vertices: Vec<f32>,
     pub layers: Vec<DrawLayer>,
     pub extent: [f32; 4],
+    pub origin: [f32; 2],
     pub notes: BTreeMap<String, u32>,
 }
 
@@ -100,6 +101,7 @@ impl<'a> Symbolizer<'a> {
                 extent[2] - self.origin[0],
                 extent[3] - self.origin[1],
             ],
+            origin: self.origin,
             notes: self.notes,
         }
     }

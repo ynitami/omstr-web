@@ -75,6 +75,10 @@ impl MapMesh {
         self.scene.extent.to_vec()
     }
 
+    pub fn origin(&self) -> Vec<f32> {
+        self.scene.origin.to_vec()
+    }
+
     pub fn notes(&self) -> Vec<String> {
         self.scene.notes.iter().map(|(k, v)| format!("{k}: {v}")).collect()
     }

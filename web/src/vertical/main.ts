@@ -1,0 +1,185 @@
+import { runInWorker } from "../heavy/runInWorker";
+import { registerServiceWorker } from "../app/serviceWorkerRegistration";
+import { controlsOf, courseFor, exportFileName, legCount, type MapPoint } from "./course";
+import { MapView } from "./mapView";
+import { openPrototypeStore, type PrototypeStore } from "./prototypeStore";
+
+function field<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const element = document.querySelector<T>(`[data-testid="${testId}"]`);
+  if (!element) throw new Error(`画面に ${testId} がありません`);
+  return element;
+}
+
+const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const mm = (value: number) => value.toFixed(2);
+
+const fileInput = field<HTMLInputElement>("map-file");
+const mapStatus = field("map-status");
+const mapName = field("map-name");
+const objectCount = field("object-count");
+const layerCount = field("layer-count");
+const mapCanvas = field<HTMLCanvasElement>("map-canvas");
+const controlList = field<HTMLOListElement>("control-list");
+const controlCount = field("control-count");
+const legCountView = field("leg-count");
+const undoButton = field<HTMLButtonElement>("undo-control");
+const saveButton = field<HTMLButtonElement>("save-button");
+const exportButton = field<HTMLButtonElement>("export-button");
+const persistResult = field("persist-result");
+const storageStatus = field("storage-status");
+const savedList = field<HTMLUListElement>("saved-list");
+
+type OpenMap = { name: string; bytes: ArrayBuffer };
+
+let current: OpenMap | null = null;
+let controls: MapPoint[] = [];
+let store: PrototypeStore | null = null;
+
+const view = new MapView(mapCanvas, field<HTMLCanvasElement>("course-canvas"), (point) => {
+  controls = [...controls, point];
+  showCourse();
+});
+
+function showCourse() {
+  view.showControls(controls);
+  controlList.replaceChildren(
+    ...controls.map((point, index) => {
+      const item = document.createElement("li");
+      item.dataset.x = String(point.x);
+      item.dataset.y = String(point.y);
+      item.textContent = `${index + 1}: x ${mm(point.x)} mm, y ${mm(point.y)} mm`;
+      return item;
+    }),
+  );
+  controlCount.textContent = String(controls.length);
+  legCountView.textContent = String(legCount(controls));
+  const opened = current !== null;
+  undoButton.disabled = controls.length === 0;
+  exportButton.disabled = !opened;
+  saveButton.disabled = !opened || store === null;
+}
+
+async function openMap(name: string, bytes: ArrayBuffer, placed: MapPoint[]) {
+  mapStatus.textContent = `${name} を開いています…`;
+  const opened = await runInWorker("openMap", { bytes });
+  const shown = view.show(opened);
+  const { minX, minY, maxX, maxY } = shown.absoluteExtent;
+  mapCanvas.dataset.extent = [minX, minY, maxX, maxY].join(",");
+  mapName.textContent = name;
+  objectCount.textContent = String(opened.objectCount);
+  layerCount.textContent = String(shown.layerCount);
+  mapStatus.textContent = `範囲 x ${mm(minX)}〜${mm(maxX)} mm、y ${mm(minY)}〜${mm(maxY)} mm`;
+  current = { name, bytes };
+  controls = placed;
+  showCourse();
+}
+
+function reportFailure(error: unknown) {
+  mapStatus.textContent = `開けませんでした（${describe(error)}）`;
+}
+
+fileInput.addEventListener("change", () => {
+  const file = fileInput.files?.[0];
+  if (!file) return;
+  file
+    .arrayBuffer()
+    .then((bytes) => openMap(file.name, bytes, []))
+    .catch(reportFailure);
+});
+
+undoButton.addEventListener("click", () => {
+  controls = controls.slice(0, -1);
+  showCourse();
+});
+
+exportButton.addEventListener("click", () => {
+  if (!current) return;
+  const course = courseFor(current.name, current.bytes.byteLength, controls);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(course, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = exportFileName(current.name);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+});
+
+async function requestPersistence() {
+  if (!navigator.storage?.persist) {
+    persistResult.textContent = "persist() がありません";
+    return;
+  }
+  try {
+    persistResult.textContent = (await navigator.storage.persist()) ? "許可された（true）" : "許可されなかった（false）";
+  } catch (error) {
+    persistResult.textContent = `失敗した（${describe(error)}）`;
+  }
+}
+
+saveButton.addEventListener("click", async () => {
+  if (!current || !store) return;
+  saveButton.disabled = true;
+  try {
+    await requestPersistence();
+    await store.save(courseFor(current.name, current.bytes.byteLength, controls), current.bytes);
+    storageStatus.textContent = `${current.name} を端末に保存しました`;
+    await showSaved();
+  } catch (error) {
+    storageStatus.textContent = `保存できませんでした（${describe(error)}）`;
+  } finally {
+    showCourse();
+  }
+});
+
+async function showSaved() {
+  if (!store) return;
+  const entries = await store.list();
+  savedList.replaceChildren(
+    ...entries.map(({ key, course }) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.key = key;
+      button.textContent = `${course.mapName}（コントロール ${course.controls.length}）を開く`;
+      button.addEventListener("click", () => reopen(key));
+      item.append(button);
+      return item;
+    }),
+  );
+  if (entries.length === 0) storageStatus.textContent = "保存した物はまだありません";
+}
+
+async function reopen(key: string) {
+  if (!store) return;
+  try {
+    const saved = await store.load(key);
+    await openMap(saved.course.mapName, saved.mapBytes, controlsOf(saved.course));
+    storageStatus.textContent = `${saved.course.mapName} を端末から開きました`;
+  } catch (error) {
+    reportFailure(error);
+  }
+}
+
+async function connectStore() {
+  const availability = await openPrototypeStore();
+  if (!availability.usable) {
+    storageStatus.dataset.unavailable = "true";
+    storageStatus.textContent = `端末内の保存（OPFS）は使えません（${availability.reason}）。地図を開く・置く・書き出すは使えます`;
+    savedList.replaceChildren();
+    showCourse();
+    return;
+  }
+  store = availability.store;
+  showCourse();
+  await showSaved();
+}
+
+if (import.meta.env.PROD) {
+  registerServiceWorker("/sw.js");
+}
+
+showCourse();
+connectStore().catch((error) => {
+  storageStatus.textContent = `一覧を読めませんでした（${describe(error)}）`;
+});

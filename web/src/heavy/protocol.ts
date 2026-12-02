@@ -1,10 +1,30 @@
+export type OpenedMap = {
+  version: number;
+  objectCount: number;
+  symbolCount: number;
+  colorCount: number;
+  diagnostics: string[];
+  floatsPerVertex: number;
+  vertices: Float32Array;
+  ranges: Uint32Array;
+  colors: Float32Array;
+  relativeExtent: [number, number, number, number];
+  origin: [number, number];
+};
+
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
+  openMap: { input: { bytes: ArrayBuffer }; output: OpenedMap };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;
 export type HeavyTaskInput<T extends HeavyTaskName> = HeavyTasks[T]["input"];
 export type HeavyTaskOutput<T extends HeavyTaskName> = HeavyTasks[T]["output"];
+
+export type HeavyTaskResult<T extends HeavyTaskName> = {
+  output: HeavyTaskOutput<T>;
+  transfer?: Transferable[];
+};
 
 export type HeavyRequest<T extends HeavyTaskName = HeavyTaskName> = {
   task: T;

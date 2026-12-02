@@ -27,6 +27,12 @@ export default defineConfig({
     target: "es2022",
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 2048,
+    rolldownOptions: {
+      input: {
+        index: resolve(webRoot, "index.html"),
+        vertical: resolve(webRoot, "vertical.html"),
+      },
+    },
   },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
