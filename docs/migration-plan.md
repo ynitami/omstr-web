@@ -126,6 +126,8 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 持ち主の確認点 | PC の Chrome と Safari で、実地図を開く・ファイルに書き出す・ブラウザを閉じて開き直す、が通る |
 | 報告に書くこと | OPFS・`persist()`・インストールしたアプリのデータが残る条件について、Chrome と Safari で分かったこと |
 
+最初の手順の結果（V の報告）: Playwright の WebKit 27.2 では、持続するコンテキスト（`launchPersistentContext`）で OPFS（`createWritable` を含む）が動いた。機械の判定は Chromium と WebKit の両方で行い、WebKit での保存を持ち主の確認点に移す必要は無かった。既定のコンテキストで `getDirectory` が `UnknownError` になるのは、Playwright の私的なコンテキストの現象として扱う。`persist()` は両方のブラウザで false。
+
 ### W1 地図の描画
 
 | 項目 | 内容 |
@@ -294,6 +296,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W0a | c066669（Swift 版から移すパスは無い） | ―（正解を使わない段） |
 | W0b（Geometry） | c066669 | c066669（`fixtures/geometry/`、W0c の仕組みを待たずに手で一度書き出した） |
 | W0c | c066669（Swift 版から移すパスは無い） | c066669（`fixtures/ocad/`・`fixtures/canvas-unmasked/` を作り、`fixtures/geometry/` を同じスクリプトで作り直して一致した） |
+| V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更

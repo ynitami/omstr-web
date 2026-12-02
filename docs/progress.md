@@ -7,20 +7,20 @@
 | W0a | 完了 | local_52556f53-c0e4-4500-a383-132eed9315d8 | 18fb8a9 | c066669 | 16fb465 | 配信のビルドは 268KB・10 ファイル。一つ前の配信は無い（最初の push）。報告は `docs/reports/W0a.md` |
 | W0b | 完了 | local_498f0dee-0e33-4477-860f-b9e65976932f | 9b7e485 | c066669 | 96bb7dd | 部品は `clipper2-rust` 1.3.0。配信のビルドは 272KB・10 ファイル（`omstr-path` はまだ WebAssembly に入らない）。一つ前の配信は Cloudflare 未接続で結果なし。報告は `docs/reports/W0b.md` |
 | W0c | 完了 | local_0fcc7463-f0b5-4e52-a4ac-5315cd1af6fc | cc74c16 | c066669 | bd42126 | 正解は `scripts/swift-goldens.sh` 一つで作り直せる（使い方は報告の「正解の仕組みの使い方」）。配信のビルドは 272KB・10 ファイル。一つ前の配信は Cloudflare 未接続で結果なし。報告は `docs/reports/W0c.md` |
-| V | 実行中 | | | | | 合成の .ocd（`fixtures/ocad/`）は `omstr-ocad` の `OcdFile::parse` で読める（版 2018、色 6、記号 11、物は文字ありで 12・文字なしで 10、診断は空）。文字の記号は `SymbolKind::Text` |
-| W1 | 未着手 | | | | | 文字なしの基準 PNG は `naiveRGB`（`Color::rgba` と同じ式）の色で描いてあり、画素と地図の座標の対応は `fixtures/ocad/README.md`。二重線は `dblMode` 1 で中心の線の幅は 0。Swift 版の書き出しの部品は `rectangle`（四角）を書けないので合成の .ocd に無い。四角は Rust のテストの中で小さな .ocd を組んで確かめる。`omstr-symbolize` の `geometry.rs`・`scene.rs` は試作の三角形への直接の変換で、置き換える前提の仮のもの。計測ページ（`web/bench.html`・`web/src/bench/`）がこれと境界の crate の `MapDocument`・`MapMesh` を使うので、新しい記号化に合わせるか、比べ終わったら捨てる。輪郭化は `Path::stroked`。Swift 版の `ctx.setMiterLimit(4)` は `StrokeStyle::miter_limit(4.0)` で渡す（上限を超える角は bevel、既定の上限は 10）。粗い細かさは `StrokeStyle::tolerance`・`Fill::tolerance` で渡す。面の演算と輪郭化の結果の点は 2^-20 の格子に乗る |
+| V | 完了 | local_1280c5cd-6efd-495f-b034-0ec1f4d3948b | 211def0 | c066669 | 7e4162c | 合成の .ocd（`fixtures/ocad/`）は `omstr-ocad` の `OcdFile::parse` で読める（版 2018、色 6、記号 11、物は文字ありで 12・文字なしで 10、診断は空）。文字の記号は `SymbolKind::Text`。配信のビルドは 296KB・13 ファイル（`vertical.html` が増えた）。一つ前の配信は Cloudflare 未接続で結果なし。保存の下調べの結果と W2d への材料は報告の「保存の方式の材料」。報告は `docs/reports/V.md` |
+| W1 | 未着手 | | | | | 文字なしの基準 PNG は `naiveRGB`（`Color::rgba` と同じ式）の色で描いてあり、画素と地図の座標の対応は `fixtures/ocad/README.md`。二重線は `dblMode` 1 で中心の線の幅は 0。Swift 版の書き出しの部品は `rectangle`（四角）を書けないので合成の .ocd に無い。四角は Rust のテストの中で小さな .ocd を組んで確かめる。`omstr-symbolize` の `geometry.rs`・`scene.rs` は試作の三角形への直接の変換で、置き換える前提の仮のもの。計測ページ（`web/bench.html`・`web/src/bench/`）がこれと境界の crate の `MapDocument`・`MapMesh` を使うので、新しい記号化に合わせるか、比べ終わったら捨てる。輪郭化は `Path::stroked`。Swift 版の `ctx.setMiterLimit(4)` は `StrokeStyle::miter_limit(4.0)` で渡す（上限を超える角は bevel、既定の上限は 10）。粗い細かさは `StrokeStyle::tolerance`・`Fill::tolerance` で渡す。面の演算と輪郭化の結果の点は 2^-20 の格子に乗る V が `Scene` に `origin` を、`MapMesh` に `origin()` を足した（頂点と `extent` は原点からの相対のまま）。記号化を置き換えるときは、本番の画面が絶対の mm を得る形（原点を返すか、頂点を絶対で持つか）を決め、試作だけが使う `MapMesh::origin()`・`Scene.origin` と `omstr-symbolize/tests/scene.rs` の原点のテストを残すか片づけるかもここで決める。Worker の中で三角形を `slice()` して転送している。実地図での写しの時間とメモリを測るとよい |
 | WT | 未着手 | | | | | 「字の位置（基準点と幅）0.05mm 以内」は PNG では判定できない（200dpi の 0.4 画素）。Swift 版の字の基準点と幅を JSON に書き出す正解を `goldens/swift/MapRenderTests/` に足す。W0c の文字は書式なしの 2 つ・10pt だけなので、揃え・大きさ・複数行を持つ文字の地図も足す。`fixtures/ocad/` は W1 の基準と共有なので変えず、別のフォルダに置く。`lineText`（線に沿う文字）は Swift 版の書き出しの部品が書けない。Service Worker は成果物の全部のファイルを先に保存する。フォントを足すときは、先に保存する量が初回の読み込みにどう効くかを見る |
 | WU | 未着手 | | | | | Service Worker は成果物の全部のファイルを先に保存する。PDF の読み込みの部品を足すときは、先に保存する量が初回の読み込みにどう効くかを見て、遅らせて取る仕組みが要るか決める |
 | W2a | 未着手 | | | | | CourseModelTests の書き出しのテストは `goldens/swift/CourseModelTests/` に置けば、スクリプトを直さずに流れる（`Bundle.module` の `Fixtures` も読める）。出力のフォルダは `courses/` などに分ける |
 | W2b | 未着手 | | | | | `lineSubtracting` は `Path::line_subtracting`（閉じる辺も切り、始点をまたぐ片は 1 本）。点で接する形では成分と穴の数が CoreGraphics と違うことがあるので、面積と輪郭の位置も見る。比べる補助は `core/crates/omstr-path/tests/support/` にある |
 | W2c | 未着手 | | | | | 合成の .ocd に 520（面）・201（線）・301（面）の物がある。307・515・518・529 は無いので、要るなら別のフォルダ（例 `fixtures/ocad-rules/`）に自分の合成の地図を足す。`fixtures/ocad/` は W1・WT の基準 PNG と共有なので変えない |
-| W2d | 未着手 | | | | | |
-| W3a | 未着手 | | | | | |
+| W2d | 未着手 | | | | | V の結果: Playwright の持続するコンテキストでは Chromium も WebKit も OPFS（`createWritable` と Worker の `createSyncAccessHandle` を含む）が動いた。計画の「Safari で OPFS が使えないなら IndexedDB」に当たる事実は出ていない。Safari の私的ブラウズでは OPFS が使えないので、使えないときは理由を出して書き出しで逃がす。`persist()` は Playwright では常に false（インストールや関わりで決まり、窓は出ない）。iOS のホーム画面のアプリは Safari のタブとデータを共有しない。保存先の境界は試作の `PrototypeStore`（save・list・load）程度で足りた。試作のデータは OPFS の `v-prototype/` にあり、移行の仕組みは見分けて捨ててよい。材料の全文は `docs/reports/V.md` の「保存の方式の材料」。持ち主の実機での `persist()` の結果は `docs/owner-checks.md` の V の行に入る |
+| W3a | 未着手 | | | | | V の試作のクリックとドラッグの区別（押してから 4 CSS px）と、画面の点から地図の座標への変換（devicePixelRatio を掛け、`MapMesh::origin()` を足す）は参考にしてよい |
 | W3b | 未着手 | | | | | |
 | W3c | 未着手 | | | | | |
 | W3d | 未着手 | | | | | `MaskNotices.hasArea` は `Path::has_area`（面積が正か）ではなく、`Path::bounding_box` の幅と高さが `noticeSliver` を超えるかで書き写す（CourseEditor の `MaskNotices` を持つ段が使う） |
 | WC | 未着手 | | | | | 窓を開いて撮るテストは許可を求めず約 2 秒で撮れた。残りの 8 枚は `GoldenCanvasUnmaskedTests` の `underlay` と `view` を全部回す形に広げる。白の変わった範囲は `Path::symmetric_difference` で求めても細い切れ端が出ない（変わらない輪郭が同じ点列で出る） |
-| W4a | 未着手 | | | | | |
+| W4a | 未着手 | | | | | 画面のテストは V の `web/tests/vertical-coordinates.spec.ts` の作り方（期待値を画面の側の変換と別に計算し、わざと誤りを入れて落ちることを確かめる）が使える。V の試作（`web/vertical.html`・`web/src/vertical/`）を消すときの一覧は `docs/reports/V.md` の「次の段へ」。そのとき `vertical.spec.ts` の WebKit 向けの skip の条件がブラウザで分かれていない点（Chromium でも skip しうる）も直す |
 | W4b | 未着手 | | | | | |
 | W4c | 未着手 | | | | | |
 | W4d | 未着手 | | | | | |
@@ -42,6 +42,7 @@
 - 重い処理: `web/src/heavy/protocol.ts` の `HeavyTasks` に型を足し、`web/src/workers/heavyWorker.ts` に中身を足し、画面から `runInWorker` で呼ぶ。処理のたびに Worker を起こして捨てる
 - 第三者の告知: 配信の成果物に入る npm のパッケージは `dependencies` に置き、`THIRD_PARTY_NOTICES.md` に書く（全テストのスクリプトが `node scripts/third-party-list.mjs --check` で照合する）
 - Swift 版の正解: `scripts/swift-goldens.sh --commit <X> [--revert <SHA>]... --out "$PWD/fixtures"` で作り、`--compare <絶対パス>` で比べる。書き出しのテストは `goldens/swift/<ターゲット>/Golden*.swift` に足す。作った元は `fixtures/goldens-source.json`。次にこのスクリプトを直す段は、W0c の確かめで出た小さな穴も埋める: `--skip` したターゲットの記録を前の `goldens-source.json` から引き継ぐ、`--skip` の名前が `goldens/swift/` に無ければ 1 で終える、`.DS_Store` などの隠しファイルを比べない
+- ページを足す段: 配信先（Cloudflare Pages）は `/x.html` を `/x` へ転送する。V で Service Worker を直し、拡張子なしのパスと `/` で終わるパスを `.html`・`index.html` の鍵に引き当てるので、ページを足しても Service Worker を直す必要は無い。足したページは、転送ありのテストのサーバー（`startSwitchableServer(dir, { pagesRedirects: true })`、例は `web/tests/pwa-redirects.spec.ts`）で、開き直しとオフラインを確かめる
 - 配信先の URL: （持ち主が Cloudflare につないだときに書く。`docs/owner-checks.md` の「配信のしかた」）
 
 ## 知られた失敗
