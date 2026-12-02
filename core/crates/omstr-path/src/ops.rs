@@ -34,18 +34,6 @@ impl Path {
         self.flatten(tolerance).into_iter().map(|line| line.points).filter(|ring| ring.len() > 2).collect()
     }
 
-    pub(crate) fn line_strings(&self, tolerance: f64) -> Vec<Vec<Point>> {
-        self.flatten(tolerance)
-            .into_iter()
-            .map(|Polyline { mut points, closed }| {
-                if closed && points.first() != points.last() {
-                    points.push(points[0]);
-                }
-                points
-            })
-            .collect()
-    }
-
     pub(crate) fn from_shapes(shapes: &[Shape]) -> Path {
         Path::from_rings(shapes.iter().flatten())
     }
@@ -78,10 +66,18 @@ impl Path {
 
     fn clip_lines(&self, area: &Path, keep: LineKeep, fill: impl Into<Fill>) -> Path {
         let fill = fill.into();
-        let pieces = engine::clip_lines(&self.line_strings(fill.tolerance), &area.fill_rings(fill.tolerance), fill.rule, keep);
+        let rings = area.fill_rings(fill.tolerance);
         let mut path = Path::new();
-        for piece in &pieces {
-            path.add_lines(piece);
+        for Polyline { mut points, closed } in self.flatten(fill.tolerance) {
+            let seam = points[0];
+            if closed && points.last() != Some(&seam) {
+                points.push(seam);
+            }
+            let pieces = engine::clip_lines(&[points], &rings, fill.rule, keep);
+            let pieces = if closed { joined_at(pieces, seam) } else { pieces };
+            for piece in &pieces {
+                path.add_lines(piece);
+            }
         }
         path
     }
@@ -138,4 +134,18 @@ fn winding_number(ring: &[Point], p: Point) -> i32 {
         }
     }
     winding
+}
+
+fn joined_at(mut pieces: Vec<Vec<Point>>, seam: Point) -> Vec<Vec<Point>> {
+    let at_seam = |p: Option<&Point>| p.is_some_and(|p| p.distance(seam) <= engine::GRID_STEP);
+    let head = pieces.iter().position(|piece| at_seam(piece.first()));
+    let tail = pieces.iter().position(|piece| at_seam(piece.last()));
+    if let (Some(head), Some(tail)) = (head, tail) {
+        if head != tail {
+            let rest = pieces[head].split_off(1);
+            pieces[tail].extend(rest);
+            pieces.remove(head);
+        }
+    }
+    pieces
 }

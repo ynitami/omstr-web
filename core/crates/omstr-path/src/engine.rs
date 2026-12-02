@@ -22,6 +22,7 @@ pub(crate) enum LineKeep {
 }
 
 pub(crate) const GRID_DECIMAL_PLACES: i32 = 6;
+pub(crate) const GRID_STEP: f64 = 1.0 / (1u32 << 20) as f64;
 
 fn paths(lines: &[Vec<Point>], min_points: usize) -> clipper::PathsD {
     lines

@@ -94,6 +94,8 @@ pub struct Comparison {
     pub lines: bool,
     pub golden: Option<Measure>,
     pub rust: Option<Measure>,
+    pub golden_closed: Vec<bool>,
+    pub rust_closed: Vec<bool>,
     pub hausdorff: f64,
 }
 
@@ -107,6 +109,9 @@ impl Comparison {
         let mut problems = Vec::new();
         if !(self.hausdorff <= HAUSDORFF_TOLERANCE) {
             problems.push(format!("hausdorff {:.6} > {HAUSDORFF_TOLERANCE}", self.hausdorff));
+        }
+        if self.lines && self.golden_closed != self.rust_closed {
+            problems.push(format!("closed flags of the lines {:?} vs {:?}", self.rust_closed, self.golden_closed));
         }
         if let (Some(g), Some(r)) = (self.golden, self.rust) {
             let allowed = if g.area == 0.0 { ZERO_AREA_TOLERANCE } else { AREA_RELATIVE_TOLERANCE * g.area.abs() };
@@ -139,10 +144,17 @@ pub fn compare(name: &str) -> Comparison {
     let golden = golden_polylines(result);
     let rust = build(scene.get("input")).flatten(DEFAULT_TOLERANCE);
     let measure = |lines_: &[Polyline]| Measure::of_contours(&lines_.iter().map(|l| l.points.clone()).collect::<Vec<_>>());
+    let closed_flags = |lines_: &[Polyline]| {
+        let mut flags: Vec<bool> = lines_.iter().map(|l| l.closed).collect();
+        flags.sort();
+        flags
+    };
     Comparison {
         lines,
         golden: (!lines).then(|| measure(&golden)),
         rust: (!lines).then(|| measure(&rust)),
+        golden_closed: closed_flags(&golden),
+        rust_closed: closed_flags(&rust),
         hausdorff: hausdorff(&golden, &rust),
     }
 }

@@ -48,6 +48,7 @@ fn symmetric_difference_of_two_squares_leaves_two_pieces() {
 fn the_fill_rule_decides_whether_a_nested_square_is_a_hole() {
     let mut nested = square(0.0, 0.0, 4.0);
     nested.add_path(&square(1.0, 1.0, 2.0));
+    assert_eq!(nested.elements(), [square(0.0, 0.0, 4.0).elements(), square(1.0, 1.0, 2.0).elements()].concat());
     assert_close(Measure::of(&nested.normalized(Fill::WINDING)).area, 16.0, 1e-9);
     assert_close(Measure::of(&nested.normalized(Fill::EVEN_ODD)).area, 12.0, 1e-9);
     assert_eq!(Measure::of(&nested.normalized(FillRule::EvenOdd)).holes, 1);
@@ -72,6 +73,19 @@ fn line_subtracting_keeps_the_pieces_outside_the_area() {
 fn line_intersection_keeps_the_piece_inside_the_area() {
     let line = region::polyline(&[p(-1.0, 1.0), p(3.0, 1.0)]);
     let inside = line.line_intersection(&square(0.0, 0.0, 2.0), Fill::WINDING);
+    assert_eq!(lengths(&inside).len(), 1);
+    assert_close(lengths(&inside)[0], 2.0, 1e-9);
+}
+
+#[test]
+fn line_clipping_keeps_a_closed_outline_in_one_piece_across_its_start() {
+    let outline = square(0.0, 0.0, 4.0);
+    let right_middle = region::rectangle(Rect::new(3.0, 1.0, 2.0, 2.0));
+    let outside = outline.line_subtracting(&right_middle, Fill::WINDING);
+    assert_eq!(lengths(&outside).len(), 1);
+    assert_close(lengths(&outside)[0], 14.0, 1e-9);
+    let around_start = region::rectangle(Rect::new(-1.0, -1.0, 2.0, 2.0));
+    let inside = outline.line_intersection(&around_start, Fill::WINDING);
     assert_eq!(lengths(&inside).len(), 1);
     assert_close(lengths(&inside)[0], 2.0, 1e-9);
 }
