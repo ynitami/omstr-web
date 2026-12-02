@@ -1,6 +1,7 @@
 mod support;
 
-use omstr_path::{bounds_of, AffineTransform, Path, PathElement, Point, Rect, ARC_LENGTH_STEP, DEFAULT_TOLERANCE, NEAREST_STEP};
+use omstr_path::registration::MINIMUM_POINTS;
+use omstr_path::{bounds_of, AffineTransform, Path, PathElement, Point, Rect, ARC_LENGTH_STEP, DEFAULT_TOLERANCE, NEAREST_STEP, QUARTER_ARC_HANDLE};
 use std::f64::consts::FRAC_PI_2;
 use support::{assert_close, p};
 
@@ -60,6 +61,8 @@ fn named_steps_and_tolerance_keep_the_swift_values() {
     assert!(DEFAULT_TOLERANCE <= 0.0005);
     assert_eq!(ARC_LENGTH_STEP, 0.05);
     assert_eq!(NEAREST_STEP, 0.02);
+    assert_eq!(MINIMUM_POINTS, 2);
+    assert_close(QUARTER_ARC_HANDLE, 4.0 / 3.0 * (2f64.sqrt() - 1.0), 1e-10);
 }
 
 #[test]
