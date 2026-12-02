@@ -13,6 +13,7 @@ export function isOwnCache(name: string): boolean {
   return name.startsWith(CACHE_PREFIX);
 }
 
-export function precacheKeyFor(pathname: string): string {
-  return pathname === "/" ? "/index.html" : pathname;
+export function precacheKeyFor(pathname: string, isPrecached: (key: string) => boolean): string | null {
+  const candidates = pathname.endsWith("/") ? [`${pathname}index.html`] : [pathname, `${pathname}.html`];
+  return candidates.find(isPrecached) ?? null;
 }
