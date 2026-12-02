@@ -52,12 +52,35 @@ fn a_miter_limit_of_one_or_less_bevels_every_corner() {
 }
 
 #[test]
-fn a_corner_beyond_the_miter_limit_is_an_error() {
+fn a_corner_beyond_the_miter_limit_is_beveled() {
+    let right_angle_ratio = 2f64.sqrt();
+    let style = StrokeStyle::new(2.0).join(LineJoin::Miter);
+    assert_close(area(&corner(), style.miter_limit(right_angle_ratio - 0.01)), 39.5, 1e-9);
+    assert_close(area(&corner(), style.miter_limit(right_angle_ratio + 0.01)), 40.0, 1e-9);
+}
+
+#[test]
+fn every_corner_of_a_closed_line_gets_the_miter() {
+    let square = region::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0));
+    let style = StrokeStyle::new(2.0).join(LineJoin::Miter);
+    assert_close(area(&square, style), 12.0 * 12.0 - 8.0 * 8.0, 1e-9);
+    assert_close(area(&square, style.miter_limit(1.0)), 12.0 * 12.0 - 8.0 * 8.0 - 4.0 * 0.5, 1e-9);
+}
+
+#[test]
+fn a_sharp_corner_beyond_the_miter_limit_matches_the_bevel_join() {
     let sharp = region::polyline(&[p(0.0, 0.0), p(10.0, 0.0), p(0.0, 1.0)]);
-    let style = StrokeStyle::new(1.0).join(LineJoin::Miter).miter_limit(4.0);
-    assert_eq!(sharp.stroked(&style), Err(StrokeError::MiterLimitExceeded { corner: p(10.0, 0.0) }));
-    assert!(sharp.stroked(&style.miter_limit(100.0)).is_ok());
-    assert!(StrokeError::MiterLimitExceeded { corner: p(10.0, 0.0) }.to_string().contains("miter limit"));
+    let limited = StrokeStyle::new(1.0).join(LineJoin::Miter).miter_limit(4.0);
+    assert_close(area(&sharp, limited), area(&sharp, limited.join(LineJoin::Bevel)), 1e-9);
+    assert!(area(&sharp, limited.miter_limit(100.0)) > area(&sharp, limited) + 1.0);
+}
+
+#[test]
+fn a_line_that_folds_back_strokes_with_the_default_style() {
+    let folded = region::polyline(&[p(0.0, 0.0), p(10.0, 0.0), p(5.0, 0.0)]);
+    let stroke = folded.stroked(&StrokeStyle::new(1.0)).expect("stroke");
+    assert_close(Measure::of(&stroke).area, 10.0, 1e-9);
+    assert_eq!(stroke.bounding_box(), Some(Rect::new(0.0, -0.5, 10.0, 1.0)));
 }
 
 #[test]

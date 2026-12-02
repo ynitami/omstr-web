@@ -25,12 +25,12 @@ pub fn polyline(points: &[Point]) -> Path {
 
 pub fn corridor(leg: &Path, width: f64) -> Path {
     let style = StrokeStyle::new(width).cap(LineCap::Round).join(LineJoin::Round);
-    leg.stroked(&style).expect("round joins never exceed the miter limit").normalized(Fill::WINDING)
+    leg.stroked(&style).expect("a corridor width is finite and not negative").normalized(Fill::WINDING)
 }
 
 pub fn band(start: Point, end: Point, width: f64) -> Path {
     let style = StrokeStyle::new(width).cap(LineCap::Butt).join(LineJoin::Miter).miter_limit(1.0);
-    polyline(&[start, end]).stroked(&style).expect("a single segment has no corner")
+    polyline(&[start, end]).stroked(&style).expect("a band width is finite and not negative")
 }
 
 pub fn union(paths: &[Path]) -> Path {

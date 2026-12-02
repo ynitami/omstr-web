@@ -1,6 +1,6 @@
 use crate::geometry::Point;
 use crate::ops::FillRule;
-use crate::stroke::{LineCap, LineJoin, StrokeStyle};
+use crate::stroke::{LineCap, StrokeStyle};
 use clipper2_rust as clipper;
 
 pub(crate) type Ring = Vec<Point>;
@@ -101,14 +101,19 @@ pub(crate) fn clip_lines(lines: &[Vec<Point>], area: &[Ring], rule: FillRule, ke
     open.iter().map(points).collect()
 }
 
-pub(crate) fn stroke(line: &[Point], closed: bool, style: &StrokeStyle) -> Vec<Ring> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Corner {
+    Bevel,
+    Round,
+}
+
+pub(crate) fn stroke(line: &[Point], closed: bool, style: &StrokeStyle, corner: Corner) -> Vec<Ring> {
     if line.len() < 2 || style.width <= 0.0 {
         return Vec::new();
     }
-    let join = match style.join {
-        LineJoin::Bevel => clipper::JoinType::Bevel,
-        LineJoin::Round => clipper::JoinType::Round,
-        LineJoin::Miter => clipper::JoinType::Miter,
+    let join = match corner {
+        Corner::Bevel => clipper::JoinType::Bevel,
+        Corner::Round => clipper::JoinType::Round,
     };
     let end = match (closed, style.cap) {
         (true, _) => clipper::EndType::Joined,
@@ -116,14 +121,6 @@ pub(crate) fn stroke(line: &[Point], closed: bool, style: &StrokeStyle) -> Vec<R
         (false, LineCap::Round) => clipper::EndType::Round,
         (false, LineCap::Square) => clipper::EndType::Square,
     };
-    let outline = clipper::inflate_paths_d(
-        &paths(&[line.to_vec()], 2),
-        style.width / 2.0,
-        join,
-        end,
-        style.miter_limit.max(1.0),
-        GRID_DECIMAL_PLACES,
-        style.tolerance,
-    );
+    let outline = clipper::inflate_paths_d(&paths(&[line.to_vec()], 2), style.width / 2.0, join, end, 1.0, GRID_DECIMAL_PLACES, style.tolerance);
     outline.iter().map(points).collect()
 }

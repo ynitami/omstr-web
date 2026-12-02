@@ -1,4 +1,4 @@
-use crate::engine::{self, Operation};
+use crate::engine::{self, Corner, Operation};
 use crate::geometry::Point;
 use crate::ops::FillRule;
 use crate::path::{Path, DEFAULT_TOLERANCE};
@@ -50,21 +50,12 @@ impl StrokeStyle {
         self.tolerance = tolerance;
         self
     }
-
-    fn effective_join(&self) -> LineJoin {
-        if self.join == LineJoin::Miter && self.miter_limit <= 1.0 {
-            LineJoin::Bevel
-        } else {
-            self.join
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StrokeError {
     InvalidWidth(f64),
     InvalidTolerance(f64),
-    MiterLimitExceeded { corner: Point },
 }
 
 impl std::fmt::Display for StrokeError {
@@ -72,9 +63,6 @@ impl std::fmt::Display for StrokeError {
         match self {
             StrokeError::InvalidWidth(w) => write!(f, "stroke width must be finite and not negative: {w}"),
             StrokeError::InvalidTolerance(t) => write!(f, "flattening tolerance must be finite and positive: {t}"),
-            StrokeError::MiterLimitExceeded { corner } => {
-                write!(f, "a miter corner at ({}, {}) exceeds the miter limit; beveling it is not supported", corner.x, corner.y)
-            }
         }
     }
 }
@@ -89,16 +77,17 @@ impl Path {
         if !style.tolerance.is_finite() || style.tolerance <= 0.0 {
             return Err(StrokeError::InvalidTolerance(style.tolerance));
         }
-        let style = StrokeStyle { join: style.effective_join(), ..*style };
+        let corner = if style.join == LineJoin::Round { Corner::Round } else { Corner::Bevel };
         let mut rings = Vec::new();
+        let mut miters = Vec::new();
         for line in self.flatten(style.tolerance) {
             let points = without_repeats(&line.points, line.closed);
-            if style.join == LineJoin::Miter {
-                check_miter_limit(&points, line.closed, style.miter_limit)?;
+            if style.join == LineJoin::Miter && style.width > 0.0 {
+                miters.extend(miter_wedges(&points, line.closed, style.width / 2.0, style.miter_limit));
             }
-            rings.extend(engine::stroke(&points, line.closed, &style));
+            rings.extend(engine::stroke(&points, line.closed, style, corner));
         }
-        Ok(Path::from_shapes(&engine::overlay(&rings, &[], Operation::Normalize, FillRule::Winding)))
+        Ok(Path::from_shapes(&engine::overlay(&rings, &miters, Operation::Union, FillRule::Winding)))
     }
 }
 
@@ -115,25 +104,38 @@ fn without_repeats(points: &[Point], closed: bool) -> Vec<Point> {
     kept
 }
 
-fn check_miter_limit(points: &[Point], closed: bool, limit: f64) -> Result<(), StrokeError> {
+fn miter_wedges(points: &[Point], closed: bool, half_width: f64, limit: f64) -> Vec<Vec<Point>> {
     let n = points.len();
     if n < 3 {
-        return Ok(());
+        return Vec::new();
     }
     let corners: Vec<usize> = if closed { (0..n).collect() } else { (1..n - 1).collect() };
-    for i in corners {
-        let prev = points[(i + n - 1) % n];
-        let next = points[(i + 1) % n];
-        let (a, b) = (prev - points[i], next - points[i]);
-        let (la, lb) = (a.length(), b.length());
-        if la == 0.0 || lb == 0.0 {
-            continue;
-        }
-        let interior = (a.dot(b) / (la * lb)).clamp(-1.0, 1.0).acos();
-        let miter_ratio = 1.0 / (interior / 2.0).sin().max(f64::MIN_POSITIVE);
-        if miter_ratio > limit {
-            return Err(StrokeError::MiterLimitExceeded { corner: points[i] });
-        }
+    corners
+        .into_iter()
+        .filter_map(|i| miter_wedge(points[(i + n - 1) % n], points[i], points[(i + 1) % n], half_width, limit))
+        .collect()
+}
+
+fn miter_wedge(prev: Point, corner: Point, next: Point, half_width: f64, limit: f64) -> Option<Vec<Point>> {
+    let (incoming, outgoing) = (corner - prev, next - corner);
+    let (li, lo) = (incoming.length(), outgoing.length());
+    if li == 0.0 || lo == 0.0 {
+        return None;
     }
-    Ok(())
+    let (d1, d2) = (Point::new(incoming.x / li, incoming.y / li), Point::new(outgoing.x / lo, outgoing.y / lo));
+    let turn = d1.cross(d2);
+    let interior = (-d1.dot(d2)).clamp(-1.0, 1.0).acos();
+    let miter_ratio = 1.0 / (interior / 2.0).sin();
+    if turn.abs() < 1e-12 || !(miter_ratio <= limit) {
+        return None;
+    }
+    let outer = |d: Point| if turn > 0.0 { Point::new(d.y, -d.x) } else { Point::new(-d.y, d.x) };
+    let (n1, n2) = (outer(d1), outer(d2));
+    let reach = half_width / (1.0 + n1.dot(n2));
+    let at = |v: Point, k: f64| Point::new(corner.x + v.x * k, corner.y + v.y * k);
+    let mut wedge = vec![corner, at(n1, half_width), at(n1 + n2, reach), at(n2, half_width)];
+    if crate::ops::signed_area(&wedge) < 0.0 {
+        wedge.reverse();
+    }
+    Some(wedge)
 }
