@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|---|
 | W0a | 完了 | local_52556f53-c0e4-4500-a383-132eed9315d8 | 18fb8a9 | c066669 | 16fb465 | 配信のビルドは 268KB・10 ファイル。一つ前の配信は無い（最初の push）。報告は `docs/reports/W0a.md` |
 | W0b | 完了 | local_498f0dee-0e33-4477-860f-b9e65976932f | 9b7e485 | c066669 | 96bb7dd | 部品は `clipper2-rust` 1.3.0。配信のビルドは 272KB・10 ファイル（`omstr-path` はまだ WebAssembly に入らない）。一つ前の配信は Cloudflare 未接続で結果なし。報告は `docs/reports/W0b.md` |
-| W0c | 未着手 | | | | | 書き出しのテストの先例は `goldens/swift/GeometryTests/GoldenGeometryTests.swift`（W0b）。`OMSTR_GOLDEN_OUT` は絶対パスで渡す。Swift のフルビルドは約 15 分。W0b の対称差の 5 場面（Swift 版の正解に切れ端が残る）の扱いを決める |
+| W0c | 実行中 | | | | | 書き出しのテストの先例は `goldens/swift/GeometryTests/GoldenGeometryTests.swift`（W0b）。`OMSTR_GOLDEN_OUT` は絶対パスで渡す。Swift のフルビルドは約 15 分。W0b の対称差の 5 場面（Swift 版の正解に切れ端が残る）の扱いを決める |
 | V | 未着手 | | | | | |
 | W1 | 未着手 | | | | | `omstr-symbolize` の `geometry.rs`・`scene.rs` は試作の三角形への直接の変換で、置き換える前提の仮のもの。計測ページ（`web/bench.html`・`web/src/bench/`）がこれと境界の crate の `MapDocument`・`MapMesh` を使うので、新しい記号化に合わせるか、比べ終わったら捨てる。輪郭化は `Path::stroked`。Swift 版の `ctx.setMiterLimit(4)` は `StrokeStyle::miter_limit(4.0)` で渡す（上限を超える角は bevel、既定の上限は 10）。粗い細かさは `StrokeStyle::tolerance`・`Fill::tolerance` で渡す。面の演算と輪郭化の結果の点は 2^-20 の格子に乗る |
 | WT | 未着手 | | | | | Service Worker は成果物の全部のファイルを先に保存する。フォントを足すときは、先に保存する量が初回の読み込みにどう効くかを見る |
