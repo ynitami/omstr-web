@@ -1,0 +1,1875 @@
+{
+  "byteCount" : 26352,
+  "colors" : [
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 0,
+        "k" : 100,
+        "m" : 0,
+        "y" : 0
+      },
+      "name" : "黒",
+      "number" : 0,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 0
+    },
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 0,
+        "k" : 18,
+        "m" : 56,
+        "y" : 100
+      },
+      "name" : "茶",
+      "number" : 1,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 1
+    },
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 100,
+        "k" : 0,
+        "m" : 0,
+        "y" : 0
+      },
+      "name" : "青",
+      "number" : 2,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 2
+    },
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 35,
+        "k" : 50,
+        "m" : 0,
+        "y" : 100
+      },
+      "name" : "オリーブ",
+      "number" : 3,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 3
+    },
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 76,
+        "k" : 0,
+        "m" : 0,
+        "y" : 91
+      },
+      "name" : "緑",
+      "number" : 4,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 4
+    },
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 0,
+        "k" : 0,
+        "m" : 27,
+        "y" : 79
+      },
+      "name" : "黄",
+      "number" : 5,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 5
+    }
+  ],
+  "derived" : {
+    "extent" : {
+      "maxX" : 98,
+      "maxY" : 95,
+      "minX" : 5,
+      "minY" : 3
+    },
+    "mapScale" : 10000,
+    "printArea" : null,
+    "realWorldScaleParameters" : null,
+    "scaleParameters" : [
+      {
+        "angleDegrees" : 0,
+        "epsg" : null,
+        "gridAndZone" : null,
+        "localEastingOffset" : null,
+        "localNorthingOffset" : null,
+        "mapScale" : 10000,
+        "paperGridDistance" : null,
+        "realWorldCoordinates" : false,
+        "realWorldGridDistance" : null,
+        "realWorldOffsetX" : 0,
+        "realWorldOffsetY" : 0
+      }
+    ],
+    "symbolsByNumber" : {
+      "101000" : 0,
+      "201000" : 1,
+      "301000" : 2,
+      "412000" : 3,
+      "415000" : 4,
+      "502000" : 5,
+      "505000" : 6,
+      "520000" : 7,
+      "531000" : 8,
+      "950000" : 9,
+      "951000" : 10
+    },
+    "visibleObjects" : [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "diagnostics" : [
+
+  ],
+  "header" : {
+    "fileType" : "map",
+    "firstObjectIndexBlock" : 16108,
+    "firstStringIndexBlock" : 260,
+    "firstSymbolBlock" : 14192,
+    "subSubversion" : 0,
+    "subversion" : 0,
+    "version" : 2018
+  },
+  "indexEntries" : [
+    {
+      "color" : -1,
+      "length" : 88,
+      "lowerLeft" : {
+        "rawX" : 128000,
+        "rawY" : 128000
+      },
+      "objectIndex" : 1,
+      "objectType" : 3,
+      "position" : 15220,
+      "status" : "normal",
+      "symbol" : 415000,
+      "upperRight" : {
+        "rawX" : 1152000,
+        "rawY" : 1152000
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : -1,
+      "length" : 88,
+      "lowerLeft" : {
+        "rawX" : 1408000,
+        "rawY" : 128000
+      },
+      "objectIndex" : 2,
+      "objectType" : 3,
+      "position" : 15308,
+      "status" : "normal",
+      "symbol" : 412000,
+      "upperRight" : {
+        "rawX" : 2432000,
+        "rawY" : 1152000
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : 3,
+      "length" : 88,
+      "lowerLeft" : {
+        "rawX" : 128000,
+        "rawY" : 1664000
+      },
+      "objectIndex" : 3,
+      "objectType" : 3,
+      "position" : 15396,
+      "status" : "normal",
+      "symbol" : 520000,
+      "upperRight" : {
+        "rawX" : 896000,
+        "rawY" : 2432000
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : 2,
+      "length" : 136,
+      "lowerLeft" : {
+        "rawX" : 1536000,
+        "rawY" : 1536000
+      },
+      "objectIndex" : 4,
+      "objectType" : 3,
+      "position" : 15484,
+      "status" : "normal",
+      "symbol" : 301000,
+      "upperRight" : {
+        "rawX" : 2508800,
+        "rawY" : 2432000
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : 1,
+      "length" : 112,
+      "lowerLeft" : {
+        "rawX" : 126208,
+        "rawY" : 971008
+      },
+      "objectIndex" : 5,
+      "objectType" : 2,
+      "position" : 15620,
+      "status" : "normal",
+      "symbol" : 101000,
+      "upperRight" : {
+        "rawX" : 2433792,
+        "rawY" : 1588992
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : 0,
+      "length" : 80,
+      "lowerLeft" : {
+        "rawX" : 1070848,
+        "rawY" : 1582848
+      },
+      "objectIndex" : 6,
+      "objectType" : 2,
+      "position" : 15732,
+      "status" : "normal",
+      "symbol" : 201000,
+      "upperRight" : {
+        "rawX" : 1207552,
+        "rawY" : 2359552
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : 0,
+      "length" : 88,
+      "lowerLeft" : {
+        "rawX" : 124928,
+        "rawY" : 1430528
+      },
+      "objectIndex" : 7,
+      "objectType" : 2,
+      "position" : 15812,
+      "status" : "normal",
+      "symbol" : 505000,
+      "upperRight" : {
+        "rawX" : 2435072,
+        "rawY" : 1641472
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : -1,
+      "length" : 80,
+      "lowerLeft" : {
+        "rawX" : 1268736,
+        "rawY" : 65536
+      },
+      "objectIndex" : 8,
+      "objectType" : 2,
+      "position" : 15900,
+      "status" : "normal",
+      "symbol" : 502000,
+      "upperRight" : {
+        "rawX" : 1675264,
+        "rawY" : 1214464
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : -1,
+      "length" : 64,
+      "lowerLeft" : {
+        "rawX" : 1287680,
+        "rawY" : 2055680
+      },
+      "objectIndex" : 9,
+      "objectType" : 1,
+      "position" : 15980,
+      "status" : "normal",
+      "symbol" : 531000,
+      "upperRight" : {
+        "rawX" : 1374720,
+        "rawY" : 2142720
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : -1,
+      "length" : 64,
+      "lowerLeft" : {
+        "rawX" : 468480,
+        "rawY" : 1287680
+      },
+      "objectIndex" : 10,
+      "objectType" : 1,
+      "position" : 16044,
+      "status" : "normal",
+      "symbol" : 531000,
+      "upperRight" : {
+        "rawX" : 555520,
+        "rawY" : 1374720
+      },
+      "viewType" : 0
+    }
+  ],
+  "objects" : [
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 128000,
+          "rawY" : 128000
+        },
+        {
+          "rawX" : 1152000,
+          "rawY" : 128000
+        },
+        {
+          "rawX" : 1152000,
+          "rawY" : 1152000
+        },
+        {
+          "rawX" : 128000,
+          "rawY" : 1152000
+        }
+      ],
+      "objectIndex" : 1,
+      "objectString" : "",
+      "objectType" : 3,
+      "status" : "normal",
+      "symbol" : 415000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 1408000,
+          "rawY" : 128000
+        },
+        {
+          "rawX" : 2432000,
+          "rawY" : 128000
+        },
+        {
+          "rawX" : 2432000,
+          "rawY" : 1152000
+        },
+        {
+          "rawX" : 1408000,
+          "rawY" : 1152000
+        }
+      ],
+      "objectIndex" : 2,
+      "objectString" : "",
+      "objectType" : 3,
+      "status" : "normal",
+      "symbol" : 412000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 128000,
+          "rawY" : 1664000
+        },
+        {
+          "rawX" : 896000,
+          "rawY" : 1664000
+        },
+        {
+          "rawX" : 896000,
+          "rawY" : 2432000
+        },
+        {
+          "rawX" : 128000,
+          "rawY" : 2432000
+        }
+      ],
+      "objectIndex" : 3,
+      "objectString" : "",
+      "objectType" : 3,
+      "status" : "normal",
+      "symbol" : 520000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 1536000,
+          "rawY" : 1536000
+        },
+        {
+          "rawX" : 2304000,
+          "rawY" : 1536000
+        },
+        {
+          "rawX" : 2508801,
+          "rawY" : 1792000
+        },
+        {
+          "rawX" : 2508802,
+          "rawY" : 2176000
+        },
+        {
+          "rawX" : 2304000,
+          "rawY" : 2432000
+        },
+        {
+          "rawX" : 1536000,
+          "rawY" : 2432000
+        },
+        {
+          "rawX" : 1792000,
+          "rawY" : 1792002
+        },
+        {
+          "rawX" : 2048000,
+          "rawY" : 1792000
+        },
+        {
+          "rawX" : 2048000,
+          "rawY" : 2048000
+        },
+        {
+          "rawX" : 1792000,
+          "rawY" : 2048000
+        }
+      ],
+      "objectIndex" : 4,
+      "objectString" : "",
+      "objectType" : 3,
+      "status" : "normal",
+      "symbol" : 301000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 128000,
+          "rawY" : 1280000
+        },
+        {
+          "rawX" : 640001,
+          "rawY" : 1587200
+        },
+        {
+          "rawX" : 1024002,
+          "rawY" : 972800
+        },
+        {
+          "rawX" : 1536000,
+          "rawY" : 1280000
+        },
+        {
+          "rawX" : 1920001,
+          "rawY" : 1510400
+        },
+        {
+          "rawX" : 2176002,
+          "rawY" : 1433600
+        },
+        {
+          "rawX" : 2432000,
+          "rawY" : 1254400
+        }
+      ],
+      "objectIndex" : 5,
+      "objectString" : "",
+      "objectType" : 2,
+      "status" : "normal",
+      "symbol" : 101000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 1075200,
+          "rawY" : 1587200
+        },
+        {
+          "rawX" : 1203200,
+          "rawY" : 1945600
+        },
+        {
+          "rawX" : 1126400,
+          "rawY" : 2355200
+        }
+      ],
+      "objectIndex" : 6,
+      "objectString" : "",
+      "objectType" : 2,
+      "status" : "normal",
+      "symbol" : 201000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 128000,
+          "rawY" : 1484800
+        },
+        {
+          "rawX" : 768000,
+          "rawY" : 1433600
+        },
+        {
+          "rawX" : 1408000,
+          "rawY" : 1638400
+        },
+        {
+          "rawX" : 2432000,
+          "rawY" : 1459200
+        }
+      ],
+      "objectIndex" : 7,
+      "objectString" : "",
+      "objectType" : 2,
+      "status" : "normal",
+      "symbol" : 505000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 1280000,
+          "rawY" : 76800
+        },
+        {
+          "rawX" : 1280000,
+          "rawY" : 768000
+        },
+        {
+          "rawX" : 1664000,
+          "rawY" : 1203200
+        }
+      ],
+      "objectIndex" : 8,
+      "objectString" : "",
+      "objectType" : 2,
+      "status" : "normal",
+      "symbol" : 502000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 1331200,
+          "rawY" : 2099200
+        }
+      ],
+      "objectIndex" : 9,
+      "objectString" : "",
+      "objectType" : 1,
+      "status" : "normal",
+      "symbol" : 531000,
+      "text" : "",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 450,
+      "coordinates" : [
+        {
+          "rawX" : 512000,
+          "rawY" : 1331200
+        }
+      ],
+      "objectIndex" : 10,
+      "objectString" : "",
+      "objectType" : 1,
+      "status" : "normal",
+      "symbol" : 531000,
+      "text" : "",
+      "viewType" : 0
+    }
+  ],
+  "parameterStringReadings" : [
+    {
+      "fields" : [
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 0,
+          "int" : 0,
+          "value" : "0"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 1,
+          "int" : 1
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 56,
+          "int" : 56
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        },
+        {
+          "double" : 18,
+          "int" : 18
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 56,
+          "int" : 56,
+          "value" : "56"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 2,
+          "int" : 2
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 0,
+          "int" : 0,
+          "value" : "0"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 3,
+          "int" : 3
+        },
+        {
+          "double" : 35,
+          "int" : 35
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        },
+        {
+          "double" : 50,
+          "int" : 50
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 0,
+          "int" : 0,
+          "value" : "0"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 4,
+          "int" : 4
+        },
+        {
+          "double" : 76,
+          "int" : 76
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 91,
+          "int" : 91
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 0,
+          "int" : 0,
+          "value" : "0"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 5,
+          "int" : 5
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 27,
+          "int" : 27
+        },
+        {
+          "double" : 79,
+          "int" : 79
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 27,
+          "int" : 27,
+          "value" : "27"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 10000,
+          "int" : 10000
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 10000,
+          "int" : 10000,
+          "value" : "10000"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    }
+  ],
+  "parameterStrings" : [
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "100"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            116
+          ],
+          "value" : "100"
+        }
+      ],
+      "firstField" : "黒",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "1"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "56"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "100"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "18"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            116
+          ],
+          "value" : "100"
+        }
+      ],
+      "firstField" : "茶",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "2"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "100"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            116
+          ],
+          "value" : "100"
+        }
+      ],
+      "firstField" : "青",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "3"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "35"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "100"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "50"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            116
+          ],
+          "value" : "100"
+        }
+      ],
+      "firstField" : "オリーブ",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "4"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "76"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "91"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            116
+          ],
+          "value" : "100"
+        }
+      ],
+      "firstField" : "緑",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "5"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "27"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "79"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            116
+          ],
+          "value" : "100"
+        }
+      ],
+      "firstField" : "黄",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            109
+          ],
+          "value" : "10000"
+        }
+      ],
+      "firstField" : "",
+      "objectIndex" : 0,
+      "type" : 1039
+    }
+  ],
+  "rewrite" : {
+    "differingBytes" : 0,
+    "firstDifference" : null,
+    "identical" : true,
+    "length" : 26352
+  },
+  "symbols" : [
+    {
+      "colorsUsed" : [
+        1
+      ],
+      "declaredSize" : 872,
+      "description" : "等高線",
+      "flags" : 0,
+      "kind" : {
+        "line" : {
+          "cornerElements" : [
+
+          ],
+          "dblFillColor" : 0,
+          "dblFlags" : 0,
+          "dblGap" : 0,
+          "dblLeftColor" : 0,
+          "dblLeftWidth" : 0,
+          "dblLength" : 0,
+          "dblMode" : 0,
+          "dblRightColor" : 0,
+          "dblRightWidth" : 0,
+          "dblWidth" : 0,
+          "decLast" : 0,
+          "decMode" : 0,
+          "distFromStart" : 0,
+          "distToEnd" : 0,
+          "endElements" : [
+
+          ],
+          "endGap" : 0,
+          "endLength" : 0,
+          "frColor" : 0,
+          "frStyle" : 0,
+          "frWidth" : 0,
+          "lineColor" : 1,
+          "lineEnds" : 0,
+          "lineWidth" : 14,
+          "mainGap" : 0,
+          "mainLength" : 0,
+          "minSym" : -1,
+          "nPrimSym" : 0,
+          "primaryElements" : [
+
+          ],
+          "primSymDist" : 0,
+          "secGap" : 0,
+          "secondaryElements" : [
+
+          ],
+          "startElements" : [
+
+          ],
+          "useSymbolFlags" : 0
+        }
+      },
+      "number" : 101000,
+      "otp" : 2,
+      "parsedSize" : 872,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        0
+      ],
+      "declaredSize" : 872,
+      "description" : "通行不能な崖",
+      "flags" : 0,
+      "kind" : {
+        "line" : {
+          "cornerElements" : [
+
+          ],
+          "dblFillColor" : 0,
+          "dblFlags" : 0,
+          "dblGap" : 0,
+          "dblLeftColor" : 0,
+          "dblLeftWidth" : 0,
+          "dblLength" : 0,
+          "dblMode" : 0,
+          "dblRightColor" : 0,
+          "dblRightWidth" : 0,
+          "dblWidth" : 0,
+          "decLast" : 0,
+          "decMode" : 0,
+          "distFromStart" : 0,
+          "distToEnd" : 0,
+          "endElements" : [
+
+          ],
+          "endGap" : 0,
+          "endLength" : 0,
+          "frColor" : 0,
+          "frStyle" : 0,
+          "frWidth" : 0,
+          "lineColor" : 0,
+          "lineEnds" : 0,
+          "lineWidth" : 35,
+          "mainGap" : 0,
+          "mainLength" : 0,
+          "minSym" : -1,
+          "nPrimSym" : 0,
+          "primaryElements" : [
+
+          ],
+          "primSymDist" : 0,
+          "secGap" : 0,
+          "secondaryElements" : [
+
+          ],
+          "startElements" : [
+
+          ],
+          "useSymbolFlags" : 0
+        }
+      },
+      "number" : 201000,
+      "otp" : 2,
+      "parsedSize" : 872,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        2
+      ],
+      "declaredSize" : 832,
+      "description" : "通行不能な水域",
+      "flags" : 0,
+      "kind" : {
+        "area" : {
+          "borderOn" : false,
+          "borderSymbol" : 0,
+          "fillColor" : 2,
+          "fillOn" : true,
+          "hatchAngle1" : 0,
+          "hatchAngle2" : 0,
+          "hatchColor" : 0,
+          "hatchDistance" : 0,
+          "hatchLineWidth" : 0,
+          "hatchMode" : 0,
+          "structureAngle" : 0,
+          "structureDraw" : 0,
+          "structureElements" : [
+
+          ],
+          "structureHeight" : 0,
+          "structureIrregularMinDist" : 0,
+          "structureIrregularVarX" : 0,
+          "structureIrregularVarY" : 0,
+          "structureMode" : 0,
+          "structureWidth" : 0
+        }
+      },
+      "number" : 301000,
+      "otp" : 3,
+      "parsedSize" : 832,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        5,
+        4
+      ],
+      "declaredSize" : 856,
+      "description" : "果樹園（模様）",
+      "flags" : 0,
+      "kind" : {
+        "area" : {
+          "borderOn" : false,
+          "borderSymbol" : 0,
+          "fillColor" : 5,
+          "fillOn" : true,
+          "hatchAngle1" : 0,
+          "hatchAngle2" : 0,
+          "hatchColor" : 0,
+          "hatchDistance" : 0,
+          "hatchLineWidth" : 0,
+          "hatchMode" : 0,
+          "structureAngle" : 0,
+          "structureDraw" : 0,
+          "structureElements" : [
+            {
+              "color" : 4,
+              "coordinates" : [
+                {
+                  "rawX" : 0,
+                  "rawY" : 0
+                }
+              ],
+              "diameter" : 70,
+              "flags" : 0,
+              "kind" : "dot",
+              "lineWidth" : 0
+            }
+          ],
+          "structureHeight" : 150,
+          "structureIrregularMinDist" : 0,
+          "structureIrregularVarX" : 0,
+          "structureIrregularVarY" : 0,
+          "structureMode" : 2,
+          "structureWidth" : 200
+        }
+      },
+      "number" : 412000,
+      "otp" : 3,
+      "parsedSize" : 856,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        5,
+        1
+      ],
+      "declaredSize" : 832,
+      "description" : "耕作地（ハッチ）",
+      "flags" : 0,
+      "kind" : {
+        "area" : {
+          "borderOn" : false,
+          "borderSymbol" : 0,
+          "fillColor" : 5,
+          "fillOn" : true,
+          "hatchAngle1" : 450,
+          "hatchAngle2" : -450,
+          "hatchColor" : 1,
+          "hatchDistance" : 80,
+          "hatchLineWidth" : 12,
+          "hatchMode" : 2,
+          "structureAngle" : 0,
+          "structureDraw" : 0,
+          "structureElements" : [
+
+          ],
+          "structureHeight" : 0,
+          "structureIrregularMinDist" : 0,
+          "structureIrregularVarX" : 0,
+          "structureIrregularVarY" : 0,
+          "structureMode" : 0,
+          "structureWidth" : 0
+        }
+      },
+      "number" : 415000,
+      "otp" : 3,
+      "parsedSize" : 832,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        0,
+        5
+      ],
+      "declaredSize" : 872,
+      "description" : "広い道（二重線）",
+      "flags" : 0,
+      "kind" : {
+        "line" : {
+          "cornerElements" : [
+
+          ],
+          "dblFillColor" : 5,
+          "dblFlags" : 1,
+          "dblGap" : 0,
+          "dblLeftColor" : 0,
+          "dblLeftWidth" : 14,
+          "dblLength" : 0,
+          "dblMode" : 1,
+          "dblRightColor" : 0,
+          "dblRightWidth" : 14,
+          "dblWidth" : 60,
+          "decLast" : 0,
+          "decMode" : 0,
+          "distFromStart" : 0,
+          "distToEnd" : 0,
+          "endElements" : [
+
+          ],
+          "endGap" : 0,
+          "endLength" : 0,
+          "frColor" : 0,
+          "frStyle" : 0,
+          "frWidth" : 0,
+          "lineColor" : 0,
+          "lineEnds" : 0,
+          "lineWidth" : 0,
+          "mainGap" : 0,
+          "mainLength" : 0,
+          "minSym" : -1,
+          "nPrimSym" : 0,
+          "primaryElements" : [
+
+          ],
+          "primSymDist" : 0,
+          "secGap" : 0,
+          "secondaryElements" : [
+
+          ],
+          "startElements" : [
+
+          ],
+          "useSymbolFlags" : 0
+        }
+      },
+      "number" : 502000,
+      "otp" : 2,
+      "parsedSize" : 872,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        0
+      ],
+      "declaredSize" : 872,
+      "description" : "小径（破線）",
+      "flags" : 0,
+      "kind" : {
+        "line" : {
+          "cornerElements" : [
+
+          ],
+          "dblFillColor" : 0,
+          "dblFlags" : 0,
+          "dblGap" : 0,
+          "dblLeftColor" : 0,
+          "dblLeftWidth" : 0,
+          "dblLength" : 0,
+          "dblMode" : 0,
+          "dblRightColor" : 0,
+          "dblRightWidth" : 0,
+          "dblWidth" : 0,
+          "decLast" : 0,
+          "decMode" : 0,
+          "distFromStart" : 0,
+          "distToEnd" : 0,
+          "endElements" : [
+
+          ],
+          "endGap" : 0,
+          "endLength" : 200,
+          "frColor" : 0,
+          "frStyle" : 0,
+          "frWidth" : 0,
+          "lineColor" : 0,
+          "lineEnds" : 0,
+          "lineWidth" : 25,
+          "mainGap" : 40,
+          "mainLength" : 200,
+          "minSym" : -1,
+          "nPrimSym" : 0,
+          "primaryElements" : [
+
+          ],
+          "primSymDist" : 0,
+          "secGap" : 0,
+          "secondaryElements" : [
+
+          ],
+          "startElements" : [
+
+          ],
+          "useSymbolFlags" : 0
+        }
+      },
+      "number" : 505000,
+      "otp" : 2,
+      "parsedSize" : 872,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        3
+      ],
+      "declaredSize" : 832,
+      "description" : "立入禁止区域",
+      "flags" : 0,
+      "kind" : {
+        "area" : {
+          "borderOn" : false,
+          "borderSymbol" : 0,
+          "fillColor" : 3,
+          "fillOn" : true,
+          "hatchAngle1" : 0,
+          "hatchAngle2" : 0,
+          "hatchColor" : 0,
+          "hatchDistance" : 0,
+          "hatchLineWidth" : 0,
+          "hatchMode" : 0,
+          "structureAngle" : 0,
+          "structureDraw" : 0,
+          "structureElements" : [
+
+          ],
+          "structureHeight" : 0,
+          "structureIrregularMinDist" : 0,
+          "structureIrregularVarX" : 0,
+          "structureIrregularVarY" : 0,
+          "structureMode" : 0,
+          "structureWidth" : 0
+        }
+      },
+      "number" : 520000,
+      "otp" : 3,
+      "parsedSize" : 832,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        0,
+        2,
+        1
+      ],
+      "declaredSize" : 920,
+      "description" : "合成の点記号",
+      "flags" : 0,
+      "kind" : {
+        "point" : [
+          {
+            "color" : 0,
+            "coordinates" : [
+              {
+                "rawX" : 0,
+                "rawY" : 0
+              }
+            ],
+            "diameter" : 160,
+            "flags" : 0,
+            "kind" : "circle",
+            "lineWidth" : 18
+          },
+          {
+            "color" : 2,
+            "coordinates" : [
+              {
+                "rawX" : 0,
+                "rawY" : 0
+              }
+            ],
+            "diameter" : 50,
+            "flags" : 0,
+            "kind" : "dot",
+            "lineWidth" : 0
+          },
+          {
+            "color" : 0,
+            "coordinates" : [
+              {
+                "rawX" : -30720,
+                "rawY" : 0
+              },
+              {
+                "rawX" : 30720,
+                "rawY" : 0
+              }
+            ],
+            "diameter" : 0,
+            "flags" : 0,
+            "kind" : "line",
+            "lineWidth" : 15
+          },
+          {
+            "color" : 1,
+            "coordinates" : [
+              {
+                "rawX" : -10240,
+                "rawY" : 25600
+              },
+              {
+                "rawX" : 10240,
+                "rawY" : 25600
+              },
+              {
+                "rawX" : 0,
+                "rawY" : 43520
+              }
+            ],
+            "diameter" : 0,
+            "flags" : 0,
+            "kind" : "area",
+            "lineWidth" : 0
+          }
+        ]
+      },
+      "number" : 531000,
+      "otp" : 1,
+      "parsedSize" : 920,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        0
+      ],
+      "declaredSize" : 1036,
+      "description" : "地名（欧文）",
+      "flags" : 0,
+      "kind" : {
+        "text" : {
+          "alignment" : 0,
+          "charSet" : 0,
+          "charSpacePercent" : 0,
+          "fontColor" : 0,
+          "fontName" : "Arial",
+          "fontSizeTenthsPoint" : 100,
+          "framingColor" : 0,
+          "framingMode" : 0,
+          "framingWidth" : 0,
+          "italic" : false,
+          "lineSpacePercent" : 120,
+          "pointSymbol" : 0,
+          "pointSymbolOn" : false,
+          "weight" : 400,
+          "wordSpacePercent" : 100
+        }
+      },
+      "number" : 950000,
+      "otp" : 4,
+      "parsedSize" : 1036,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+        0
+      ],
+      "declaredSize" : 1036,
+      "description" : "地名（日本語）",
+      "flags" : 0,
+      "kind" : {
+        "text" : {
+          "alignment" : 0,
+          "charSet" : 0,
+          "charSpacePercent" : 0,
+          "fontColor" : 0,
+          "fontName" : "Hiragino Sans",
+          "fontSizeTenthsPoint" : 100,
+          "framingColor" : 0,
+          "framingMode" : 0,
+          "framingWidth" : 0,
+          "italic" : false,
+          "lineSpacePercent" : 120,
+          "pointSymbol" : 0,
+          "pointSymbolOn" : false,
+          "weight" : 400,
+          "wordSpacePercent" : 100
+        }
+      },
+      "number" : 951000,
+      "otp" : 4,
+      "parsedSize" : 1036,
+      "status" : 0
+    }
+  ]
+}

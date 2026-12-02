@@ -1,0 +1,676 @@
+{
+  "byteCount" : 17506,
+  "colors" : [
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 35,
+        "k" : 0,
+        "m" : 85,
+        "y" : 0
+      },
+      "name" : "Purple",
+      "number" : 50,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 0
+    },
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 0,
+        "k" : 100,
+        "m" : 0,
+        "y" : 0
+      },
+      "name" : "Black",
+      "number" : 1,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 1
+    },
+    {
+      "blend" : null,
+      "cmyk" : {
+        "c" : 0,
+        "k" : 0,
+        "m" : 27,
+        "y" : 79
+      },
+      "name" : "Yellow",
+      "number" : 2,
+      "opacityPercent" : 100,
+      "overprint" : false,
+      "tablePosition" : 2
+    }
+  ],
+  "derived" : {
+    "extent" : {
+      "maxX" : 30,
+      "maxY" : 20,
+      "minX" : 0,
+      "minY" : 0
+    },
+    "mapScale" : 15000,
+    "printArea" : {
+      "maxX" : 30,
+      "maxY" : 40,
+      "minX" : -10,
+      "minY" : -20
+    },
+    "realWorldScaleParameters" : null,
+    "scaleParameters" : [
+      {
+        "angleDegrees" : 0,
+        "epsg" : null,
+        "gridAndZone" : null,
+        "localEastingOffset" : null,
+        "localNorthingOffset" : null,
+        "mapScale" : 15000,
+        "paperGridDistance" : 50,
+        "realWorldCoordinates" : false,
+        "realWorldGridDistance" : null,
+        "realWorldOffsetX" : 0,
+        "realWorldOffsetY" : 0
+      }
+    ],
+    "symbolsByNumber" : {
+      "950000" : 0,
+      "960000" : 1
+    },
+    "visibleObjects" : [
+      0,
+      1
+    ]
+  },
+  "diagnostics" : [
+    {
+      "category" : "symbol has uninterpreted trailing bytes",
+      "detail" : "rectangle: 4 bytes"
+    }
+  ],
+  "header" : {
+    "fileType" : "map",
+    "firstObjectIndexBlock" : 7262,
+    "firstStringIndexBlock" : 202,
+    "firstSymbolBlock" : 6058,
+    "subSubversion" : 11,
+    "subversion" : 7,
+    "version" : 2018
+  },
+  "indexEntries" : [
+    {
+      "color" : 0,
+      "length" : 2,
+      "lowerLeft" : {
+        "rawX" : 0,
+        "rawY" : 0
+      },
+      "objectIndex" : 1,
+      "objectType" : 6,
+      "position" : 7086,
+      "status" : "normal",
+      "symbol" : 950000,
+      "upperRight" : {
+        "rawX" : 512000,
+        "rawY" : 128000
+      },
+      "viewType" : 0
+    },
+    {
+      "color" : 0,
+      "length" : 4,
+      "lowerLeft" : {
+        "rawX" : 0,
+        "rawY" : 0
+      },
+      "objectIndex" : 2,
+      "objectType" : 7,
+      "position" : 7174,
+      "status" : "normal",
+      "symbol" : 960000,
+      "upperRight" : {
+        "rawX" : 768000,
+        "rawY" : 512000
+      },
+      "viewType" : 0
+    }
+  ],
+  "objects" : [
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 0,
+          "rawY" : 0
+        },
+        {
+          "rawX" : 512000,
+          "rawY" : 128000
+        }
+      ],
+      "objectIndex" : 1,
+      "objectString" : "",
+      "objectType" : 6,
+      "status" : "normal",
+      "symbol" : 950000,
+      "text" : "Path",
+      "viewType" : 0
+    },
+    {
+      "angleTenthsDegree" : 0,
+      "coordinates" : [
+        {
+          "rawX" : 0,
+          "rawY" : 0
+        },
+        {
+          "rawX" : 768000,
+          "rawY" : 0
+        },
+        {
+          "rawX" : 768000,
+          "rawY" : 512000
+        },
+        {
+          "rawX" : 0,
+          "rawY" : 512000
+        }
+      ],
+      "objectIndex" : 2,
+      "objectString" : "",
+      "objectType" : 7,
+      "status" : "normal",
+      "symbol" : 960000,
+      "text" : "",
+      "viewType" : 0
+    }
+  ],
+  "parameterStringReadings" : [
+    {
+      "fields" : [
+        {
+          "double" : 50,
+          "int" : 50
+        },
+        {
+          "double" : 35,
+          "int" : 35
+        },
+        {
+          "double" : 85,
+          "int" : 85
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 85,
+          "int" : 85,
+          "value" : "85"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 1,
+          "int" : 1
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 100,
+          "int" : 100
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 0,
+          "int" : 0,
+          "value" : "0"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 2,
+          "int" : 2
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 27,
+          "int" : 27
+        },
+        {
+          "double" : 79,
+          "int" : 79
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        },
+        {
+          "double" : 0,
+          "int" : 0
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 27,
+          "int" : 27,
+          "value" : "27"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 15000,
+          "int" : null
+        },
+        {
+          "double" : 50,
+          "int" : null
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : 15000,
+          "int" : null,
+          "value" : "15000.000000"
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    },
+    {
+      "fields" : [
+        {
+          "double" : 15000,
+          "int" : null
+        },
+        {
+          "double" : -10,
+          "int" : null
+        },
+        {
+          "double" : -20,
+          "int" : null
+        },
+        {
+          "double" : 30,
+          "int" : null
+        },
+        {
+          "double" : 40,
+          "int" : null
+        }
+      ],
+      "lookups" : {
+        ";" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "`" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "K" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "m" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        },
+        "x" : {
+          "double" : null,
+          "int" : null,
+          "value" : null
+        }
+      }
+    }
+  ],
+  "parameterStrings" : [
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "50"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "35"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "85"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        }
+      ],
+      "firstField" : "Purple",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "1"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "100"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        }
+      ],
+      "firstField" : "Black",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            110
+          ],
+          "value" : "2"
+        },
+        {
+          "code" : [
+            99
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            109
+          ],
+          "value" : "27"
+        },
+        {
+          "code" : [
+            121
+          ],
+          "value" : "79"
+        },
+        {
+          "code" : [
+            107
+          ],
+          "value" : "0"
+        },
+        {
+          "code" : [
+            111
+          ],
+          "value" : "0"
+        }
+      ],
+      "firstField" : "Yellow",
+      "objectIndex" : 0,
+      "type" : 9
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            109
+          ],
+          "value" : "15000.000000"
+        },
+        {
+          "code" : [
+            103
+          ],
+          "value" : "50.0000"
+        }
+      ],
+      "firstField" : "",
+      "objectIndex" : 0,
+      "type" : 1039
+    },
+    {
+      "fields" : [
+        {
+          "code" : [
+            97
+          ],
+          "value" : "15000.00"
+        },
+        {
+          "code" : [
+            76
+          ],
+          "value" : "-10.0"
+        },
+        {
+          "code" : [
+            66
+          ],
+          "value" : "-20.0"
+        },
+        {
+          "code" : [
+            82
+          ],
+          "value" : "30.0"
+        },
+        {
+          "code" : [
+            84
+          ],
+          "value" : "40.0"
+        }
+      ],
+      "firstField" : "",
+      "objectIndex" : 0,
+      "type" : 1026
+    }
+  ],
+  "symbols" : [
+    {
+      "colorsUsed" : [
+
+      ],
+      "declaredSize" : 888,
+      "description" : "Line text",
+      "flags" : 0,
+      "kind" : {
+        "lineText" : {
+          "alignment" : 2,
+          "fontColor" : 1,
+          "fontName" : "Café",
+          "fontSizeTenthsPoint" : 120,
+          "italic" : true,
+          "weight" : 700
+        }
+      },
+      "number" : 950000,
+      "otp" : 6,
+      "parsedSize" : 888,
+      "status" : 0
+    },
+    {
+      "colorsUsed" : [
+
+      ],
+      "declaredSize" : 868,
+      "description" : "Frame",
+      "flags" : 0,
+      "kind" : {
+        "rectangle" : {
+          "lineColor" : 50,
+          "lineWidth" : 30,
+          "radius" : 100
+        }
+      },
+      "number" : 960000,
+      "otp" : 7,
+      "parsedSize" : 864,
+      "status" : 0
+    }
+  ]
+}
