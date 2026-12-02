@@ -32,6 +32,7 @@
 - 窓を開いて撮る正解（WC の画面の基準 PNG）も、OmstrAppTests の中で同じ準備（`AppHarness`）を使えば撮れる
 - 書き出したものは `fixtures/` に置き、作ったコミットを記録する
 - 書き出すものは各段の表の「Swift 版から取り出す正解」に書く。W0c が仕組みと最初の分を作り、後の段は必要な分を足す
+- 書き出しのテストは `SWIFT_DETERMINISTIC_HASHING=1` で流す（`scripts/swift-goldens.sh` が付ける）。付けないと Swift の辞書の並びが実行ごとに変わり、`Dictionary` を回して足し合わせる値が最後の桁で変わることがある（W0b の `fillDifferenceBoundsFromPrevious` の 1 つで、5 回に 2 回起きた）
 - Swift のテストの中で乱数から作っている入力（分岐の性質テストの 400 件など）は、乱数の種ではなく、作られた入力と結果をそのまま書き出す。Rust の乱数は、同じ種でも Swift と同じ値を作らない
 
 ## 段の一覧
@@ -289,9 +290,10 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 
 | 領域 | 追いついた Swift 版のコミット | 正解を作ったコミット |
 |---|---|---|
-| すべて | c066669（`web-port-base`） | まだ作っていない |
+| すべて | c066669（`web-port-base`） | c066669（W0c の `scripts/swift-goldens.sh`） |
 | W0a | c066669（Swift 版から移すパスは無い） | ―（正解を使わない段） |
 | W0b（Geometry） | c066669 | c066669（`fixtures/geometry/`、W0c の仕組みを待たずに手で一度書き出した） |
+| W0c | c066669（Swift 版から移すパスは無い） | c066669（`fixtures/ocad/`・`fixtures/canvas-unmasked/` を作り、`fixtures/geometry/` を同じスクリプトで作り直して一致した） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
