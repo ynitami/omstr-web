@@ -99,11 +99,12 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 |---|---|
 | 届けるもの | パスの型と、ブール演算・開いた線を面で切る処理（MaskGeneration の `lineSubtracting`）・輪郭化（線の太さの外形）の部品。候補（i_overlay、Clipper2 の Rust 実装など）を比べて一つ選ぶ。破線は OCAD の線記号の値から作る独自の処理なので、この段では扱わず W1 が持つ |
 | 前提 | ux4 は持ち込まない（確認 3）。ux4 が Geometry に足した `PathFollower` は扱わない |
-| Swift 版のファイル | Geometry（SegmentedPath・Region・FillDifference） |
+| Swift 版のファイル | Geometry（SegmentedPath・Region・FillDifference・LoopArea・Registration） |
 | 割り当てるテストファイル | GeometryTests（FillDifferenceTests・LoopAreaTests・RegionCorrectnessTests・RegistrationTests・SegmentedPathTests） |
 | 選ぶ条件 | `wasm32-unknown-unknown` でビルドできる。開いた線を面で切れる。輪郭化で丸い端（コリドー）と切りっぱなしの端（帯）を作れる（`Sources/Geometry/Region.swift`）。GeometryTests の場面で、Swift 版の結果との面積の差が 0.1% 以下、ハウスドルフ距離が 0.05mm 以下 |
 | Swift 版から取り出す正解 | GeometryTests の場面の入力と結果の形（W0c の仕組みができるまでは、テストの期待値を書き写して先に進める） |
 | 機械で判定 | 書き写すと決めたメソッドと、上の比較が通る |
+| 結果（W0b の報告から） | 選んだ部品は `clipper2-rust` 1.3.0（BSL-1.0）。許容の値は変えていない。RegionCorrectnessTests の面積は、CoreGraphics の塗りの代わりに走査線で数えた面積（1 単位あたり 40 行、x は交点を解析で求める）を同じ 1% の許容で比べる。正解との比較で、対称差の 5 場面は Swift 版の結果に細い切れ端が残るので外し、入力のベジエの円で数え直した面積と片方向のハウスドルフ距離で別に確かめる。点で接する形の成分と穴の数は、部品で違うことがある（CoreGraphics は穴を持つ一つの輪郭、Clipper2 は別々の成分） |
 
 ### W0c 正解の書き出し
 
@@ -290,6 +291,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 |---|---|---|
 | すべて | c066669（`web-port-base`） | まだ作っていない |
 | W0a | c066669（Swift 版から移すパスは無い） | ―（正解を使わない段） |
+| W0b（Geometry） | c066669 | c066669（`fixtures/geometry/`、W0c の仕組みを待たずに手で一度書き出した） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
