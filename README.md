@@ -87,4 +87,4 @@ Cloudflare Pages の設定は次のとおりです。
 
 ## ライセンス
 
-`core/crates/omstr-ocad/src/ocd.rs` は Purple Pen（BSD 3-Clause）から Swift 版 omstr を経て移植したもので、ファイル冒頭に元の告知を残しています。配信する WebAssembly に入る第三者のコードの告知は `THIRD_PARTY_NOTICES.md` にあります。
+`core/crates/omstr-ocad` の `src/file.rs`・`src/structures.rs`（OCAD の読み込み、元は OcadFileFormat.cs と OcadImport.cs）と `src/writer.rs`（書き出し、元は OcadFileFormat.cs と OcadExport.cs）は Purple Pen（BSD 3-Clause）から Swift 版 omstr を経て移植したもので、各ファイルの冒頭に元の告知を残しています。この crate は書き出しも含みますが、配信する WebAssembly に入るのは境界の crate（`omstr-wasm`）が呼ぶ部分だけで、今は読み込みです。配信する WebAssembly に入る第三者のコードの告知は `THIRD_PARTY_NOTICES.md` にあります。

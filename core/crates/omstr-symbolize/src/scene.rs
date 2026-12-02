@@ -5,7 +5,11 @@ use crate::geometry::{
     bounds, circle_outline, fill_circle, fill_rings, flatten, push_vertex, rotate, scanline_intervals, stroke,
     subpaths, Point, Polyline, FLOATS_PER_VERTEX,
 };
-use omstr_ocad::{AreaSymbol, Coord, Element, ElementKind, LineSymbol, OcdFile, Object, SymbolKind};
+use crate::color::rgba;
+use omstr_ocad::{
+    OcadAreaSymbol, OcadCoordinate, OcadElementKind, OcadFile, OcadLineSymbol, OcadObject, OcadSymbol, OcadSymbolElement,
+    OcadSymbolKind,
+};
 
 const MAX_PATTERN_PLACEMENTS: usize = 2_000_000;
 
@@ -33,35 +37,43 @@ enum Role {
 }
 
 struct Glyph {
-    parts: Vec<(i32, Vec<f32>)>,
+    parts: Vec<(i64, Vec<f32>)>,
 }
 
 pub struct Symbolizer<'a> {
-    file: &'a OcdFile,
-    position_by_number: HashMap<i32, usize>,
+    file: &'a OcadFile,
+    symbols_by_number: HashMap<i64, &'a OcadSymbol>,
+    visible_objects: Vec<&'a OcadObject>,
+    position_by_number: HashMap<i64, usize>,
     layers: Vec<Vec<f32>>,
     origin: Point,
-    glyphs: HashMap<(i32, Role), Rc<Glyph>>,
+    glyphs: HashMap<(i64, Role), Rc<Glyph>>,
     pattern_placements: usize,
     notes: BTreeMap<String, u32>,
 }
 
-fn mm(hundredths: i32) -> f32 {
+fn mm(hundredths: i64) -> f32 {
     hundredths as f32 / 100.0
 }
 
-fn coord_point(c: Coord) -> Point {
-    [c.x_mm(), c.y_mm()]
+fn coord_point(c: OcadCoordinate) -> Point {
+    [c.x_hundredths() as f32 / 100.0, c.y_hundredths() as f32 / 100.0]
+}
+
+fn angle_degrees(object: &OcadObject) -> f32 {
+    (object.angle_tenths_degree % 3600) as f32 / 10.0
 }
 
 impl<'a> Symbolizer<'a> {
-    pub fn new(file: &'a OcdFile) -> Self {
+    pub fn new(file: &'a OcadFile) -> Self {
         let mut position_by_number = HashMap::new();
         for (position, color) in file.colors.iter().enumerate() {
             position_by_number.entry(color.number).or_insert(position);
         }
         Symbolizer {
             file,
+            symbols_by_number: file.symbols_by_number(),
+            visible_objects: file.visible_objects(),
             position_by_number,
             layers: vec![Vec::new(); file.colors.len()],
             origin: [0.0, 0.0],
@@ -74,7 +86,7 @@ impl<'a> Symbolizer<'a> {
     pub fn build(mut self) -> Scene {
         let extent = self.extent_of_objects();
         self.origin = [(extent[0] + extent[2]) / 2.0, (extent[1] + extent[3]) / 2.0];
-        for object in &self.file.objects {
+        for object in self.visible_objects.clone() {
             self.add(object);
         }
         let total: usize = self.layers.iter().map(Vec::len).sum();
@@ -88,7 +100,7 @@ impl<'a> Symbolizer<'a> {
             layers.push(DrawLayer {
                 first_vertex: (vertices.len() / FLOATS_PER_VERTEX) as u32,
                 vertex_count: (data.len() / FLOATS_PER_VERTEX) as u32,
-                rgba: self.file.colors[position].rgba(),
+                rgba: rgba(&self.file.colors[position]),
             });
             vertices.extend_from_slice(&data);
         }
@@ -108,9 +120,8 @@ impl<'a> Symbolizer<'a> {
 
     fn extent_of_objects(&self) -> [f32; 4] {
         let mut e = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-        for object in &self.file.objects {
-            let placed = if object.object_type == 1 { &object.coords[..object.coords.len().min(1)] } else { &object.coords[..] };
-            for c in placed {
+        for object in &self.visible_objects {
+            for c in object.placed_coordinates() {
                 let p = coord_point(*c);
                 e = [e[0].min(p[0]), e[1].min(p[1]), e[2].max(p[0]), e[3].max(p[1])];
             }
@@ -126,7 +137,7 @@ impl<'a> Symbolizer<'a> {
         *self.notes.entry(key.to_string()).or_insert(0) += 1;
     }
 
-    fn layer(&mut self, color: i32) -> Option<&mut Vec<f32>> {
+    fn layer(&mut self, color: i64) -> Option<&mut Vec<f32>> {
         match self.position_by_number.get(&color) {
             Some(&p) => Some(&mut self.layers[p]),
             None => {
@@ -136,16 +147,16 @@ impl<'a> Symbolizer<'a> {
         }
     }
 
-    fn points(&self, coords: &[Coord]) -> Vec<Point> {
+    fn points(&self, coords: &[OcadCoordinate]) -> Vec<Point> {
         flatten(coords, self.origin)
     }
 
-    fn rings(&self, coords: &[Coord]) -> Vec<Vec<Point>> {
+    fn rings(&self, coords: &[OcadCoordinate]) -> Vec<Vec<Point>> {
         subpaths(coords).into_iter().map(|s| self.points(s)).collect()
     }
 
-    fn add(&mut self, object: &Object) {
-        let Some(symbol) = self.file.symbols.get(&object.symbol) else {
+    fn add(&mut self, object: &OcadObject) {
+        let Some(&symbol) = self.symbols_by_number.get(&object.symbol) else {
             self.note("object without symbol");
             return;
         };
@@ -153,36 +164,36 @@ impl<'a> Symbolizer<'a> {
             self.note("object of hidden symbol skipped");
             return;
         }
-        if object.coords.is_empty() {
+        if object.coordinates.is_empty() {
             return;
         }
         match &symbol.kind {
-            SymbolKind::Point(elements) => {
+            OcadSymbolKind::Point(elements) => {
                 let glyph = self.glyph(symbol.number, Role::Point, elements);
-                let at = self.points(&object.coords[..1])[0];
-                self.place(&glyph, at, object.angle_degrees());
+                let at = self.points(&object.coordinates[..1])[0];
+                self.place(&glyph, at, angle_degrees(object));
             }
-            SymbolKind::Line(line) => {
-                let points = self.points(&object.coords);
+            OcadSymbolKind::Line(line) => {
+                let points = self.points(&object.coordinates);
                 self.add_line(line, points, symbol.number);
             }
-            SymbolKind::Area(area) => self.add_area(area, object),
-            SymbolKind::Rectangle { line_color, line_width } => {
-                if object.coords.len() < 4 {
+            OcadSymbolKind::Area(area) => self.add_area(area, object),
+            OcadSymbolKind::Rectangle(rectangle) => {
+                if object.coordinates.len() < 4 {
                     return;
                 }
-                let mut points: Vec<Point> = object.coords[..4].iter().map(|c| self.points(std::slice::from_ref(c))[0]).collect();
+                let mut points: Vec<Point> = object.coordinates[..4].iter().map(|c| self.points(std::slice::from_ref(c))[0]).collect();
                 points.push(points[0]);
-                let width = mm(*line_width);
-                if let Some(out) = self.layer(*line_color) {
+                let width = mm(rectangle.line_width);
+                if let Some(out) = self.layer(rectangle.line_color) {
                     stroke(out, &points, width, false);
                 }
             }
-            SymbolKind::Text => self.note("text not drawn"),
+            OcadSymbolKind::Text(_) | OcadSymbolKind::LineText(_) => self.note("text not drawn"),
         }
     }
 
-    fn glyph(&mut self, number: i32, role: Role, elements: &[Element]) -> Rc<Glyph> {
+    fn glyph(&mut self, number: i64, role: Role, elements: &[OcadSymbolElement]) -> Rc<Glyph> {
         if let Some(g) = self.glyphs.get(&(number, role)) {
             return g.clone();
         }
@@ -190,25 +201,25 @@ impl<'a> Symbolizer<'a> {
         for e in elements {
             let mut out = Vec::new();
             match e.kind {
-                ElementKind::Line => {
-                    let points = flatten(&e.coords, [0.0, 0.0]);
+                OcadElementKind::Line => {
+                    let points = flatten(&e.coordinates, [0.0, 0.0]);
                     stroke(&mut out, &points, mm(e.line_width), e.flags & 1 != 0);
                 }
-                ElementKind::Area => {
-                    let rings: Vec<Vec<Point>> = subpaths(&e.coords).into_iter().map(|s| flatten(s, [0.0, 0.0])).collect();
+                OcadElementKind::Area => {
+                    let rings: Vec<Vec<Point>> = subpaths(&e.coordinates).into_iter().map(|s| flatten(s, [0.0, 0.0])).collect();
                     fill_rings(&mut out, &rings);
                 }
-                ElementKind::Circle => {
-                    if let Some(c) = e.coords.first() {
+                OcadElementKind::Circle => {
+                    if let Some(c) = e.coordinates.first() {
                         stroke(&mut out, &circle_outline(coord_point(*c), mm(e.diameter) / 2.0), mm(e.line_width), false);
                     }
                 }
-                ElementKind::Dot => {
-                    if let Some(c) = e.coords.first() {
+                OcadElementKind::Dot => {
+                    if let Some(c) = e.coordinates.first() {
                         fill_circle(&mut out, coord_point(*c), mm(e.diameter) / 2.0);
                     }
                 }
-                ElementKind::Unknown => self.note("symbol element of unknown kind"),
+                OcadElementKind::Unknown(_) => self.note("symbol element of unknown kind"),
             }
             if !out.is_empty() {
                 parts.push((e.color, out));
@@ -242,13 +253,13 @@ impl<'a> Symbolizer<'a> {
         }
     }
 
-    fn add_line(&mut self, line: &LineSymbol, points: Vec<Point>, number: i32) {
+    fn add_line(&mut self, line: &OcadLineSymbol, points: Vec<Point>, number: i64) {
         let polyline = Polyline::new(points);
         let length = polyline.length();
         if length <= 0.0 {
             return;
         }
-        let round = |flags: i32| flags & 1 != 0;
+        let round = |flags: i64| flags & 1 != 0;
 
         if line.fr_width > 0 {
             let width = mm(line.fr_width);
@@ -307,7 +318,7 @@ impl<'a> Symbolizer<'a> {
             if line.sec_gap > 0 {
                 self.note("secondary gaps drawn solid");
             }
-            let round_ends = round(line.line_ends as i32);
+            let round_ends = round(line.line_ends as i64);
             if let Some(out) = self.layer(line.line_color) {
                 for piece in &pieces {
                     stroke(out, piece, width, round_ends);
@@ -315,7 +326,7 @@ impl<'a> Symbolizer<'a> {
             }
         }
 
-        if !line.primary.is_empty() {
+        if !line.primary_elements.is_empty() {
             let spacing = mm(line.main_length + line.main_gap);
             let distances = if !gap_centres.is_empty() {
                 gap_centres
@@ -330,22 +341,22 @@ impl<'a> Symbolizer<'a> {
             } else {
                 vec![length / 2.0]
             };
-            let glyph = self.glyph(number, Role::Primary, &line.primary);
+            let glyph = self.glyph(number, Role::Primary, &line.primary_elements);
             self.place_along(&glyph, &polyline, &distances);
         }
-        if line.uses_start_symbol() && !line.start.is_empty() {
-            let glyph = self.glyph(number, Role::Start, &line.start);
+        if line.uses_start_symbol() && !line.start_elements.is_empty() {
+            let glyph = self.glyph(number, Role::Start, &line.start_elements);
             self.place_along(&glyph, &polyline, &[0.0]);
         }
-        if line.uses_end_symbol() && !line.end.is_empty() {
-            let glyph = self.glyph(number, Role::End, &line.end);
+        if line.uses_end_symbol() && !line.end_elements.is_empty() {
+            let glyph = self.glyph(number, Role::End, &line.end_elements);
             self.place_along(&glyph, &polyline, &[length]);
         }
     }
 
-    fn add_area(&mut self, area: &AreaSymbol, object: &Object) {
-        let rings = self.rings(&object.coords);
-        let rotation = object.angle_degrees();
+    fn add_area(&mut self, area: &OcadAreaSymbol, object: &OcadObject) {
+        let rings = self.rings(&object.coordinates);
+        let rotation = angle_degrees(object);
         if area.fill_on {
             let ok = match self.layer(area.fill_color) {
                 Some(out) => fill_rings(out, &rings),
@@ -365,7 +376,7 @@ impl<'a> Symbolizer<'a> {
             self.add_structure(area, &rings, (area.structure_angle as f32 / 10.0 + rotation).to_radians(), object.symbol);
         }
         if area.border_on {
-            if let Some(SymbolKind::Line(border)) = self.file.symbols.get(&area.border_symbol).map(|s| &s.kind) {
+            if let Some(OcadSymbolKind::Line(border)) = self.symbols_by_number.get(&area.border_symbol).map(|s| &s.kind) {
                 for mut ring in rings {
                     if let Some(&first) = ring.first() {
                         ring.push(first);
@@ -380,7 +391,7 @@ impl<'a> Symbolizer<'a> {
         rings.iter().map(|r| r.iter().map(|p| rotate(*p, -radians)).collect()).collect()
     }
 
-    fn add_hatch(&mut self, area: &AreaSymbol, rings: &[Vec<Point>], radians: f32) {
+    fn add_hatch(&mut self, area: &OcadAreaSymbol, rings: &[Vec<Point>], radians: f32) {
         let local = Self::local_rings(rings, radians);
         let Some(b) = bounds(&local) else { return };
         let distance = mm(area.hatch_distance);
@@ -400,8 +411,8 @@ impl<'a> Symbolizer<'a> {
         }
     }
 
-    fn add_structure(&mut self, area: &AreaSymbol, rings: &[Vec<Point>], radians: f32, number: i32) {
-        let glyph = self.glyph(number, Role::Structure, &area.structure);
+    fn add_structure(&mut self, area: &OcadAreaSymbol, rings: &[Vec<Point>], radians: f32, number: i64) {
+        let glyph = self.glyph(number, Role::Structure, &area.structure_elements);
         if glyph.parts.is_empty() {
             return;
         }

@@ -1,4 +1,4 @@
-use omstr_ocad::OcdFile;
+use omstr_ocad::OcadFile;
 use omstr_symbolize::scene::Symbolizer;
 
 #[test]
@@ -6,7 +6,7 @@ fn file_without_objects_yields_no_vertices_or_layers() {
     let mut bytes = vec![0u8; 36];
     bytes[0..2].copy_from_slice(&0x0CADu16.to_le_bytes());
     bytes[4..6].copy_from_slice(&12i16.to_le_bytes());
-    let file = OcdFile::parse(&bytes).expect("header-only file parses");
+    let file = OcadFile::parse(&bytes).expect("header-only file parses");
 
     let scene = Symbolizer::new(&file).build();
 
@@ -14,9 +14,9 @@ fn file_without_objects_yields_no_vertices_or_layers() {
     assert!(scene.layers.is_empty());
 }
 
-fn synthetic_with_text() -> OcdFile {
+fn synthetic_with_text() -> OcadFile {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/ocad/synthetic-with-text.ocd");
-    OcdFile::parse(&std::fs::read(path).expect("synthetic map is in fixtures")).expect("synthetic map parses")
+    OcadFile::parse(&std::fs::read(path).expect("synthetic map is in fixtures")).expect("synthetic map parses")
 }
 
 #[test]

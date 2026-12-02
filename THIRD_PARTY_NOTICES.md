@@ -4,7 +4,7 @@ omstr-web ships the third-party code listed here. The deployed app copies this f
 
 ## Purple Pen
 
-The OCAD file reader in `core/crates/omstr-ocad/src/ocd.rs` is ported from Purple Pen (`src/MapModel/MapModel/OcadFileFormat.cs` and `OcadImport.cs`, https://github.com/petergolde/PurplePen, commit bcd20c43c15a1f7746c68fa1ea9c881228ea5aee), by way of the Swift version of omstr. The file keeps the notice below at its top ("Ported from Purple Pen"). The reader is compiled into the WebAssembly module of the app. Only the BSD-licensed Purple Pen code is used.
+The OCAD file reader and writer in `core/crates/omstr-ocad` are ported from Purple Pen, by way of the Swift version of omstr (https://github.com/petergolde/PurplePen, commit bcd20c43c15a1f7746c68fa1ea9c881228ea5aee). The reading code in `core/crates/omstr-ocad/src/file.rs` and `core/crates/omstr-ocad/src/structures.rs` comes from `src/MapModel/MapModel/OcadFileFormat.cs` and `OcadImport.cs`; the writing code in `core/crates/omstr-ocad/src/writer.rs` comes from `src/MapModel/MapModel/OcadFileFormat.cs` and `OcadExport.cs`. Each of these files keeps the notice below at its top ("Ported from Purple Pen"). The crate includes both reading and writing; only the code that the boundary crate `omstr-wasm` calls is compiled into the WebAssembly module of the app, which today is the reader. Only the BSD-licensed Purple Pen code is used.
 
 ```
 Copyright (c) 2006-2008, Peter Golde

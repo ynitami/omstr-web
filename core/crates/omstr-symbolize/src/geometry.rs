@@ -1,4 +1,4 @@
-use omstr_ocad::Coord;
+use omstr_ocad::OcadCoordinate;
 
 pub type Point = [f32; 2];
 
@@ -27,11 +27,11 @@ pub fn rotate(p: Point, radians: f32) -> Point {
     [p[0] * c - p[1] * s, p[0] * s + p[1] * c]
 }
 
-fn point(c: Coord, origin: Point) -> Point {
-    [c.x_mm() - origin[0], c.y_mm() - origin[1]]
+fn point(c: OcadCoordinate, origin: Point) -> Point {
+    [c.x_hundredths() as f32 / 100.0 - origin[0], c.y_hundredths() as f32 / 100.0 - origin[1]]
 }
 
-pub fn subpaths(coords: &[Coord]) -> Vec<&[Coord]> {
+pub fn subpaths(coords: &[OcadCoordinate]) -> Vec<&[OcadCoordinate]> {
     let mut result = Vec::new();
     let mut start = 0;
     for (i, c) in coords.iter().enumerate() {
@@ -46,7 +46,7 @@ pub fn subpaths(coords: &[Coord]) -> Vec<&[Coord]> {
     result
 }
 
-pub fn flatten(coords: &[Coord], origin: Point) -> Vec<Point> {
+pub fn flatten(coords: &[OcadCoordinate], origin: Point) -> Vec<Point> {
     let mut out = Vec::new();
     let Some(first) = coords.iter().position(|c| !c.is_bezier_control()) else {
         return out;

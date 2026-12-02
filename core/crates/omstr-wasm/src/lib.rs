@@ -9,22 +9,22 @@ pub fn core_version() -> String {
 
 #[wasm_bindgen]
 pub struct MapDocument {
-    file: ocd::OcdFile,
+    file: ocd::OcadFile,
 }
 
 #[wasm_bindgen]
 impl MapDocument {
     #[wasm_bindgen(constructor)]
     pub fn new(bytes: &[u8]) -> Result<MapDocument, JsError> {
-        ocd::OcdFile::parse(bytes).map(|file| MapDocument { file }).map_err(|e| JsError::new(&e))
+        ocd::OcadFile::parse(bytes).map(|file| MapDocument { file }).map_err(|e| JsError::new(&e.to_string()))
     }
 
     pub fn version(&self) -> i32 {
-        self.file.version
+        self.file.header.version as i32
     }
 
     pub fn object_count(&self) -> usize {
-        self.file.objects.len()
+        self.file.visible_objects().len()
     }
 
     pub fn symbol_count(&self) -> usize {
@@ -36,7 +36,7 @@ impl MapDocument {
     }
 
     pub fn diagnostics(&self) -> Vec<String> {
-        self.file.diagnostics.clone()
+        self.file.diagnostics.iter().map(|d| format!("{}: {}", d.category, d.detail)).collect()
     }
 
     pub fn tessellate(&self) -> MapMesh {
