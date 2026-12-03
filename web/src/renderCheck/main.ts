@@ -3,12 +3,11 @@ import { Camera, type Extent } from "../bench/camera";
 import { MapRenderer, type LayerRange } from "../bench/renderer";
 
 type Region = Extent;
-type Opened = { document: MapDocument; origin: [number, number]; layerCount: number; purpleSplit: number };
+type Opened = { document: MapDocument; mesh: MapMesh; origin: [number, number]; layerCount: number; purpleSplit: number };
 type Rendered = { pixels: string; skippedChunks: number };
 type WebglRequest = { region: Region; width: number; height: number; layers?: LayerRange[]; clear?: boolean };
 
 const status = document.querySelector<HTMLParagraphElement>("[data-testid=render-check-status]")!;
-const fileInput = document.querySelector<HTMLInputElement>("[data-testid=render-check-file]")!;
 const preview = document.querySelector<HTMLCanvasElement>("[data-testid=render-check-canvas]")!;
 const renderer = new MapRenderer(document.createElement("canvas"));
 let opened: Opened | null = null;
@@ -42,6 +41,7 @@ function upload(mesh: MapMesh) {
 }
 
 function open(bytes: Uint8Array) {
+  opened?.mesh.free();
   opened?.document.free();
   const document = new MapDocument(bytes);
   const mesh = document.tessellate();
@@ -49,11 +49,11 @@ function open(bytes: Uint8Array) {
   const [originX, originY] = mesh.origin();
   opened = {
     document,
+    mesh,
     origin: [originX, originY],
     layerCount: mesh.layer_ranges().length / 2,
     purpleSplit: document.purple_split(),
   };
-  mesh.free();
   status.textContent = `層 ${opened.layerCount}・紫の差し込みの位置 ${opened.purpleSplit}`;
   return { layerCount: opened.layerCount, purpleSplit: opened.purpleSplit };
 }
@@ -130,25 +130,12 @@ async function renderSvg(request: { region: Region; width: number; layers: numbe
 }
 
 function drawInserting(split: number): LayerRange[] {
-  const { layerCount } = current();
-  const position = Math.min(split, layerCount);
+  const [belowStart, belowEnd, aboveStart, aboveEnd] = current().mesh.draw_inserting(split);
   return [
-    [position, layerCount],
-    [0, position],
+    [belowStart, belowEnd],
+    [aboveStart, aboveEnd],
   ];
 }
-
-fileInput.addEventListener("change", async () => {
-  const file = fileInput.files?.[0];
-  if (!file) return;
-  try {
-    const { layerCount } = open(new Uint8Array(await file.arrayBuffer()));
-    const extent = { minX: -0.8, minY: -0.8, maxX: 100.8, maxY: 100.8 };
-    renderWebgl({ region: extent, width: 800, height: 800, layers: [[0, layerCount]] });
-  } catch (error) {
-    status.textContent = `開けませんでした: ${error instanceof Error ? error.message : String(error)}`;
-  }
-});
 
 Object.assign(window, {
   omstrRenderCheck: {
@@ -159,5 +146,5 @@ Object.assign(window, {
     drawInserting,
   },
 });
-status.textContent = "地図を選んでください";
+status.textContent = "地図を待っています";
 status.dataset.ready = "true";
