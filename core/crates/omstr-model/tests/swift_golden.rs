@@ -140,3 +140,38 @@ fn agency_check_points_project_the_same_as_swift() {
         largest.degrees, largest.degree_ulps, largest.metres, largest.metre_ulps
     );
 }
+
+#[path = "support/relay_cases.rs"]
+mod relay_cases;
+
+fn compared_relay_cases() -> Vec<relay_cases::RelayCase> {
+    let loaded = relay_cases::relay_cases();
+    assert_eq!(loaded.limit, omstr_model::forking::ForkingLimits::VARIATIONS_PER_COURSE);
+    assert_eq!(loaded.cases.iter().map(|case| case.seed).collect::<Vec<_>>(), (1..=400).collect::<Vec<u64>>());
+    let (kept, skipped): (Vec<_>, Vec<_>) = loaded.cases.into_iter().partition(|case| case.round_trips);
+    for case in &skipped {
+        eprintln!("seed {} does not round-trip in Swift and is left out of the comparison", case.seed);
+    }
+    kept
+}
+
+#[test]
+fn every_relay_case_enumerates_the_same_variations_as_swift() {
+    for case in compared_relay_cases() {
+        let rust = relay_cases::course_records(&case.event);
+        if let Some(difference) = first_difference(&rust, &case.golden["courses"], "/courses") {
+            panic!("seed {}: {difference}", case.seed);
+        }
+    }
+}
+
+#[test]
+fn every_relay_case_gives_the_same_outcomes_as_swift() {
+    for case in compared_relay_cases() {
+        for (key, rust) in relay_cases::outcomes(&case) {
+            if let Some(difference) = first_difference(&rust, &case.golden[&key], &format!("/{key}")) {
+                panic!("seed {}: {difference}", case.seed);
+            }
+        }
+    }
+}
