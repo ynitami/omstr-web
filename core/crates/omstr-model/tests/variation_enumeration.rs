@@ -103,6 +103,15 @@ fn reference_variations(event: &Event, course: &CourseID, limit: usize) -> (Vec<
     (reference.found, reference.truncated)
 }
 
+fn count_within_ten_seconds(f: ForkFixture, course: CourseID) -> Result<(usize, bool), std::sync::mpsc::RecvTimeoutError> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let enumeration = f.event.variations(f.course_named(&course)).expect("valid forks");
+        let _ = sender.send((enumeration.variations.len(), enumeration.is_truncated));
+    });
+    receiver.recv_timeout(std::time::Duration::from_secs(10))
+}
+
 fn mixed_course() -> (ForkFixture, CourseID) {
     let mut f = ForkFixture::new();
     let branches = vec![f.cs("31"), f.cs("32"), vec![]];
@@ -157,7 +166,65 @@ fn a_deep_course_ending_in_a_fork_without_branches_has_no_variations_and_is_not_
     elements.push(CourseElement::Fork(f.fork(vec![])));
     elements.push(f.c("F1"));
     let course = f.course("Dead end", elements);
-    let enumeration = f.event.variations(f.course_named(&course)).expect("valid forks");
-    assert_eq!(enumeration.variations, vec![]);
-    assert!(!enumeration.is_truncated);
+    assert_eq!(count_within_ten_seconds(f, course), Ok((0, false)));
+}
+
+fn assert_same_as_the_recursive_expansion(f: &ForkFixture, course: &CourseID, limits: &[usize]) {
+    for &limit in limits {
+        let enumeration = f.event.variations_limited(f.course_named(course), limit).expect("valid forks");
+        assert_eq!((enumeration.variations, enumeration.is_truncated), reference_variations(&f.event, course, limit), "{course:?} {limit}");
+    }
+}
+
+#[test]
+fn branches_that_cannot_finish_are_skipped_only_where_they_are_at_every_limit() {
+    let mut f = ForkFixture::new();
+    let dead = f.fork(vec![]);
+    let branches = vec![f.cs("44"), vec![f.c("45"), CourseElement::Fork(dead.clone())], f.cs("46")];
+    let inner = f.fork(branches);
+    let branches = vec![vec![f.c("41"), CourseElement::Fork(dead.clone())], f.cs("42"), vec![f.c("43"), CourseElement::Fork(inner)]];
+    let outer = f.fork(branches);
+    let branches = vec![f.cs("71"), vec![f.c("72"), CourseElement::Fork(dead)]];
+    let partly = f.fork(branches);
+    let looped = vec![f.cs("51"), vec![f.c("52"), CourseElement::Fork(partly)], f.cs("53")];
+    let elements = vec![f.c("S1"), CourseElement::Fork(outer), f.loop_of("50", looped), f.c("F1")];
+    let course = f.course("Partly dead", elements);
+    let (all, truncated) = reference_variations(&f.event, &course, usize::MAX);
+    assert!(!truncated);
+    assert_eq!(all.len(), 18);
+    assert_same_as_the_recursive_expansion(&f, &course, &[0, 1, 7, all.len() - 1, all.len(), all.len() + 1]);
+}
+
+#[test]
+fn a_loop_branch_that_cannot_finish_leaves_no_variations_at_every_limit() {
+    let mut f = ForkFixture::new();
+    let dead = f.fork(vec![]);
+    let branches = vec![f.cs("61"), f.cs("62")];
+    let before = f.fork(branches);
+    let looped = vec![f.cs("71"), vec![f.c("72"), CourseElement::Fork(dead)], f.cs("73")];
+    let elements = vec![f.c("S1"), CourseElement::Fork(before.clone()), f.loop_of("70", looped), f.c("F1")];
+    let without_branches = f.course("Dead loop branch", elements);
+    let looped = vec![f.cs("81"), vec![f.c("82"), CourseElement::Fork(ForkID::new("missing"))]];
+    let elements = vec![f.c("S1"), CourseElement::Fork(before), f.loop_of("80", looped), f.c("F1")];
+    let unknown = f.course("Unknown fork in a loop branch", elements);
+    for course in [without_branches, unknown] {
+        assert_eq!(reference_variations(&f.event, &course, usize::MAX), (vec![], false));
+        assert_same_as_the_recursive_expansion(&f, &course, &[0, 1, 7]);
+    }
+}
+
+#[test]
+fn a_deep_course_with_a_loop_branch_that_cannot_finish_ends_at_once() {
+    let mut f = ForkFixture::new();
+    let mut elements = vec![f.c("S1")];
+    for index in 0..40 {
+        let branches = vec![f.cs(&format!("{}", 100 + 2 * index)), f.cs(&format!("{}", 101 + 2 * index))];
+        elements.push(CourseElement::Fork(f.fork(branches)));
+    }
+    let dead = f.fork(vec![]);
+    let looped = vec![f.cs("71"), vec![CourseElement::Fork(dead)]];
+    elements.push(f.loop_of("70", looped));
+    elements.push(f.c("F1"));
+    let course = f.course("Dead loop at the end", elements);
+    assert_eq!(count_within_ten_seconds(f, course), Ok((0, false)));
 }
