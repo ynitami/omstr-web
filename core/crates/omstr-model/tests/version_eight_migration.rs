@@ -136,6 +136,17 @@ fn hand_made_trees() -> Event {
     repeated.extend(f.cs("F1"));
     f.course("same-fork-many-times", repeated);
 
+    let loop_branch = f.cs("lm");
+    let looped_in_branch = f.loop_of("LM", vec![loop_branch]);
+    let other_branch = f.cs("lg");
+    let fork_with_loop = f.fork(vec![vec![looped_in_branch], other_branch]);
+    let mut twice_through_a_loop = f.cs("S1");
+    twice_through_a_loop.push(CourseElement::Fork(fork_with_loop.clone()));
+    twice_through_a_loop.extend(f.cs("lh lg lh"));
+    twice_through_a_loop.push(CourseElement::Fork(fork_with_loop));
+    twice_through_a_loop.extend(f.cs("F1"));
+    f.course("loop-in-a-branch-twice", twice_through_a_loop);
+
     let mut deeper: Option<omstr_model::forking::ForkID> = None;
     for level in (1..=4).rev() {
         let ga = f.cs(&format!("a{level}"));
@@ -188,6 +199,7 @@ fn the_hand_made_trees_cover_the_edge_cases_of_the_walk() {
     assert_eq!(walked("empty-branch"), vec![pair("S1", "b"), pair("b", "a"), pair("b", "F1"), pair("a", "F1")]);
     assert!(walked("tails-overlap-inside").contains(&pair("e", "z")));
     assert_eq!(walked("starts-with-fork")[..2], [pair("c", "d"), pair("d", "a")]);
+    assert!(walked("loop-in-a-branch-twice").contains(&pair("lh", "LM")));
 }
 
 #[test]
