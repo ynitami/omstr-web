@@ -71,3 +71,28 @@ impl Event {
         millimetres * self.map_scale as f64 / 1000.0
     }
 }
+
+impl Event {
+    pub fn leg_path(&self, from: &ControlID, to: &ControlID, course: &CourseID) -> Option<SegmentedPath> {
+        if let Some(leg) = self.leg(from, to, course) {
+            return self.leg_path_of(leg);
+        }
+        let a = self.control(from)?.position;
+        let b = self.control(to)?.position;
+        Some(SegmentedPath::straight(a.point(), b.point()))
+    }
+
+    pub fn marked_route_length(&self, from: &ControlID, to: &ControlID, course: &CourseID) -> Option<CourseLength> {
+        let leg = self.leg(from, to, course)?;
+        let span = leg.marked_route.as_ref()?;
+        let path = self.leg_path_of(leg)?;
+        let start = span.from_bend.map_or(0.0, |bend| distance_to_bend(&path, bend));
+        let end = span.to_bend.map_or_else(|| path.length(), |bend| distance_to_bend(&path, bend));
+        let millimetres = (end - start).max(0.0);
+        Some(CourseLength { millimetres, metres: self.metres(millimetres) })
+    }
+}
+
+pub fn distance_to_bend(path: &SegmentedPath, bend: i64) -> f64 {
+    usize::try_from(bend).map_or(0.0, |index| path.distance_to_bend(index))
+}

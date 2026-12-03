@@ -4,8 +4,13 @@
   "skipped": [],
   "targets": {
     "CourseModelTests": [
+      "course-layout/layouts.json",
       "forking/relay-cases.json",
       "forking/scenes.json",
+      "mask/cases-4d41534b.json",
+      "mask/cases-4f505320.json",
+      "mask/cases-c0771d0e.json",
+      "number-glyphs/widths.json",
       "project-format/decoded/format-v1.json",
       "project-format/decoded/format-v2.json",
       "project-format/decoded/format-v3.json",
