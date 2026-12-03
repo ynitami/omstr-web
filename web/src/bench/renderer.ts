@@ -58,12 +58,14 @@ export type DrawOptions = {
 
 export type DrawResult = { drawnChunks: number; skippedChunks: number };
 
+const MSAA_SAMPLE_LIMIT = 4;
+
 type Surface = { framebuffer: WebGLFramebuffer; renderbuffer: WebGLRenderbuffer };
 
 function multisampled(gl: WebGL2RenderingContext, width: number, height: number): Surface {
   const renderbuffer = gl.createRenderbuffer()!;
   gl.bindRenderbuffer(gl.RENDERBUFFER, renderbuffer);
-  const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+  const samples = Math.min(MSAA_SAMPLE_LIMIT, gl.getParameter(gl.MAX_SAMPLES) as number);
   gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, width, height);
   const framebuffer = gl.createFramebuffer()!;
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
