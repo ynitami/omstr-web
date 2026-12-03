@@ -178,7 +178,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 項目 | 内容 |
 |---|---|
 | 届けるもの | コースの配置、番号の配置、マスクの生成（window・コリドー）、記号を隠す規則、シートと窓の配置、分割範囲、磁北線を描かない規則、コースの長さ |
-| Swift 版のファイル | CourseModel の CourseLayout・NumberPlacement・MaskGeneration・ShapeRules・SymbolHidingRules・Sheet・SheetLayout・SplitRanges ほか、W2a に入らない残り |
+| Swift 版のファイル | CourseModel の CourseLayout・NumberPlacement・MaskGeneration・ShapeRules・SymbolHidingRules・Sheet・SheetLayout・SplitRanges ほか、W2a に入らない残り。ShapeRules は全部 W2a-2 が写した（`relay_plan` が使うため）。CourseLayout は `number_text`、LegGeometry は `summary` が使う長さの部分を W2a-2 が写し、残りを同じ Rust のファイルに足す |
 | 番号の字形 | コースの配置（`CourseLayout.swift`）は番号の字形（`NumberGlyphs`）の大きさと形を使う。この段では字形を部品の境界の向こうに置き、Swift 版から書き出した字幅の表で仮に埋める。WT が本物に差し替える |
 | 割り当てるテストファイル | CourseLayoutTests・CourseLengthTests・MaskGenerationTests・CorridorEdgeTests・CorridorEdgeShapeTests・SheetLayoutTests・SplitRangeTests・SymbolHidingRulesTests・NorthLineOmissionTests |
 | Swift 版から取り出す正解 | マスクの形（`MaskCaseGenerator` の場面）、配置の結果、番号の字幅の表 |
@@ -301,7 +301,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W0c | c066669（Swift 版から移すパスは無い） | c066669（`fixtures/ocad/`・`fixtures/canvas-unmasked/` を作り、`fixtures/geometry/` を同じスクリプトで作り直して一致した） |
 | V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
-| W2a（形式は W2a-1、分岐は W2a-2） | c066669（W2a-1） | c066669（W2a-1 の `fixtures/project-format/`・`fixtures/geodesy/`） |
+| W2a（形式は W2a-1、分岐は W2a-2） | c066669（W2a-1・W2a-2） | c066669（W2a-1 の `fixtures/project-format/`・`fixtures/geodesy/`、W2a-2 の `fixtures/forking/`） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -375,6 +375,9 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W2a-1: `SymbolHiding.swift` の `Set` と `sorted()`。Swift の `String` は正準等価で等しさを決めるので、Rust は NFC にした文字列を鍵にしてまとめ、NFC の鍵の UTF-8 のバイト順で並べた。正準等価な値が二つあるとき Rust は最初の値を残す（Swift の `Set` は決まっていない）。記号の番号は ASCII なので実際のファイルでは違いは出ない
 - W2a-1（意図しない違い。W2a-1 の確かめ役が Swift で確かめた）: シート名の前後の空白を除く所（`Sheet.swift` 201 行目）は Rust の `trim()` で、U+200B（幅 0 の空白）を除かない。Swift の `whitespacesAndNewlines` は除く。シート名の衝突の鍵の小文字化（`Sheet.swift` 170 行目）は Rust の `to_lowercase()` で、語末の Σ を ς にし、Swift は σ にする。定義記号の検索の小文字化と空白も同じ。どちらも W2b でシートを扱うときに Swift に合わせる（`docs/progress.md` の W2b の備考）
 - W2a-1（意図しない違い。手で直したか別の道具が書いたファイルだけに効く）: 次の形を Swift 版は読み、Rust は断る。整数の欄の `10000.0`・`10000e0`、値を持つ enum のオブジェクトに混じったケース名でないキー、`CourseElement`・`DescriptionDimensions` の使わないキー、余りのビットが 0 でない base64 の `bookmark`。Swift 版はこの形を書かない。W2d でファイルの取り込みを作るときに、合わせるか断ることをテストで固定するかを決める
+- W2a-2: Swift の `Set` とキーが String でない辞書を `BTreeSet`・`BTreeMap` にした。呼ぶ側に順が見えるのは `ForkNeighbours` の前後（`None` が先、コントロールは id のバイト順）、`RelayPlan.loopBranchCounts`（周回の id の順）、`FairnessReport.legCounts`（チームの id の順、区間は出発・到着の id の順）。`DirectedLeg` の `<` は id のバイトの比べ（ASCII の id では Swift と同じ順）
+- W2a-2: Swift 版が止まる所（枝が 0 の分岐での `%`、変化が 0 の割り当て、同じ id の競技者、`RelayPlan.period` の桁あふれ、番号の足し算の桁あふれ、選んだ枝が無いときの `!`）は、Rust では `None`・飛ばす・頭打ち・作らないで扱う。表は `docs/reports/W2a-2.md` の「Swift が止まる所の扱い」
+- W2a-2: `VariationEnumerator` は周回の並べ方を一つずつ作り、先へ進めない木（枝の無い分岐が奥にある）をたどらない。結果は Swift と同じで、Swift 版が終わらない木でも終わる
 
 ## 参照
 
