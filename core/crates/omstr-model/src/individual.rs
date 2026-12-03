@@ -125,10 +125,10 @@ impl Event {
         random_bytes: &mut impl FnMut() -> [u8; 16],
     ) -> Vec<CompetitorID> {
         let start = first_number
-            .unwrap_or_else(|| self.competitors_of(class_id).iter().filter_map(|found| found.number).max().unwrap_or(0) + 1);
+            .or_else(|| self.competitors_of(class_id).iter().filter_map(|found| found.number).max().unwrap_or(0).checked_add(1));
         (0..count)
-            .map(|offset| {
-                let number = start + offset as i64;
+            .map_while(|offset| Some(start?.checked_add(i64::try_from(offset).ok()?)?))
+            .map(|number| {
                 let competitor = Competitor {
                     id: CompetitorID::from_random_bytes(random_bytes()),
                     number: Some(number),

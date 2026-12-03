@@ -87,6 +87,20 @@ fn competitors_are_numbered_and_named_by_number() {
 }
 
 #[test]
+fn numbers_past_the_largest_integer_are_not_handed_out() {
+    let mut event = mass_event(3, 1, false);
+    let mut random = counting_random();
+    let near_the_top = i64::MAX - 1;
+    assert_eq!(event.add_competitors(3, &individual(), Some(near_the_top), &mut random).len(), 2);
+    assert_eq!(event.add_competitors(2, &individual(), None, &mut random), vec![]);
+    let numbers: Vec<Option<i64>> = event.competitors_of(&individual()).iter().map(|found| found.number).collect();
+    assert_eq!(numbers, [Some(near_the_top), Some(i64::MAX)]);
+    assert_eq!(event.add_teams(3, &individual(), near_the_top, &mut random).len(), 2);
+    let team_numbers: Vec<i64> = event.teams.iter().map(|team| team.number).collect();
+    assert_eq!(team_numbers, [near_the_top, i64::MAX]);
+}
+
+#[test]
 fn variations_are_handed_out_in_turn_so_counts_differ_by_at_most_one() {
     let mut event = mass_event(3, 2, false);
     let mut random = counting_random();

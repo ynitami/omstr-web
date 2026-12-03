@@ -96,8 +96,8 @@ impl Event {
         random_bytes: &mut impl FnMut() -> [u8; 16],
     ) -> Vec<TeamID> {
         (0..count)
-            .map(|offset| {
-                let number = first_number + offset as i64;
+            .map_while(|offset| i64::try_from(offset).ok().and_then(|offset| first_number.checked_add(offset)))
+            .map(|number| {
                 let team = Team {
                     id: TeamID::from_random_bytes(random_bytes()),
                     number,
