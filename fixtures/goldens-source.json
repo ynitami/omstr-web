@@ -3,6 +3,31 @@
   "reverts": [],
   "skipped": [],
   "targets": {
+    "CourseModelTests": [
+      "project-format/decoded/format-v1.json",
+      "project-format/decoded/format-v2.json",
+      "project-format/decoded/format-v3.json",
+      "project-format/decoded/format-v4-m4a.json",
+      "project-format/decoded/format-v4.json",
+      "project-format/decoded/format-v5.json",
+      "project-format/decoded/format-v6.json",
+      "project-format/decoded/format-v7.json",
+      "project-format/decoded/format-v8.json",
+      "project-format/input/format-v0/project.json",
+      "project-format/input/format-v1/sample.omstr/project.json",
+      "project-format/input/format-v2/sample.omstr/project.json",
+      "project-format/input/format-v3/sample.omstr/project.json",
+      "project-format/input/format-v4-m4a/sample.omstr/project.json",
+      "project-format/input/format-v4/sample.omstr/project.json",
+      "project-format/input/format-v5/sample.omstr/project.json",
+      "project-format/input/format-v6/sample.omstr/project.json",
+      "project-format/input/format-v7/sample.omstr/project.json",
+      "project-format/input/format-v8/sample.omstr/project.json",
+      "project-format/refused/format-v0.txt"
+    ],
+    "GeodesyTests": [
+      "geodesy/agency-check-points.json"
+    ],
     "GeometryTests": [
       "geometry/primitives.json",
       "geometry/scenes.json"
