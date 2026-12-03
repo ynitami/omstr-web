@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use omstr_model::course_mask::{MaskShape, MaskStyle};
 use omstr_model::event::{Course, Event};
 use omstr_model::mask_generation::MaskDefaults;
+use omstr_model::split_ranges::SplitRangeDrawing;
 use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_path::{Point, Rect, SegmentedPath};
 
@@ -66,6 +67,10 @@ pub fn distance(p: Point, q: Point) -> f64 {
 
 impl<'a> MaskOracle<'a> {
     pub fn new(event: &'a Event, course: &'a Course, frame: Rect) -> Self {
+        MaskOracle::drawn(event, course, frame, None)
+    }
+
+    pub fn drawn(event: &'a Event, course: &'a Course, frame: Rect, drawing: Option<&SplitRangeDrawing>) -> Self {
         let controls = course.course_controls();
         let points: Vec<Point> = controls.iter().map(|c| event.control(&c.control_id).expect("a placed control").position.point()).collect();
         let legs: Vec<SegmentedPath> = controls
@@ -74,8 +79,13 @@ impl<'a> MaskOracle<'a> {
             .map(|(a, b)| event.leg_path(&a.control_id, &b.control_id, &course.id).expect("a leg path"))
             .collect();
         let sizing = CourseSymbolCatalog::isom2017_2().sizing(event.map_scale, course.print_scale).expect("a supported print scale");
-        let symbol_radii: Vec<f64> =
-            controls.iter().map(|c| sizing.radius_for(event.control(&c.control_id).expect("a control").kind).apparent).collect();
+        let symbol_radii: Vec<f64> = controls
+            .iter()
+            .map(|c| {
+                let kind = event.control(&c.control_id).expect("a control").kind;
+                sizing.radius_for(drawing.map_or(kind, |drawing| drawing.drawn_kind(&c.id, kind))).apparent
+            })
+            .collect();
         let mut in_section = HashSet::new();
         let mut section_legs = HashSet::new();
         let mask = course.mask.as_ref().expect("a mask");

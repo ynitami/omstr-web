@@ -8,6 +8,8 @@ mod mask_ideal;
 mod mask_oracle;
 #[path = "support/swift_event.rs"]
 mod swift_event;
+#[path = "support/mask_compare.rs"]
+mod mask_compare;
 
 #[path = "../../omstr-path/tests/support"]
 #[allow(dead_code)]
@@ -16,18 +18,11 @@ mod path_support {
     pub mod measure;
 }
 
-use golden_shapes::{
-    area_difference, closed_loops, line_hausdorff, number_difference, rust_outline_off_swift, swift_path, widest_difference, BOOLEAN_HAUSDORFF,
-};
+use golden_shapes::{number_difference, swift_path};
 use mask_cases::{cases, SwiftMaskCase, RANDOM_CORRIDORS, RANDOM_COURSES, RANDOM_EDITS};
-use mask_ideal::{
-    departure_differences, edge_ends_off_the_neighbours, edge_ideal_differences, edge_off_its_section, region_ideal_differences,
-    region_off_the_ideal, SwiftDeparture, SwiftSide, EDGE_ENDS, EDGE_OFF,
-};
-use mask_oracle::{MaskOracle, SplitMix64};
-use omstr_model::mask_generation::{MaskGeometry, MaskLayout};
-use omstr_path::{Fill, Path};
-use serde_json::Value;
+use mask_compare::{layout_summary_differences, mask_edge_differences, region_differences, white_at_random_points};
+use mask_ideal::{region_ideal_differences, SwiftDeparture, SwiftSide, EDGE_ENDS, EDGE_OFF};
+use mask_oracle::MaskOracle;
 
 const OUTLINE_OFF: SwiftDeparture = SwiftDeparture {
     limit: 0.08,
@@ -78,135 +73,23 @@ const SWIFT_OFF_THE_IDEAL: &[(&str, usize, &str, &SwiftDeparture)] = &[
     (RANDOM_CORRIDORS, 38, "section-0", &EDGE_OFF),
 ];
 
-const RUST_OUTLINE_OFF_SWIFT: f64 = 0.35;
-const ORACLE_TOLERANCE: f64 = 0.1;
-
 fn departure(file: &str, index: usize, part: &str) -> Option<&'static SwiftDeparture> {
     SWIFT_OFF_THE_IDEAL.iter().find(|(f, i, p, _)| *f == file && *i == index && *p == part).map(|(_, _, _, departure)| *departure)
 }
 
-fn count(value: &Value) -> usize {
-    value.as_u64().expect("a count") as usize
-}
-
 fn summary_differences(case: &SwiftMaskCase) -> Vec<String> {
-    let mut differences = Vec::new();
     let course = case.course();
     let layout = case.event.mask_layout(course, None);
-    let swift = &case.record["layout"];
-    match (&layout, swift.is_null()) {
-        (None, true) => {}
-        (None, false) => differences.push("Rust gives no mask layout".to_owned()),
-        (Some(_), true) => differences.push("Swift gives no mask layout".to_owned()),
-        (Some(layout), false) => {
-            if layout.covers_whole_course != swift["coversWholeCourse"].as_bool().expect("coversWholeCourse") {
-                differences.push(format!("coversWholeCourse {}", layout.covers_whole_course));
-            }
-            if layout.normal_legs.len() != count(&swift["normalLegs"]) {
-                differences.push(format!("normalLegs {}", layout.normal_legs.len()));
-            }
-            if layout.normal_controls.len() != count(&swift["normalControls"]) {
-                differences.push(format!("normalControls {}", layout.normal_controls.len()));
-            }
-            differences.extend(number_difference("keepClear", swift["keepClear"].as_f64().expect("keepClear"), layout.keep_clear));
-            let swift_sections = swift["sections"].as_array().expect("sections");
-            let ids: Vec<&str> = layout.sections.iter().map(|s| s.section.id.raw_value()).collect();
-            let swift_ids: Vec<&str> = swift_sections.iter().map(|s| s["section"].as_str().expect("a section id")).collect();
-            if ids != swift_ids {
-                differences.push(format!("sections {ids:?} against Swift {swift_ids:?}"));
-            } else {
-                for (section, swift_section) in layout.sections.iter().zip(swift_sections) {
-                    differences.extend(number_difference(
-                        &format!("reach of {}", section.section.id.raw_value()),
-                        swift_section["reach"].as_f64().expect("reach"),
-                        section.reach(),
-                    ));
-                }
-            }
-            let edge_ids: Vec<String> = layout.corridor_edges().iter().map(|(id, _)| id.raw_value().to_owned()).collect();
-            let swift_edge_ids: Vec<String> = case.record["corridorEdgeSections"]
-                .as_array()
-                .expect("corridorEdgeSections")
-                .iter()
-                .map(|id| id.as_str().expect("a section id").to_owned())
-                .collect();
-            if edge_ids != swift_edge_ids {
-                differences.push(format!("corridor edge sections {edge_ids:?} against Swift {swift_edge_ids:?}"));
-            }
-        }
-    }
+    let swift_edge_sections: Vec<String> = case.record["corridorEdgeSections"]
+        .as_array()
+        .expect("corridorEdgeSections")
+        .iter()
+        .map(|id| id.as_str().expect("a section id").to_owned())
+        .collect();
+    let mut differences = layout_summary_differences(layout.as_ref(), &case.record["layout"], &swift_edge_sections);
     let geometry = case.event.mask_geometry(course, case.frame, None);
     if geometry.is_some() != case.record["hasGeometry"].as_bool().expect("hasGeometry") {
         differences.push(format!("mask geometry present {}", geometry.is_some()));
-    }
-    differences
-}
-
-fn region_differences(oracle: &MaskOracle, part: &str, departure: Option<&SwiftDeparture>, swift: &Path, rust: &Path) -> Vec<String> {
-    let mut differences: Vec<String> = area_difference(swift, rust).into_iter().map(|d| format!("{part}: {d}")).collect();
-    let off = rust_outline_off_swift(swift, rust);
-    if off > RUST_OUTLINE_OFF_SWIFT {
-        differences.push(format!("{part}: Rust's outline reaches {off} from Swift's, over {RUST_OUTLINE_OFF_SWIFT}"));
-    }
-    let width = widest_difference(swift, rust);
-    match departure {
-        None if width > BOOLEAN_HAUSDORFF => {
-            differences.push(format!("{part}: a piece of the difference is {width} wide on average, over {BOOLEAN_HAUSDORFF}"))
-        }
-        None => {}
-        Some(departure) => differences.extend(departure_differences(
-            part,
-            departure,
-            width > BOOLEAN_HAUSDORFF,
-            width,
-            region_off_the_ideal(oracle, part, swift),
-        )),
-    }
-    differences
-}
-
-fn edge_differences(oracle: &MaskOracle, layout: &MaskLayout, file: &str, index: usize, swift_edges: &[Value]) -> Vec<String> {
-    let edges = layout.corridor_edges();
-    if edges.len() != swift_edges.len() {
-        return vec![format!("{} corridor edges against Swift {}", edges.len(), swift_edges.len())];
-    }
-    let mut differences = Vec::new();
-    for ((id, edge), swift_edge) in edges.iter().zip(swift_edges) {
-        let part = id.raw_value();
-        let section = layout.sections.iter().position(|s| &s.section.id == id).expect("the edge's section");
-        let swift = swift_path(&swift_edge["edge"]);
-        differences.extend(edge_ideal_differences(oracle, section, part, edge));
-        if closed_loops(edge) != closed_loops(&swift) {
-            differences.push(format!("{part}: {} closed loops against Swift {}", closed_loops(edge), closed_loops(&swift)));
-        }
-        let distance = line_hausdorff(&swift, edge);
-        match departure(file, index, part) {
-            None if distance > BOOLEAN_HAUSDORFF => {
-                differences.push(format!("corridor edge {part}: Hausdorff distance {distance} over {BOOLEAN_HAUSDORFF}"))
-            }
-            None => {}
-            Some(departure) => {
-                let swift_off = match departure.measured_on {
-                    SwiftSide::EdgeEnds => edge_ends_off_the_neighbours(oracle, section, &swift),
-                    _ => edge_off_its_section(oracle, section, &swift),
-                };
-                differences.extend(departure_differences(part, departure, distance > BOOLEAN_HAUSDORFF, distance, swift_off));
-            }
-        }
-    }
-    differences
-}
-
-fn white_at_random_points(case: &SwiftMaskCase, oracle: &MaskOracle, geometry: &MaskGeometry) -> Vec<String> {
-    let mut differences = Vec::new();
-    let mut rng = SplitMix64::new(case.seed);
-    for _ in 0..300 {
-        let p = rng.point();
-        if let Some(expected) = oracle.expected_white(p, ORACLE_TOLERANCE) {
-            if geometry.white.contains(p, Fill::WINDING) != expected {
-                differences.push(format!("white at {p:?} is not {expected}"));
-            }
-        }
     }
     differences
 }
@@ -230,8 +113,9 @@ fn shape_differences(file: &str, index: usize, case: &SwiftMaskCase) -> Vec<Stri
         differences.extend(region_differences(&oracle, key, departure(file, index, key), &swift_path(&swift[key]), rust));
     }
     differences.extend(number_difference("opacity", swift["opacity"].as_f64().expect("opacity"), geometry.opacity));
-    differences.extend(edge_differences(&oracle, &layout, file, index, case.record["corridorEdges"].as_array().expect("corridorEdges")));
-    differences.extend(white_at_random_points(case, &oracle, &geometry));
+    let swift_edges = case.record["corridorEdges"].as_array().expect("corridorEdges");
+    differences.extend(mask_edge_differences(&oracle, &layout, swift_edges, |part| departure(file, index, part)));
+    differences.extend(white_at_random_points(case.seed, &oracle, &geometry));
     differences
 }
 

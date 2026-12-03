@@ -174,6 +174,22 @@ impl Event {
             .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))?;
         Ok(CourseLayoutBuilder { event: self, course: self.shown_course(course), sizing, drawing: None }.build())
     }
+
+    pub fn layout_with_drawing(&self, course: &Course, drawing: &SplitRangeDrawing) -> Result<CourseLayout<'static>, CourseLayoutError> {
+        self.build_layout(course, Some(drawing), CourseSymbolCatalog::isom2017_2())
+    }
+
+    pub(crate) fn build_layout<'a>(
+        &self,
+        course: &Course,
+        drawing: Option<&SplitRangeDrawing>,
+        catalog: &'a CourseSymbolCatalog,
+    ) -> Result<CourseLayout<'a>, CourseLayoutError> {
+        let sizing = catalog
+            .sizing(self.map_scale, course.print_scale)
+            .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))?;
+        Ok(CourseLayoutBuilder { event: self, course: course.clone(), sizing, drawing }.build())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

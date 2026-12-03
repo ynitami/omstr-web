@@ -102,3 +102,17 @@ fn collision_keys_follow_the_file_name() {
 fn the_subject_projects_reopen_to_the_same_event_after_saving_in_the_current_version() {
     assert_reopens_after_saving_in_the_current_version("OMSTR_M6B_PROJECTS");
 }
+
+#[test]
+fn a_sheet_name_of_only_zero_width_spaces_gets_a_default_name() {
+    let event = decode_sheets(named(&["\u{200B}", "\u{200B}練習\u{200B}", " \u{200B}\n"]));
+    let names: Vec<&str> = event.sheets.iter().map(|sheet| sheet.name.as_str()).collect();
+    assert_eq!(names, ["シート 1", "\u{200B}練習\u{200B}", "シート 2"]);
+}
+
+#[test]
+fn a_final_capital_sigma_makes_the_same_collision_key_as_swift() {
+    assert!(SheetName::collision_key("ΟΔΟΣ").ends_with('σ'));
+    assert_eq!(SheetName::collision_key("ΟΔΟΣ"), SheetName::collision_key("οδοσ"));
+    assert_ne!(SheetName::collision_key("ΟΔΟΣ"), SheetName::collision_key("οδος"));
+}

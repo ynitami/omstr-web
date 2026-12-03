@@ -88,3 +88,16 @@ fn search_matches_japanese_names_and_number_prefixes_within_a_column() {
     assert_eq!(catalog().search("", DescriptionColumn::H).len(), 3);
     assert_eq!(catalog().search("cliff", DescriptionColumn::D).first().map(|symbol| symbol.id.as_str()), Some("2.1"));
 }
+
+#[test]
+fn a_query_with_zero_width_spaces_at_its_ends_finds_the_same_symbols() {
+    for (query, column) in [("きれつ", DescriptionColumn::D), ("12.1", DescriptionColumn::G), ("cliff", DescriptionColumn::D)] {
+        let padded = format!("\u{200B}{query}\u{200B}");
+        assert_eq!(ids(&catalog().search(&padded, column)), ids(&catalog().search(query, column)), "{query}");
+    }
+    let mut greek = catalog().clone();
+    let index = greek.symbols.iter().position(|symbol| symbol.id == "2.1").unwrap();
+    greek.symbols[index].names.insert("el".to_string(), "ΟΔΟΣ".to_string());
+    assert_eq!(ids(&greek.search("οδοσ", DescriptionColumn::D)), ["2.1"]);
+    assert_eq!(ids(&greek.search("\u{200B}ΟΔΟΣ", DescriptionColumn::D)), ["2.1"]);
+}

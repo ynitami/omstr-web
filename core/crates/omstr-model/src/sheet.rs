@@ -6,6 +6,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::course_splits::SplitRangeReference;
 use crate::event::{CourseID, Event};
 use crate::primitives::{EntityID, MapPoint};
+use crate::text::{is_whitespace_or_newline, lowercased};
 
 pub enum SheetTag {}
 pub enum SheetWindowTag {}
@@ -215,7 +216,7 @@ impl SheetName {
 
     pub fn collision_key(name: &str) -> String {
         let composed: String = SheetName::file_name(name).nfc().collect();
-        composed.to_lowercase().nfc().collect()
+        lowercased(&composed)
     }
 
     pub fn default_name(number: usize) -> String {
@@ -259,7 +260,7 @@ impl Event {
         let mut names: Vec<String> = Vec::new();
         for sheet in &mut self.sheets {
             sheet.windows = sheet.windows.iter().filter(|window| known.contains(&window.course)).map(SheetWindow::normalized).collect();
-            sheet.name = if sheet.name.trim().is_empty() {
+            sheet.name = if sheet.name.trim_matches(is_whitespace_or_newline).is_empty() {
                 let among: Vec<String> = names.iter().chain(original_names.iter()).cloned().collect();
                 SheetName::first_free_default_name(&among)
             } else {
