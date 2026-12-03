@@ -63,3 +63,16 @@ fn a_bent_leg_keeps_the_straight_length_unless_it_is_marked_or_a_detour() {
     event.courses[0].legs[0].marked_route = Some(MarkedSpan::WHOLE_LEG);
     assert!((event.length(&event.courses[0]).millimetres - 2.0 * 50.0 * 2.0_f64.sqrt()).abs() < 1e-6);
 }
+
+#[test]
+fn a_marked_span_from_a_bend_before_the_start_is_measured_from_the_start() {
+    let mut event = fixture(&[("S1", ControlKind::Start, 0.0, 0.0), ("31", ControlKind::Control, 100.0, 0.0)]);
+    let mut leg = Leg::new(LegID::new("leg-0"), ControlID::new("control-S1"), ControlID::new("control-31"));
+    leg.shape = vec![LegSegment { bend: Some(MapPoint { x: 50.0, y: 50.0 }), ..LegSegment::default() }, LegSegment::default()];
+    leg.marked_route = Some(MarkedSpan { from_bend: Some(-3), to_bend: None });
+    event.courses[0].legs = vec![leg];
+    let length = event
+        .marked_route_length(&ControlID::new("control-S1"), &ControlID::new("control-31"), &CourseID::new("course-a"))
+        .expect("a marked route");
+    assert!((length.millimetres - 2.0 * 50.0 * 2.0_f64.sqrt()).abs() < 1e-6);
+}

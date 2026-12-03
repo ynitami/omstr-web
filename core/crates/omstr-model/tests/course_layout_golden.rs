@@ -2,6 +2,8 @@
 mod golden_shapes;
 #[path = "support/mask_cases.rs"]
 mod mask_cases;
+#[path = "support/mask_ideal.rs"]
+mod mask_ideal;
 #[path = "support/mask_oracle.rs"]
 mod mask_oracle;
 #[path = "support/swift_event.rs"]
@@ -16,11 +18,14 @@ mod path_support {
 
 use std::collections::{BTreeSet, HashMap};
 
-use golden_shapes::{line_difference, number_difference, outline, region_difference, swift_path, BOOLEAN_HAUSDORFF, PLAIN_HAUSDORFF};
+use golden_shapes::{closed_loops, line_difference, line_hausdorff, number_difference, region_difference, swift_path, BOOLEAN_HAUSDORFF, PLAIN_HAUSDORFF};
 use mask_cases::read_file;
+use mask_ideal::{
+    departure_differences, edge_ends_off_the_neighbours, edge_ideal_differences, edge_off_its_section, SwiftDeparture, SwiftSide, EDGE_ENDS, EDGE_OFF,
+};
 use mask_oracle::MaskOracle;
 use omstr_model::course_layout::{LayoutItem, LayoutOwner, LayoutShape, NumberLabel};
-use omstr_model::event::{CourseID, Event};
+use omstr_model::event::{Course, CourseID, Event};
 use omstr_model::number_glyphs::{number_path, number_size, GLYPH_ADVANCES, GLYPH_CHARACTERS, GLYPH_INK_BOXES, GLYPH_PAIR_KERNS};
 use omstr_path::{Path, Point, Rect};
 use serde_json::{json, Value};
@@ -28,20 +33,22 @@ use swift_event::swift_event;
 
 const NUMBER_PLACE: f64 = 1e-6;
 const DASH: f64 = 0.001;
-const IDEAL_BOUNDARY: f64 = 0.005;
+const COINCIDENT_BOUNDARY: SwiftDeparture = SwiftDeparture {
+    limit: 6.75,
+    swift_off_the_ideal: (0.06, 0.063),
+    measured_on: SwiftSide::EdgeBody,
+    reason: "the corridor's circle and the kept-clear band of the normal leg into it share a radius of 6 mm, so the edge runs along a neighbour's boundary and whether it is cut there is decided by rounding: Swift keeps 6.749 mm more of it, along the neighbour's ideal boundary, and its edge runs up to 0.062 mm off the section's ideal boundary; cause of the 0.062 mm not confirmed",
+};
 
-const COINCIDENT_BOUNDARY: &str = "the corridor's circle and the kept-clear band of the normal leg into it share a radius of 6 mm, so the edge runs along a neighbour's boundary and whether it is cut there is decided by rounding: Swift keeps 6.7 mm more of it; not the W0b sliver or tail kind";
-const EDGE_ENDS: &str = "Swift cuts the corridor edge with neighbours whose round caps and joins sit about 0.11 mm off the ideal boundary, so the edge ends move along it by up to 0.11 mm; not the W0b sliver or tail kind";
-
-const SWIFT_EDGE_DIFFERS: &[(&str, &str, &str)] = &[
-    ("sample", "course-m", COINCIDENT_BOUNDARY),
-    ("forking/sample", "course-m", COINCIDENT_BOUNDARY),
-    ("mask/4d41534b/4", "course", EDGE_ENDS),
-    ("mask/4d41534b/22", "course", EDGE_ENDS),
-    ("mask/4d41534b/30", "course", EDGE_ENDS),
-    ("mask/4d41534b/32", "course", EDGE_ENDS),
-    ("mask/4d41534b/36", "course", EDGE_ENDS),
-    ("mask/4d41534b/38", "course", EDGE_ENDS),
+const SWIFT_EDGE_DIFFERS: &[(&str, &str, &str, &SwiftDeparture)] = &[
+    ("sample", "course-m", "section-corridor", &COINCIDENT_BOUNDARY),
+    ("forking/sample", "course-m", "section-corridor", &COINCIDENT_BOUNDARY),
+    ("mask/4d41534b/4", "course", "section-0", &EDGE_ENDS),
+    ("mask/4d41534b/22", "course", "section-1", &EDGE_ENDS),
+    ("mask/4d41534b/30", "course", "section-1", &EDGE_OFF),
+    ("mask/4d41534b/32", "course", "section-0", &EDGE_OFF),
+    ("mask/4d41534b/36", "course", "section-0", &EDGE_OFF),
+    ("mask/4d41534b/38", "course", "section-0", &EDGE_OFF),
 ];
 
 fn layouts() -> Value {
@@ -79,18 +86,40 @@ fn box_difference(name: &str, swift: Rect, rust: Option<Rect>) -> Option<String>
     pairs.iter().any(|(a, b)| (a - b).abs() > NUMBER_PLACE).then(|| format!("{name}: box {rust:?} against Swift {swift:?}"))
 }
 
-fn edge_off_the_ideal(event: &Event, course: &omstr_model::event::Course, item: &LayoutItem) -> Option<String> {
-    let (LayoutOwner::CorridorEdge(id), LayoutShape::Stroke(stroke)) = (&item.owner, &item.shape) else { return None };
-    let area = course.print_area.expect("a print area");
+fn edge_differences(scene: &str, event: &Event, course: &Course, swift: &Value, rust: &[LayoutItem]) -> Vec<String> {
+    let Some(area) = course.print_area else { return Vec::new() };
+    if !rust.iter().any(|item| matches!(item.owner, LayoutOwner::CorridorEdge(_))) || swift.as_array().map_or(0, Vec::len) != rust.len() {
+        return Vec::new();
+    }
     let oracle = MaskOracle::new(event, course, Rect::new(area.min_x, area.min_y, area.width(), area.height()));
     let mask = course.mask.as_ref().expect("a mask");
-    let index = mask.sections.iter().position(|section| &section.id == id).expect("the edge's section");
-    let distance = outline(&stroke.path)
-        .iter()
-        .flat_map(|line| line.points.iter())
-        .map(|p| oracle.margin(*p, &oracle.sections[index]).abs())
-        .fold(0.0, f64::max);
-    (distance > IDEAL_BOUNDARY).then(|| format!("Rust's corridor edge {} is {distance} off the ideal boundary", id.raw_value()))
+    let mut differences = Vec::new();
+    for (swift_item, item) in swift.as_array().expect("items").iter().zip(rust) {
+        let (LayoutOwner::CorridorEdge(id), LayoutShape::Stroke(stroke)) = (&item.owner, &item.shape) else { continue };
+        let part = id.raw_value();
+        let section = mask.sections.iter().position(|s| &s.id == id).expect("the edge's section");
+        let swift_edge = swift_path(&swift_item["shape"]["path"]);
+        differences.extend(edge_ideal_differences(&oracle, section, part, &stroke.path));
+        if closed_loops(&stroke.path) != closed_loops(&swift_edge) {
+            differences.push(format!("{part}: {} closed loops against Swift {}", closed_loops(&stroke.path), closed_loops(&swift_edge)));
+        }
+        let distance = line_hausdorff(&swift_edge, &stroke.path);
+        let listed = SWIFT_EDGE_DIFFERS.iter().find(|(n, c, p, _)| *n == scene && *c == course.id.raw_value() && *p == part);
+        match listed {
+            None if distance > BOOLEAN_HAUSDORFF => {
+                differences.push(format!("corridor edge {part}: Hausdorff distance {distance} over {BOOLEAN_HAUSDORFF}"))
+            }
+            None => {}
+            Some((_, _, _, departure)) => {
+                let swift_off = match departure.measured_on {
+                    SwiftSide::EdgeEnds => edge_ends_off_the_neighbours(&oracle, section, &swift_edge),
+                    _ => edge_off_its_section(&oracle, section, &swift_edge),
+                };
+                differences.extend(departure_differences(part, departure, distance > BOOLEAN_HAUSDORFF, distance, swift_off));
+            }
+        }
+    }
+    differences
 }
 
 fn item_differences(label: &str, swift: &Value, rust: &LayoutItem) -> Vec<String> {
@@ -107,8 +136,10 @@ fn item_differences(label: &str, swift: &Value, rust: &LayoutItem) -> Vec<String
     match (&rust.shape, shape["kind"].as_str()) {
         (LayoutShape::Stroke(stroke), Some("stroke")) => {
             let clipped = !shape["clip"].is_null();
-            let limit = if from_booleans || clipped { BOOLEAN_HAUSDORFF } else { PLAIN_HAUSDORFF };
-            differences.extend(line_difference(&swift_path(&shape["path"]), &stroke.path, limit).map(|d| format!("{label}: path {d}")));
+            if !from_booleans {
+                let limit = if clipped { BOOLEAN_HAUSDORFF } else { PLAIN_HAUSDORFF };
+                differences.extend(line_difference(&swift_path(&shape["path"]), &stroke.path, limit).map(|d| format!("{label}: path {d}")));
+            }
             differences.extend(number_difference("width", shape["width"].as_f64().expect("a width"), stroke.width).map(|d| format!("{label}: {d}")));
             let dash = numbers_of(&shape["dash"]);
             if dash.len() != stroke.dash.len() || dash.iter().zip(&stroke.dash).any(|(a, b)| (a - b).abs() > DASH) {
@@ -190,18 +221,8 @@ fn every_swift_course_layout_matches() {
                 continue;
             }
         };
-        let excepted = SWIFT_EDGE_DIFFERS.iter().any(|(n, c, _)| *n == name && *c == id.raw_value());
         let mut differences = items_differences("items", &scene["items"], &layout.items);
-        if excepted {
-            let edges: Vec<&LayoutItem> = layout.items.iter().filter(|item| matches!(item.owner, LayoutOwner::CorridorEdge(_))).collect();
-            assert!(differences.iter().any(|d| d.contains("path")), "{label} is listed as an exception but matches Swift");
-            let only_edges = differences.iter().all(|d| {
-                let index: usize = d.trim_start_matches("items[").split(']').next().and_then(|k| k.parse().ok()).unwrap_or(usize::MAX);
-                layout.items.get(index).is_some_and(|item| matches!(item.owner, LayoutOwner::CorridorEdge(_))) && d.contains(": path ")
-            });
-            differences = if only_edges { Vec::new() } else { differences };
-            differences.extend(edges.into_iter().filter_map(|item| edge_off_the_ideal(&event, course, item)));
-        }
+        differences.extend(edge_differences(name, &event, course, &scene["items"], &layout.items));
         differences.extend(items_differences("pickOnlyItems", &scene["pickOnlyItems"], &layout.pick_only_items));
         differences.extend(number_differences(&scene["numbers"], &layout.numbers));
         if !differences.is_empty() {

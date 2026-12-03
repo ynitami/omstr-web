@@ -10,7 +10,6 @@ The map symbolization in `core/crates/omstr-symbolize` is also ported from Purpl
 
 The control number placement in `core/crates/omstr-model/src/number_placement.rs` is ported from Purple Pen by way of the Swift version of omstr (`Sources/CourseModel/NumberPlacement.swift`), from the same commit. It comes from `src/PurplePenCore/CourseFormatter.cs` (`GetTextLocation`, `GetRectangleCenter` and `CutControlWithRespectTo`) and keeps the notice below at its top. `omstr-wasm` does not use `omstr-model` yet, so it is not in the WebAssembly module of the app today.
 
-
 The control description symbol data `core/crates/omstr-model/resources/control-description-symbols.json` is converted from Purple Pen's `src/PurplePenCore/symbols.xml` of the same commit. The conversion was done by the Swift version of omstr (`swift run omstr-symbols convert`), and omstr-web embeds the converted file byte for byte; omstr-web has no converter of its own. The data file keeps the copyright notice, the license text and the source commit in its `copyright`, `license` and `sourceCommit` entries. The symbols drawn by omstr and the names and notes added by omstr are kept apart in `core/crates/omstr-model/resources/control-description-symbols-omstr.json`, which is not derived from Purple Pen. `omstr-wasm` does not use `omstr-model` yet, so the data is not in the WebAssembly module of the app today; it will be when a later stage connects `omstr-model` to `omstr-wasm`.
 
 Which notice covers which files:

@@ -4,7 +4,7 @@ use omstr_path::region::subtract;
 use omstr_path::{Fill, Path, Point, Polyline};
 use serde_json::Value;
 
-use crate::path_support::hausdorff::hausdorff;
+use crate::path_support::hausdorff::{directed, hausdorff};
 use crate::path_support::measure::{contains, sample_point, signed_area};
 
 pub const FLATTENING: f64 = 1e-4;
@@ -71,18 +71,48 @@ pub fn widest_piece(path: &Path) -> f64 {
     pieces(path).iter().filter(|piece| piece.boundary > 0.0).map(|piece| 2.0 * piece.area / piece.boundary).fold(0.0, f64::max)
 }
 
-pub fn region_difference(swift: &Path, rust: &Path, width_limit: f64) -> Option<String> {
-    let (swift, rust) = (swift.normalized(Fill::EVEN_ODD), rust.normalized(Fill::EVEN_ODD));
-    let (swift_area, rust_area) = (area(&swift), area(&rust));
-    if swift_area <= AREA_FLOOR && rust_area <= AREA_FLOOR {
-        return None;
-    }
+pub fn area_difference(swift: &Path, rust: &Path) -> Option<String> {
+    let (swift_area, rust_area) = (area(&swift.normalized(Fill::EVEN_ODD)), area(&rust.normalized(Fill::EVEN_ODD)));
     let allowed = (swift_area * RELATIVE_AREA).max(AREA_FLOOR);
-    if (swift_area - rust_area).abs() > allowed {
-        return Some(format!("area {rust_area} against Swift {swift_area} (allowed {allowed})"));
+    ((swift_area - rust_area).abs() > allowed).then(|| format!("area {rust_area} against Swift {swift_area} (allowed {allowed})"))
+}
+
+pub fn widest_difference(swift: &Path, rust: &Path) -> f64 {
+    let (swift, rust) = (swift.normalized(Fill::EVEN_ODD), rust.normalized(Fill::EVEN_ODD));
+    if area(&swift) <= AREA_FLOOR && area(&rust) <= AREA_FLOOR {
+        return 0.0;
     }
-    let width = widest_piece(&subtract(&swift, &rust)).max(widest_piece(&subtract(&rust, &swift)));
-    (width > width_limit).then(|| format!("a piece of the difference is {width} wide on average, over {width_limit}"))
+    widest_piece(&subtract(&swift, &rust)).max(widest_piece(&subtract(&rust, &swift)))
+}
+
+pub fn region_difference(swift: &Path, rust: &Path, width_limit: f64) -> Option<String> {
+    area_difference(swift, rust).or_else(|| {
+        let width = widest_difference(swift, rust);
+        (width > width_limit).then(|| format!("a piece of the difference is {width} wide on average, over {width_limit}"))
+    })
+}
+
+fn solid_outline(path: &Path) -> Vec<Polyline> {
+    outline(&path.normalized(Fill::EVEN_ODD)).into_iter().filter(|line| signed_area(&line.points).abs() >= AREA_FLOOR).collect()
+}
+
+pub fn rust_outline_off_swift(swift: &Path, rust: &Path) -> f64 {
+    let (swift, rust) = (solid_outline(swift), solid_outline(rust));
+    if rust.is_empty() {
+        return 0.0;
+    }
+    if swift.is_empty() {
+        return f64::INFINITY;
+    }
+    directed(&rust, &swift)
+}
+
+pub fn line_hausdorff(swift: &Path, rust: &Path) -> f64 {
+    hausdorff(&outline(swift), &outline(rust))
+}
+
+pub fn closed_loops(path: &Path) -> usize {
+    outline(path).iter().filter(|line| line.closed).count()
 }
 
 pub fn line_difference(swift: &Path, rust: &Path, hausdorff_limit: f64) -> Option<String> {

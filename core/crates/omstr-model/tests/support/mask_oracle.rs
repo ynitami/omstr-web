@@ -41,6 +41,7 @@ pub struct OracleSection {
     pub legs: Vec<SegmentedPath>,
     pub reach: f64,
     pub hull: HullBounds,
+    pub hull_polygon: Vec<Point>,
 }
 
 pub struct OracleLeg {
@@ -100,6 +101,7 @@ impl<'a> MaskOracle<'a> {
                 legs: section_leg_paths,
                 reach,
                 hull: HullBounds::new(&hull_points),
+                hull_polygon: convex_hull(&hull_points),
             });
         }
         let normal_legs = (0..legs.len())
@@ -244,6 +246,50 @@ impl<'a> MaskOracle<'a> {
         Some(white)
     }
 
+    pub fn largest_white_circle(&self) -> f64 {
+        let edit_circles = self.enabled_edits(true).into_iter().chain(self.enabled_edits(false)).filter_map(|shape| match shape {
+            MaskShape::Circle { radius, .. } => Some(*radius),
+            _ => None,
+        });
+        let range_circles = self.sections.iter().filter(|_| !self.whole_course).map(|section| section.reach + self.extra());
+        edit_circles.chain(range_circles).fold(0.0, f64::max)
+    }
+
+    pub fn range_boundary_distance(&self, p: Point) -> f64 {
+        let frame = MaskOracle::frame_margin(p, self.frame).abs();
+        let ranges = if self.whole_course {
+            f64::INFINITY
+        } else {
+            self.sections
+                .iter()
+                .map(|section| (distance_to_convex_polygon(p, &section.hull_polygon) - section.reach - self.extra()).abs())
+                .fold(f64::INFINITY, f64::min)
+        };
+        self.enabled_edits(true).iter().map(|shape| MaskOracle::shape_margin(p, shape)).fold(frame.min(ranges), f64::min)
+    }
+
+    pub fn white_boundary_distance(&self, p: Point) -> f64 {
+        let regions = self.range_boundary_distance(p).min(self.visible_margin(p).abs()).min(self.kept_margin(p).abs());
+        self.enabled_edits(false).iter().map(|shape| MaskOracle::shape_margin(p, shape)).fold(regions, f64::min)
+    }
+
+    pub fn neighbour_boundary_distance(&self, p: Point, section: usize) -> f64 {
+        (0..self.sections.len())
+            .filter(|other| *other != section)
+            .map(|other| self.margin(p, &self.sections[other]).abs())
+            .fold(self.kept_margin(p).abs(), f64::min)
+    }
+
+    fn enabled_edits(&self, on_the_white_range: bool) -> Vec<&MaskShape> {
+        self.course
+            .mask
+            .iter()
+            .flat_map(|mask| mask.edits.iter())
+            .filter(|edit| edit.is_enabled && edit.operation.applies_to_white_range() == on_the_white_range)
+            .map(|edit| &edit.shape)
+            .collect()
+    }
+
     pub fn outside_default_range(&self, p: Point, margin: f64) -> bool {
         self.sections.iter().all(|section| section.hull.distance_bounds(p).0 > section.reach + self.extra() + margin)
     }
@@ -345,5 +391,43 @@ impl HullBounds {
             return Some(false);
         }
         None
+    }
+}
+
+pub fn convex_hull(points: &[Point]) -> Vec<Point> {
+    let mut sorted = points.to_vec();
+    sorted.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    sorted.dedup();
+    if sorted.len() < 3 {
+        return sorted;
+    }
+    let turn = |o: Point, a: Point, b: Point| (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    let mut hull: Vec<Point> = Vec::new();
+    for pass in [sorted.clone(), sorted.iter().rev().copied().collect()] {
+        let start = hull.len();
+        for p in pass {
+            while hull.len() >= start + 2 && turn(hull[hull.len() - 2], hull[hull.len() - 1], p) <= 0.0 {
+                hull.pop();
+            }
+            hull.push(p);
+        }
+        hull.pop();
+    }
+    hull
+}
+
+pub fn distance_to_convex_polygon(p: Point, polygon: &[Point]) -> f64 {
+    match polygon.len() {
+        0 => f64::INFINITY,
+        1 => distance(p, polygon[0]),
+        _ => {
+            let edges: Vec<(Point, Point)> = polygon.iter().copied().zip(polygon.iter().copied().skip(1).chain(polygon.first().copied())).collect();
+            let inside = polygon.len() > 2 && edges.iter().all(|(a, b)| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0.0);
+            if inside {
+                0.0
+            } else {
+                edges.iter().map(|(a, b)| segment_distance(p, *a, *b)).fold(f64::INFINITY, f64::min)
+            }
+        }
     }
 }

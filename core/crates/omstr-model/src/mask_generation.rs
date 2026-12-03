@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use omstr_path::{region, Fill, Path, Point, Rect, SegmentedPath};
+use omstr_path::{region, Fill, Path, PathElement, Point, Rect, SegmentedPath};
 
 use crate::course_mask::{MapLength, MaskEdit, MaskSection, MaskSectionID, MaskShape, MaskStyle};
 use crate::event::{Course, Event};
@@ -31,9 +31,40 @@ impl MaskLayout {
                     .collect();
                 let neighbours = region::union(&neighbours);
                 let outline = self.sections[index].visible_area().dropping_closed_loops(MaskLayout::UNION_SLIVER_AREA);
-                (self.sections[index].section.id.clone(), outline.line_subtracting(&neighbours, Fill::WINDING))
+                (self.sections[index].section.id.clone(), closing_loops(&outline.line_subtracting(&neighbours, Fill::WINDING)))
             })
             .collect()
+    }
+}
+
+fn closing_loops(lines: &Path) -> Path {
+    let mut elements = Vec::with_capacity(lines.elements().len());
+    let mut start = None;
+    let mut current = None;
+    for element in lines.elements() {
+        match *element {
+            PathElement::MoveTo(p) => {
+                close_if_back_at_start(&mut elements, start, current);
+                start = Some(p);
+                current = Some(p);
+            }
+            PathElement::LineTo(p) | PathElement::QuadTo(_, p) | PathElement::CubicTo(_, _, p) => current = Some(p),
+            PathElement::Close => {
+                start = None;
+                current = None;
+            }
+        }
+        elements.push(element.clone());
+    }
+    close_if_back_at_start(&mut elements, start, current);
+    Path::from_elements(elements)
+}
+
+fn close_if_back_at_start(elements: &mut Vec<PathElement>, start: Option<Point>, current: Option<Point>) {
+    if let (Some(start), Some(current)) = (start, current) {
+        if start == current && !matches!(elements.last(), Some(PathElement::MoveTo(_))) {
+            elements.push(PathElement::Close);
+        }
     }
 }
 
