@@ -302,7 +302,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
 | W2a（形式は W2a-1、分岐は W2a-2） | c066669（W2a-1） | c066669（W2a-1 の `fixtures/project-format/`・`fixtures/geodesy/`） |
-| ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4 | ― |
+| ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
 
@@ -312,6 +312,9 @@ ux4 のコミットに混ざっていて、まるごと戻したために持ち�
 |---|---|---|
 | 4bd81a0 | `Sources/OmstrApp/Model/DocumentModel.swift`・`DocumentModel+Status.swift` ほか | 説明の枠のホバーの行が、別の描き直しが起きるまで出なかった不具合の直し（押した物が変わったら一度だけ描き直しを知らせる）。段階 2 で Delete でレッグをまっすぐにしたとき、消した物を状態の行で伝える |
 | f7842e4 | `Sources/OmstrApp/App/WindowSnapshot.swift` | 写しを撮るときに、ホバーのあと説明の枠の描き直しを待ってから撮る |
+| efbd005 | `Sources/CourseEditor/CutPicking.swift`・`Sources/OmstrApp/Model/DocumentModel+Cut*.swift` ほか 26 ファイル | ux6: 線の切り取りと継ぎを、選択の道具から専用のはさみの道具（G）に移す。何も選ばずに、指した線をなぞって切り、隙間の中をなぞって継ぐ |
+| 813bbde | `Sources/OmstrApp/Model/DocumentModel+Cut.swift` ほか 20 ファイル | ux6: レッグのメニューから、レッグの形をほかのコースへ写す（「この形をほかのコースへ写す…」） |
+| 4269adc | `Sources/CourseModel/LegGeometry.swift`・`CourseLayout.swift`・`Event.swift` ほか 60 ファイル | ux6 の下ごしらえ: レッグを読む・変える関数の全部に、どのコースのレッグかを渡す（振る舞いは変えない）。この上にある 5c0f792（レッグの形をコースごとに持ち、保存形式を版 9 にする）は ux4 のファイルに触らないが、4269adc を戻した木には当たらない |
 
 ## 決めたこと（Decisions）
 
