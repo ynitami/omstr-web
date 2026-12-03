@@ -4,6 +4,7 @@
   "skipped": [],
   "targets": {
     "CourseModelTests": [
+      "forking/relay-cases.json",
       "project-format/decoded/format-v1.json",
       "project-format/decoded/format-v2.json",
       "project-format/decoded/format-v3.json",
