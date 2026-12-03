@@ -301,7 +301,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W0c | c066669（Swift 版から移すパスは無い） | c066669（`fixtures/ocad/`・`fixtures/canvas-unmasked/` を作り、`fixtures/geometry/` を同じスクリプトで作り直して一致した） |
 | V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
-| W2a（形式は W2a-1、分岐は W2a-2） | c066669（W2a-1・W2a-2） | c066669（W2a-1 の `fixtures/project-format/`・`fixtures/geodesy/`、W2a-2 の `fixtures/forking/`） |
+| W2a（形式は W2a-1、分岐は W2a-2、版 9 は W2a-3） | cda3f2c（W2a-3。W2a-1・W2a-2 は c066669） | cda3f2c（W2a-3 が `fixtures/project-format/`・`fixtures/forking/` を作り直した）、c066669（W2a-1 の `fixtures/geodesy/`。cda3f2c で作っても同じ） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -381,6 +381,8 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W2a-2: Swift の `Set` とキーが String でない辞書を `BTreeSet`・`BTreeMap` にした。呼ぶ側に順が見えるのは `ForkNeighbours` の前後（`None` が先、コントロールは id のバイト順）、`RelayPlan.loopBranchCounts`（周回の id の順）、`FairnessReport.legCounts`（チームの id の順、区間は出発・到着の id の順）。`DirectedLeg` の `<` は id のバイトの比べ（ASCII の id では Swift と同じ順）
 - W2a-2: Swift 版が止まる所（枝が 0 の分岐での `%`、変化が 0 の割り当て、同じ id の競技者、`RelayPlan.period` の桁あふれ、番号の足し算の桁あふれ、選んだ枝が無いときの `!`）は、Rust では `None`・飛ばす・頭打ち・作らないで扱う。表は `docs/reports/W2a-2.md` の「Swift が止まる所の扱い」
 - W2a-2: `VariationEnumerator` は周回の並べ方を一つずつ作り、先へ進めない木（枝の無い分岐が奥にある）をたどらない。結果は Swift と同じで、Swift 版が終わらない木でも終わる
+- W2a-3: 版 8→9 の移行で、コースの `elements` が null・数・文字列など配列でないとき、Swift は `JSONSerialization.data(withJSONObject:)` が捕まえられない例外で落ちる。Rust は `UndecodableEvent` で断る。`forks` が配列でないときも Swift は同じ例外で落ちる。Rust は分岐が読めないときとして全部のコースを主線の組にする（続く Event の読み込みが断る）
+- W2a-3: 同じ分岐を多くの枝が指す木や、素通りの分岐の入れ子では、Swift の `LegPairWalk` は分岐をたどり直すたびに手間が倍になり、40 段では終わらない。Rust は分岐ごとに入口とひな形を記号で作り、同じ組を同じ順で返して終わる
 
 ## 参照
 
