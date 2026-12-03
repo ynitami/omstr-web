@@ -7,7 +7,7 @@ use omstr_path::{AffineTransform, Rect};
 use serde_json::{json, Value};
 
 use crate::golden_shapes::{closed_loops, line_difference, line_hausdorff, number_difference, region_difference, swift_path, BOOLEAN_HAUSDORFF, PLAIN_HAUSDORFF};
-use crate::mask_ideal::{departure_differences, edge_ends_off_the_neighbours, edge_ideal_differences, edge_off_its_section, SwiftDeparture, SwiftSide};
+use crate::mask_ideal::{departure_differences, edge_ends_off_the_neighbours, edge_ideal_differences, edge_off_its_section, SwiftDeparture, SwiftSide, EDGE_ENDS, EDGE_OFF};
 use crate::mask_oracle::MaskOracle;
 
 pub const NUMBER_PLACE: f64 = 1e-6;
@@ -21,6 +21,17 @@ pub const COINCIDENT_BOUNDARY: SwiftDeparture = SwiftDeparture {
 };
 
 pub type EdgeException<'a> = (&'a str, &'a str, &'a str, &'a SwiftDeparture);
+
+pub const SWIFT_EDGE_DIFFERS: &[(&str, &str, &str, &SwiftDeparture)] = &[
+    ("sample", "course-m", "section-corridor", &COINCIDENT_BOUNDARY),
+    ("forking/sample", "course-m", "section-corridor", &COINCIDENT_BOUNDARY),
+    ("mask/4d41534b/4", "course", "section-0", &EDGE_ENDS),
+    ("mask/4d41534b/22", "course", "section-1", &EDGE_ENDS),
+    ("mask/4d41534b/30", "course", "section-1", &EDGE_OFF),
+    ("mask/4d41534b/32", "course", "section-0", &EDGE_OFF),
+    ("mask/4d41534b/36", "course", "section-0", &EDGE_OFF),
+    ("mask/4d41534b/38", "course", "section-0", &EDGE_OFF),
+];
 
 pub fn numbers_of(value: &Value) -> Vec<f64> {
     value.as_array().expect("an array of numbers").iter().map(|n| n.as_f64().expect("a number")).collect()

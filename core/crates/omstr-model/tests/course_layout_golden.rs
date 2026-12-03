@@ -21,26 +21,14 @@ mod path_support {
 use std::collections::{BTreeSet, HashMap};
 
 use layout_compare::{
-    box_difference, edge_differences, items_differences, number_differences, numbers_of, rect_of, EdgeCheck, COINCIDENT_BOUNDARY, NUMBER_PLACE,
+    box_difference, edge_differences, items_differences, number_differences, numbers_of, rect_of, EdgeCheck, NUMBER_PLACE, SWIFT_EDGE_DIFFERS,
 };
 use mask_cases::read_file;
-use mask_ideal::{SwiftDeparture, EDGE_ENDS, EDGE_OFF};
 use omstr_model::event::{CourseID, Event};
 use omstr_model::number_glyphs::{number_path, number_size, GLYPH_ADVANCES, GLYPH_CHARACTERS, GLYPH_INK_BOXES, GLYPH_PAIR_KERNS};
 use omstr_path::{AffineTransform, Path, Point, Rect};
 use serde_json::Value;
 use swift_event::swift_event;
-
-const SWIFT_EDGE_DIFFERS: &[(&str, &str, &str, &SwiftDeparture)] = &[
-    ("sample", "course-m", "section-corridor", &COINCIDENT_BOUNDARY),
-    ("forking/sample", "course-m", "section-corridor", &COINCIDENT_BOUNDARY),
-    ("mask/4d41534b/4", "course", "section-0", &EDGE_ENDS),
-    ("mask/4d41534b/22", "course", "section-1", &EDGE_ENDS),
-    ("mask/4d41534b/30", "course", "section-1", &EDGE_OFF),
-    ("mask/4d41534b/32", "course", "section-0", &EDGE_OFF),
-    ("mask/4d41534b/36", "course", "section-0", &EDGE_OFF),
-    ("mask/4d41534b/38", "course", "section-0", &EDGE_OFF),
-];
 
 fn layouts() -> Value {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/course-layout/layouts.json");

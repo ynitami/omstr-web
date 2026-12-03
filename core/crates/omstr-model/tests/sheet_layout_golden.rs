@@ -24,12 +24,12 @@ use std::collections::HashSet;
 use golden_shapes::{line_hausdorff, number_difference, swift_path, FLATTENING};
 use layout_compare::{
     box_difference, edge_differences, items_differences, number_differences, numbers_of, rect_of, EdgeCheck, EdgeException, COINCIDENT_BOUNDARY,
-    NUMBER_PLACE,
+    NUMBER_PLACE, SWIFT_EDGE_DIFFERS,
 };
 use mask_compare::{layout_summary_differences, mask_edge_differences, region_differences};
 use mask_ideal::{region_ideal_differences, SwiftDeparture};
 use mask_oracle::MaskOracle;
-use omstr_model::course_layout::{CourseLayout, LayoutItem};
+use omstr_model::course_layout::{CourseLayout, LayoutItem, LayoutOwner};
 use omstr_model::event::{Course, CourseID, Event};
 use omstr_model::number_glyphs::{number_path, number_size};
 use omstr_model::sheet::{SheetPaper, SheetWindow, WindowShape};
@@ -47,23 +47,63 @@ const SHEET_LAYOUT_EXCEPTIONS: &[EdgeException] = &[
 
 const SHEET_MASK_EXCEPTIONS: &[(&str, &str, &SwiftDeparture)] = &[];
 
-type Unverified<'a> = (&'a str, &'a str, &'a str, &'a str);
+struct Unverified {
+    scene: &'static str,
+    item: &'static str,
+    limit: Option<f64>,
+    reason: &'static str,
+}
 
-const TOUCHING_NEIGHBOUR: &str = "Swift's edge is cut into two open pieces where a neighbour's boundary touches it, leaving gaps of 0.0007 and 0.0068 mm within 0.008 mm of the neighbour's ideal boundary; Rust keeps one closed loop there; the Hausdorff distance stays within 0.05 mm";
+impl Unverified {
+    fn covers(&self, scene: &str, difference: &str) -> bool {
+        if self.scene != scene {
+            return false;
+        }
+        match self.limit {
+            None => difference == self.item,
+            Some(limit) => {
+                difference.strip_prefix(self.item).is_some_and(|rest| rest.starts_with(':')) && measured(difference).is_some_and(|off| off <= limit)
+            }
+        }
+    }
+}
+
+fn measured(difference: &str) -> Option<f64> {
+    let before = &difference[..difference.rfind(" over ")?];
+    before.rsplit([' ', '(']).next()?.parse().ok()
+}
+
+const TOUCHING_NEIGHBOUR: &str = "Swift's edge is cut into two open pieces where a neighbour's boundary touches it, leaving gaps of 0.00082 and 0.0068 mm within 0.008 mm of the neighbour's ideal boundary; Rust keeps one closed loop there; the Hausdorff distance stays within 0.05 mm";
+
+const EXCEPTED_EDGE_BOX: &str = "set by the bounding box of course-m's section-corridor edge, which is a listed exception (COINCIDENT_BOUNDARY); every other item's box is within 4.5e-7 mm of Swift's";
+
+const CLOSED_LOOP: &str = "section-0: 1 closed loops against Swift 0";
 
 const WINDOW_UNVERIFIED: &[Unverified] = &[
-    ("split/line-corridor sheet-0 window-0", "section-0: 1 closed loops", "1 closed loop against Swift's 0", TOUCHING_NEIGHBOUR),
-    ("split/line-corridor sheet-0 window-2", "section-0: 1 closed loops", "1 closed loop against Swift's 0", TOUCHING_NEIGHBOUR),
-    ("split/line-corridor sheet-0 window-4", "section-0: 1 closed loops", "1 closed loop against Swift's 0", TOUCHING_NEIGHBOUR),
+    Unverified { scene: "split/line-corridor sheet-0 window-0", item: CLOSED_LOOP, limit: None, reason: TOUCHING_NEIGHBOUR },
+    Unverified { scene: "split/line-corridor sheet-0 window-2", item: CLOSED_LOOP, limit: None, reason: TOUCHING_NEIGHBOUR },
+    Unverified { scene: "split/line-corridor sheet-0 window-4", item: CLOSED_LOOP, limit: None, reason: TOUCHING_NEIGHBOUR },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "mapCenter", limit: Some(0.0120), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "size", limit: Some(0.0089), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "fittedSize", limit: Some(0.0089), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "paperFromMap", limit: Some(0.0080), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "paperFromRotatedMap", limit: Some(0.0080), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "outline radius", limit: Some(0.0045), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "outlinePath", limit: Some(0.0045), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "badgeCenter plain", limit: Some(0.0032), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample sheet-splits window-range-first", item: "badgeCenter cutLines", limit: Some(0.0032), reason: EXCEPTED_EDGE_BOX },
 ];
 
-const SPLIT_RANGE_UNVERIFIED: &[Unverified] = &[
-    ("line/corridor-narrow 2", "section-0: 1 closed loops", "1 closed loop against Swift's 0, in the layout and in the mask", TOUCHING_NEIGHBOUR),
-];
+const SPLIT_RANGE_UNVERIFIED: &[Unverified] = &[Unverified { scene: "line/corridor-narrow 2", item: CLOSED_LOOP, limit: None, reason: TOUCHING_NEIGHBOUR }];
 
 const OVERVIEW_UNVERIFIED: &[Unverified] = &[];
 
-const PRINT_PAGE_UNVERIFIED: &[Unverified] = &[];
+const PRINT_PAGE_UNVERIFIED: &[Unverified] = &[
+    Unverified { scene: "sample course-m", item: "courseExtent", limit: Some(0.0239), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "sample course-m", item: "automaticPrintContent", limit: Some(0.0239), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "forking/sample course-m", item: "courseExtent", limit: Some(0.0239), reason: EXCEPTED_EDGE_BOX },
+    Unverified { scene: "forking/sample course-m", item: "automaticPrintContent", limit: Some(0.0239), reason: EXCEPTED_EDGE_BOX },
+];
 
 const NUMBER_VALUE: f64 = 1e-9;
 const PLACE: f64 = 1e-6;
@@ -112,13 +152,26 @@ fn sides(rect: Rect) -> [f64; 4] {
     [rect.min_x(), rect.min_y(), rect.max_x(), rect.max_y()]
 }
 
-fn spread(swift: &Value, rust: &[LayoutItem]) -> f64 {
+fn excepted_edges(scene: &str, course: &str) -> Vec<&'static str> {
+    SHEET_LAYOUT_EXCEPTIONS
+        .iter()
+        .chain(SWIFT_EDGE_DIFFERS)
+        .filter(|(s, c, _, _)| *s == scene && *c == course)
+        .map(|(_, _, section, _)| *section)
+        .collect()
+}
+
+fn excepted(item: &Value, sections: &[&str]) -> bool {
+    item["owner"]["kind"] == "corridorEdge" && sections.iter().any(|section| item["owner"]["section"] == *section)
+}
+
+fn spread(swift: &Value, rust: &[LayoutItem], excepted_sections: &[&str]) -> f64 {
     swift
         .as_array()
         .expect("items")
         .iter()
         .zip(rust)
-        .filter(|(s, _)| !s["isSpecial"].as_bool().expect("isSpecial"))
+        .filter(|(s, _)| !s["isSpecial"].as_bool().expect("isSpecial") && !excepted(s, excepted_sections))
         .filter_map(|(s, r)| Some((swift_box(s)?, r.bounding_box()?)))
         .flat_map(|(a, b)| sides(a).into_iter().zip(sides(b)).map(|(x, y)| (x - y).abs()))
         .fold(0.0, f64::max)
@@ -169,8 +222,11 @@ fn size_difference(name: &str, swift: &Value, width: f64, height: f64, tolerance
 fn transform_difference(name: &str, swift: &Value, rust: &AffineTransform, tolerance: f64) -> Option<String> {
     let n = numbers_of(swift);
     let linear = [rust.a, rust.b, rust.c, rust.d].iter().zip(&n[..4]).any(|(a, b)| (a - b).abs() > NUMBER_VALUE);
-    let moved = (rust.tx - n[4]).abs().max((rust.ty - n[5]).abs()) > tolerance;
-    (linear || moved).then(|| format!("{name}: {rust:?} against Swift {swift}"))
+    let off = (rust.tx - n[4]).abs().max((rust.ty - n[5]).abs());
+    if linear {
+        return Some(format!("{name}: linear part of {rust:?} against Swift {swift}"));
+    }
+    (off > tolerance).then(|| format!("{name}: {rust:?} against Swift {swift} ({off} over {tolerance})"))
 }
 
 fn exact<T: PartialEq + std::fmt::Debug>(name: &str, swift: T, rust: T) -> Option<String> {
@@ -237,13 +293,13 @@ fn layout_differences(swift: &Value, rust: &CourseLayout, edges: &EdgeCheck) -> 
 }
 
 struct Failures {
-    unverified: &'static [Unverified<'static>],
+    unverified: &'static [Unverified],
     found: RefCell<Vec<String>>,
     used: RefCell<HashSet<usize>>,
 }
 
 impl Failures {
-    fn new(unverified: &'static [Unverified<'static>]) -> Failures {
+    fn new(unverified: &'static [Unverified]) -> Failures {
         Failures { unverified, found: RefCell::new(Vec::new()), used: RefCell::new(HashSet::new()) }
     }
 
@@ -251,7 +307,7 @@ impl Failures {
         let kept: Vec<String> = differences
             .into_iter()
             .filter(|difference| {
-                match self.unverified.iter().position(|(scene, item, _, _)| *scene == label && difference.starts_with(item)) {
+                match self.unverified.iter().position(|row| row.covers(label, difference)) {
                     Some(row) => {
                         self.used.borrow_mut().insert(row);
                         false
@@ -271,11 +327,12 @@ impl Failures {
             .iter()
             .enumerate()
             .filter(|(row, _)| !self.used.borrow().contains(row))
-            .map(|(_, (scene, item, _, _))| (*scene, *item))
+            .map(|(_, row)| (row.scene, row.item))
             .collect();
         let found = self.found.borrow();
         assert!(found.is_empty(), "{} {what} differ:\n{}", found.len(), found.join("\n"));
         assert!(stale.is_empty(), "unverified rows that now match: {stale:?}");
+        assert!(self.unverified.iter().all(|row| !row.reason.is_empty()), "an unverified row without a reason");
     }
 }
 
@@ -315,7 +372,7 @@ fn window_differences(label: &str, event: &Event, swift: &Value, rust: &SheetWin
             differences.push(format!("rotatedLayout present {} against Swift {}", rust.rotated_layout.is_some(), !swift["rotatedLayout"].is_null()));
             0.0
         }
-        (swift_layout, Some(layout)) => spread(&swift_layout["items"], &layout.items),
+        (swift_layout, Some(layout)) => spread(&swift_layout["items"], &layout.items, &excepted_edges(label, rust.course.id.raw_value())),
     };
     report_spread(label, spread);
     let scale = event.map_scale as f64 / rust.course.print_scale as f64;
@@ -338,8 +395,9 @@ fn window_differences(label: &str, event: &Event, swift: &Value, rust: &SheetWin
         (omstr_model::sheet_layout::WindowOutline::Circle { center, radius }, Some("circle")) => {
             differences.extend(point_difference("outline center", &swift["outline"]["center"], center, on_paper));
             let swift_radius = swift["outline"]["radius"].as_f64().expect("a radius");
-            if (swift_radius - radius).abs() > on_paper {
-                differences.push(format!("outline radius {radius} against Swift {swift_radius}"));
+            let off = (swift_radius - radius).abs();
+            if off > on_paper {
+                differences.push(format!("outline radius: {radius} against Swift {swift_radius} ({off} over {on_paper})"));
             }
         }
         (omstr_model::sheet_layout::WindowOutline::Rectangle(rect), Some("rectangle")) => {
@@ -547,10 +605,12 @@ fn every_swift_overview_layout_matches() {
             Ok(overview) => {
                 let mut differences = items_differences("items", &record["items"], &overview.items);
                 differences.extend(box_presence_differences("items", &record["items"], &overview.items));
+                let edges = overview.pickable_items().filter(|item| matches!(item.owner, LayoutOwner::CorridorEdge(_))).count();
+                differences.extend(exact("corridor edges in the overview", 0, edges));
                 let numbers: Vec<&str> = overview.numbers.iter().map(|number| number.text.as_str()).collect();
                 let swift_numbers: Vec<&str> = record["numbers"].as_array().expect("numbers").iter().map(|n| n.as_str().expect("a text")).collect();
                 differences.extend(exact("numbers", swift_numbers, numbers));
-                report_spread(&label, spread(&record["items"], &overview.items));
+                report_spread(&label, spread(&record["items"], &overview.items, &[]));
                 failures.add(&label, differences);
             }
         }
@@ -603,7 +663,7 @@ fn every_swift_print_page_matches() {
                 continue;
             };
             let mut differences = extent_items_differences(&record["extentItems"], &source.items);
-            let spread = spread(&record["extentItems"], &source.items);
+            let spread = spread(&record["extentItems"], &source.items, &excepted_edges(name, id.raw_value()));
             report_spread(&label, spread);
             let on_map = Tolerance::of(spread, 1.0).plain;
             differences.extend(
