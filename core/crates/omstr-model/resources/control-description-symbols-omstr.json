@@ -1,0 +1,31 @@
+{
+  "source" : "omstr. Names and notes checked against IOF Control Descriptions 2024 (the list of major changes on page 1 and the symbol tables on pages 6-17); shapes drawn by omstr on the 200-unit cell grid by reading the figures of that document",
+  "amendments" : [
+    { "id" : "2.10", "names" : { "ja" : "溝" }, "nameSources" : { "ja" : "omstr" } },
+    { "id" : "4.8", "changeFrom2018" : "Use extended to a more runnable area of trees surrounded by thicker forest" },
+    { "id" : "5.11", "changeFrom2018" : "Use extended to a pillar supporting a roof" },
+    { "id" : "5.21", "names" : { "en" : "Canopy" } },
+    { "id" : "5.23", "names" : { "en" : "Out of bounds area", "ja" : "立入禁止区域" }, "nameSources" : { "ja" : "omstr" } },
+    { "id" : "5.24", "names" : { "ja" : "鉄道" }, "nameSources" : { "ja" : "omstr" }, "changeFrom2018" : "New symbol for a railway or tramway" },
+    { "id" : "12.10", "changeFrom2018" : "Use extended to the upper of two levels" },
+    { "id" : "12.13", "changeFrom2018" : "Use extended to the lower of two levels" },
+    { "id" : "13.3", "names" : { "en" : "Manned control", "ja" : "有人のコントロール" }, "nameSources" : { "ja" : "omstr" } },
+    { "id" : "15.6", "names" : { "ja" : "地図を裏返す" }, "nameSources" : { "ja" : "omstr" }, "changeFrom2018" : "New symbol for a map flip (turn the map over)" }
+  ],
+  "symbols" : [
+    {
+      "id" : "14.1", "reference" : "14.1", "column" : "startDistance", "drawing" : "omstr",
+      "names" : { "en" : "Distance to the start triangle", "ja" : "スタート三角までの距離" },
+      "nameSources" : { "ja" : "omstr" },
+      "shapes" : [
+        { "kind" : "lines", "thickness" : 12.5, "ends" : "flat", "points" : [-760, 0, -640, 0] },
+        { "kind" : "lines", "thickness" : 12.5, "ends" : "flat", "points" : [-610, 0, -490, 0] },
+        { "kind" : "lines", "thickness" : 12.5, "ends" : "flat", "points" : [-460, 0, -340, 0] },
+        { "kind" : "lines", "thickness" : 12.5, "ends" : "flat", "points" : [340, 0, 460, 0] },
+        { "kind" : "lines", "thickness" : 12.5, "ends" : "flat", "points" : [490, 0, 610, 0] },
+        { "kind" : "lines", "thickness" : 12.5, "corners" : "sharp", "points" : [585, 55, 640, 0, 585, -55] },
+        { "kind" : "polygon", "thickness" : 10, "corners" : "sharp", "points" : [655, -50, 775, -50, 715, 55] }
+      ]
+    }
+  ]
+}

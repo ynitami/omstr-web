@@ -1,0 +1,22 @@
+pub mod competition_class;
+pub mod control_description;
+pub mod course_mask;
+pub mod course_splits;
+pub mod custom_objects;
+pub mod event;
+pub mod forking;
+pub mod geodesy;
+pub mod georeferencing;
+pub mod mask_sections;
+pub mod migrations;
+pub mod north_lines;
+pub mod primitives;
+pub mod project_archive;
+pub mod project_format;
+pub mod relay;
+pub mod sheet;
+pub mod symbol_hiding;
+pub mod symbology;
+pub mod variations;
+
+mod text;

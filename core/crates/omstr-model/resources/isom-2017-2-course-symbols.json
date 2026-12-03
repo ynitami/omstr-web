@@ -1,0 +1,117 @@
+{
+  "standard" : "ISOM 2017-2",
+  "edition" : "Revision 6, January 2024",
+  "checked" : "2026-11-26",
+  "baseScale" : 15000,
+  "scaleFactors" : [
+    { "printScale" : 15000, "factor" : 1.0, "verification" : "verified", "source" : "ISOM 2017-2 section 3.7, as recorded in the MVP design section 9" },
+    { "printScale" : 10000, "factor" : 1.5, "verification" : "verified", "source" : "ISOM 2017-2 section 3.7, as recorded in the MVP design section 9" }
+  ],
+  "symbols" : [
+    {
+      "id" : "start", "code" : "701", "layer" : "lower",
+      "dimensions" : { "triangleSide" : 6.0, "lineWidth" : 0.35 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/701-start-2/",
+      "note" : "Triangle side is centre-to-centre of the line. The triangle points towards the first control and its centre marks the start."
+    },
+    {
+      "id" : "mapIssuePoint", "code" : "702", "layer" : "upper",
+      "dimensions" : { "barLength" : 2.5, "barWidth" : 0.6 },
+      "verification" : "interpreted",
+      "source" : "https://omapwiki.orienteering.sport/symbols/702-map-issue-point-2/",
+      "note" : "The dimension drawing labels 2.5 and 0.6 without saying which is length and which is width; read as a 2.5 mm bar 0.6 mm wide across the marked route."
+    },
+    {
+      "id" : "control", "code" : "703", "layer" : "lower",
+      "dimensions" : { "circleDiameter" : 5.0, "lineWidth" : 0.35 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/703-control-point-2/",
+      "note" : "Diameter is centre-to-centre of the line. Sections of the circle may be omitted to show important detail."
+    },
+    {
+      "id" : "controlNumber", "code" : "704", "layer" : "lower",
+      "dimensions" : { "digitHeight" : 4.0 },
+      "verification" : "interpreted",
+      "source" : "https://omapwiki.orienteering.sport/symbols/704-control-number/",
+      "note" : "Arial, not bold, oriented to map north. Lower purple since 2022-04-07. The 4.0 mm is read as the height of a digit, as Purple Pen does (em height 5.57 mm for Arial)."
+    },
+    {
+      "id" : "courseLine", "code" : "705", "layer" : "lower",
+      "dimensions" : { "lineWidth" : 0.35 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/705-course-line-2/",
+      "note" : "Sections of the line should be omitted to show important detail."
+    },
+    {
+      "id" : "finish", "code" : "706", "layer" : "lower",
+      "dimensions" : { "innerDiameter" : 4.0, "outerDiameter" : 6.0, "lineWidth" : 0.35 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/706-finish-2/",
+      "note" : "Both diameters are centre-to-centre of the line."
+    },
+    {
+      "id" : "markedRoute", "code" : "707", "layer" : "upper",
+      "dimensions" : { "lineWidth" : 0.35, "dashLength" : 2.0, "gapLength" : 0.5 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/707-marked-route-2/",
+      "note" : "Minimum two dashes (4.5 mm)."
+    },
+    {
+      "id" : "outOfBoundsBoundary", "code" : "708", "layer" : "lower",
+      "dimensions" : { "lineWidth" : 0.7 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/708-out-of-bounds-boundary/",
+      "note" : "Minimum length 1 mm."
+    },
+    {
+      "id" : "outOfBoundsArea", "code" : "709", "layer" : "upper",
+      "dimensions" : { "hatchLineWidth" : 0.2, "hatchSpacing" : 1.2, "borderWidth" : 0.25, "borderDashLength" : 3.0, "borderGapLength" : 0.5 },
+      "verification" : "interpreted",
+      "source" : "https://omapwiki.orienteering.sport/symbols/709-out-of-bounds-area-2/",
+      "note" : "Cross hatch at 45 degrees, spacing centre-to-centre. The drawing labels 3.0 and 0.5 on the border without naming them; read as the dash and gap of the border line."
+    },
+    {
+      "id" : "crossingPoint", "code" : "710", "layer" : "lower",
+      "dimensions" : { "arcLength" : 3.0, "innerSeparation" : 0.6, "lineWidth" : 0.35 },
+      "verification" : "unverified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/710-crossing-point/",
+      "note" : "The drawing shows arc length 3.0 and 0.6 (IM) but no line width; 0.35 is assumed from the other course lines."
+    },
+    {
+      "id" : "outOfBoundsRoute", "code" : "711", "layer" : "upper",
+      "dimensions" : { "crossSize" : 3.0, "minimumSpacing" : 4.0, "maximumSpacing" : 6.0, "lineWidth" : 0.35 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/711-out-of-bounds-route/",
+      "note" : "Minimum two crosses (6 mm). Crossing straight over the route is allowed, going along it is forbidden."
+    },
+    {
+      "id" : "firstAidPost", "code" : "712", "layer" : "lower",
+      "dimensions" : { "crossSize" : 4.0, "armWidth" : 1.33 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/712-first-aid-post/",
+      "note" : ""
+    },
+    {
+      "id" : "refreshmentPoint", "code" : "713", "layer" : "lower",
+      "dimensions" : { "topWidth" : 3.5, "height" : 3.5, "bottomWidth" : 2.1, "lineWidth" : 0.4 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/713-refreshment-point/",
+      "note" : "Widths and height are outer measures of the cup outline."
+    },
+    {
+      "id" : "temporaryConstruction", "code" : "714", "layer" : "upper",
+      "dimensions" : { "outlineWidth" : 0.1, "minimumWidth" : 0.5, "fillPercent" : 50.0 },
+      "verification" : "unverified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/714-temporary-construction-or-closed-area/",
+      "note" : "ISOM 2017-2 has no symbol 714. The values are from ISSprOM 2019-2 (drawn for 1:4000) and are used unscaled as a stand-in."
+    },
+    {
+      "id" : "mapExchange", "code" : "715", "layer" : "lower",
+      "dimensions" : { "circleDiameter" : 5.0, "lineWidth" : 0.35 },
+      "verification" : "verified",
+      "source" : "https://omapwiki.orienteering.sport/symbols/715-continuing-point-after-map-exchange-2/",
+      "note" : "Continuing point after map exchange, added in Revision 6 (valid from 2024-02-01). Circle with an inscribed triangle pointing to the next control."
+    }
+  ]
+}

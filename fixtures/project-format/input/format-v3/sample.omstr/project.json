@@ -1,0 +1,661 @@
+{
+  "event" : {
+    "assignments" : {
+      "competitors" : [
+
+      ],
+      "teamLegs" : [
+        {
+          "course" : "course-r",
+          "leg" : 1,
+          "team" : "team-1",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "branch-x1",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+              {
+                "branches" : [
+                  "branch-y1",
+                  "branch-y2"
+                ],
+                "loop" : "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course" : "course-r",
+          "leg" : 2,
+          "team" : "team-1",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "branch-x2",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+              {
+                "branches" : [
+                  "branch-y2",
+                  "branch-y1"
+                ],
+                "loop" : "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course" : "course-r",
+          "leg" : 1,
+          "team" : "team-2",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "branch-x2",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+              {
+                "branches" : [
+                  "branch-y2",
+                  "branch-y1"
+                ],
+                "loop" : "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course" : "course-r",
+          "leg" : 2,
+          "team" : "team-2",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "branch-x1",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+              {
+                "branches" : [
+                  "branch-y1",
+                  "branch-y2"
+                ],
+                "loop" : "loop-y"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "classes" : [
+      {
+        "courseID" : "course-a",
+        "id" : "class-m21",
+        "name" : "M21A"
+      },
+      {
+        "courseID" : "course-a",
+        "id" : "class-w21",
+        "name" : "W21A"
+      },
+      {
+        "id" : "class-open",
+        "name" : "Open"
+      },
+      {
+        "id" : "class-relay",
+        "name" : "Relay",
+        "relayLegs" : [
+          {
+            "courseID" : "course-r"
+          },
+          {
+            "courseID" : "course-r"
+          }
+        ]
+      }
+    ],
+    "competitors" : [
+      {
+        "classID" : "class-relay",
+        "id" : "competitor-1",
+        "leg" : 1,
+        "name" : "競技者 1",
+        "number" : 101,
+        "teamID" : "team-1"
+      }
+    ],
+    "controls" : [
+      {
+        "code" : "S1",
+        "description" : {
+          "feature" : "1.3"
+        },
+        "id" : "control-s1",
+        "kind" : "start",
+        "position" : {
+          "x" : 100,
+          "y" : -150
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "31",
+        "description" : {
+          "appearance" : "8.5",
+          "dimensions" : {
+            "text" : "2"
+          },
+          "feature" : "1.13",
+          "location" : "11.1",
+          "similar" : "0.2"
+        },
+        "id" : "control-31",
+        "kind" : "control",
+        "position" : {
+          "x" : 140,
+          "y" : -110
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "32",
+        "description" : {
+          "dimensions" : {
+            "text" : "1.5"
+          },
+          "feature" : "2.4",
+          "location" : "11.6",
+          "other" : "12.1"
+        },
+        "id" : "control-32",
+        "kind" : "control",
+        "position" : {
+          "x" : 180,
+          "y" : -140
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "F1",
+        "description" : {
+
+        },
+        "id" : "control-f1",
+        "kind" : "finish",
+        "position" : {
+          "x" : 200,
+          "y" : -100
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "33",
+        "description" : {
+
+        },
+        "id" : "control-33",
+        "kind" : "control",
+        "position" : {
+          "x" : 160,
+          "y" : -170
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "34",
+        "description" : {
+
+        },
+        "id" : "control-34",
+        "kind" : "control",
+        "position" : {
+          "x" : 120,
+          "y" : -125
+        },
+        "similarFeature" : false
+      }
+    ],
+    "courses" : [
+      {
+        "climb" : 120,
+        "descriptionPlacement" : {
+          "cellSize" : 6,
+          "topLeft" : {
+            "x" : 85,
+            "y" : -85
+          }
+        },
+        "elements" : [
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-s1",
+              "id" : "cc-a-s1"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+                {
+                  "startDegrees" : 200,
+                  "sweepDegrees" : 30
+                }
+              ],
+              "controlID" : "control-31",
+              "id" : "cc-a-31",
+              "instructionAfter" : {
+                "length" : 80,
+                "symbol" : "13.1"
+              },
+              "numberOffset" : {
+                "x" : 6,
+                "y" : 4
+              }
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-32",
+              "id" : "cc-a-32"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-f1",
+              "id" : "cc-a-f1"
+            }
+          }
+        ],
+        "finishInstruction" : {
+          "length" : 60,
+          "symbol" : "14.1"
+        },
+        "id" : "course-a",
+        "kind" : "individual",
+        "name" : "A",
+        "printArea" : {
+          "maxX" : 220,
+          "maxY" : -80,
+          "minX" : 80,
+          "minY" : -180
+        },
+        "printScale" : 10000
+      },
+      {
+        "elements" : [
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-s1",
+              "id" : "cc-b-s1"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-32",
+              "id" : "cc-b-32"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-f1",
+              "id" : "cc-b-f1"
+            }
+          }
+        ],
+        "id" : "course-b",
+        "kind" : "individual",
+        "name" : "B",
+        "printScale" : 15000
+      },
+      {
+        "elements" : [
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-s1",
+              "id" : "cc-r-s1"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-31",
+              "id" : "cc-r-31"
+            }
+          },
+          {
+            "fork" : "fork-x"
+          },
+          {
+            "loop" : {
+              "branches" : [
+                {
+                  "elements" : [
+                    {
+                      "control" : {
+                        "circleGaps" : [
+
+                        ],
+                        "controlID" : "control-32",
+                        "id" : "cc-y1-32"
+                      }
+                    }
+                  ],
+                  "id" : "branch-y1"
+                },
+                {
+                  "elements" : [
+                    {
+                      "control" : {
+                        "circleGaps" : [
+
+                        ],
+                        "controlID" : "control-34",
+                        "id" : "cc-y2-34"
+                      }
+                    }
+                  ],
+                  "id" : "branch-y2"
+                }
+              ],
+              "center" : {
+                "circleGaps" : [
+
+                ],
+                "controlID" : "control-33",
+                "id" : "cc-r-33"
+              },
+              "id" : "loop-y"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "control-f1",
+              "id" : "cc-r-f1"
+            }
+          }
+        ],
+        "id" : "course-r",
+        "kind" : "relayLeg",
+        "name" : "R",
+        "printScale" : 10000
+      }
+    ],
+    "date" : "2026-11-26",
+    "forks" : [
+      {
+        "branches" : [
+          {
+            "elements" : [
+              {
+                "control" : {
+                  "circleGaps" : [
+
+                  ],
+                  "controlID" : "control-32",
+                  "id" : "cc-x1-32"
+                }
+              }
+            ],
+            "id" : "branch-x1"
+          },
+          {
+            "elements" : [
+              {
+                "control" : {
+                  "circleGaps" : [
+
+                  ],
+                  "controlID" : "control-34",
+                  "id" : "cc-x2-34"
+                }
+              }
+            ],
+            "id" : "branch-x2"
+          }
+        ],
+        "id" : "fork-x"
+      }
+    ],
+    "georeferencing" : {
+      "manualPoints" : [
+        {
+          "id" : "geo-1",
+          "latitude" : 62.85,
+          "longitude" : 27.6,
+          "map" : {
+            "x" : 100,
+            "y" : -150
+          }
+        },
+        {
+          "id" : "geo-2",
+          "latitude" : 62.8546,
+          "longitude" : 27.6195,
+          "map" : {
+            "x" : 200,
+            "y" : -100
+          }
+        }
+      ],
+      "mode" : "manual"
+    },
+    "legs" : [
+      {
+        "from" : "control-31",
+        "gaps" : [
+          {
+            "length" : 4,
+            "start" : 20
+          }
+        ],
+        "id" : "leg-31-32",
+        "lengthMeasure" : "straight",
+        "shape" : [
+          {
+            "control1" : {
+              "x" : 150,
+              "y" : -90
+            },
+            "control2" : {
+              "x" : 170,
+              "y" : -100
+            }
+          }
+        ],
+        "to" : "control-32"
+      },
+      {
+        "from" : "control-32",
+        "gaps" : [
+
+        ],
+        "id" : "leg-32-f1",
+        "lengthMeasure" : "straight",
+        "markedRoute" : {
+          "fromBend" : 0
+        },
+        "shape" : [
+          {
+            "bend" : {
+              "x" : 190,
+              "y" : -125
+            }
+          },
+          {
+
+          }
+        ],
+        "to" : "control-f1"
+      }
+    ],
+    "mapScale" : 10000,
+    "name" : "Sample event",
+    "referenceUnderlayID" : "underlay-map",
+    "ruleSet" : {
+      "id" : "omstr.course-checks",
+      "version" : 2
+    },
+    "specialSymbols" : [
+      {
+        "angleDegrees" : 0,
+        "id" : "special-708",
+        "points" : [
+          {
+            "x" : 150,
+            "y" : -160
+          },
+          {
+            "x" : 170,
+            "y" : -120
+          }
+        ],
+        "symbol" : "outOfBoundsBoundary"
+      },
+      {
+        "angleDegrees" : 0,
+        "courses" : [
+          "course-a"
+        ],
+        "id" : "special-712",
+        "points" : [
+          {
+            "x" : 205,
+            "y" : -95
+          }
+        ],
+        "symbol" : "firstAidPost"
+      }
+    ],
+    "teams" : [
+      {
+        "classID" : "class-relay",
+        "id" : "team-1",
+        "name" : "チーム 1",
+        "number" : 1
+      },
+      {
+        "classID" : "class-relay",
+        "id" : "team-2",
+        "name" : "チーム 2",
+        "number" : 2
+      }
+    ],
+    "underlays" : [
+      {
+        "contentHash" : "sha256:0000",
+        "correspondences" : [
+
+        ],
+        "display" : {
+          "dimPercent" : 0,
+          "grayscale" : false
+        },
+        "extent" : {
+          "maxX" : 300,
+          "maxY" : 0,
+          "minX" : 0,
+          "minY" : -200
+        },
+        "gridReference" : {
+          "epsg" : 3067,
+          "localOffsetEasting" : 0,
+          "localOffsetNorthing" : 0,
+          "mapScale" : 10000,
+          "ocadGrid" : 6005,
+          "originEasting" : 530000,
+          "originNorthing" : 6972000,
+          "rotationDegrees" : 10
+        },
+        "id" : "underlay-map",
+        "kind" : "ocad",
+        "lowerPurplePosition" : 12,
+        "purpleBlend" : "insert",
+        "relativePath" : "../maps/MAP.ocd",
+        "toReference" : {
+          "a" : 1,
+          "b" : 0,
+          "c" : 0,
+          "d" : 1,
+          "tx" : 0,
+          "ty" : 0
+        }
+      },
+      {
+        "correspondences" : [
+          {
+            "reference" : {
+              "x" : 110,
+              "y" : -60
+            },
+            "underlay" : {
+              "x" : 10,
+              "y" : -10
+            }
+          },
+          {
+            "reference" : {
+              "x" : 190,
+              "y" : -120
+            },
+            "underlay" : {
+              "x" : 90,
+              "y" : -70
+            }
+          }
+        ],
+        "display" : {
+          "dimPercent" : 40,
+          "grayscale" : true
+        },
+        "id" : "underlay-photo",
+        "kind" : "image",
+        "pixelsPerMillimetre" : 11.811023622047244,
+        "purpleBlend" : "multiply",
+        "relativePath" : "photo.jpg",
+        "toReference" : {
+          "a" : 1,
+          "b" : 0,
+          "c" : 0,
+          "d" : 1,
+          "tx" : 100,
+          "ty" : -50
+        }
+      }
+    ]
+  },
+  "formatVersion" : 3
+}

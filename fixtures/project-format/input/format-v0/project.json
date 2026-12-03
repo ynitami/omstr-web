@@ -1,0 +1,15 @@
+{
+  "event" : {
+    "controls" : [
+      { "code" : "31", "description" : [], "id" : "control-31", "kind" : "control", "position" : { "x" : 10, "y" : -20 }, "similarFeature" : false }
+    ],
+    "courses" : [],
+    "legs" : [],
+    "mapScale" : 10000,
+    "ruleSet" : { "id" : "omstr.crossing", "version" : 1 },
+    "specialSymbols" : [],
+    "title" : "Legacy event",
+    "underlays" : []
+  },
+  "formatVersion" : 0
+}
