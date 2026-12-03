@@ -10,5 +10,6 @@
     "isolatedModules": true,
     "types": ["vite/client"]
   },
-  "include": ["src/app", "src/bench", "src/heavy", "src/renderCheck", "src/vertical", "src/env.d.ts"]
+  "files": ["src/renderCheck/main.ts"],
+  "include": ["src/app", "src/bench", "src/heavy", "src/vertical", "src/env.d.ts"]
 }
