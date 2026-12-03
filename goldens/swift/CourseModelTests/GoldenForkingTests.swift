@@ -17,6 +17,103 @@ final class GoldenForkingTests: XCTestCase {
         let file = GoldenJSON.object(["limit": .int(ForkingLimits.variationsPerCourse), "cases": .array(cases)])
         try encoder.encode(file).write(to: root.appendingPathComponent("relay-cases.json"))
     }
+
+    func testGoldenWriteForkingScenes() throws {
+        let outPath = try XCTUnwrap(ProcessInfo.processInfo.environment["OMSTR_GOLDEN_OUT"], "OMSTR_GOLDEN_OUT is not set")
+        let root = URL(fileURLWithPath: outPath, isDirectory: true).appendingPathComponent("forking", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let scenes = try GoldenForkingScenes.all().map { name, event in try GoldenForkingScenes.record(name, event) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try encoder.encode(GoldenJSON.object(["scenes": .array(scenes)])).write(to: root.appendingPathComponent("scenes.json"))
+    }
+}
+
+enum GoldenForkingScenes {
+    static func all() throws -> [(String, Event)] {
+        var long = ForkFixture()
+        let pair = try long.fork([long.cs("31"), long.cs("32")])
+        long.course("Long", [long.c("S1"), .fork(pair), long.c("33"), long.loop("34", [long.cs("35"), long.cs("36")]), long.c("F1")], kind: .individual)
+
+        var butterfly = ForkFixture()
+        butterfly.course("Butterfly", [butterfly.c("S1"), butterfly.loop("40", [butterfly.cs("41 42"), butterfly.cs("43")]), butterfly.c("F1")], kind: .individual)
+
+        var nested = ForkFixture()
+        let inner = try nested.fork([nested.cs("31"), nested.cs("32")])
+        let outer = try nested.fork([[nested.c("33"), .fork(inner), nested.c("34")], nested.cs("35")])
+        nested.course("Nested", [nested.c("S1"), .fork(outer), nested.c("36"), nested.loop("40", [nested.cs("41"), nested.cs("42"), nested.cs("43")]), nested.c("F1")])
+
+        var many = ForkFixture()
+        var elements = [many.c("S1")]
+        for index in 0..<10 {
+            elements.append(.fork(try many.fork([many.cs("\(100 + 2 * index)"), many.cs("\(101 + 2 * index)")])))
+            elements.append(many.c("\(200 + index)"))
+        }
+        let course = many.course("Many", elements + [many.c("F1")])
+        let classID = many.relay("R", legs: [course, course], teams: 3)
+        try many.event.assignRelay(classID)
+
+        return [("sample", SampleProject.versionEight), ("long", long.event), ("butterfly", butterfly.event), ("nested", nested.event), ("many", many.event)]
+    }
+
+    static func record(_ name: String, _ generated: Event) throws -> GoldenJSON {
+        let data = try ProjectFormat.encode(generated)
+        let event = try ProjectFormat.decode(data)
+        return .object([
+            "name": .string(name),
+            "event": try JSONDecoder().decode(GoldenJSON.self, from: data),
+            "roundTrips": .bool(event == generated),
+            "courses": .array(try event.courses.map { try course(event, $0) }),
+        ])
+    }
+
+    static func course(_ event: Event, _ course: Course) throws -> GoldenJSON {
+        let enumeration = try event.variations(of: course)
+        let output = try event.outputVariations(of: course)
+        var fields: [String: GoldenJSON] = [
+            "course": .id(course.id.rawValue),
+            "count": .int(enumeration.variations.count),
+            "isTruncated": .bool(enumeration.isTruncated),
+            "output": .object([
+                "enumerationWasTruncated": .bool(output.enumerationWasTruncated),
+                "variations": try .of(output.variations),
+            ]),
+            "summaries": .array(try output.variations.map { variation in
+                try summary(try XCTUnwrap(event.summary(of: course, variation)))
+            }),
+        ]
+        if enumeration.isTruncated {
+            fields["codes"] = .array(enumeration.variations.map { .string(event.variationCode(of: course, $0)) })
+        } else {
+            fields["variations"] = .array(try enumeration.variations.map { variation in
+                .object([
+                    "code": .string(event.variationCode(of: course, variation)),
+                    "name": .string(event.variationName(of: course, variation)),
+                    "variation": try .of(variation),
+                ])
+            })
+        }
+        return .object(fields)
+    }
+
+    static func summary(_ found: VariationSummary) throws -> GoldenJSON {
+        .object([
+            "variation": try .of(found.variation),
+            "name": .string(found.name),
+            "code": .string(found.code),
+            "course": try .of(found.course),
+            "controlCodes": .array(found.controlCodes.map { .string($0) }),
+            "numbers": .array(found.numbers.map { $0.map { .string($0) } ?? .null }),
+            "legs": .array(found.legs.map { leg in
+                .object(["from": .string(leg.from), "to": .string(leg.to), "length": length(leg.length)])
+            }),
+            "length": length(found.length),
+        ])
+    }
+
+    static func length(_ value: CourseLength) -> GoldenJSON {
+        .object(["millimetres": .double(value.millimetres), "metres": .double(value.metres)])
+    }
 }
 
 indirect enum GoldenJSON: Codable, Equatable {

@@ -7,14 +7,16 @@ Swift 版の分岐の列挙・形の決まり・リレーの割り当て・公�
 | `core/crates/omstr-model/tests/swift_golden.rs` の `every_relay_case_enumerates_the_same_variations_as_swift` | コースごとの列挙を比べる |
 | 同じファイルの `every_relay_case_gives_the_same_outcomes_as_swift` | 問題・形の決まり・リレーの計画・割り当て・公平さを比べる |
 | `core/crates/omstr-model/tests/forking_property.rs` | ForkingPropertyTests の性質を、生成器の代わりにこの 400 件で確かめる |
+| `swift_golden.rs` の `forking_scenes_enumerate_and_summarize_the_same_as_swift` | `scenes.json` の場面ごとに、列挙・`outputVariations`・`summary` を比べる |
 
 ## 出どころ
 
 | 項目 | 値 |
 |---|---|
 | 元のコミット | `fixtures/goldens-source.json` の `commit`（今は omstr の `c06666992efba8a220a3dd9fd99d70e928282ac4`） |
-| 書き出したテスト | `goldens/swift/CourseModelTests/GoldenForkingTests.swift`（`testGoldenWriteForking`） |
-| 入力 | Swift 版の `ForkingPropertyTests.seeds`（種 1〜400）を、同じターゲットの `RelayCaseGenerator` に渡して作った Event |
+| 書き出したテスト | `goldens/swift/CourseModelTests/GoldenForkingTests.swift`（`relay-cases.json` は `testGoldenWriteForking`、`scenes.json` は `testGoldenWriteForkingScenes`） |
+| `relay-cases.json` の入力 | Swift 版の `ForkingPropertyTests.seeds`（種 1〜400）を、同じターゲットの `RelayCaseGenerator` に渡して作った Event |
+| `scenes.json` の入力 | 版 8 の見本（`SampleProject.versionEight`）と、同じターゲットの `ForkFixture` で組んだ四つの場面（`GoldenForkingScenes.all()`） |
 
 作り直すコマンドは次の通り（リポジトリの根で）。スクリプトは使い捨てのコピーに上のテストを写して書き出し、Swift 版のコードは変えない。
 
@@ -24,7 +26,11 @@ scripts/swift-goldens.sh --commit c066669 --out "$PWD/fixtures"
 
 ## 中身
 
-`relay-cases.json` の一つだけ。キーを並べ替えた区切りの無い JSON（`JSONEncoder` の `.sortedKeys`）で、最上位は `{"limit": 1000, "cases": [...]}`。`limit` は `ForkingLimits.variationsPerCourse`。`cases` は種の順に 400 件並ぶ。
+`relay-cases.json` と `scenes.json` の二つ。
+
+### relay-cases.json
+
+キーを並べ替えた区切りの無い JSON（`JSONEncoder` の `.sortedKeys`）で、最上位は `{"limit": 1000, "cases": [...]}`。`limit` は `ForkingLimits.variationsPerCourse`。`cases` は種の順に 400 件並ぶ。
 
 | キー | 中身 |
 |---|---|
@@ -58,13 +64,37 @@ scripts/swift-goldens.sh --commit c066669 --out "$PWD/fixtures"
 | `RelayProblem` | `notARelayClass`・`noTeams`、`legWithoutCourse`・`unknownCourse`（`leg`）、`model`（`problem`）、`shape`（`violation`）、`indivisible`（`fork`・`runners`・`branches`）、`undetermined`（`fork`・`outer`） |
 | `FairnessProblem` | `missingLeg`・`duplicateLeg`・`wrongCourse`・`unknownVariation`（`team`・`leg`）、`differentLegs`（`team`・`reference`） |
 
+### scenes.json
+
+最上位は `{"scenes": [...]}`。場面は次の五つで、この順に並ぶ。
+
+| `name` | 中身 |
+|---|---|
+| `sample` | 版 8 の見本。分岐と周回を持つ `course-r` と、経路に沿って測るレッグ（`leg-32-f1`）を含む |
+| `long` | 二つの枝の分岐のあとに、二つの枝の周回 |
+| `butterfly` | 枝の長さが違う二つの枝の周回 |
+| `nested` | 分岐の枝の中に分岐を入れ子にし、そのあとに三つの枝の周回（変化は 18） |
+| `many` | 二つの枝の分岐を 10 並べたコース（変化は 1024 で上限を超える）を、3 チーム・2 レッグのリレーに割り当てたもの |
+
+場面は `{"name", "event", "roundTrips", "courses"}` で、`event` と `roundTrips` は `relay-cases.json` と同じ意味。`courses` の一つは次のキーを持つ。
+
+| キー | 中身 |
+|---|---|
+| `course`・`count`・`isTruncated` | `variations(of:)` のコースの id・数・上限を超えたか |
+| `variations` | 上限を超えないとき、変化ごとの `{code, name, variation}`（`variationCode`・`variationName`・`Variation`） |
+| `codes` | 上限を超えたとき、変化ごとの `variationCode` だけ |
+| `output` | `outputVariations(of:)` の `{enumerationWasTruncated, variations}` |
+| `summaries` | `output` の変化ごとの `summary(of:_:)`。`{variation, name, code, course, controlCodes, numbers, legs, length}` で、`course` は平らにした Course、`numbers` は番号の無い所が `null`、`legs` は `{from, to, length}`、長さは `{millimetres, metres}` |
+
 ## 比べ方
 
 Rust は件ごとに `event` を `ProjectFormat::decode` で読み、同じ形の JSON の値を作って、`tests/support/mod.rs` の `first_difference`（`same_normalized_json` と同じ決まり）で比べる。オブジェクトはキーの集合と値、配列は順のまま、文字列・真偽・`null` は完全に等しい。許容は足さない。違ったら種と、最初に違った場所を出して落ちる。`roundTrips` が偽の件は、種を出して比べから外す（今は 0 件）。
 
+`scenes.json` は、場面の `roundTrips` が真であることを確かめてから、長さのほかを同じ決まりで比べる。長さは小数なので分けて比べる。経路に沿って測らないレッグは `f64::to_bits` で完全に等しいことを、経路に沿って測るレッグ（`Leg::measures_along_path`）は弧長の表を通るので相対 1e-9 以内を求める。コースの長さは、そのコースに経路に沿って測るレッグが一つでもあれば相対 1e-9、無ければ `f64::to_bits` で比べる。今は完全に等しく比べる値が 726、許容つきで比べる値が 8 で、許容つきの値が 0 になったらテストが落ちる。
+
 ## 大きさ
 
-`relay-cases.json` は 6,191,789 バイト。中身の数は次の通り。
+`relay-cases.json` は 6,191,789 バイト、`scenes.json` は 121,448 バイト。`relay-cases.json` の中身の数は次の通り。
 
 | 項目 | 数 |
 |---|---|
