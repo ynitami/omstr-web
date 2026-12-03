@@ -6,6 +6,8 @@ omstr-web ships the third-party code listed here. The deployed app copies this f
 
 The OCAD file reader and writer in `core/crates/omstr-ocad` are ported from Purple Pen, by way of the Swift version of omstr (https://github.com/petergolde/PurplePen, commit bcd20c43c15a1f7746c68fa1ea9c881228ea5aee). The reading code in `core/crates/omstr-ocad/src/file.rs` and `core/crates/omstr-ocad/src/structures.rs` comes from `src/MapModel/MapModel/OcadFileFormat.cs` and `OcadImport.cs`; the writing code in `core/crates/omstr-ocad/src/writer.rs` comes from `src/MapModel/MapModel/OcadFileFormat.cs` and `OcadExport.cs`. Each of these files keeps the notice below at its top ("Ported from Purple Pen"). The crate includes both reading and writing; only the code that the boundary crate `omstr-wasm` calls is compiled into the WebAssembly module of the app, which today is the reader. Only the BSD-licensed Purple Pen code is used.
 
+The map symbolization in `core/crates/omstr-symbolize` is also ported from Purple Pen by way of the Swift version of omstr, from the same commit. `core/crates/omstr-symbolize/src/symbolizer.rs` (turning OCAD symbols into drawing operations) comes from `src/MapModel/MapModel/OcadFileFormat.cs` and `OcadImport.cs`; `core/crates/omstr-symbolize/src/line_layout.rs` (dash and line-symbol spacing) comes from `src/MapModel/MapModel/OcadImport.cs`; `core/crates/omstr-symbolize/src/purple_insertion.rs` (where course purple is inserted into the color table) comes from `src/PurplePenCore/CoreMapUtil.cs`. Each of these files keeps the notice below at its top. All three are called by `omstr-wasm` and are compiled into the WebAssembly module of the app.
+
 ```
 Copyright (c) 2006-2008, Peter Golde
 All rights reserved.
@@ -48,6 +50,7 @@ These crates are compiled into the WebAssembly module built from `omstr-wasm`. T
 | Crate | Version | License | Used under | Copyright | Source |
 |---|---|---|---|---|---|
 | `cfg-if` | 1.0.5 | MIT OR Apache-2.0 | MIT | Copyright (c) 2014 Alex Crichton | https://github.com/rust-lang/cfg-if |
+| `clipper2-rust` | 1.3.0 | BSL-1.0 | BSL-1.0 | Copyright (c) Angus Johnson 2010-2026 (Clipper2); Copyright 2025 Clipper2 Rust port | https://github.com/larsbrubaker/clipper2-rust |
 | `earcutr` | 0.4.3 | ISC | ISC | Copyright (c) 2016, Mapbox; Copyright (c) 2018, Tree Cricket | https://github.com/frewsxcv/earcutr |
 | `either` | 1.19.0 | MIT OR Apache-2.0 | MIT | Copyright (c) 2015 | https://github.com/rayon-rs/either |
 | `futures-core` | 0.3.34 | MIT OR Apache-2.0 | MIT | Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors | https://github.com/rust-lang/futures-rs |
@@ -308,9 +311,9 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
 
-## Rust crates used by omstr-path
+## Rust crates that omstr-path brings into the WebAssembly module
 
-These crates are dependencies of the `omstr-path` crate, which handles paths, boolean operations and stroking. `omstr-wasm` does not depend on `omstr-path` yet, so they enter the WebAssembly module only from a later stage, when `omstr-wasm` starts using `omstr-path`. The list is the output of `cargo tree -p omstr-path -e normal,no-proc-macro --target wasm32-unknown-unknown`, without the omstr crates. `num-traits` also appears in the section above. Crates offered under "MIT OR Apache-2.0" are used under MIT.
+These crates are dependencies of the `omstr-path` crate, which handles paths, boolean operations and stroking. `omstr-wasm` uses `omstr-path` through `omstr-symbolize`, so they are compiled into the WebAssembly module and are also listed in the table above. The list is the output of `cargo tree -p omstr-path -e normal,no-proc-macro --target wasm32-unknown-unknown`, without the omstr crates. This section keeps their license texts. Crates offered under "MIT OR Apache-2.0" are used under MIT.
 
 | Crate | Version | License | Used under | Copyright | Source |
 |---|---|---|---|---|---|

@@ -20,7 +20,7 @@ omstr（オリエンテーリングのコース設定アプリ）の Web 版で�
 |---|---|
 | `omstr-ocad` | OCAD（.ocd）の読み込み。Purple Pen からの移植 |
 | `omstr-path` | パスと幾何（W0b が作る） |
-| `omstr-symbolize` | 地図の記号化。今は試作の三角形への直接の変換（W1 が置き換える） |
+| `omstr-symbolize` | 地図の記号化。記号をパスの列（`MapScene`）にし、そこから WebGL 用の三角形と確かめ用の SVG を作る。記号化と紫の差し込みは Purple Pen からの移植 |
 | `omstr-model` | モデル（W2 が作る） |
 | `omstr-edit` | 編集（W3 が作る） |
 | `omstr-export` | 出力（W5 が作る） |
@@ -87,4 +87,4 @@ Cloudflare Pages の設定は次のとおりです。
 
 ## ライセンス
 
-`core/crates/omstr-ocad` の `src/file.rs`・`src/structures.rs`（OCAD の読み込み、元は OcadFileFormat.cs と OcadImport.cs）と `src/writer.rs`（書き出し、元は OcadFileFormat.cs と OcadExport.cs）は Purple Pen（BSD 3-Clause）から Swift 版 omstr を経て移植したもので、各ファイルの冒頭に元の告知を残しています。この crate は書き出しも含みますが、配信する WebAssembly に入るのは境界の crate（`omstr-wasm`）が呼ぶ部分だけで、今は読み込みです。配信する WebAssembly に入る第三者のコードの告知は `THIRD_PARTY_NOTICES.md` にあります。
+`core/crates/omstr-ocad` の `src/file.rs`・`src/structures.rs`（OCAD の読み込み、元は OcadFileFormat.cs と OcadImport.cs）と `src/writer.rs`（書き出し、元は OcadFileFormat.cs と OcadExport.cs）は Purple Pen（BSD 3-Clause）から Swift 版 omstr を経て移植したもので、各ファイルの冒頭に元の告知を残しています。この crate は書き出しも含みますが、配信する WebAssembly に入るのは境界の crate（`omstr-wasm`）が呼ぶ部分だけで、今は読み込みです。`core/crates/omstr-symbolize` の `src/symbolizer.rs`（記号化、元は OcadFileFormat.cs と OcadImport.cs）・`src/line_layout.rs`（破線と線の記号の並べ方、元は OcadImport.cs）・`src/purple_insertion.rs`（紫の差し込みの位置、元は CoreMapUtil.cs）も同じく Purple Pen から Swift 版を経て移植したもので、冒頭に元の告知を残しています。この 3 ファイルは境界の crate が呼ぶので、配信する WebAssembly に入ります。配信する WebAssembly に入る第三者のコードの告知は `THIRD_PARTY_NOTICES.md` にあります。
