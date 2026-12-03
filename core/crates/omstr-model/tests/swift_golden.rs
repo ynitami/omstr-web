@@ -175,3 +175,39 @@ fn every_relay_case_gives_the_same_outcomes_as_swift() {
         }
     }
 }
+
+#[path = "support/forking_scenes.rs"]
+mod forking_scenes;
+
+#[test]
+fn forking_scenes_enumerate_and_summarize_the_same_as_swift() {
+    let scenes = forking_scenes::scenes();
+    assert_eq!(scenes.iter().map(|scene| scene.name.as_str()).collect::<Vec<_>>(), ["sample", "long", "butterfly", "nested", "many"]);
+    let mut lengths = forking_scenes::LengthComparison::default();
+    for scene in &scenes {
+        assert!(scene.round_trips, "{} does not round-trip in Swift", scene.name);
+        let golden_courses = scene.golden["courses"].as_array().expect("courses");
+        assert_eq!(golden_courses.len(), scene.event.courses.len(), "{}", scene.name);
+        for (course, golden) in scene.event.courses.iter().zip(golden_courses) {
+            let place = format!("{}/{}", scene.name, course.id.raw_value());
+            let measured = forking_scenes::measured_course(&scene.event, course);
+            if let Some(difference) = first_difference(&measured.record, &forking_scenes::golden_without_lengths(golden), "") {
+                panic!("{place}: {difference}");
+            }
+            let golden_summaries = golden["summaries"].as_array().expect("summaries");
+            assert_eq!(measured.summaries.len(), golden_summaries.len(), "{place}");
+            for (index, (summary, expected)) in measured.summaries.iter().zip(golden_summaries).enumerate() {
+                let at = format!("{place}/summaries/{index}");
+                if let Some(difference) = first_difference(&summary.record, &forking_scenes::golden_summary_without_lengths(expected), "") {
+                    panic!("{at}: {difference}");
+                }
+                for (leg, (measured_leg, expected_leg)) in summary.legs.iter().zip(expected["legs"].as_array().expect("legs")).enumerate() {
+                    lengths.compare(measured_leg, &expected_leg["length"], &format!("{at}/legs/{leg}/length")).unwrap_or_else(|message| panic!("{message}"));
+                }
+                lengths.compare(&summary.total, &expected["length"], &format!("{at}/length")).unwrap_or_else(|message| panic!("{message}"));
+            }
+        }
+    }
+    assert!(lengths.within_tolerance > 0);
+    eprintln!("lengths compared bit for bit: {}, within a relative 1e-9 along a path: {}", lengths.exact, lengths.within_tolerance);
+}
