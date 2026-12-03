@@ -1,5 +1,5 @@
 {
-  "commit": "cda3f2cf31457a96e78ff49a6a4e1e499d8cf6cf",
+  "commit": "ddcd25260cbc4d7b2027c7f5e3f7f4296efa89e7",
   "reverts": [],
   "skipped": [],
   "targets": {
@@ -32,7 +32,12 @@
       "project-format/input/format-v7/sample.omstr/project.json",
       "project-format/input/format-v8/sample.omstr/project.json",
       "project-format/input/format-v9/sample.omstr/project.json",
-      "project-format/refused/format-v0.txt"
+      "project-format/refused/format-v0.txt",
+      "sheet-layout/number-widths.json",
+      "sheet-layout/overviews.json",
+      "sheet-layout/print-pages.json",
+      "sheet-layout/split-ranges.json",
+      "sheet-layout/windows.json"
     ],
     "GeodesyTests": [
       "geodesy/agency-check-points.json"
