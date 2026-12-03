@@ -3,7 +3,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::event::{ControlID, Course, CourseControl, CourseElement, Event};
+use crate::event::{ControlID, Course, CourseControl, CourseElement, CourseID, Event};
 use crate::primitives::EntityID;
 
 pub enum ForkTag {}
@@ -261,5 +261,144 @@ impl Event {
                 branch.elements = updating_controls(&branch.elements, update);
             }
         }
+    }
+}
+
+impl Event {
+    pub fn set_fork(&mut self, fork: Fork) -> Result<(), ForkingError> {
+        let mut candidate = self.forks.clone();
+        match candidate.iter().position(|existing| existing.id == fork.id) {
+            Some(index) => candidate[index] = fork,
+            None => candidate.push(fork),
+        }
+        ForkCatalog::new(&candidate)?;
+        self.forks = candidate;
+        Ok(())
+    }
+
+    pub fn remove_fork(&mut self, id: &ForkID) -> Result<(), ForkingError> {
+        let used_by_courses = self.courses.iter().any(|course| referenced_forks(&course.elements).contains(id));
+        let used_by_forks = self
+            .forks
+            .iter()
+            .filter(|fork| &fork.id != id)
+            .any(|fork| fork.branches.iter().any(|branch| referenced_forks(&branch.elements).contains(id)));
+        if used_by_courses || used_by_forks {
+            return Err(ForkingError::StillReferenced(id.clone()));
+        }
+        self.forks.retain(|fork| &fork.id != id);
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ForkingProblem {
+    InvalidForks(ForkingError),
+    UnknownFork { course: CourseID, fork: ForkID },
+    TooDeep { course: CourseID, depth: usize, limit: usize },
+    ForkWithoutBranches(ForkID),
+    LoopWithoutBranches(LoopID),
+    EmptyLoopBranch(LoopID),
+}
+
+impl ForkingProblem {
+    pub fn message(&self) -> String {
+        match self {
+            ForkingProblem::InvalidForks(error) => error.message(),
+            ForkingProblem::UnknownFork { fork, .. } => format!("コースが定義されていない分岐 {fork} を参照しています"),
+            ForkingProblem::TooDeep { depth, limit, .. } => {
+                format!("分岐と周回の入れ子が {depth} 段あり、上限の {limit} 段を超えています")
+            }
+            ForkingProblem::ForkWithoutBranches(id) => format!("分岐 {id} に枝がありません"),
+            ForkingProblem::LoopWithoutBranches(id) => format!("周回 {id} に枝がありません"),
+            ForkingProblem::EmptyLoopBranch(id) => format!("周回 {id} に空の枝があります（中心から中心へ戻るだけになります）"),
+        }
+    }
+}
+
+pub enum ForkingLimits {}
+
+impl ForkingLimits {
+    pub const NESTING_DEPTH: usize = 4;
+    pub const VARIATIONS_PER_COURSE: usize = 1_000;
+}
+
+impl Event {
+    pub fn forking_problems(&self) -> Vec<ForkingProblem> {
+        let catalog = match self.fork_catalog() {
+            Ok(catalog) => catalog,
+            Err(error) => return vec![ForkingProblem::InvalidForks(error)],
+        };
+        let mut problems = Vec::new();
+        for fork in self.forks.iter().filter(|fork| fork.branches.is_empty()) {
+            problems.push(ForkingProblem::ForkWithoutBranches(fork.id.clone()));
+        }
+        let all_loops = self
+            .courses
+            .iter()
+            .flat_map(|course| loops(&course.elements))
+            .chain(self.forks.iter().flat_map(|fork| fork.branches.iter().flat_map(|branch| loops(&branch.elements))));
+        let mut seen_loops: HashSet<LoopID> = HashSet::new();
+        for found in all_loops {
+            if !seen_loops.insert(found.id.clone()) {
+                continue;
+            }
+            if found.branches.is_empty() {
+                problems.push(ForkingProblem::LoopWithoutBranches(found.id.clone()));
+            }
+            if found.branches.iter().any(|branch| branch.elements.is_empty()) {
+                problems.push(ForkingProblem::EmptyLoopBranch(found.id.clone()));
+            }
+        }
+        let mut depths = ForkDepth::default();
+        for course in &self.courses {
+            for id in referenced_forks(&course.elements) {
+                if catalog.get(&id).is_none() {
+                    problems.push(ForkingProblem::UnknownFork { course: course.id.clone(), fork: id });
+                }
+            }
+            let depth = depths.of(&course.elements, &catalog);
+            if depth > ForkingLimits::NESTING_DEPTH {
+                problems.push(ForkingProblem::TooDeep {
+                    course: course.id.clone(),
+                    depth,
+                    limit: ForkingLimits::NESTING_DEPTH,
+                });
+            }
+        }
+        problems
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct ForkDepth {
+    memo: HashMap<ForkID, usize>,
+}
+
+impl ForkDepth {
+    pub(crate) fn of(&mut self, elements: &[CourseElement], catalog: &ForkCatalog) -> usize {
+        elements
+            .iter()
+            .map(|element| match element {
+                CourseElement::Control(_) => 0,
+                CourseElement::Fork(id) => 1 + self.of_fork(id, catalog),
+                CourseElement::Loop(found) => {
+                    1 + found.branches.iter().map(|branch| self.of(&branch.elements, catalog)).max().unwrap_or(0)
+                }
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    pub(crate) fn of_fork(&mut self, id: &ForkID, catalog: &ForkCatalog) -> usize {
+        if let Some(known) = self.memo.get(id) {
+            return *known;
+        }
+        let depth = catalog
+            .get(id)
+            .map(|fork| fork.branches.iter().map(|branch| self.of(&branch.elements, catalog)).max().unwrap_or(0))
+            .unwrap_or(0);
+        self.memo.insert(id.clone(), depth);
+        depth
     }
 }
