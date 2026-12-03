@@ -171,6 +171,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 割り当てるテストファイル | ProjectFormatTests・SheetFormatTests・SplitFormatTests・SymbolHidingFormatTests・NorthLineFormatTests・ForkingTests・ForkingPropertyTests・IndividualAssignmentTests・GeoreferenceComparisonTests、GeodesyTests、SymbologyTests |
 | Swift 版から取り出す正解 | 版 0〜8 の見本（`Tests/CourseModelTests/Fixtures/format-v0`〜`v8`）を Swift 版で読んだ結果の JSON、分岐の列挙、リレーの性質テストの 400 件の入力と結果、緯度経度（AgencyCheckPointTests の点） |
 | 機械で判定 | 書き写すと決めたメソッドが通る。版 0〜8 を読んだ結果が、正規化した JSON（キーを並べ替え、数値を同じ書式にしたもの）で正解と一致する。zip 形式で書いて読み直すと元に戻る。分岐・リレー・緯度経度が正解と一致する |
+| zip 形式の仮の形（W2a-1 の追記。W2d の前に持ち主に確かめる） | 根に `manifest.json`（`archiveVersion` は 1 から、`project` は `project.json`、`maps` は下絵の id → `maps/<id><拡張子>`。知らないキーは読むときに無視する）。拡張子は決めない（関数はバイト列だけを扱う）。書くときは全部 deflate、読むときは stored と deflate。下絵の `relativePath`・`bookmark`・`contentHash` は project.json のまま残し、地図は目録で引く。解いて固め直した zip も読む（`__MACOSX/` を無視し、上の 1 段のフォルダを外す）。`archiveVersion` が読める版より新しければ断る。採らなかった案: project.json に Web 版だけのキーを足す（Swift 版の形が崩れる）、目録を置かない（地図の名前の決まりを後から変えられない）、拡張子 `.omstr`（Swift 版のフォルダの形と Finder で取り違える）、地図だけ stored、下絵の欄を書き換える、固め直した zip を読まない |
 
 ### W2b 配置とマスク
 
@@ -300,6 +301,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W0c | c066669（Swift 版から移すパスは無い） | c066669（`fixtures/ocad/`・`fixtures/canvas-unmasked/` を作り、`fixtures/geometry/` を同じスクリプトで作り直して一致した） |
 | V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
+| W2a（形式は W2a-1、分岐は W2a-2） | c066669（W2a-1） | c066669（W2a-1 の `fixtures/project-format/`・`fixtures/geodesy/`） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -366,6 +368,9 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W1-2: タイルは作らない。WebGL で毎フレーム描き、25 mm の塊を見える範囲で間引く
 - W1-2: 色は ICC の `ColorConversion.rgb` を移さず、常に `naiveRGB` で描く（Swift 版の画面も ICC を使っていない）
 - W1-1: Swift 版の書き出しが範囲の外の値で止まる所（`preconditionFailure` や整数の変換）は、Rust では止めずに範囲の端に寄せるかエラーで返す。書けない記号の種類（線の文字と四角）は `OcadWriteError::UnsupportedSymbolKind` を返す
+- W2a-1: `SymbolHiding.swift` の `Set` と `sorted()`。Swift の `String` は正準等価で等しさを決めるので、Rust は NFC にした文字列を鍵にしてまとめ、NFC の鍵の UTF-8 のバイト順で並べた。正準等価な値が二つあるとき Rust は最初の値を残す（Swift の `Set` は決まっていない）。記号の番号は ASCII なので実際のファイルでは違いは出ない
+- W2a-1（意図しない違い。W2a-1 の確かめ役が Swift で確かめた）: シート名の前後の空白を除く所（`Sheet.swift` 201 行目）は Rust の `trim()` で、U+200B（幅 0 の空白）を除かない。Swift の `whitespacesAndNewlines` は除く。シート名の衝突の鍵の小文字化（`Sheet.swift` 170 行目）は Rust の `to_lowercase()` で、語末の Σ を ς にし、Swift は σ にする。定義記号の検索の小文字化と空白も同じ。どちらも W2b でシートを扱うときに Swift に合わせる（`docs/progress.md` の W2b の備考）
+- W2a-1（意図しない違い。手で直したか別の道具が書いたファイルだけに効く）: 次の形を Swift 版は読み、Rust は断る。整数の欄の `10000.0`・`10000e0`、値を持つ enum のオブジェクトに混じったケース名でないキー、`CourseElement`・`DescriptionDimensions` の使わないキー、余りのビットが 0 でない base64 の `bookmark`。Swift 版はこの形を書かない。W2d でファイルの取り込みを作るときに、合わせるか断ることをテストで固定するかを決める
 
 ## 参照
 
