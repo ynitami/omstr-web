@@ -4,8 +4,13 @@ use omstr_ocad::OcadFile;
 use omstr_path::Rect;
 use omstr_symbolize::raster_frame::RasterFrame;
 use omstr_symbolize::symbolizer::Symbolizer;
+use support::fixture::OcadFixture;
 use support::maps::fixture_bytes;
 use support::rng::SplitMix64;
+
+fn truncations(seed: &[u8], count: usize, rng: &mut SplitMix64) -> Vec<Vec<u8>> {
+    (0..count).map(|_| seed[..rng.below(seed.len())].to_vec()).collect()
+}
 
 fn mutation(seed: &[u8], rng: &mut SplitMix64) -> Vec<u8> {
     let mut bytes = seed.to_vec();
@@ -65,4 +70,20 @@ fn mutated_synthetic_maps_that_still_parse_symbolize_triangulate_and_draw_withou
         }
     }
     assert!(parsed > 0);
+}
+
+#[test]
+fn every_parsed_input_of_the_ocad_fuzz_corpus_symbolizes_triangulates_and_draws_without_panicking() {
+    let seed = OcadFixture::build_default();
+    let mut rng = SplitMix64::new(0xC0FFEE);
+    let mut corpus = truncations(&seed, 2500, &mut rng);
+    corpus.extend((0..2500).map(|_| mutation(&seed, &mut rng)));
+
+    let parsed: Vec<OcadFile> = corpus.iter().filter_map(|bytes| OcadFile::parse(bytes).ok()).collect();
+    for file in &parsed {
+        symbolize_triangulate_and_draw(file);
+    }
+
+    assert_eq!(corpus.len(), 5000);
+    assert!(!parsed.is_empty() && parsed.len() < corpus.len());
 }
