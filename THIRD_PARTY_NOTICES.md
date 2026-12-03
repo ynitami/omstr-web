@@ -8,6 +8,8 @@ The OCAD file reader and writer in `core/crates/omstr-ocad` are ported from Purp
 
 The map symbolization in `core/crates/omstr-symbolize` is also ported from Purple Pen by way of the Swift version of omstr, from the same commit. `core/crates/omstr-symbolize/src/symbolizer.rs` (turning OCAD symbols into drawing operations) comes from `src/MapModel/MapModel/OcadFileFormat.cs` and `OcadImport.cs`; `core/crates/omstr-symbolize/src/line_layout.rs` (dash and line-symbol spacing) comes from `src/MapModel/MapModel/OcadImport.cs`; `core/crates/omstr-symbolize/src/purple_insertion.rs` (where course purple is inserted into the color table) comes from `src/PurplePenCore/CoreMapUtil.cs`. Each of these files keeps the notice below at its top. All three are called by `omstr-wasm` and are compiled into the WebAssembly module of the app.
 
+The control number placement in `core/crates/omstr-model/src/number_placement.rs` is ported from Purple Pen by way of the Swift version of omstr (`Sources/CourseModel/NumberPlacement.swift`), from the same commit. It comes from `src/PurplePenCore/CourseFormatter.cs` (`GetTextLocation`, `GetRectangleCenter` and `CutControlWithRespectTo`) and keeps the notice below at its top. `omstr-wasm` does not use `omstr-model` yet, so it is not in the WebAssembly module of the app today.
+
 
 The control description symbol data `core/crates/omstr-model/resources/control-description-symbols.json` is converted from Purple Pen's `src/PurplePenCore/symbols.xml` of the same commit. The conversion was done by the Swift version of omstr (`swift run omstr-symbols convert`), and omstr-web embeds the converted file byte for byte; omstr-web has no converter of its own. The data file keeps the copyright notice, the license text and the source commit in its `copyright`, `license` and `sourceCommit` entries. The symbols drawn by omstr and the names and notes added by omstr are kept apart in `core/crates/omstr-model/resources/control-description-symbols-omstr.json`, which is not derived from Purple Pen. `omstr-wasm` does not use `omstr-model` yet, so the data is not in the WebAssembly module of the app today; it will be when a later stage connects `omstr-model` to `omstr-wasm`.
 
@@ -15,7 +17,7 @@ Which notice covers which files:
 
 | Files | Notice |
 |---|---|
-| `core/crates/omstr-ocad/src/file.rs`, `core/crates/omstr-ocad/src/structures.rs`, `core/crates/omstr-ocad/src/writer.rs`, `core/crates/omstr-symbolize/src/symbolizer.rs`, `core/crates/omstr-symbolize/src/line_layout.rs`, `core/crates/omstr-symbolize/src/purple_insertion.rs` (ported code) | Copyright (c) 2006-2008, the first notice below |
+| `core/crates/omstr-ocad/src/file.rs`, `core/crates/omstr-ocad/src/structures.rs`, `core/crates/omstr-ocad/src/writer.rs`, `core/crates/omstr-symbolize/src/symbolizer.rs`, `core/crates/omstr-symbolize/src/line_layout.rs`, `core/crates/omstr-symbolize/src/purple_insertion.rs`, `core/crates/omstr-model/src/number_placement.rs` (ported code) | Copyright (c) 2006-2008, the first notice below |
 | `core/crates/omstr-model/resources/control-description-symbols.json` (data converted from `symbols.xml`) | Copyright © 2006-2007, the second notice below (`doc/userdocs/WebSite/license.htm` of the same commit, verbatim) |
 
 ### Notice for the ported code
