@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>omstr 描画の照合</title>
+    <style>
+      html, body { margin: 0; background: #fff; color: #1d1d1f; font: 14px/1.5 -apple-system, "Hiragino Sans", system-ui, sans-serif; }
+      main { padding: 16px; }
+      canvas { display: block; border: 1px solid #d9d9de; margin-top: 8px; max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>描画の照合</h1>
+      <p data-testid="render-check-status">準備中です</p>
+      <input type="file" accept=".ocd" data-testid="render-check-file" />
+      <canvas data-testid="render-check-canvas" width="800" height="800"></canvas>
+    </main>
+    <script type="module" src="/src/renderCheck/main.ts"></script>
+  </body>
+</html>
