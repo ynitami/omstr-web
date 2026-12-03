@@ -302,7 +302,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
 | W2a（形式は W2a-1、分岐は W2a-2） | c066669（W2a-1・W2a-2） | c066669（W2a-1 の `fixtures/project-format/`・`fixtures/geodesy/`、W2a-2 の `fixtures/forking/`） |
-| ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc | ― |
+| ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
 
@@ -315,6 +315,9 @@ ux4 のコミットに混ざっていて、まるごと戻したために持ち�
 | efbd005 | `Sources/CourseEditor/CutPicking.swift`・`Sources/OmstrApp/Model/DocumentModel+Cut*.swift` ほか 26 ファイル | ux6: 線の切り取りと継ぎを、選択の道具から専用のはさみの道具（G）に移す。何も選ばずに、指した線をなぞって切り、隙間の中をなぞって継ぐ |
 | 813bbde | `Sources/OmstrApp/Model/DocumentModel+Cut.swift` ほか 20 ファイル | ux6: レッグのメニューから、レッグの形をほかのコースへ写す（「この形をほかのコースへ写す…」） |
 | 4269adc | `Sources/CourseModel/LegGeometry.swift`・`CourseLayout.swift`・`Event.swift` ほか 60 ファイル | ux6 の下ごしらえ: レッグを読む・変える関数の全部に、どのコースのレッグかを渡す（振る舞いは変えない）。この上にある 5c0f792（レッグの形をコースごとに持ち、保存形式を版 9 にする）は ux4 のファイルに触らないが、4269adc を戻した木には当たらない。ux4 でない部分と 5c0f792 は W2a-3 が手で移す（「着手前に持ち主へ確かめること」の 8） |
+| 6f0919a | `Sources/CourseEditor/CutPicking.swift`・`Sources/CourseModel/LegGeometry.swift` ほか | ux6: はさみの道具の切り取りの選び方。ux4 でない部分は `LegGeometry` の形の関数を公開にする 2 行だけで、Rust では W2a-2 が既に公開にしている（W2a-3 が確かめる） |
+| a57163e | `Sources/OmstrApp/Model/DocumentModel+Cut.swift`・`Sources/CourseEditor/LegSplitting.swift` ほか | ux6: レッグにコントロールを差し込む（LegSplitting）。CourseEditor の部分は W3 の領域。この上の e2fc20d（レッグをつなぐ LegJoining）は ux4 のファイルに触らないが、a57163e の LegSplittingTests を変える |
+| 47d4cb8 | `Sources/CourseEditor/LegSplitting.swift`・`LegShapeCopy.swift`・`MapMenu.swift`・`Sources/OmstrApp/Model/DocumentModel+Cut.swift` ほか 25 ファイル | ux6: レッグの形を変えたあとに、ほかのコースへの写しを申し出る。レッグへの差し込みの残り。CourseEditor の部分は W3 の領域 |
 
 ## 決めたこと（Decisions）
 
