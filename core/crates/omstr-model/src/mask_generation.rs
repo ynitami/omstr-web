@@ -197,7 +197,7 @@ impl Event {
         let edges = corners.iter().zip(corners.iter().skip(1).chain(corners.first())).filter(|(a, b)| a != b);
         let shapes: Vec<Path> = std::iter::once(convex_hull::path_of(&corners))
             .chain(corners.iter().map(|corner| region::circle(*corner, offset)))
-            .chain(edges.map(|(a, b)| region::band(*a, *b, 2.0 * offset)))
+            .chain(edges.map(|(a, b)| segment_band(*a, *b, 2.0 * offset)))
             .collect();
         region::union_pairwise(&shapes)
     }
@@ -244,6 +244,24 @@ impl Event {
             region.subtracting(&edit.shape.path(), Fill::WINDING)
         }
     }
+}
+
+fn segment_band(start: Point, end: Point, width: f64) -> Path {
+    let length = start.distance(end);
+    let mut path = Path::new();
+    if !(length > 0.0) {
+        return path;
+    }
+    let half = width / 2.0;
+    let normal = Point::new(-(end.y - start.y) / length * half, (end.x - start.x) / length * half);
+    path.add_lines(&[
+        Point::new(start.x + normal.x, start.y + normal.y),
+        Point::new(end.x + normal.x, end.y + normal.y),
+        Point::new(end.x - normal.x, end.y - normal.y),
+        Point::new(start.x - normal.x, start.y - normal.y),
+    ]);
+    path.close();
+    path
 }
 
 pub mod convex_hull {
