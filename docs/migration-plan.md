@@ -184,6 +184,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | Swift 版から取り出す正解 | マスクの形（`MaskCaseGenerator` の場面）、配置の結果、番号の字幅の表 |
 | 機械で判定 | 書き写すと決めたメソッドが通る。マスクの形は面積の差が 0.1% 以下、ハウスドルフ距離が 0.05mm 以下 |
 | 許容の追記（W2b-1） | 閉じた面は、ハウスドルフ距離の代わりに対称差の各片の平均幅（2 × 面積 ÷ 周の長さ）を 0.05mm・0.001mm と比べる。CoreGraphics の細い欠片と尾のためで、計画の許容より緩い。緩めた分は、全部の場面で Rust の輪郭と回廊の縁をあるべき形（`MaskOracle`）から 0.005mm 以内と照らし、Rust→Swift の向きのハウスドルフ距離を 0.35mm 以下とすることで補う。開いた線はハウスドルフ距離のまま。Swift と合わない面と縁は、型と上限つきの例外にする。例外が流れの場面の 10% を超えても、あるべき形との照らしが全部の場面で通れば認める（司令塔の判断、2026-12-04） |
+| 許容の追記（W2b-2） | 窓の寸法（`mapCenter`・`size`・`fittedSize` とそれから決まる外形・変換・バッジ）とコースの用紙の矩形は、紙の mm で 1e-6 + 2d まで許す（丸い窓の直径と中心は 2√2·d）。d はその配置の特設記号でなく例外の表にも載らない全部の項目の、Swift と Rust の外接矩形の辺の差の最大（W2b-2 の 71 件で最大 4.5e-7）。例外の回廊の縁の外接矩形で決まる寸法は、場面と項目と上限を名指しした未検証の行にする。回廊の縁が隣の区間の境界に接する所で Swift が縁を切る件（`TOUCHING_NEIGHBOUR`）も未検証 |
 
 ### W2c 検査
 
@@ -303,7 +304,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
 | W2a（形式は W2a-1、分岐は W2a-2、版 9 は W2a-3） | cda3f2c（W2a-3。W2a-1・W2a-2 は c066669） | cda3f2c（W2a-3 が `fixtures/project-format/`・`fixtures/forking/` を作り直した）、c066669（W2a-1 の `fixtures/geodesy/`。cda3f2c で作っても同じ） |
-| W2b（配置とマスクは W2b-1、シートと分割は W2b-2） | cda3f2c（W2b-1） | cda3f2c（W2b-1 が `fixtures/mask/`・`fixtures/course-layout/`・`fixtures/number-glyphs/` を作った。ux4 の出力は書かない） |
+| W2b（配置とマスクは W2b-1、シートと分割は W2b-2） | ddcd252（W2b-2。W2b-1 は cda3f2c。29bef2a の CourseModel の部分と 79cdb4a の `SheetLayout.swift` の 1 行を入れ、7d2b7da と 29bef2a・79cdb4a の CourseEditor の部分、951ce90 は入れていない） | ddcd252（W2b-2 が `fixtures/sheet-layout/` を作り、W2b-1 の三つのフォルダも ddcd252 で作り直して同じ中身）、cda3f2c（W2b-1 が `fixtures/mask/`・`fixtures/course-layout/`・`fixtures/number-glyphs/` を作った）。ux4 の出力は書かない |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -378,7 +379,7 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W1-2: 色は ICC の `ColorConversion.rgb` を移さず、常に `naiveRGB` で描く（Swift 版の画面も ICC を使っていない）
 - W1-1: Swift 版の書き出しが範囲の外の値で止まる所（`preconditionFailure` や整数の変換）は、Rust では止めずに範囲の端に寄せるかエラーで返す。書けない記号の種類（線の文字と四角）は `OcadWriteError::UnsupportedSymbolKind` を返す
 - W2a-1: `SymbolHiding.swift` の `Set` と `sorted()`。Swift の `String` は正準等価で等しさを決めるので、Rust は NFC にした文字列を鍵にしてまとめ、NFC の鍵の UTF-8 のバイト順で並べた。正準等価な値が二つあるとき Rust は最初の値を残す（Swift の `Set` は決まっていない）。記号の番号は ASCII なので実際のファイルでは違いは出ない
-- W2a-1（意図しない違い。W2a-1 の確かめ役が Swift で確かめた）: シート名の前後の空白を除く所（`Sheet.swift` 201 行目）は Rust の `trim()` で、U+200B（幅 0 の空白）を除かない。Swift の `whitespacesAndNewlines` は除く。シート名の衝突の鍵の小文字化（`Sheet.swift` 170 行目）は Rust の `to_lowercase()` で、語末の Σ を ς にし、Swift は σ にする。定義記号の検索の小文字化と空白も同じ。どちらも W2b でシートを扱うときに Swift に合わせる（`docs/progress.md` の W2b の備考）
+- W2a-1（意図しない違い。W2a-1 の確かめ役が Swift で確かめた）: シート名の前後の空白を除く所（`Sheet.swift` 201 行目）は Rust の `trim()` で、U+200B（幅 0 の空白）を除かない。Swift の `whitespacesAndNewlines` は除く。シート名の衝突の鍵の小文字化（`Sheet.swift` 170 行目）は Rust の `to_lowercase()` で、語末の Σ を ς にし、Swift は σ にする。定義記号の検索の小文字化と空白も同じ。どちらも W2b でシートを扱うときに Swift に合わせる（`docs/progress.md` の W2b の備考）。W2b-2 で Swift に合わせ、この違いは無くなった
 - W2a-1（意図しない違い。手で直したか別の道具が書いたファイルだけに効く）: 次の形を Swift 版は読み、Rust は断る。整数の欄の `10000.0`・`10000e0`、値を持つ enum のオブジェクトに混じったケース名でないキー、`CourseElement`・`DescriptionDimensions` の使わないキー、余りのビットが 0 でない base64 の `bookmark`。Swift 版はこの形を書かない。W2d でファイルの取り込みを作るときに、合わせるか断ることをテストで固定するかを決める
 - W2a-2: Swift の `Set` とキーが String でない辞書を `BTreeSet`・`BTreeMap` にした。呼ぶ側に順が見えるのは `ForkNeighbours` の前後（`None` が先、コントロールは id のバイト順）、`RelayPlan.loopBranchCounts`（周回の id の順）、`FairnessReport.legCounts`（チームの id の順、区間は出発・到着の id の順）。`DirectedLeg` の `<` は id のバイトの比べ（ASCII の id では Swift と同じ順）
 - W2a-2: Swift 版が止まる所（枝が 0 の分岐での `%`、変化が 0 の割り当て、同じ id の競技者、`RelayPlan.period` の桁あふれ、番号の足し算の桁あふれ、選んだ枝が無いときの `!`）は、Rust では `None`・飛ばす・頭打ち・作らないで扱う。表は `docs/reports/W2a-2.md` の「Swift が止まる所の扱い」
