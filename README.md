@@ -21,7 +21,7 @@ omstr（オリエンテーリングのコース設定アプリ）の Web 版で�
 | `omstr-ocad` | OCAD（.ocd）の読み込み。Purple Pen からの移植 |
 | `omstr-path` | パスと幾何（W0b が作る） |
 | `omstr-symbolize` | 地図の記号化。記号をパスの列（`MapScene`）にし、そこから WebGL 用の三角形と確かめ用の SVG を作る。記号化と紫の差し込みは Purple Pen からの移植 |
-| `omstr-model` | モデル（W2 が作る） |
+| `omstr-model` | 大会（Event）の型、Swift 版の保存形式（版 0〜8）の読み込みと版 8 の書き出し、地図ごと一つの zip の読み書き、ジオリファレンスと座標系（Geodesy）、コースと定義の記号のデータ（Symbology）。定義記号のデータは Purple Pen から変換したもの。分岐とリレーの振る舞いは W2a-2 が足す。まだ `omstr-wasm` にはつながない |
 | `omstr-edit` | 編集（W3 が作る） |
 | `omstr-export` | 出力（W5 が作る） |
 | `omstr-wasm` | WebAssembly の境界。`wasm-bindgen` に依存するのはこの crate だけ |
