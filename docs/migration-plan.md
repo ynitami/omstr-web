@@ -183,6 +183,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 割り当てるテストファイル | CourseLayoutTests・CourseLengthTests・MaskGenerationTests・CorridorEdgeTests・CorridorEdgeShapeTests・SheetLayoutTests・SplitRangeTests・SymbolHidingRulesTests・NorthLineOmissionTests |
 | Swift 版から取り出す正解 | マスクの形（`MaskCaseGenerator` の場面）、配置の結果、番号の字幅の表 |
 | 機械で判定 | 書き写すと決めたメソッドが通る。マスクの形は面積の差が 0.1% 以下、ハウスドルフ距離が 0.05mm 以下 |
+| 許容の追記（W2b-1） | 閉じた面は、ハウスドルフ距離の代わりに対称差の各片の平均幅（2 × 面積 ÷ 周の長さ）を 0.05mm・0.001mm と比べる。CoreGraphics の細い欠片と尾のためで、計画の許容より緩い。緩めた分は、全部の場面で Rust の輪郭と回廊の縁をあるべき形（`MaskOracle`）から 0.005mm 以内と照らし、Rust→Swift の向きのハウスドルフ距離を 0.35mm 以下とすることで補う。開いた線はハウスドルフ距離のまま。Swift と合わない面と縁は、型と上限つきの例外にする。例外が流れの場面の 10% を超えても、あるべき形との照らしが全部の場面で通れば認める（司令塔の判断、2026-12-04） |
 
 ### W2c 検査
 
@@ -302,6 +303,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | V | c066669（Swift 版から移すパスは無い） | ―（W0c の合成の .ocd を使い、新しい正解は作らない） |
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
 | W2a（形式は W2a-1、分岐は W2a-2、版 9 は W2a-3） | cda3f2c（W2a-3。W2a-1・W2a-2 は c066669） | cda3f2c（W2a-3 が `fixtures/project-format/`・`fixtures/forking/` を作り直した）、c066669（W2a-1 の `fixtures/geodesy/`。cda3f2c で作っても同じ） |
+| W2b（配置とマスクは W2b-1、シートと分割は W2b-2） | cda3f2c（W2b-1） | cda3f2c（W2b-1 が `fixtures/mask/`・`fixtures/course-layout/`・`fixtures/number-glyphs/` を作った。ux4 の出力は書かない） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -383,6 +385,10 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W2a-2: `VariationEnumerator` は周回の並べ方を一つずつ作り、先へ進めない木（枝の無い分岐が奥にある）をたどらない。結果は Swift と同じで、Swift 版が終わらない木でも終わる
 - W2a-3: 版 8→9 の移行で、コースの `elements` が null・数・文字列など配列でないとき、Swift は `JSONSerialization.data(withJSONObject:)` が捕まえられない例外で落ちる。Rust は `UndecodableEvent` で断る。`forks` が配列でないときも Swift は同じ例外で落ちる。Rust は分岐が読めないときとして全部のコースを主線の組にする（続く Event の読み込みが断る）
 - W2a-3: 同じ分岐を多くの枝が指す木や、素通りの分岐の入れ子では、Swift の `LegPairWalk` は分岐をたどり直すたびに手間が倍になり、40 段では終わらない。Rust は分岐ごとに入口とひな形を記号で作り、同じ組を同じ順で返して終わる
+- W2b-1: MaskGeneration は 652292d の前の形（`MaskSection` は半径の `radius`、既定 75m・100m）で写した。MaskGenerationTests の 7 メソッドは 652292d の前の期待。WX で直す
+- W2b-1: CourseLayout の `hit` は c066669 の形（ux4 の `wholeCutLegs` と `rimDistance` を入れない）
+- W2b-1: 番号の字形の表に無い字は、送り幅 0・墨の矩形無し。Swift は CoreText が字形を出す。WT が本物の字形に差し替える
+- W2b-1: 正解は cda3f2c の使い捨てのコピーから取り、ux4 の出力（`disc`・`wholeCutLegs`・`drawnRange`）を書かず比べなかった。ux4 を戻したコピーから取るという持ち込みの決まりの読み替え。ux4 は描く形を変えないので、外した出力だけで比べれば ux4 の振る舞いは入らない
 
 ## 参照
 
