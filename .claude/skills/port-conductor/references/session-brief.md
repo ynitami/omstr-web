@@ -25,7 +25,7 @@ select:mcp__ccd_session__start_session,mcp__ccd_session_mgmt__list_sessions,mcp_
 | `context` | `"fresh"` |
 | `use_worktree` | `false`。同じチェックアウトの main で進める。worktree を使うと結果が別のブランチに載り、つなぐたびに持ち主の許しが要る |
 | `permission_mode` | 渡さない（司令塔と同じモードを引き継ぐ。違うモードだと、司令塔からのメッセージが承認待ちになる） |
-| `effort` | `"high"`。司令塔が high 未満なら省いて起こし、直後に `set_session_effort` で `high` にして、`get_session` で確かめる |
+| `effort` | `"medium"`（持ち主の決定、2026-12-03）。司令塔が medium 未満なら省いて起こし、直後に `set_session_effort` で `medium` にして、`get_session` で確かめる |
 
 `prompt` の型:
 
