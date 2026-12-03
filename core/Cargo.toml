@@ -11,6 +11,7 @@ publish = false
 
 [workspace.dependencies]
 omstr-ocad = { path = "crates/omstr-ocad" }
+omstr-path = { path = "crates/omstr-path" }
 omstr-symbolize = { path = "crates/omstr-symbolize" }
 wasm-bindgen = "=0.2.130"
 js-sys = "=0.3.107"

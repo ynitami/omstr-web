@@ -39,6 +39,10 @@ export class MapView {
       floatsPerVertex: map.floatsPerVertex,
       ranges: map.ranges,
       colors: map.colors,
+      layerChunks: map.layerChunks,
+      chunkRanges: map.chunkRanges,
+      chunkBounds: map.chunkBounds,
+      chunkOpacities: map.chunkOpacities,
     });
     this.origin = map.origin;
     const [minX, minY, maxX, maxY] = map.relativeExtent;

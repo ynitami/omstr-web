@@ -10,6 +10,11 @@ export type OpenedMap = {
   colors: Float32Array;
   relativeExtent: [number, number, number, number];
   origin: [number, number];
+  layerChunks: Uint32Array;
+  chunkRanges: Uint32Array;
+  chunkBounds: Float32Array;
+  chunkOpacities: Float32Array;
+  purpleSplit: number;
 };
 
 export type HeavyTasks = {

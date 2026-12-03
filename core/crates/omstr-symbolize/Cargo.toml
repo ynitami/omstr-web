@@ -8,4 +8,5 @@ publish.workspace = true
 
 [dependencies]
 omstr-ocad.workspace = true
+omstr-path.workspace = true
 earcutr.workspace = true

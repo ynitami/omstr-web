@@ -1,0 +1,158 @@
+use std::collections::BTreeMap;
+
+use omstr_path::{Path, PathElement, Point};
+
+use crate::map_scene::{Ink, MapScene};
+
+pub const FLOATS_PER_VERTEX: usize = 2;
+pub const CHUNK_SIZE_MM: f64 = 25.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MeshChunk {
+    pub first_vertex: usize,
+    pub vertex_count: usize,
+    pub bounds: [f32; 4],
+    pub opacity: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MeshLayer {
+    pub rgb: [f64; 3],
+    pub opacity: f64,
+    pub first_vertex: usize,
+    pub vertex_count: usize,
+    pub first_chunk: usize,
+    pub chunk_count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SceneMesh {
+    pub origin: Point,
+    pub relative_extent: [f32; 4],
+    pub vertices: Vec<f32>,
+    pub layers: Vec<MeshLayer>,
+    pub chunks: Vec<MeshChunk>,
+    pub notes: BTreeMap<String, i64>,
+}
+
+impl SceneMesh {
+    pub fn vertex_count(&self) -> usize {
+        self.vertices.len() / FLOATS_PER_VERTEX
+    }
+}
+
+pub fn rings(shape: &Path) -> Vec<Vec<Point>> {
+    shape
+        .loops()
+        .into_iter()
+        .filter(|l| l.closed)
+        .map(|l| {
+            let mut points: Vec<Point> = l
+                .path
+                .elements()
+                .iter()
+                .filter_map(|e| match *e {
+                    PathElement::MoveTo(p) | PathElement::LineTo(p) => Some(p),
+                    _ => None,
+                })
+                .collect();
+            if points.len() > 1 && points.first() == points.last() {
+                points.pop();
+            }
+            points
+        })
+        .filter(|ring| ring.len() >= 3)
+        .collect()
+}
+
+pub fn triangles(shapes: &[Path]) -> Vec<[Point; 3]> {
+    let mut result = Vec::new();
+    for shape in shapes {
+        let mut flat = Vec::new();
+        let mut holes = Vec::new();
+        for (i, ring) in rings(shape).iter().enumerate() {
+            if i > 0 {
+                holes.push(flat.len() / 2);
+            }
+            for p in ring {
+                flat.push(p.x);
+                flat.push(p.y);
+            }
+        }
+        if flat.len() < 6 {
+            continue;
+        }
+        let Ok(indices) = earcutr::earcut(&flat, &holes, 2) else { continue };
+        let point = |i: usize| Point::new(flat[2 * i], flat[2 * i + 1]);
+        for t in indices.chunks_exact(3) {
+            result.push([point(t[0]), point(t[1]), point(t[2])]);
+        }
+    }
+    result
+}
+
+#[derive(Default)]
+struct ChunkBuilder {
+    vertices: Vec<f32>,
+    opacity: f32,
+}
+
+impl MapScene {
+    pub fn triangulate(&self) -> SceneMesh {
+        let origin = self.origin();
+        let relative = |p: Point| [(p.x - origin.x) as f32, (p.y - origin.y) as f32];
+        let mut mesh = SceneMesh {
+            origin,
+            relative_extent: [
+                (self.extent.min_x() - origin.x) as f32,
+                (self.extent.min_y() - origin.y) as f32,
+                (self.extent.max_x() - origin.x) as f32,
+                (self.extent.max_y() - origin.y) as f32,
+            ],
+            vertices: Vec::new(),
+            layers: Vec::with_capacity(self.layers.len()),
+            chunks: Vec::new(),
+            notes: self.notes.clone(),
+        };
+        for layer in &self.layers {
+            let mut chunks: BTreeMap<(i64, i64, u32), ChunkBuilder> = BTreeMap::new();
+            for op in &layer.ops {
+                let Ink { shapes, opacity } = op.ink();
+                let opacity = opacity as f32;
+                for triangle in triangles(&shapes) {
+                    let cx = (triangle[0].x + triangle[1].x + triangle[2].x) / 3.0;
+                    let cy = (triangle[0].y + triangle[1].y + triangle[2].y) / 3.0;
+                    let key = ((cx / CHUNK_SIZE_MM).floor() as i64, (cy / CHUNK_SIZE_MM).floor() as i64, opacity.to_bits());
+                    let chunk = chunks.entry(key).or_insert_with(|| ChunkBuilder { vertices: Vec::new(), opacity });
+                    for p in triangle {
+                        chunk.vertices.extend_from_slice(&relative(p));
+                    }
+                }
+            }
+            let first_vertex = mesh.vertex_count();
+            let first_chunk = mesh.chunks.len();
+            for chunk in chunks.into_values() {
+                let bounds = chunk.vertices.chunks_exact(2).fold(
+                    [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY],
+                    |b, v| [b[0].min(v[0]), b[1].min(v[1]), b[2].max(v[0]), b[3].max(v[1])],
+                );
+                mesh.chunks.push(MeshChunk {
+                    first_vertex: mesh.vertex_count(),
+                    vertex_count: chunk.vertices.len() / FLOATS_PER_VERTEX,
+                    bounds,
+                    opacity: chunk.opacity,
+                });
+                mesh.vertices.extend_from_slice(&chunk.vertices);
+            }
+            mesh.layers.push(MeshLayer {
+                rgb: layer.rgb,
+                opacity: layer.opacity(),
+                first_vertex,
+                vertex_count: mesh.vertex_count() - first_vertex,
+                first_chunk,
+                chunk_count: mesh.chunks.len() - first_chunk,
+            });
+        }
+        mesh
+    }
+}

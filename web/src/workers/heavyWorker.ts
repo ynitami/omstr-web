@@ -20,6 +20,11 @@ function openMap({ bytes }: { bytes: ArrayBuffer }): HeavyTaskResult<"openMap"> 
     colors: mesh.layer_colors(),
     relativeExtent: [minX, minY, maxX, maxY],
     origin: [originX, originY],
+    layerChunks: mesh.layer_chunks(),
+    chunkRanges: mesh.chunk_ranges(),
+    chunkBounds: mesh.chunk_bounds(),
+    chunkOpacities: mesh.chunk_opacities(),
+    purpleSplit: document.purple_split(),
   };
   mesh.free();
   document.free();

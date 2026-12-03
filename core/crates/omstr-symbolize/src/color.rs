@@ -1,16 +1,15 @@
-use omstr_ocad::OcadColor;
+use omstr_ocad::{Cmyk, OcadColor};
 
-pub fn rgba(color: &OcadColor) -> [f32; 4] {
-    let cyan = color.cmyk.c as f32;
-    let magenta = color.cmyk.m as f32;
-    let yellow = color.cmyk.y as f32;
-    let black = color.cmyk.k as f32;
-    let opacity_percent = color.opacity_percent as f32;
-    let k = 1.0 - black / 100.0;
-    [
-        (1.0 - cyan / 100.0) * k,
-        (1.0 - magenta / 100.0) * k,
-        (1.0 - yellow / 100.0) * k,
-        (opacity_percent / 100.0).clamp(0.0, 1.0),
-    ]
+pub fn naive_rgb(cmyk: &Cmyk) -> [f64; 3] {
+    let k = 1.0 - cmyk.k / 100.0;
+    [(1.0 - cmyk.c / 100.0) * k, (1.0 - cmyk.m / 100.0) * k, (1.0 - cmyk.y / 100.0) * k]
+}
+
+pub fn layer_opacity(color: &OcadColor) -> f64 {
+    let opacity = color.opacity_percent / 100.0;
+    if opacity.is_nan() {
+        1.0
+    } else {
+        opacity.clamp(0.0, 1.0)
+    }
 }

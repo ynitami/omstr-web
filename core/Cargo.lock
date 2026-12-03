@@ -127,6 +127,7 @@ version = "0.1.0"
 dependencies = [
  "earcutr",
  "omstr-ocad",
+ "omstr-path",
 ]
 
 [[package]]

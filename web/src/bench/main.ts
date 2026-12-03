@@ -78,6 +78,10 @@ async function load(name: string, readBytes: () => Promise<ArrayBuffer>) {
     floatsPerVertex: mesh.floats_per_vertex(),
     ranges: mesh.layer_ranges(),
     colors: mesh.layer_colors(),
+    layerChunks: mesh.layer_chunks(),
+    chunkRanges: mesh.chunk_ranges(),
+    chunkBounds: mesh.chunk_bounds(),
+    chunkOpacities: mesh.chunk_opacities(),
   });
   const t4 = performance.now();
   const [minX, minY, maxX, maxY] = mesh.extent();
