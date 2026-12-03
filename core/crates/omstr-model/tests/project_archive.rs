@@ -134,7 +134,7 @@ fn a_map_for_an_underlay_the_event_does_not_have_is_refused_when_writing() {
 fn an_archive_compressed_by_another_tool_reads() {
     for name in ["zip-reordered.zip", "ditto-keep-parent.zip"] {
         let read = ProjectArchive::read(&project_zip(name)).unwrap_or_else(|error| panic!("{name}: {error:?}"));
-        assert_eq!(read.event, current_sample(), "{name}");
+        assert_eq!(read.event, sample("format-v8"), "{name}");
         assert_eq!(read.maps, maps(), "{name}");
     }
 }
@@ -171,7 +171,7 @@ fn archives_that_break_the_rules_are_refused_with_the_reason() {
     let mut flipped = good.clone();
     flipped[name_at + 1] = b'E';
     assert_eq!(ProjectArchive::read(&flipped), Err(ArchiveReadError::CrcMismatch("project.json".to_string())));
-    assert_eq!(ProjectArchive::read(&good).unwrap().event, current_sample());
+    assert_eq!(ProjectArchive::read(&good).unwrap().event, sample("format-v8"));
     let not_a_project = stored_zip(&[("manifest.json", &manifest(1, "{}")), ("project.json", b"[]")]);
     assert_eq!(ProjectArchive::read(&not_a_project), Err(ArchiveReadError::Project(ProjectFormatError::NotAProject)));
     assert_eq!(ProjectArchive::read(b"not a zip at all, just some text that is long enough"), Err(ArchiveReadError::NotAZip));

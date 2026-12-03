@@ -48,7 +48,7 @@ fn mutated_sample(change: impl FnOnce(&mut Vec<Value>)) -> Vec<u8> {
 #[test]
 fn current_output_is_the_committed_sample_as_normalized_json() {
     let written: Value = serde_json::from_slice(&ProjectFormat::encode(&current_sample()).unwrap()).unwrap();
-    let committed: Value = serde_json::from_slice(&sample_bytes("format-v8")).unwrap();
+    let committed: Value = serde_json::from_slice(&sample_bytes("format-v9")).unwrap();
     assert_eq!(first_difference(&written, &committed, ""), None);
 }
 
@@ -75,10 +75,11 @@ fn the_first_round_subject_projects_still_open() {
             migrations::version_five::MIGRATION,
             migrations::version_six::MIGRATION,
             migrations::version_seven::MIGRATION,
+            migrations::version_eight::MIGRATION,
         ] {
             (migration.upgrade)(&mut migrated).unwrap();
         }
-        migrated.insert("formatVersion".to_string(), json!(8));
+        migrated.insert("formatVersion".to_string(), json!(9));
         let resaved = Value::Object(encoded_object(&event));
         assert_eq!(first_difference(&resaved, &Value::Object(migrated), ""), None, "project {index}");
     }
@@ -167,7 +168,7 @@ fn generated_shapes_are_not_saved() {
     assert_eq!(
         keys(&Value::Object(event)),
         key_set(&[
-            "name", "date", "mapScale", "referenceUnderlayID", "underlays", "ruleSet", "controls", "legs", "courses", "specialSymbols",
+            "name", "date", "mapScale", "referenceUnderlayID", "underlays", "ruleSet", "controls", "courses", "specialSymbols",
             "georeferencing", "classes", "forks", "teams", "competitors", "assignments", "drawnNorthLines", "custom", "sheets",
         ])
     );
@@ -222,35 +223,32 @@ fn a_course_referring_to_an_undefined_fork_is_refused_on_load() {
 }
 
 #[test]
-fn a_section_whose_boundary_is_not_on_the_course_is_refused_on_load() {
+fn a_section_whose_boundary_is_not_on_the_course_opens_and_is_reported_as_a_problem() {
     let data = mutated_sample(|sections| sections[0]["last"] = json!("cc-x1-32"));
     assert_eq!(
-        ProjectFormat::decode(&data),
-        Err(ProjectFormatError::InvalidMask(MaskSectionProblem::BoundaryNotOnCourse {
-            course: course_m(),
-            section: MaskSectionID::new("section-corridor"),
-        }))
+        ProjectFormat::decode(&data).unwrap().mask_section_problems(),
+        [MaskSectionProblem::BoundaryNotOnCourse { course: course_m(), section: MaskSectionID::new("section-corridor") }]
     );
 }
 
 #[test]
-fn reversed_and_overlapping_sections_are_refused_on_load() {
+fn reversed_and_overlapping_sections_open_and_are_reported_as_problems() {
     let reversed = mutated_sample(|sections| {
         sections[1]["first"] = json!("cc-m-34");
         sections[1]["last"] = json!("cc-m-33");
     });
     assert_eq!(
-        ProjectFormat::decode(&reversed),
-        Err(ProjectFormatError::InvalidMask(MaskSectionProblem::Reversed { course: course_m(), section: MaskSectionID::new("section-window") }))
+        ProjectFormat::decode(&reversed).unwrap().mask_section_problems(),
+        [MaskSectionProblem::Reversed { course: course_m(), section: MaskSectionID::new("section-window") }]
     );
     let overlapping = mutated_sample(|sections| sections[1]["first"] = json!("cc-m-31"));
     assert_eq!(
-        ProjectFormat::decode(&overlapping),
-        Err(ProjectFormatError::InvalidMask(MaskSectionProblem::Overlapping {
+        ProjectFormat::decode(&overlapping).unwrap().mask_section_problems(),
+        [MaskSectionProblem::Overlapping {
             course: course_m(),
             first: MaskSectionID::new("section-corridor"),
             second: MaskSectionID::new("section-window"),
-        }))
+        }]
     );
 }
 
@@ -328,7 +326,7 @@ fn version_is_at_the_top_level_and_keys_are_sorted() {
     let written = ProjectFormat::encode(&current_sample()).unwrap();
     let TopLevelKeys(keys) = serde_json::from_slice(&written).unwrap();
     assert_eq!(keys.iter().map(|(key, _)| key.as_str()).collect::<Vec<_>>(), ["event", "formatVersion"]);
-    assert_eq!(keys[1].1, json!(8));
+    assert_eq!(keys[1].1, json!(9));
 }
 
 #[test]
@@ -384,7 +382,7 @@ fn rename_event_title(object: &mut ProjectObject) -> Result<(), ProjectFormatErr
 fn older_versions_are_upgraded_step_by_step() {
     let mut migrations = vec![Migration { from: 0, upgrade: rename_event_title }];
     migrations.extend(ProjectFormat::migration_chain().migrations);
-    let chain = MigrationChain { current_version: 8, migrations };
+    let chain = MigrationChain { current_version: 9, migrations };
     let event = ProjectFormat::decode_with_chain(&sample_bytes("format-v0"), &chain).unwrap();
     assert_eq!(event.name, "Legacy event");
     assert_eq!(event.controls.len(), 1);
@@ -394,8 +392,8 @@ fn older_versions_are_upgraded_step_by_step() {
 fn missing_migration_and_newer_versions_are_refused() {
     assert_eq!(ProjectFormat::decode(&sample_bytes("format-v0")), Err(ProjectFormatError::MissingMigration { from: 0 }));
     assert_eq!(
-        ProjectFormat::decode(br#"{"formatVersion": 9, "event": {}}"#),
-        Err(ProjectFormatError::NewerVersion { found: 9, supported: 8 })
+        ProjectFormat::decode(br#"{"formatVersion": 10, "event": {}}"#),
+        Err(ProjectFormatError::NewerVersion { found: 10, supported: 9 })
     );
 }
 

@@ -1,6 +1,6 @@
 use omstr_path::{PathSegment, SegmentedPath};
 
-use crate::event::{ControlID, Course, CourseControl, Event, Leg, LegSegment};
+use crate::event::{ControlID, Course, CourseControl, CourseID, Event, Leg, LegSegment};
 use crate::primitives::MapPoint;
 
 impl Event {
@@ -45,7 +45,7 @@ impl Event {
 
     pub fn length(&self, course: &Course) -> CourseLength {
         let total: f64 =
-            self.legs_in_order(course).iter().map(|(from, to)| self.leg_millimetres(&from.control_id, &to.control_id)).sum();
+            self.legs_in_order(course).iter().map(|(from, to)| self.leg_millimetres(&from.control_id, &to.control_id, &course.id)).sum();
         CourseLength { millimetres: total, metres: self.metres(total) }
     }
 
@@ -53,15 +53,15 @@ impl Event {
         self.legs_in_order(course)
             .iter()
             .map(|(from, to)| {
-                let millimetres = self.leg_millimetres(&from.control_id, &to.control_id);
+                let millimetres = self.leg_millimetres(&from.control_id, &to.control_id, &course.id);
                 CourseLength { millimetres, metres: self.metres(millimetres) }
             })
             .collect()
     }
 
-    pub fn leg_millimetres(&self, from: &ControlID, to: &ControlID) -> f64 {
+    pub fn leg_millimetres(&self, from: &ControlID, to: &ControlID, course: &CourseID) -> f64 {
         let (Some(a), Some(b)) = (self.control(from), self.control(to)) else { return 0.0 };
-        if let Some(path) = self.leg(from, to).filter(|leg| leg.measures_along_path()).and_then(|leg| self.leg_path_of(leg)) {
+        if let Some(path) = self.leg(from, to, course).filter(|leg| leg.measures_along_path()).and_then(|leg| self.leg_path_of(leg)) {
             return path.length();
         }
         a.position.distance(&b.position)

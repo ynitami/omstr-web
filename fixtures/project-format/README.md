@@ -1,30 +1,30 @@
 # 保存形式の正解データ
 
-Swift 版の `ProjectFormat` が版 0〜8 の見本を読んだ結果を、Rust の `omstr-model` と突き合わせるための正解データ。`core/crates/omstr-model/tests/swift_golden.rs` の `every_swift_format_sample_reads_to_the_same_normalized_json` が読む。`input/` の見本は、保存形式のテスト（`tests/project_format.rs` など）の入力にもなる。
+Swift 版の `ProjectFormat` が版 0〜9 の見本を読んだ結果を、Rust の `omstr-model` と突き合わせるための正解データ。`core/crates/omstr-model/tests/swift_golden.rs` の `every_swift_format_sample_reads_to_the_same_normalized_json` が読む。`input/` の見本は、保存形式のテスト（`tests/project_format.rs` など）の入力にもなる。
 
 ## 出どころ
 
 | 項目 | 値 |
 |---|---|
-| 元のコミット | `fixtures/goldens-source.json` の `commit`（今は omstr の `c06666992efba8a220a3dd9fd99d70e928282ac4`） |
+| 元のコミット | `fixtures/goldens-source.json` の `commit`（今は omstr の `cda3f2cf31457a96e78ff49a6a4e1e499d8cf6cf`。版 9 を入れた W2a-3 で作り直した） |
 | 書き出したテスト | `goldens/swift/CourseModelTests/GoldenProjectFormatTests.swift`（`testGoldenWriteProjectFormat`） |
 | 入力 | Swift 版の `Tests/CourseModelTests/Fixtures/` の木（`Bundle.module` から写す） |
 
 作り直すコマンドは次の通り（リポジトリの根で）。スクリプトは使い捨てのコピーに上のテストを写して書き出し、Swift 版のコードは変えない。
 
 ```bash
-scripts/swift-goldens.sh --commit c066669 --out "$PWD/fixtures"
+scripts/swift-goldens.sh --commit cda3f2c --out "$PWD/fixtures"
 ```
 
 ## 中身
 
 | 場所 | 中身 |
 |---|---|
-| `input/<フォルダ>/` | Swift 版の見本をバイトを変えずに写したもの。版 0 は `project.json` を直に、版 1 以降は `sample.omstr/project.json` に持つ。`format-v4-m4a` は版 4 の一回目の見本 |
-| `decoded/<フォルダ>.json` | Swift 版の `ProjectFormat.decode` が通った見本を、`ProjectFormat.encode` で書き直したもの（版 8 の形） |
+| `input/<フォルダ>/` | Swift 版の見本をバイトを変えずに写したもの。版 0 は `project.json` を直に、版 1 以降は `sample.omstr/project.json` に持つ。`format-v4-m4a` は版 4 の一回目の見本。`format-v9` は Swift 版の `SampleProject.versionNine`（`course-b` が自分の形のレッグ `leg-32-f1` を持つ） |
+| `decoded/<フォルダ>.json` | Swift 版の `ProjectFormat.decode` が通った見本を、`ProjectFormat.encode` で書き直したもの（版 9 の形。レッグは Event ではなくコースごとの `legs` に持つ。版 8 以前の見本は、版 8→9 の移行でコースが通る組のレッグを写した形） |
 | `refused/<フォルダ>.txt` | `decode` が断った見本の誤りを `String(describing:)` で書いたもの。末尾に改行は無い |
 
-今の件数は `decoded/` が 9、`refused/` が 1（`format-v0` を `missingMigration(from: 0)` で断る。出荷の移行の列に版 0→1 が無いため）。
+今の件数は `decoded/` が 10、`refused/` が 1（`format-v0` を `missingMigration(from: 0)` で断る。出荷の移行の列に版 0→1 が無いため）。
 
 ```bash
 find fixtures/project-format/decoded fixtures/project-format/refused -type f | wc -l

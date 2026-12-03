@@ -3,7 +3,6 @@ use serde_json::{Map, Value};
 
 use crate::event::Event;
 use crate::forking::{referenced_forks, ForkingError};
-use crate::mask_sections::MaskSectionProblem;
 use crate::migrations;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,7 +15,6 @@ pub enum ProjectFormatError {
     UnconvertibleDescription { control_code: String },
     UndecodableEvent { message: String },
     InvalidForks(ForkingError),
-    InvalidMask(MaskSectionProblem),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,7 +71,7 @@ struct ProjectEnvelopeIn {
 pub struct ProjectFormat;
 
 impl ProjectFormat {
-    pub const CURRENT_VERSION: i64 = 8;
+    pub const CURRENT_VERSION: i64 = 9;
     pub const FILE_NAME: &'static str = "project.json";
     pub const VERSION_KEY: &'static str = "formatVersion";
 
@@ -88,6 +86,7 @@ impl ProjectFormat {
                 migrations::version_five::MIGRATION,
                 migrations::version_six::MIGRATION,
                 migrations::version_seven::MIGRATION,
+                migrations::version_eight::MIGRATION,
             ],
         }
     }
@@ -124,9 +123,6 @@ impl ProjectFormat {
         event.normalize_sheets();
         event.normalize_splits();
         ProjectFormat::validate_forks(&event)?;
-        if let Some(problem) = event.mask_section_problems().into_iter().next() {
-            return Err(ProjectFormatError::InvalidMask(problem));
-        }
         Ok(event)
     }
 

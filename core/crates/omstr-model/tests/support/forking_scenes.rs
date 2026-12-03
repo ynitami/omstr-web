@@ -85,7 +85,7 @@ fn measured_summary(event: &Event, found: &VariationSummary) -> MeasuredSummary 
     let along: Vec<bool> = event
         .legs_in_order(&found.course)
         .iter()
-        .map(|(from, to)| event.leg(&from.control_id, &to.control_id).is_some_and(|leg| leg.measures_along_path()))
+        .map(|(from, to)| event.leg(&from.control_id, &to.control_id, &found.course.id).is_some_and(|leg| leg.measures_along_path()))
         .collect();
     assert_eq!(along.len(), found.legs.len());
     let record = json!({

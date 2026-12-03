@@ -66,7 +66,6 @@ pub struct Event {
     pub underlays: Vec<Underlay>,
     pub rule_set: RuleSetReference,
     pub controls: Vec<Control>,
-    pub legs: Vec<Leg>,
     pub courses: Vec<Course>,
     pub special_symbols: Vec<SpecialSymbol>,
     pub georeferencing: Georeferencing,
@@ -90,7 +89,6 @@ impl Event {
             underlays: Vec::new(),
             rule_set: RuleSetReference::current(),
             controls: Vec::new(),
-            legs: Vec::new(),
             courses: Vec::new(),
             special_symbols: Vec::new(),
             georeferencing: Georeferencing::default(),
@@ -121,8 +119,8 @@ impl Event {
         self.underlays.iter().find(|underlay| &underlay.id == id)
     }
 
-    pub fn leg(&self, from: &ControlID, to: &ControlID) -> Option<&Leg> {
-        self.legs.iter().find(|leg| &leg.from == from && &leg.to == to)
+    pub fn leg(&self, from: &ControlID, to: &ControlID, course: &CourseID) -> Option<&Leg> {
+        self.course(course)?.leg(from, to)
     }
 
     pub fn reference_underlay(&self) -> Option<&Underlay> {
@@ -378,6 +376,7 @@ pub struct Course {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub climb: Option<f64>,
     pub elements: Vec<CourseElement>,
+    pub legs: Vec<Leg>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub finish_instruction: Option<DescriptionInstruction>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -398,6 +397,7 @@ impl Course {
             print_area: None,
             climb: None,
             elements: Vec::new(),
+            legs: Vec::new(),
             finish_instruction: None,
             description_placement: None,
             mask: None,
@@ -408,6 +408,10 @@ impl Course {
 
     pub fn course_controls(&self) -> Vec<&CourseControl> {
         self.elements.iter().filter_map(CourseElement::control).collect()
+    }
+
+    pub fn leg(&self, from: &ControlID, to: &ControlID) -> Option<&Leg> {
+        self.legs.iter().find(|leg| &leg.from == from && &leg.to == to)
     }
 
     pub fn has_forking_elements(&self) -> bool {

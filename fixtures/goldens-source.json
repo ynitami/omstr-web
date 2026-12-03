@@ -1,5 +1,5 @@
 {
-  "commit": "c06666992efba8a220a3dd9fd99d70e928282ac4",
+  "commit": "cda3f2cf31457a96e78ff49a6a4e1e499d8cf6cf",
   "reverts": [],
   "skipped": [],
   "targets": {
@@ -15,6 +15,7 @@
       "project-format/decoded/format-v6.json",
       "project-format/decoded/format-v7.json",
       "project-format/decoded/format-v8.json",
+      "project-format/decoded/format-v9.json",
       "project-format/input/format-v0/project.json",
       "project-format/input/format-v1/sample.omstr/project.json",
       "project-format/input/format-v2/sample.omstr/project.json",
@@ -25,6 +26,7 @@
       "project-format/input/format-v6/sample.omstr/project.json",
       "project-format/input/format-v7/sample.omstr/project.json",
       "project-format/input/format-v8/sample.omstr/project.json",
+      "project-format/input/format-v9/sample.omstr/project.json",
       "project-format/refused/format-v0.txt"
     ],
     "GeodesyTests": [

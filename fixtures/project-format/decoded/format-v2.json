@@ -157,6 +157,55 @@
         },
         "id" : "course-a",
         "kind" : "individual",
+        "legs" : [
+          {
+            "from" : "control-31",
+            "gaps" : [
+              {
+                "length" : 4,
+                "start" : 20
+              }
+            ],
+            "id" : "leg-31-32",
+            "lengthMeasure" : "straight",
+            "shape" : [
+              {
+                "control1" : {
+                  "x" : 150,
+                  "y" : -90
+                },
+                "control2" : {
+                  "x" : 170,
+                  "y" : -100
+                }
+              }
+            ],
+            "to" : "control-32"
+          },
+          {
+            "from" : "control-32",
+            "gaps" : [
+
+            ],
+            "id" : "leg-32-f1",
+            "lengthMeasure" : "straight",
+            "markedRoute" : {
+              "fromBend" : 0
+            },
+            "shape" : [
+              {
+                "bend" : {
+                  "x" : 190,
+                  "y" : -125
+                }
+              },
+              {
+
+              }
+            ],
+            "to" : "control-f1"
+          }
+        ],
         "name" : "A",
         "omitsNorthLines" : false,
         "printArea" : {
@@ -202,6 +251,31 @@
         ],
         "id" : "course-b",
         "kind" : "individual",
+        "legs" : [
+          {
+            "from" : "control-32",
+            "gaps" : [
+
+            ],
+            "id" : "leg-32-f1",
+            "lengthMeasure" : "straight",
+            "markedRoute" : {
+              "fromBend" : 0
+            },
+            "shape" : [
+              {
+                "bend" : {
+                  "x" : 190,
+                  "y" : -125
+                }
+              },
+              {
+
+              }
+            ],
+            "to" : "control-f1"
+          }
+        ],
         "name" : "B",
         "omitsNorthLines" : false,
         "printScale" : 15000,
@@ -267,55 +341,6 @@
       ],
       "mode" : "manual"
     },
-    "legs" : [
-      {
-        "from" : "control-31",
-        "gaps" : [
-          {
-            "length" : 4,
-            "start" : 20
-          }
-        ],
-        "id" : "leg-31-32",
-        "lengthMeasure" : "straight",
-        "shape" : [
-          {
-            "control1" : {
-              "x" : 150,
-              "y" : -90
-            },
-            "control2" : {
-              "x" : 170,
-              "y" : -100
-            }
-          }
-        ],
-        "to" : "control-32"
-      },
-      {
-        "from" : "control-32",
-        "gaps" : [
-
-        ],
-        "id" : "leg-32-f1",
-        "lengthMeasure" : "straight",
-        "markedRoute" : {
-          "fromBend" : 0
-        },
-        "shape" : [
-          {
-            "bend" : {
-              "x" : 190,
-              "y" : -125
-            }
-          },
-          {
-
-          }
-        ],
-        "to" : "control-f1"
-      }
-    ],
     "mapScale" : 10000,
     "name" : "Sample event",
     "referenceUnderlayID" : "underlay-map",
@@ -453,5 +478,5 @@
       }
     ]
   },
-  "formatVersion" : 8
+  "formatVersion" : 9
 }
