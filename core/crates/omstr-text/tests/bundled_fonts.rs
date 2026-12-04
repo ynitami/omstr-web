@@ -11,7 +11,16 @@ const OVERLAPPING_GLYPHS: &[(BundledFace, u16)] = &[
     (BundledFace::LatinItalic, 155), (BundledFace::LatinItalic, 159), (BundledFace::LatinItalic, 215), (BundledFace::LatinItalic, 228), (BundledFace::LatinItalic, 244), (BundledFace::LatinItalic, 249), (BundledFace::LatinItalic, 263), (BundledFace::LatinItalic, 303), (BundledFace::LatinItalic, 308),
     (BundledFace::LatinBoldItalic, 154), (BundledFace::LatinBoldItalic, 155), (BundledFace::LatinBoldItalic, 159), (BundledFace::LatinBoldItalic, 173), (BundledFace::LatinBoldItalic, 188), (BundledFace::LatinBoldItalic, 215), (BundledFace::LatinBoldItalic, 228), (BundledFace::LatinBoldItalic, 244), (BundledFace::LatinBoldItalic, 249), (BundledFace::LatinBoldItalic, 263), (BundledFace::LatinBoldItalic, 276), (BundledFace::LatinBoldItalic, 303), (BundledFace::LatinBoldItalic, 308), (BundledFace::LatinBoldItalic, 316),
 ];
-const RANGES: [(&str, &str); 3] = [("non-kanji", "非漢字"), ("level-1", "第 1 水準"), ("level-2", "第 2 水準")];
+const RANGES: [(&str, &str, usize); 3] = [("non-kanji", "非漢字", 524 + 7), ("level-1", "第 1 水準", 2965), ("level-2", "第 2 水準", 3390)];
+const TWO_READINGS: [(&str, char, char); 7] = [
+    ("1-29", '\u{2014}', '\u{2015}'),
+    ("1-33", '\u{301C}', '\u{FF5E}'),
+    ("1-34", '\u{2016}', '\u{2225}'),
+    ("1-61", '\u{2212}', '\u{FF0D}'),
+    ("1-81", '\u{00A2}', '\u{FFE0}'),
+    ("1-82", '\u{00A3}', '\u{FFE1}'),
+    ("2-44", '\u{00AC}', '\u{FFE2}'),
+];
 
 fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -46,12 +55,16 @@ fn readme_count(label: &str) -> usize {
 fn the_japanese_font_covers_jis_levels_one_and_two() {
     let ranges = jis_characters();
     let mut all = BTreeSet::new();
-    for (range, label) in RANGES {
+    for (range, label, count) in RANGES {
         let characters = &ranges[range];
-        assert_eq!(characters.len(), readme_count(label), "{range}");
+        assert_eq!(characters.len(), count, "{range}");
+        assert_eq!(readme_count(label), count, "{label} in fonts/README.md");
         all.extend(characters.iter().copied());
     }
     assert_eq!(all.len(), readme_count("和"));
+    for (cell, euc_jp, cp932) in TWO_READINGS {
+        assert!(ranges["non-kanji"].contains(&euc_jp) && ranges["non-kanji"].contains(&cp932), "{cell}");
+    }
     let library = full_library();
     for face in [BundledFace::JapaneseRegular, BundledFace::JapaneseBold] {
         let font = library.font(face).expect("a loaded face");

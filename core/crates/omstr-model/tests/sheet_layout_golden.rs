@@ -38,7 +38,7 @@ use omstr_model::course_layout::{CourseLayout, LayoutItem, LayoutOwner, NumberLa
 use omstr_model::event::{Course, CourseID, Event};
 use omstr_model::number_glyphs::{number_path, number_size, use_number_ink};
 use omstr_model::sheet::{SheetPaper, SheetWindow, WindowShape};
-use omstr_model::sheet_layout::{SheetRotation, SheetWindowLayout};
+use omstr_model::sheet_layout::{SheetMeasure, SheetRotation, SheetWindowLayout};
 use omstr_model::split_ranges::{SplitPointMark, SplitRange, SplitRangeDrawing};
 use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_path::{AffineTransform, Point, Rect};
@@ -180,7 +180,7 @@ struct Spread {
 
 impl Spread {
     fn d(&self) -> f64 {
-        self.others.max(self.numbers)
+        self.others
     }
 }
 
@@ -742,13 +742,20 @@ fn corners(rect: Rect) -> [Point; 4] {
     [Point::new(rect.min_x(), rect.min_y()), Point::new(rect.max_x(), rect.min_y()), Point::new(rect.min_x(), rect.max_y()), Point::new(rect.max_x(), rect.max_y())]
 }
 
-fn outside_window(rust: &SheetWindowLayout, scale: f64, ink: Rect) -> bool {
+fn ink_reach(rust: &SheetWindowLayout, scale: f64, inks: &[Rect]) -> Vec<(f64, f64)> {
     let center = rust.map_center.point();
-    let (half_width, half_height) = (rust.size.width / 2.0 / scale, rust.size.height / 2.0 / scale);
-    corners(ink).iter().any(|corner| match rust.window.shape {
-        WindowShape::Circle => corner.distance(center) > half_width + PLACE,
-        WindowShape::Rectangle => (corner.x - center.x).abs() > half_width + PLACE || (corner.y - center.y).abs() > half_height + PLACE,
-    })
+    let (half_width, half_height) = ((rust.size.width / 2.0 - SheetMeasure::MARGIN) / scale, (rust.size.height / 2.0 - SheetMeasure::MARGIN) / scale);
+    let points = inks.iter().flat_map(|ink| corners(*ink));
+    match rust.window.shape {
+        WindowShape::Circle => vec![(points.map(|p| p.distance(center)).fold(0.0, f64::max), half_width)],
+        WindowShape::Rectangle => {
+            let points: Vec<Point> = points.collect();
+            vec![
+                (points.iter().map(|p| (p.x - center.x).abs()).fold(0.0, f64::max), half_width),
+                (points.iter().map(|p| (p.y - center.y).abs()).fold(0.0, f64::max), half_height),
+            ]
+        }
+    }
 }
 
 fn report_bundled_window(label: &str, swift: &Value, rust: &SheetWindowLayout, scale: f64) {
@@ -769,9 +776,9 @@ fn report_bundled_window(label: &str, swift: &Value, rust: &SheetWindowLayout, s
 }
 
 #[test]
-fn bundled_number_ink_stays_inside_every_fitted_window_and_print_page() {
+fn bundled_number_ink_meets_the_edge_of_every_fitted_window_and_course_extent() {
     let layouts = fixture("course-layout/layouts.json");
-    let mut outside = Vec::new();
+    let mut differences = Vec::new();
     let mut windows = 0;
     for scene in fixture("sheet-layout/windows.json")["scenes"].as_array().expect("scenes") {
         let name = scene["name"].as_str().expect("a name");
@@ -787,30 +794,36 @@ fn bundled_number_ink_stays_inside_every_fitted_window_and_print_page() {
                 let label = format!("{name} {sheet_id} {}", rust.window.id.raw_value());
                 let scale = event.map_scale as f64 / rust.course.print_scale as f64;
                 report_bundled_window(&label, swift, &rust, scale);
-                for item in rust.enclosed_items() {
-                    if item.bounding_box().is_some_and(|ink| outside_window(&rust, scale, ink)) {
-                        outside.push(format!("{label}: {} outside the window", layout_compare::owner_json(&item.owner)));
+                let inks: Vec<Rect> = rust.enclosed_items().iter().filter_map(|item| item.bounding_box()).collect();
+                for (reach, edge) in ink_reach(&rust, scale, &inks) {
+                    if (reach - edge).abs() > PLACE {
+                        differences.push(format!("{label}: the outermost ink reaches {reach} against the window's inner edge {edge}"));
                     }
                 }
             }
         }
     }
-    let mut pages = 0;
+    let mut extents = 0;
     for scene in fixture("sheet-layout/print-pages.json")["scenes"].as_array().expect("scenes") {
         let name = scene["name"].as_str().expect("a name");
         let event = scene_event(scene, &layouts);
         for record in scene["courses"].as_array().expect("courses") {
             let course = event.course(&CourseID::new(record["course"].as_str().expect("a course"))).expect("the course");
-            let Some(area) = event.print_page(course).filter(|page| page.is_automatic && page.fits).and_then(|page| page.printed_area) else { continue };
+            let Some(extent) = event.course_extent(course) else { continue };
             let layout = if course.has_forking_elements() { event.overview_layout(course).ok() } else { event.layout(course).ok() }.expect("a layout");
-            pages += 1;
-            for item in layout.items.iter().filter(|item| !item.is_special()) {
-                if item.bounding_box().is_some_and(|ink| corners(ink).iter().any(|corner| !area.inset_by(-PLACE, -PLACE).contains(*corner))) {
-                    outside.push(format!("{name} {}: {} outside the printed area", course.id.raw_value(), layout_compare::owner_json(&item.owner)));
-                }
+            extents += 1;
+            let inks: Vec<Rect> = layout.items.iter().filter(|item| !item.is_special()).filter_map(|item| item.bounding_box()).collect();
+            let outer = [
+                inks.iter().map(|ink| ink.min_x()).fold(f64::INFINITY, f64::min),
+                inks.iter().map(|ink| ink.min_y()).fold(f64::INFINITY, f64::min),
+                inks.iter().map(|ink| ink.max_x()).fold(f64::NEG_INFINITY, f64::max),
+                inks.iter().map(|ink| ink.max_y()).fold(f64::NEG_INFINITY, f64::max),
+            ];
+            if outer.iter().zip(sides(extent)).any(|(ink, side)| (ink - side).abs() > PLACE) {
+                differences.push(format!("{name} {}: the outermost ink {outer:?} against the course extent {:?}", course.id.raw_value(), sides(extent)));
             }
         }
     }
-    assert!(windows > 20 && pages > 10, "{windows} windows and {pages} pages checked");
-    assert!(outside.is_empty(), "{}", outside.join("\n"));
+    assert_eq!((windows, extents), (27, 25));
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
