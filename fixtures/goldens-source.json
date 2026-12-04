@@ -37,7 +37,9 @@
       "sheet-layout/overviews.json",
       "sheet-layout/print-pages.json",
       "sheet-layout/split-ranges.json",
-      "sheet-layout/windows.json"
+      "sheet-layout/windows.json",
+      "sheet-title/layouts.json",
+      "sheet-title/number-outlines.json"
     ],
     "GeodesyTests": [
       "geodesy/agency-check-points.json"
@@ -69,7 +71,14 @@
       "ocad/synthetic-with-text.ocd",
       "ocad/synthetic-with-text.png",
       "ocad/synthetic-without-text.ocd",
-      "ocad/synthetic-without-text.png"
+      "ocad/synthetic-without-text.png",
+      "text/mac-fonts.json",
+      "text/render.json",
+      "text/runs.json",
+      "text/text-lines.ocd",
+      "text/text-lines.png",
+      "text/text-points.ocd",
+      "text/text-points.png"
     ],
     "OmstrAppTests": [
       "canvas-unmasked/image-course-A.png"

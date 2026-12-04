@@ -1,0 +1,30 @@
+{
+  "checks" : [
+    {
+      "images" : [
+        "text-points.png"
+      ],
+      "kind" : "non-white"
+    },
+    {
+      "images" : [
+        "text-lines.png"
+      ],
+      "kind" : "non-white"
+    }
+  ],
+  "renders" : [
+    {
+      "dpi" : 200,
+      "input" : "text-points.ocd",
+      "output" : "text-points.png",
+      "region" : "-0.8,-0.8,200.8,150.8"
+    },
+    {
+      "dpi" : 200,
+      "input" : "text-lines.ocd",
+      "output" : "text-lines.png",
+      "region" : "-0.8,-0.8,80.8,40.8"
+    }
+  ]
+}
