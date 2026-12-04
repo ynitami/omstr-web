@@ -195,6 +195,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 割り当てるテストファイル | RulesTests（ControlCheckerTests・ForkingCheckerTests・RulesTests） |
 | Swift 版から取り出す正解 | 合成の .ocd と見本のプロジェクトに対する検査の結果 |
 | 機械で判定 | 書き写すと決めたメソッドが通る。検査の結果が正解と一致する |
+| 許容の追記（W2c） | 地物の座標は 1e-9 mm、所見は一致（`location` は 1e-6 mm）、長さは 1e-6。文字列は NFC にして比べる。未検証の行は無い |
 
 ### W2d 端末内の保存
 
@@ -305,6 +306,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
 | W2a（形式は W2a-1、分岐は W2a-2、版 9 は W2a-3） | cda3f2c（W2a-3。W2a-1・W2a-2 は c066669） | cda3f2c（W2a-3 が `fixtures/project-format/`・`fixtures/forking/` を作り直した）、c066669（W2a-1 の `fixtures/geodesy/`。cda3f2c で作っても同じ） |
 | W2b（配置とマスクは W2b-1、シートと分割は W2b-2） | ddcd252（W2b-2。W2b-1 は cda3f2c。29bef2a の CourseModel の部分と 79cdb4a の `SheetLayout.swift` の 1 行を入れ、7d2b7da と 29bef2a・79cdb4a の CourseEditor の部分、951ce90 は入れていない） | ddcd252（W2b-2 が `fixtures/sheet-layout/` を作り、W2b-1 の三つのフォルダも ddcd252 で作り直して同じ中身）、cda3f2c（W2b-1 が `fixtures/mask/`・`fixtures/course-layout/`・`fixtures/number-glyphs/` を作った）。ux4 の出力は書かない |
+| W2c（Rules） | ddcd252（5c0f792 と 4269adc の Rules・RulesTests の部分を入れた。`Sources/omstr-course-check/` と CourseEditor の `CourseChecks*`・`Finding*` は入れていない） | ddcd252（`fixtures/rules/` を作った。ux4 を戻す物は無かった） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -356,6 +358,7 @@ ux4 のコミットに混ざっていて、まるごと戻したために持ち�
 ## 移さない・後回しにするもの
 
 - Swift 版の開発用 CLI（ocad-bench・ocad-compare・ocad-dump・ocad-render・ocad-course-import・omstr-* など）。必要になった時点で Rust の examples に作る
+- `Sources/omstr-course-check/`（検査をコマンドラインで流す道具）も上の開発用 CLI に含める。W2c で `omstr-rules` を作ったので、要るときは examples に作れる
 - OCAD のコース設定の取り込み（`Sources/OCADCourseImport` とそのテスト）。アプリからは使われず、開発用 CLI だけが使う
 - Swift 版でも未完成のもの（両面の刷り分け、分割範囲ごとの定義表、シート上の定義表、窓ごとの縮尺、多角形の窓、OCAD へのシートの書き出し）。Web 版で同じ機能に追いついてから考える
 - Swift 版の既知の不具合（色の表によっては紫の差し込みが崩れる、など）は、移植の途中で再現したら直す。わざわざ再現させない
@@ -390,6 +393,7 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W2b-1: CourseLayout の `hit` は c066669 の形（ux4 の `wholeCutLegs` と `rimDistance` を入れない）
 - W2b-1: 番号の字形の表に無い字は、送り幅 0・墨の矩形無し。Swift は CoreText が字形を出す。WT が本物の字形に差し替える
 - W2b-1: 正解は cda3f2c の使い捨てのコピーから取り、ux4 の出力（`disc`・`wholeCutLegs`・`drawnRange`）を書かず比べなかった。ux4 を戻したコピーから取るという持ち込みの決まりの読み替え。ux4 は描く形を変えないので、外した出力だけで比べれば ux4 の振る舞いは入らない
+- W2c: 道のりのサンプルの数に上限 1,000,000 を足した。超えたレッグは交差と直角の判定を飛ばす。Swift 版は上限が無く、とても長いレッグでメモリを食う
 
 ## 参照
 
