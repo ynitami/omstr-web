@@ -18,9 +18,10 @@ use omstr_model::event::{ControlID, CourseControlID, CourseID, Event};
 use omstr_model::primitives::MapPoint;
 use omstr_model::sheet::{PaperPoint, PrintSheet, SheetID, SheetPaper, SheetWindow, SheetWindowID, WindowShape};
 use omstr_model::sheet_layout::{smallest_enclosing_circle, SheetGeometry, SheetRotation, SheetWindowLayout, WindowOutline};
-use omstr_model::sheet_title::SheetTitle;
+use omstr_model::sheet_title::{SheetTitle, TitleMeasures};
 use omstr_model::symbology::CourseSymbolID;
 use omstr_path::{AffineTransform, Path, Point};
+use omstr_text::{BundledFace, FontLibrary};
 
 const CORRIDOR_EDGE_SHIFT: f64 = 1e-5;
 
@@ -310,5 +311,43 @@ fn the_title_lists_the_windows_with_length_and_orientation() {
     let mixed = SheetTitle::entries(&event, &sheet);
     assert_eq!(mixed.scale, None);
     assert!(mixed.windows.iter().any(|entry| entry.detail.starts_with("1:15000・")));
+    assert_eq!(SheetTitle::orientation_text(359.6, false), "北が上");
+}
+
+fn japanese_library() -> FontLibrary {
+    let read = |face: BundledFace| std::fs::read(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../fonts").join(face.file_name())).expect("a font");
+    FontLibrary::with_japanese(read(BundledFace::JapaneseRegular), read(BundledFace::JapaneseBold)).expect("readable fonts")
+}
+
+#[test]
+fn the_title_layout_lists_the_windows_and_sits_at_the_top_right() {
+    let library = japanese_library();
+    let mut event = subject();
+    let mut other = event.courses[0].clone();
+    other.id = CourseID::new("course-other");
+    other.name = "別".to_string();
+    event.courses.push(other.clone());
+    let mut sheet = PrintSheet::new(SheetID::new("sheet"), "回す練習 2 本");
+    let mut second = window(WindowShape::Circle, 160.0, 60.0, 135.0);
+    second.id = SheetWindowID::new("window-other");
+    second.course = other.id.clone();
+    sheet.windows = vec![window(WindowShape::Circle, 60.0, 60.0, 0.0), second];
+    let length = format!("{:.2} km", event.length(&event.courses[0]).metres / 1000.0);
+    let layout = SheetTitle::layout(&event, &sheet, &library, &TitleMeasures::BUNDLED);
+    let texts: Vec<&str> = layout.lines.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(texts, ["回す練習 2 本".to_string(), "1:10000".to_string(), "回す".to_string(), format!("{length}・北が上"), "別".to_string(), format!("{length}・135° 回した地図")]);
+    assert!(layout.lines.iter().all(|line| line.glyphs.missing.is_empty()));
+    assert!((layout.bounds.max_x() - (297.0 - 10.0)).abs() <= 1e-9);
+    assert!((layout.bounds.min_y() - 10.0).abs() <= 1e-9);
+    let reach = layout.bounds.inset_by(-1e-9, -1e-9);
+    assert!(layout.lines.iter().all(|line| reach.contains(Point::new(line.baseline_origin.x + line.width, line.baseline_origin.y))));
+
+    event.courses[1].print_scale = 15000;
+    sheet.title_position = Some(PaperPoint { x: 30.0, y: 150.0 });
+    let mixed = SheetTitle::layout(&event, &sheet, &library, &TitleMeasures::BUNDLED);
+    assert!(!mixed.lines.iter().any(|line| line.text == "1:10000"));
+    assert!(mixed.lines[2..].iter().any(|line| line.text.starts_with("1:15000・")));
+    assert!(mixed.lines.iter().all(|line| line.glyphs.missing.is_empty()));
+    assert_eq!((mixed.bounds.x, mixed.bounds.y), (30.0, 150.0));
     assert_eq!(SheetTitle::orientation_text(359.6, false), "北が上");
 }
