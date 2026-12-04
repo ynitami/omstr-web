@@ -212,6 +212,7 @@ dependencies = [
  "js-sys",
  "omstr-ocad",
  "omstr-symbolize",
+ "omstr-text",
  "wasm-bindgen",
 ]
 

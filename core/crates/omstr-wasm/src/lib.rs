@@ -7,7 +7,20 @@ use omstr_symbolize::purple_insertion::PurpleInsertion;
 use omstr_symbolize::raster_frame::RasterFrame;
 use omstr_symbolize::scene_mesh::{SceneMesh, FLOATS_PER_VERTEX};
 use omstr_symbolize::symbolizer::Symbolizer;
+use omstr_symbolize::map_scene::DrawOp;
+use omstr_symbolize::map_scene::winding;
+use omstr_symbolize::omstr_path::Point;
+use omstr_symbolize::scene_mesh::rings;
+use omstr_symbolize::text_run::{map_text, missing_characters, needs_japanese_font, TextSetting};
+use omstr_text::{glyph_outline, FontLibrary, Script};
 use wasm_bindgen::prelude::*;
+
+const TEXT_GLYPH_FIELDS: usize = 18;
+
+fn signed_area(ring: &[Point]) -> f64 {
+    let n = ring.len();
+    (0..n).map(|i| ring[i].cross(ring[(i + 1) % n])).sum::<f64>() / 2.0
+}
 
 #[wasm_bindgen]
 pub fn core_version() -> String {
@@ -17,16 +30,23 @@ pub fn core_version() -> String {
 #[wasm_bindgen]
 pub struct MapDocument {
     file: OcadFile,
+    fonts: FontLibrary,
     scene: OnceCell<MapScene>,
 }
 
 impl MapDocument {
     pub fn parse(bytes: &[u8]) -> Result<MapDocument, String> {
-        OcadFile::parse(bytes).map(|file| MapDocument { file, scene: OnceCell::new() }).map_err(|e| e.to_string())
+        OcadFile::parse(bytes).map(|file| MapDocument { file, fonts: FontLibrary::latin_only(), scene: OnceCell::new() }).map_err(|e| e.to_string())
     }
 
     pub fn scene(&self) -> &MapScene {
-        self.scene.get_or_init(|| Symbolizer::scene(&self.file))
+        self.scene.get_or_init(|| Symbolizer::scene_with_fonts(&self.file, &self.fonts))
+    }
+
+    pub fn with_japanese_fonts(&mut self, regular: Vec<u8>, bold: Vec<u8>) -> Result<(), String> {
+        self.fonts = FontLibrary::with_japanese(regular, bold).map_err(|e| format!("{e:?}"))?;
+        self.scene = OnceCell::new();
+        Ok(())
     }
 }
 
@@ -55,6 +75,69 @@ impl MapDocument {
 
     pub fn diagnostics(&self) -> Vec<String> {
         self.file.diagnostics.iter().map(|d| format!("{}: {}", d.category, d.detail)).collect()
+    }
+
+    pub fn needs_japanese_fonts(&self) -> bool {
+        needs_japanese_font(&self.file)
+    }
+
+    pub fn use_japanese_fonts(&mut self, regular: Vec<u8>, bold: Vec<u8>) -> Result<(), JsError> {
+        self.with_japanese_fonts(regular, bold).map_err(|e| JsError::new(&e))
+    }
+
+    pub fn has_japanese_fonts(&self) -> bool {
+        self.fonts.has_japanese()
+    }
+
+    pub fn missing_characters(&self) -> usize {
+        missing_characters(&self.file, &TextSetting::bundled(&self.fonts))
+    }
+
+    pub fn text_glyph_count(&self) -> usize {
+        self.scene().layers.iter().flat_map(|layer| &layer.ops).map(|op| if let DrawOp::Text(text) = op { text.glyphs.len() } else { 0 }).sum()
+    }
+
+    pub fn text_glyph_fields(&self) -> usize {
+        TEXT_GLYPH_FIELDS
+    }
+
+    pub fn text_glyphs(&self) -> Vec<f64> {
+        let setting = TextSetting::bundled(&self.fonts);
+        let rgb_of = |color: i64| self.scene().layers.iter().find(|layer| layer.color.number == color).map_or([0.0; 3], |layer| layer.rgb);
+        let mut fields = Vec::new();
+        for object in map_text(&self.file, &setting).objects {
+            for (run_index, run) in object.runs.iter().enumerate() {
+                for (line_index, line) in run.layout_lines(&setting).iter().enumerate() {
+                    let start = run.origin.x - line.width * run.alignment_factor();
+                    let y = run.origin.y - line_index as f64 * run.line_spacing;
+                    for placed in &line.glyphs {
+                        let font = self.fonts.font(placed.face).expect("a laid out glyph has a loaded face");
+                        let ink = glyph_outline(font, placed.glyph, line.size, Point::new(0.0, 0.0)).components_separated(winding());
+                        let area: f64 = ink.iter().map(|shape| rings(shape).iter().map(|ring| signed_area(ring)).sum::<f64>().abs()).sum();
+                        let script = if placed.face.script() == Script::Japanese { 1.0 } else { 0.0 };
+                        fields.extend_from_slice(&[
+                            object.index as f64,
+                            run_index as f64,
+                            line_index as f64,
+                            placed.utf16_index as f64,
+                            script,
+                            start + placed.x,
+                            y,
+                            placed.advance,
+                            line.size,
+                            run.angle_degrees,
+                            run.anchor.x,
+                            run.anchor.y,
+                            area,
+                            run.outline_width,
+                            run.color as f64,
+                        ]);
+                        fields.extend_from_slice(&rgb_of(run.color));
+                    }
+                }
+            }
+        }
+        fields
     }
 
     pub fn tessellate(&self) -> MapMesh {

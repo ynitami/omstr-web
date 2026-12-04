@@ -1,3 +1,4 @@
+import type { MapText } from "../heavy/protocol";
 import { runInWorker } from "../heavy/runInWorker";
 import { registerServiceWorker } from "../app/serviceWorkerRegistration";
 import { controlsOf, courseFor, exportFileName, legCount, type MapPoint } from "./course";
@@ -18,6 +19,7 @@ const mapStatus = field("map-status");
 const mapName = field("map-name");
 const objectCount = field("object-count");
 const layerCount = field("layer-count");
+const textStatus = field("text-status");
 const mapCanvas = field<HTMLCanvasElement>("map-canvas");
 const controlList = field<HTMLOListElement>("control-list");
 const controlCount = field("control-count");
@@ -59,8 +61,18 @@ function showCourse() {
   saveButton.disabled = !opened || store === null;
 }
 
+function showText(text: MapText, openMs: number) {
+  const fonts = text.japaneseFonts;
+  const japanese = fonts === null ? "日本語の書体は使っていません" : fonts.loaded ? "日本語の書体を読み込みました" : `日本語の書体を読み込めませんでした（${fonts.error}）`;
+  textStatus.textContent = `字 ${text.glyphs}・描けない字 ${text.missing}・${japanese}`;
+  textStatus.dataset.glyphs = String(text.glyphs);
+  textStatus.dataset.missing = String(text.missing);
+  textStatus.dataset.report = JSON.stringify({ ...text, openMs });
+}
+
 async function openMap(name: string, bytes: ArrayBuffer, placed: MapPoint[]) {
   mapStatus.textContent = `${name} を開いています…`;
+  const started = performance.now();
   const opened = await runInWorker("openMap", { bytes });
   const shown = view.show(opened);
   const { minX, minY, maxX, maxY } = shown.absoluteExtent;
@@ -72,6 +84,8 @@ async function openMap(name: string, bytes: ArrayBuffer, placed: MapPoint[]) {
   current = { name, bytes };
   controls = placed;
   showCourse();
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  showText(opened.text, performance.now() - started);
 }
 
 function reportFailure(error: unknown) {

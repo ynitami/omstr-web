@@ -1,3 +1,16 @@
+import type { FontResponse } from "../fonts/japaneseFonts";
+
+export type JapaneseFontLoad =
+  | { loaded: true; regular: FontResponse; bold: FontResponse; fetchMs: number; readMs: number }
+  | { loaded: false; error: string };
+
+export type MapText = {
+  glyphs: number;
+  missing: number;
+  needsJapanese: boolean;
+  japaneseFonts: JapaneseFontLoad | null;
+};
+
 export type OpenedMap = {
   version: number;
   objectCount: number;
@@ -15,6 +28,8 @@ export type OpenedMap = {
   chunkBounds: Float32Array;
   chunkOpacities: Float32Array;
   purpleSplit: number;
+  text: MapText;
+  timings: { fontsMs: number; tessellateMs: number; totalMs: number };
 };
 
 export type HeavyTasks = {

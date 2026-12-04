@@ -12,5 +12,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 omstr-ocad.workspace = true
 omstr-symbolize.workspace = true
+omstr-text.workspace = true
 wasm-bindgen.workspace = true
 js-sys.workspace = true

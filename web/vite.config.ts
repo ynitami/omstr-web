@@ -34,6 +34,6 @@ export default defineConfig({
       },
     },
   },
-  server: { port: 5173, strictPort: true },
+  server: { port: 5173, strictPort: true, fs: { allow: [webRoot, resolve(repositoryRoot, "fonts")] } },
   preview: { port: 4173, strictPort: true },
 });

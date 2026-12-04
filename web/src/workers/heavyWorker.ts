@@ -1,11 +1,31 @@
 import init, { core_version, MapDocument } from "../pkg/omstr_wasm.js";
-import type { HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, OpenedMap } from "../heavy/protocol";
+import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
+import type { HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, JapaneseFontLoad, OpenedMap } from "../heavy/protocol";
 
-type TaskTable = { [K in HeavyTaskName]: (input: HeavyTasks[K]["input"]) => HeavyTaskResult<K> };
+type TaskTable = { [K in HeavyTaskName]: (input: HeavyTasks[K]["input"]) => HeavyTaskResult<K> | Promise<HeavyTaskResult<K>> };
 
-function openMap({ bytes }: { bytes: ArrayBuffer }): HeavyTaskResult<"openMap"> {
+const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+async function giveJapaneseFonts(document: MapDocument): Promise<JapaneseFontLoad> {
+  try {
+    const fonts = await fetchJapaneseFonts();
+    const started = performance.now();
+    document.use_japanese_fonts(fonts.regular.bytes, fonts.bold.bytes);
+    const readMs = performance.now() - started;
+    return { loaded: true, regular: fonts.regular.response, bold: fonts.bold.response, fetchMs: fonts.fetchMs, readMs };
+  } catch (error) {
+    return { loaded: false, error: describe(error) };
+  }
+}
+
+async function openMap({ bytes }: { bytes: ArrayBuffer }): Promise<HeavyTaskResult<"openMap">> {
+  const started = performance.now();
   const document = new MapDocument(new Uint8Array(bytes));
+  const needsJapanese = document.needs_japanese_fonts();
+  const japaneseFonts = needsJapanese ? await giveJapaneseFonts(document) : null;
+  const fontsDone = performance.now();
   const mesh = document.tessellate();
+  const tessellated = performance.now();
   const [minX, minY, maxX, maxY] = mesh.extent();
   const [originX, originY] = mesh.origin();
   const output: OpenedMap = {
@@ -25,6 +45,8 @@ function openMap({ bytes }: { bytes: ArrayBuffer }): HeavyTaskResult<"openMap"> 
     chunkBounds: mesh.chunk_bounds(),
     chunkOpacities: mesh.chunk_opacities(),
     purpleSplit: document.purple_split(),
+    text: { glyphs: document.text_glyph_count(), missing: document.missing_characters(), needsJapanese, japaneseFonts },
+    timings: { fontsMs: fontsDone - started, tessellateMs: tessellated - fontsDone, totalMs: performance.now() - started },
   };
   mesh.free();
   document.free();
@@ -41,8 +63,8 @@ addEventListener(
   async (event: MessageEvent<HeavyRequest>) => {
     try {
       await init();
-      const run = tasks[event.data.task] as (input: unknown) => HeavyTaskResult<HeavyTaskName>;
-      const { output, transfer = [] } = run(event.data.input);
+      const run = tasks[event.data.task] as (input: unknown) => HeavyTaskResult<HeavyTaskName> | Promise<HeavyTaskResult<HeavyTaskName>>;
+      const { output, transfer = [] } = await run(event.data.input);
       postMessage({ ok: true, output } as HeavyResponse, { transfer });
     } catch (error) {
       postMessage({ ok: false, error: error instanceof Error ? error.message : String(error) } satisfies HeavyResponse);
