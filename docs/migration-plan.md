@@ -149,6 +149,8 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 最初に確かめる前提 | SDF（距離場の文字テクスチャ）で描くか、字形の輪郭を三角形にして使い回すか。日本語は字数が多く、全部を前もって焼くことはできない |
 | 機械で判定 | W0c の文字ありの基準 PNG と比べる。Swift 版は Mac に入っている Arial などを使い、Web 版は同梱のフォントを使うので、字形が少し違う。初期値は「差の大きい画素が 3% 以下」とし、W1 より緩める。字の位置（基準点と幅）は 0.05mm 以内で一致させる |
 | 持ち主の確認点 | 日本語のコース名を入れた地図が PC のブラウザで滑らかに動く。フォントの読み込みが待てる長さか |
+| 分け方と範囲（WT-1 の追記） | WT-1（フォント・`omstr-text`・番号の字形）、WT-2（SheetTitle・文字の並び・OcadFonts）、WT-3（WebGL の描画・配り方・PNG の比べ）に分けた。依存は WT-1 → WT-2 → WT-3、WT-3 → WC。W5a は WT-1 の輪郭と WT-2 の並びを使う。定義表の文字を描くことは W5a、コース番号を地図に描くことは WC に移る |
+| 許容の追記（WT-1） | 番号の字形は、同梱の書体の輪郭（`fixtures/number-glyphs/bundled/`）とハウスドルフ 0.001、Swift の輪郭とは字ごとの予想される差（`number_expectations.rs`。src より先にコミットした）+ 0.005。Swift との窓と用紙の比べは番号の墨を Swift の箱で差し込み、今の許容のまま。同梱の書体の墨は、余白を除いた窓の縁と `course_extent` に収まり、いちばん外の墨が縁に 1e-6 で接する。同梱の書体の窓は Swift の窓から最大で中心 0.59 mm ずれる（6 mm の番号） |
 
 ### WU 下絵
 
@@ -306,6 +308,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
 | W2a（形式は W2a-1、分岐は W2a-2、版 9 は W2a-3） | cda3f2c（W2a-3。W2a-1・W2a-2 は c066669） | cda3f2c（W2a-3 が `fixtures/project-format/`・`fixtures/forking/` を作り直した）、c066669（W2a-1 の `fixtures/geodesy/`。cda3f2c で作っても同じ） |
 | W2b（配置とマスクは W2b-1、シートと分割は W2b-2） | ddcd252（W2b-2。W2b-1 は cda3f2c。29bef2a の CourseModel の部分と 79cdb4a の `SheetLayout.swift` の 1 行を入れ、7d2b7da と 29bef2a・79cdb4a の CourseEditor の部分、951ce90 は入れていない） | ddcd252（W2b-2 が `fixtures/sheet-layout/` を作り、W2b-1 の三つのフォルダも ddcd252 で作り直して同じ中身）、cda3f2c（W2b-1 が `fixtures/mask/`・`fixtures/course-layout/`・`fixtures/number-glyphs/` を作った）。ux4 の出力は書かない |
+| WT（フォントと字形は WT-1） | ddcd252（WT-1。持ち込んだコミットは無い） | ddcd252（WT-1 が `fixtures/text/`・`fixtures/sheet-title/` を作り、作り直しが一致した。ux4 を戻す物は無かった） |
 | W2c（Rules） | ddcd252（5c0f792 と 4269adc の Rules・RulesTests の部分を入れた。`Sources/omstr-course-check/` と CourseEditor の `CourseChecks*`・`Finding*` は入れていない） | ddcd252（`fixtures/rules/` を作った。ux4 を戻す物は無かった） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
@@ -334,7 +337,7 @@ ux4 のコミットに混ざっていて、まるごと戻したために持ち�
 | 地図とコースの表現 | 地図の記号（W1）もコース（WC）も、いったんパスの列にし、そこから三角形（画面）とベクター（PDF・SVG）を作る | 試作のように三角形へ直接変換する案。PDF の出力に使えず、W5a で W1 と WC をやり直すことになる |
 | パスの部品 | W0b で一つ選び、他の段はそれを使う。Swift 版との点単位の一致は求めず、面積の差とハウスドルフ距離で比べる | 自作。精度を自分で保証するのは重い。CGPath は曲線のまま演算するので、点単位では元から一致しない |
 | メモリ | 図形化・出力・PDF の読み込みは Worker で行い、終わったら Worker ごと捨てる | 本体の WebAssembly ですべて行う案。WebAssembly のメモリは一度伸びると縮まず、開き直すたびに最大値が上がる |
-| 欧文フォント | Arial と字幅が同じフォント（Liberation Sans か Arimo）を同梱する。どちらにするかは WT で決める | Arial を同梱する案。配布の許諾がない |
+| 欧文フォント | Arial と字幅が同じフォント（Liberation Sans か Arimo）を同梱する。どちらにするかは WT で決める。WT-1 で Arimo に決めた（送り幅・カーニング・hhea が Arial と同じで、予約フォント名が無い）。日本語は BIZ UDGothic（ASCII と JIS X 0208 の第 1・第 2 水準）。どちらも OFL-1.1 | Arial を同梱する案。配布の許諾がない |
 | Mac と Windows | まず PWA で配る。Chrome と Edge では File System Access で元のファイルに上書き保存できる。Tauri は、収益化やファイルの関連付けが必要になった時点で見直す | 最初から Tauri で包む案。Mac で警告なしに配るには Apple の年会費と公証が要り、Windows も署名なしでは警告が出る。WKWebView と WebView2 の二つでテストを回す手間も増える |
 | PDF | pdf-writer で Rust から書く | ブラウザの印刷機能。紙の寸法と色の再現を制御できない |
 | Swift 版との突き合わせ | 正解は、使い捨てのコピーのテストターゲットに書き出し用のテストを足して書き出す（「Swift 版から正解を取り出す」）。段ごとに追いつくコミットで作り直す。編集の規則は XCTest をメソッド単位で Rust に書き写す | 正解の入力の作り方を別の Swift パッケージに写す案。テストの中の作り方は `@testable import` で内部の API を使っていて、写すと Swift 版の変更に追いつけない。`../omstr` に書き出し用の CLI を足す案は、並行して開発中の Swift 版に移植のための変更を混ぜることになる |
@@ -391,9 +394,12 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W2a-3: 同じ分岐を多くの枝が指す木や、素通りの分岐の入れ子では、Swift の `LegPairWalk` は分岐をたどり直すたびに手間が倍になり、40 段では終わらない。Rust は分岐ごとに入口とひな形を記号で作り、同じ組を同じ順で返して終わる
 - W2b-1: MaskGeneration は 652292d の前の形（`MaskSection` は半径の `radius`、既定 75m・100m）で写した。MaskGenerationTests の 7 メソッドは 652292d の前の期待。WX で直す
 - W2b-1: CourseLayout の `hit` は c066669 の形（ux4 の `wholeCutLegs` と `rimDistance` を入れない）
-- W2b-1: 番号の字形の表に無い字は、送り幅 0・墨の矩形無し。Swift は CoreText が字形を出す。WT が本物の字形に差し替える
+- W2b-1: 番号の字形の表に無い字は、送り幅 0・墨の矩形無し。Swift は CoreText が字形を出す。WT-1 で Arimo の字形と送り幅に差し替え、この違いは無くなった
 - W2b-1: 正解は cda3f2c の使い捨てのコピーから取り、ux4 の出力（`disc`・`wholeCutLegs`・`drawnRange`）を書かず比べなかった。ux4 を戻したコピーから取るという持ち込みの決まりの読み替え。ux4 は描く形を変えないので、外した出力だけで比べれば ux4 の振る舞いは入らない
 - W2c: 道のりのサンプルの数に上限 1,000,000 を足した。超えたレッグは交差と直角の判定を飛ばす。Swift 版は上限が無く、とても長いレッグでメモリを食う
+- WT-1: 文字と番号は Mac の書体でなく同梱の Arimo と BIZ UDGothic で描く。Mac の日本語・中国語・韓国語のファミリーは全部 BIZ UDGothic に寄せるので、明朝や丸ゴシックの違いは消える。番号の `1` は Arimo の足のある形になる
+- WT-1: 一行の字の書体は「欧文の書体を先に、無ければ日本語の書体」の一つの決まりで選び、CoreText の切り替えの表は真似ていない。日本語の書体を頼んだ行の ASCII は、Swift では Hiragino の欧文、Rust では Arimo で組む。10pt の題の行で約 2 mm、6pt の長い題の行で約 4 mm 短くなる。選び方を直すかは WT-2 が決める
+- WT-1: どちらの書体にも無い字と、日本語の書体が渡されていないときの日本語の字は、描かずに `missing` に残す（CoreText は別の書体で描くか豆腐にする）。斜体の日本語は直立で描く
 
 ## 参照
 
