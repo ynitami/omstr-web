@@ -672,6 +672,40 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
 
+## Rust crates that omstr-text will bring into the WebAssembly module
+
+These crates are dependencies of the `omstr-text` crate, which loads the bundled fonts, chooses the face for each character, lays out a line and turns glyphs into outlines. `omstr-model` uses `omstr-text` for the control numbers; neither is connected to `omstr-wasm` yet, so none of these crates is compiled into the WebAssembly module of the app today. The list is the output of `cargo tree -p omstr-text -e normal,no-proc-macro --target wasm32-unknown-unknown`, without the omstr crates and without the crates already listed above for `omstr-path`. `ttf-parser` is built without its default features, with `std` and `opentype-layout` only.
+
+| Crate | Version | License | Used under | Copyright | Source |
+|---|---|---|---|---|---|
+| `ttf-parser` | 0.25.1 | MIT OR Apache-2.0 | MIT | Copyright (c) 2018 Yevhenii Reizner | https://github.com/harfbuzz/ttf-parser |
+
+### License texts
+
+#### MIT: ttf-parser 0.25.1
+
+```
+Copyright (c) 2018 Yevhenii Reizner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
 ## npm packages in the deployed files
 
 None. `scripts/third-party-list.mjs` builds the app with source maps and lists every `node_modules/<package>` in the `sources` of the maps, including the service worker; the list is empty. The service worker is written in this repository and does not use Workbox. `pnpm licenses list --prod` is empty as well, because `web/package.json` has no `dependencies`.

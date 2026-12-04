@@ -24,6 +24,7 @@ unicode-normalization = "=0.1.26"
 base64 = "=0.22.1"
 miniz_oxide = "=0.9.1"
 crc32fast = "=1.5.3"
+ttf-parser = { version = "=0.25.1", default-features = false, features = ["std", "opentype-layout"] }
 
 [profile.release]
 opt-level = 3
