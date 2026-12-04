@@ -91,7 +91,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Rust crates in the WebAssembly module
 
-These crates are compiled into the WebAssembly module built from `omstr-wasm`. The list is the output of `scripts/third-party-list.mjs` (`cargo tree -p omstr-wasm -e normal,no-proc-macro --target wasm32-unknown-unknown`, without the omstr crates). Crates offered under "MIT OR Apache-2.0" are used under MIT.
+These crates are compiled into the WebAssembly module built from `omstr-wasm`. The list is the output of `scripts/third-party-list.mjs` (`cargo tree -p omstr-wasm -e normal,no-proc-macro --target wasm32-unknown-unknown`, without the omstr crates). Crates offered under "MIT OR Apache-2.0" are used under MIT. `ttf-parser` comes in through `omstr-symbolize`, which uses `omstr-text` (font loading, face choice, line layout and glyph outlines) for the text runs of the map; it is built without its default features, with `std` and `opentype-layout` only.
 
 | Crate | Version | License | Used under | Copyright | Source |
 |---|---|---|---|---|---|
@@ -107,6 +107,7 @@ These crates are compiled into the WebAssembly module built from `omstr-wasm`. T
 | `num-traits` | 0.2.19 | MIT OR Apache-2.0 | MIT | Copyright (c) 2014 The Rust Project Developers | https://github.com/rust-num/num-traits |
 | `pin-project-lite` | 0.2.18 | Apache-2.0 OR MIT | MIT | (no copyright line in LICENSE-MIT) | https://github.com/taiki-e/pin-project-lite |
 | `slab` | 0.4.12 | MIT | MIT | Copyright (c) 2019 Carl Lerche | https://github.com/tokio-rs/slab |
+| `ttf-parser` | 0.25.1 | MIT OR Apache-2.0 | MIT | Copyright (c) 2018 Yevhenii Reizner | https://github.com/harfbuzz/ttf-parser |
 | `unicode-ident` | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | MIT and Unicode-3.0 | Copyright © 1991-2023 Unicode, Inc. (Unicode-3.0 data); no copyright line in LICENSE-MIT | https://github.com/dtolnay/unicode-ident |
 | `wasm-bindgen` | 0.2.130 | MIT OR Apache-2.0 | MIT | Copyright (c) 2014 Alex Crichton | https://github.com/wasm-bindgen/wasm-bindgen |
 | `wasm-bindgen-shared` | 0.2.130 | MIT OR Apache-2.0 | MIT | Copyright (c) 2014 Alex Crichton | https://github.com/wasm-bindgen/wasm-bindgen |
@@ -313,6 +314,30 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
+#### MIT: ttf-parser 0.25.1
+
+```
+Copyright (c) 2018 Yevhenii Reizner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
 #### Unicode-3.0: unicode-ident 1.0.27 (data tables)
 
 ```
@@ -428,7 +453,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## Rust crates that omstr-model will bring into the WebAssembly module
 
-These crates are dependencies of the `omstr-model` crate, which holds the event types, the project format, the zip archive, georeferencing and the course and control description symbol data. `omstr-wasm` does not use `omstr-model` yet, so none of them is compiled into the WebAssembly module of the app today; they will be, and their rows will move to the first table, when a later stage connects `omstr-model` to `omstr-wasm`. The list is the output of `cargo tree -p omstr-model -e normal,no-proc-macro --target wasm32-unknown-unknown`, without the omstr crates and without `cfg-if`, `clipper2-rust` and `num-traits`, which are already listed above. `serde_derive` and the crates it uses run only at build time and are not listed. `omstr-model` also brings in `ttf-parser` through `omstr-text`; it is listed in the next section. Crates offered under several licenses including MIT are used under MIT, except `tinyvec`, whose MIT text has no copyright line and which is used under Zlib.
+These crates are dependencies of the `omstr-model` crate, which holds the event types, the project format, the zip archive, georeferencing and the course and control description symbol data. `omstr-wasm` does not use `omstr-model` yet, so none of them is compiled into the WebAssembly module of the app today; they will be, and their rows will move to the first table, when a later stage connects `omstr-model` to `omstr-wasm`. The list is the output of `cargo tree -p omstr-model -e normal,no-proc-macro --target wasm32-unknown-unknown`, without the omstr crates and without `cfg-if`, `clipper2-rust` and `num-traits`, which are already listed above. `serde_derive` and the crates it uses run only at build time and are not listed. `omstr-model` also brings in `ttf-parser` through `omstr-text`; it is already in the first table, because `omstr-symbolize` connects `omstr-text` to `omstr-wasm`. Crates offered under several licenses including MIT are used under MIT, except `tinyvec`, whose MIT text has no copyright line and which is used under Zlib.
 
 | Crate | Version | License | Used under | Copyright | Source |
 |---|---|---|---|---|---|
@@ -670,40 +695,6 @@ Except as contained in this notice, the name of a copyright holder shall
 not be used in advertising or otherwise to promote the sale, use or other
 dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
-```
-
-## Rust crates that omstr-text will bring into the WebAssembly module
-
-These crates are dependencies of the `omstr-text` crate, which loads the bundled fonts, chooses the face for each character, lays out a line and turns glyphs into outlines. `omstr-model` uses `omstr-text` for the control numbers; neither is connected to `omstr-wasm` yet, so none of these crates is compiled into the WebAssembly module of the app today. The list is the output of `cargo tree -p omstr-text -e normal,no-proc-macro --target wasm32-unknown-unknown`, without the omstr crates and without the crates already listed above for `omstr-path`. `ttf-parser` is built without its default features, with `std` and `opentype-layout` only.
-
-| Crate | Version | License | Used under | Copyright | Source |
-|---|---|---|---|---|---|
-| `ttf-parser` | 0.25.1 | MIT OR Apache-2.0 | MIT | Copyright (c) 2018 Yevhenii Reizner | https://github.com/harfbuzz/ttf-parser |
-
-### License texts
-
-#### MIT: ttf-parser 0.25.1
-
-```
-Copyright (c) 2018 Yevhenii Reizner
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 ```
 
 ## npm packages in the deployed files
