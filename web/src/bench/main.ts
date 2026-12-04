@@ -1,3 +1,4 @@
+import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
 import init, { MapDocument } from "../pkg/omstr_wasm.js";
 import { Camera, type Extent } from "./camera";
 import { FrameWindow, round, summarize } from "./frameStats";
@@ -29,6 +30,7 @@ type LoadInfo = {
   vertices: number;
   layers: number;
   notes: string[];
+  text: { glyphs: number; missing: number; japaneseFonts: boolean; fontsMs: number };
   readMs: number;
   parseMs: number;
   tessellateMs: number;
@@ -70,6 +72,13 @@ async function load(name: string, readBytes: () => Promise<ArrayBuffer>) {
   const bytes = new Uint8Array(await readBytes());
   const t1 = performance.now();
   const doc = new MapDocument(bytes);
+  const japaneseFonts = doc.needs_japanese_fonts();
+  const fontsStarted = performance.now();
+  if (japaneseFonts) {
+    const fonts = await fetchJapaneseFonts();
+    doc.use_japanese_fonts(fonts.regular.bytes, fonts.bold.bytes);
+  }
+  const fontsMs = performance.now() - fontsStarted;
   const t2 = performance.now();
   const mesh = doc.tessellate();
   const t3 = performance.now();
@@ -101,8 +110,9 @@ async function load(name: string, readBytes: () => Promise<ArrayBuffer>) {
     vertices: mesh.vertex_count(),
     layers: mesh.layer_ranges().length / 2,
     notes: mesh.notes(),
+    text: { glyphs: doc.text_glyph_count(), missing: doc.missing_characters(), japaneseFonts, fontsMs: round(fontsMs) },
     readMs: round(t1 - t0),
-    parseMs: round(t2 - t1),
+    parseMs: round(t2 - t1 - fontsMs),
     tessellateMs: round(t3 - t2),
     uploadMs: round(t4 - t3),
     firstFrameMs: round(t5 - t4),
@@ -124,6 +134,7 @@ function renderStats() {
   statsView.textContent = [
     `${l.name}  ${round(l.fileBytes / MB, 2)} MB`,
     `オブジェクト ${l.objects}  頂点 ${l.vertices.toLocaleString()}  色層 ${l.layers}`,
+    `文字 ${l.text.glyphs} 字  描けなかった字 ${l.text.missing}  日本語の書体 ${l.text.japaneseFonts ? `${l.text.fontsMs} ms` : "使わない"}`,
     `読み込み合計 ${l.totalMs} ms`,
     `  ファイル ${l.readMs} / 解析 ${l.parseMs} / 図形化 ${l.tessellateMs}`,
     `  GPU 転送 ${l.uploadMs} / 初回描画 ${l.firstFrameMs}`,
@@ -178,6 +189,7 @@ function finishBenchmark() {
       firstFrameMs: loaded.firstFrameMs,
     },
     mesh: { objects: loaded.objects, vertices: loaded.vertices, layers: loaded.layers, gpuBufferMB: round(renderer.gpuBytes / MB) },
+    text: loaded.text,
     frames: summarize(b.intervals),
     drawWork: summarize(b.work),
     wasmMemoryMB: { start: round(b.memory[0] / MB), end: round(b.memory[b.memory.length - 1] / MB), max: round(Math.max(...b.memory) / MB) },
