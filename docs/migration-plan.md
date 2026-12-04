@@ -151,6 +151,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 持ち主の確認点 | 日本語のコース名を入れた地図が PC のブラウザで滑らかに動く。フォントの読み込みが待てる長さか |
 | 分け方と範囲（WT-1 の追記） | WT-1（フォント・`omstr-text`・番号の字形）、WT-2（SheetTitle・文字の並び・OcadFonts）、WT-3（WebGL の描画・配り方・PNG の比べ）に分けた。依存は WT-1 → WT-2 → WT-3、WT-3 → WC。W5a は WT-1 の輪郭と WT-2 の並びを使う。定義表の文字を描くことは W5a、コース番号を地図に描くことは WC に移る |
 | 許容の追記（WT-1） | 番号の字形は、同梱の書体の輪郭（`fixtures/number-glyphs/bundled/`）とハウスドルフ 0.001、Swift の輪郭とは字ごとの予想される差（`number_expectations.rs`。src より先にコミットした）+ 0.005。Swift との窓と用紙の比べは番号の墨を Swift の箱で差し込み、今の許容のまま。同梱の書体の墨は、余白を除いた窓の縁と `course_extent` に収まり、いちばん外の墨が縁に 1e-6 で接する。同梱の書体の窓は Swift の窓から最大で中心 0.59 mm ずれる（6 mm の番号） |
+| 許容の追記（WT-2） | 文字の並びと題は二つの道で比べる。Swift の送り幅と寸法を差し込んだ道 (a) と、物の基準点（`TextRun` の `anchor`）・角度・題の y と番号札の中心の y は 1e-6。同梱の書体の道 (b) は、欧文が測った最大 × 1.1（上限 0.5 mm）で、Arial→Arimo の予想される差（`omstr-symbolize/tests/support/text_expectations.rs`）を引いた残りが 0.05 mm 以下（測った残りは 1e-9 mm 未満）。日本語の書体を頼んだ行は測った最大 × 1.1（上限 6 mm）。測った最大は地図の文字の行の幅 3.90 mm、題の原点の x・`bounds` 3.47 mm（日本語の書体を頼んだ行の ASCII を Arimo で組むため） |
 
 ### WU 下絵
 
@@ -308,7 +309,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
 | W2a（形式は W2a-1、分岐は W2a-2、版 9 は W2a-3） | cda3f2c（W2a-3。W2a-1・W2a-2 は c066669） | cda3f2c（W2a-3 が `fixtures/project-format/`・`fixtures/forking/` を作り直した）、c066669（W2a-1 の `fixtures/geodesy/`。cda3f2c で作っても同じ） |
 | W2b（配置とマスクは W2b-1、シートと分割は W2b-2） | ddcd252（W2b-2。W2b-1 は cda3f2c。29bef2a の CourseModel の部分と 79cdb4a の `SheetLayout.swift` の 1 行を入れ、7d2b7da と 29bef2a・79cdb4a の CourseEditor の部分、951ce90 は入れていない） | ddcd252（W2b-2 が `fixtures/sheet-layout/` を作り、W2b-1 の三つのフォルダも ddcd252 で作り直して同じ中身）、cda3f2c（W2b-1 が `fixtures/mask/`・`fixtures/course-layout/`・`fixtures/number-glyphs/` を作った）。ux4 の出力は書かない |
-| WT（フォントと字形は WT-1） | ddcd252（WT-1。持ち込んだコミットは無い） | ddcd252（WT-1 が `fixtures/text/`・`fixtures/sheet-title/` を作り、作り直しが一致した。ux4 を戻す物は無かった） |
+| WT（フォントと字形は WT-1、題と文字の並びは WT-2） | ddcd252（WT-1・WT-2。持ち込んだコミットは無い） | ddcd252（WT-1 が `fixtures/text/`・`fixtures/sheet-title/` を作り、作り直しが一致した。ux4 を戻す物は無かった） |
 | W2c（Rules） | ddcd252（5c0f792 と 4269adc の Rules・RulesTests の部分を入れた。`Sources/omstr-course-check/` と CourseEditor の `CourseChecks*`・`Finding*` は入れていない） | ddcd252（`fixtures/rules/` を作った。ux4 を戻す物は無かった） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
@@ -398,8 +399,11 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W2b-1: 正解は cda3f2c の使い捨てのコピーから取り、ux4 の出力（`disc`・`wholeCutLegs`・`drawnRange`）を書かず比べなかった。ux4 を戻したコピーから取るという持ち込みの決まりの読み替え。ux4 は描く形を変えないので、外した出力だけで比べれば ux4 の振る舞いは入らない
 - W2c: 道のりのサンプルの数に上限 1,000,000 を足した。超えたレッグは交差と直角の判定を飛ばす。Swift 版は上限が無く、とても長いレッグでメモリを食う
 - WT-1: 文字と番号は Mac の書体でなく同梱の Arimo と BIZ UDGothic で描く。Mac の日本語・中国語・韓国語のファミリーは全部 BIZ UDGothic に寄せるので、明朝や丸ゴシックの違いは消える。番号の `1` は Arimo の足のある形になる
-- WT-1: 一行の字の書体は「欧文の書体を先に、無ければ日本語の書体」の一つの決まりで選び、CoreText の切り替えの表は真似ていない。日本語の書体を頼んだ行の ASCII は、Swift では Hiragino の欧文、Rust では Arimo で組む。10pt の題の行で約 2 mm、6pt の長い題の行で約 4 mm 短くなる。選び方を直すかは WT-2 が決める
+- WT-1: 一行の字の書体は「欧文の書体を先に、無ければ日本語の書体」の一つの決まりで選び、CoreText の切り替えの表は真似ていない。日本語の書体を頼んだ行の ASCII は、Swift では Hiragino の欧文、Rust では Arimo で組む。10pt の題の行で約 2 mm、6pt の長い題の行で約 4 mm 短くなる。WT-2 は選び方を直さず、この差を許容に入れた
 - WT-1: どちらの書体にも無い字と、日本語の書体が渡されていないときの日本語の字は、描かずに `missing` に残す（CoreText は別の書体で描くか豆腐にする）。斜体の日本語は直立で描く
+- WT-2: 日本語の書体を頼んだ行（題の行の全部を含む）の ASCII は Arimo で組む。題は用紙の右に寄せるので、題の原点の x と `bounds` も最大 3.5 mm 動く。採らなかった案: ASCII も BIZ UDGothic で組む（0.5 em の固定幅で Hiragino の欧文からもっと離れる）、Hiragino の欧文の送り幅を差し込む（描く字形と送り幅が食い違う）
+- WT-2: 日本語の書体を渡していない `FontLibrary` で日本語の run の原点を決めるときは、欧文の書体の寸法を使う（Swift は常に Hiragino の寸法を持つ）
+- WT-2: `OcadFontsTests` は上流の一覧で W5a・W5b に回っていたが、WT-2 が書き写した
 
 ## 参照
 
