@@ -116,7 +116,13 @@ Rust の結果は全部、予想 + 余りの内。予想との差はいちばん
 
 番号のほかの分は、始めと同じ 4.5e-7 にとどまる。窓と用紙の比べは Swift の番号の箱を差し込んで流すので（下の「窓と用紙の比べ」）、番号の分も 1e-6 より小さい。
 
-壊すと落ちることの確かめ: `number_glyphs.rs` の書体を一時的に `LatinBold` に替えて流すと、`course_layout_golden` の 3 つ、`number_glyphs_golden` の 2 つ、`sheet_layout_golden` の 3 つが落ちた（`tmp/WT-1/break-bold.txt`）。戻して流し直し、全部通ることを確かめた。
+壊すと落ちることの確かめ（今のコードで取り直した。どれも戻して流し直し、全部通ることを確かめた）:
+
+| 壊し方 | 落ちたテスト | 記録 |
+|---|---|---|
+| `number_glyphs.rs` の書体を `LatinBold` に替える | `course_layout_golden` の 3 つ（`a_character_outside_the_table_takes_the_advance_and_ink_of_the_bundled_font`・`the_number_glyph_table_gives_the_swift_widths_and_boxes`・`every_swift_course_layout_matches`）、`number_glyphs_golden` の 2 つ、`sheet_layout_golden` の 2 つ（`every_swift_split_range_layout_matches`・`every_swift_window_layout_matches`。窓のほうは差し込みの外の番号の幅と箱の確かめで落ちる） | `tmp/WT-1/break-bold.txt` |
+| `sheet_layout.rs` で、大きさを合わせる窓の `map_center` を x に +1.0 mm ずらす | `bundled_number_ink_meets_the_edge_of_every_fitted_window_and_course_extent`・`every_swift_window_layout_matches` | `tmp/WT-1/break-shift.txt` |
+| 窓と用紙の比べから Swift の箱の差し込みを外す | `every_swift_window_layout_matches`（17 の窓）・`every_swift_print_page_matches`（12 の用紙） | `tmp/WT-1/break-no-ink.txt` |
 
 #### 窓と用紙の比べ（司令塔の答えによる形）
 
@@ -133,11 +139,12 @@ Rust の結果は全部、予想 + 余りの内。予想との差はいちばん
 - 二つの比べは、その差し込みの中で流す。今の許容（回した配置の線 0.001、窓と用紙 1e-6 + 2d）と、今の `PRINT_PAGE_UNVERIFIED`（4 行とも残す。4 行とも今も未検証のまま当たる）のまま通る。
 - `course_layout.rs`・`sheet_layout.rs` は変えずに済んだ。
 
-新しいテスト `bundled_number_ink_stays_inside_every_fitted_window_and_print_page`（`sheet_layout_golden.rs`）:
+新しいテスト `bundled_number_ink_meets_the_edge_of_every_fitted_window_and_course_extent`（`sheet_layout_golden.rs`）:
 
-- 同梱の書体で組んだ、大きさを合わせる窓 27 の全部で、`enclosed_items` の墨の箱の角が窓の中（円なら半径、四角なら幅と高さ、1e-6 の余り）にある。
-- 自動の範囲で用紙に収まる用紙（`is_automatic` かつ `fits`）の全部で、特別でない項目の墨の箱が刷る範囲の中にある。用紙に収まらない場面（`paper/460x250@10000`・`@15000` の course-paper）は、番号と関係なく刷る範囲からはみ出すので外した。
+- 同梱の書体で組んだ、大きさを合わせる窓 27 の全部で、`enclosed_items` の墨の箱の角を、窓から余白（`SheetMeasure::MARGIN` = 3 mm）を引いた内側の縁と比べる。四角は中心からの x と y の最大が (幅/2 − 余白)/縮尺 と (高さ/2 − 余白)/縮尺 に、円は中心からの距離の最大が (半径 − 余白)/縮尺 に、1e-6 で等しい。いちばん外の墨が縁に接するので、中に入ることと、余白の分だけ緩んでいないことを一度に確かめる。
+- 用紙は、大きな用紙に丸めた後の刷る範囲でなく、コースの範囲（`course_extent`）と比べる。範囲のある 25 コースの全部で、特別でない項目の墨の箱の外側の 4 辺が、範囲の 4 辺と 1e-6 で等しい。用紙の正解 28 コースのうち 3 コースは範囲が無い（項目の箱が無い）。
 - 手で枠を決めた窓は、中身がはみ出すのが決まりの内なので外した。
+- 数えた窓と範囲は `assert_eq!` で 27 と 25 に固定した。場面が減れば落ちる。
 
 同梱の書体の窓と Swift の窓の差（`OMSTR_PRINT_WINDOWS=1` で出す。`tmp/WT-1/bundled-windows.txt`）。説明できる上限は、その窓の番号の箱の予想の差の最大（`box_limits` の値。余りを含む）。円の窓は角が動くので √2 倍、大きさは 2 倍に紙の縮尺を掛ける。差の無い窓（1e-6 以下）は省いた:
 
@@ -162,7 +169,7 @@ Rust の結果は全部、予想 + 余りの内。予想との差はいちばん
 
 どの窓も上限の内。上限に対する割合はいちばん大きくて 0.37。止まる理由にはしていない。
 
-`spread()` の番号の扱いは残した。窓と用紙の比べでは番号も Swift の箱になるので番号の分は 1e-6 より小さいが、差し込みを外したときに番号の差が黙って d に入らない守りになるため。
+`spread()` は番号を d から外した（`Spread::d()` は番号のほかの項目の差だけ）。番号の箱の差は別に、予想の差 + 余りを上限に確かめ（`numbers_over`）、`report_spread` で分けて出す。前の版は d を番号のほかと番号の大きい方にしていたので、差し込みを外すと番号の差（1.1 mm）が d に入り、許容が約 2.2 mm に広がって通る窓があった。今は差し込みを外すと、上の表のとおり窓 17 と用紙 12 が落ちる。
 
 ### 4. 正解
 
@@ -178,7 +185,7 @@ Rust の結果は全部、予想 + 余りの内。予想との差はいちばん
 - 上流の tests で変えたのは許した三つだけ。足したのは `number_glyphs_golden.rs`・`support/number_expectations.rs`・`support/swift_number_ink.rs`。
 - `Cargo.lock` から消した行は無い。`scripts/` の変更は新しい二つのスクリプトだけ。`swift-goldens.sh` は変えていない。
 
-三つのファイルの差（`git diff efd7243 HEAD -- <三つ>`）。`sheet_layout_golden.rs` の差には、司令塔が許した足し（窓と用紙の比べを Swift の箱で流す入口、新しいテスト）を含む:
+三つのファイルの差（`git diff efd7243 HEAD -- <三つ>`。この版のコミットの後の値）。`sheet_layout_golden.rs` の差には、司令塔が許した足し（窓と用紙の比べを Swift の箱で流す入口、新しいテスト）を含む:
 
 ```diff
 diff --git a/core/crates/omstr-model/tests/course_layout_golden.rs b/core/crates/omstr-model/tests/course_layout_golden.rs
@@ -257,7 +264,7 @@ index 0fbf84d..977cbb3 100644
 +    assert!((number_size("1?2", 6.0).width - number_size("12", 6.0).width - question_mark).abs() <= NUMBER_PLACE);
  }
 diff --git a/core/crates/omstr-model/tests/sheet_layout_golden.rs b/core/crates/omstr-model/tests/sheet_layout_golden.rs
-index 000cd5a..dae3f22 100644
+index 000cd5a..6521259 100644
 --- a/core/crates/omstr-model/tests/sheet_layout_golden.rs
 +++ b/core/crates/omstr-model/tests/sheet_layout_golden.rs
 @@ -8,6 +8,10 @@ mod mask_compare;
@@ -271,7 +278,7 @@ index 000cd5a..dae3f22 100644
  #[path = "support/swift_event.rs"]
  mod swift_event;
  
-@@ -23,15 +27,16 @@ use std::collections::HashSet;
+@@ -23,22 +27,24 @@ use std::collections::HashSet;
  
  use golden_shapes::{line_hausdorff, number_difference, swift_path, FLATTENING};
  use layout_compare::{
@@ -290,9 +297,10 @@ index 000cd5a..dae3f22 100644
 -use omstr_model::number_glyphs::{number_path, number_size};
 +use omstr_model::number_glyphs::{number_path, number_size, use_number_ink};
  use omstr_model::sheet::{SheetPaper, SheetWindow, WindowShape};
- use omstr_model::sheet_layout::{SheetRotation, SheetWindowLayout};
+-use omstr_model::sheet_layout::{SheetRotation, SheetWindowLayout};
++use omstr_model::sheet_layout::{SheetMeasure, SheetRotation, SheetWindowLayout};
  use omstr_model::split_ranges::{SplitPointMark, SplitRange, SplitRangeDrawing};
-@@ -39,6 +44,7 @@ use omstr_model::symbology::CourseSymbolCatalog;
+ use omstr_model::symbology::CourseSymbolCatalog;
  use omstr_path::{AffineTransform, Point, Rect};
  use serde_json::Value;
  use swift_event::swift_event;
@@ -315,7 +323,7 @@ index 000cd5a..dae3f22 100644
 +
 +impl Spread {
 +    fn d(&self) -> f64 {
-+        self.others.max(self.numbers)
++        self.others
 +    }
 +}
 +
@@ -465,7 +473,7 @@ index 000cd5a..dae3f22 100644
              differences.extend(
                  ((record["paperPerCanonical"].as_f64().expect("paperPerCanonical") - event.paper_per_canonical(course)).abs() > NUMBER_VALUE)
                      .then(|| format!("paperPerCanonical {}", event.paper_per_canonical(course))),
-@@ -697,3 +737,80 @@ fn every_swift_print_page_matches() {
+@@ -697,3 +737,93 @@ fn every_swift_print_page_matches() {
      assert_eq!(courses, 28);
      failures.check("print pages");
  }
@@ -474,13 +482,20 @@ index 000cd5a..dae3f22 100644
 +    [Point::new(rect.min_x(), rect.min_y()), Point::new(rect.max_x(), rect.min_y()), Point::new(rect.min_x(), rect.max_y()), Point::new(rect.max_x(), rect.max_y())]
 +}
 +
-+fn outside_window(rust: &SheetWindowLayout, scale: f64, ink: Rect) -> bool {
++fn ink_reach(rust: &SheetWindowLayout, scale: f64, inks: &[Rect]) -> Vec<(f64, f64)> {
 +    let center = rust.map_center.point();
-+    let (half_width, half_height) = (rust.size.width / 2.0 / scale, rust.size.height / 2.0 / scale);
-+    corners(ink).iter().any(|corner| match rust.window.shape {
-+        WindowShape::Circle => corner.distance(center) > half_width + PLACE,
-+        WindowShape::Rectangle => (corner.x - center.x).abs() > half_width + PLACE || (corner.y - center.y).abs() > half_height + PLACE,
-+    })
++    let (half_width, half_height) = ((rust.size.width / 2.0 - SheetMeasure::MARGIN) / scale, (rust.size.height / 2.0 - SheetMeasure::MARGIN) / scale);
++    let points = inks.iter().flat_map(|ink| corners(*ink));
++    match rust.window.shape {
++        WindowShape::Circle => vec![(points.map(|p| p.distance(center)).fold(0.0, f64::max), half_width)],
++        WindowShape::Rectangle => {
++            let points: Vec<Point> = points.collect();
++            vec![
++                (points.iter().map(|p| (p.x - center.x).abs()).fold(0.0, f64::max), half_width),
++                (points.iter().map(|p| (p.y - center.y).abs()).fold(0.0, f64::max), half_height),
++            ]
++        }
++    }
 +}
 +
 +fn report_bundled_window(label: &str, swift: &Value, rust: &SheetWindowLayout, scale: f64) {
@@ -501,9 +516,9 @@ index 000cd5a..dae3f22 100644
 +}
 +
 +#[test]
-+fn bundled_number_ink_stays_inside_every_fitted_window_and_print_page() {
++fn bundled_number_ink_meets_the_edge_of_every_fitted_window_and_course_extent() {
 +    let layouts = fixture("course-layout/layouts.json");
-+    let mut outside = Vec::new();
++    let mut differences = Vec::new();
 +    let mut windows = 0;
 +    for scene in fixture("sheet-layout/windows.json")["scenes"].as_array().expect("scenes") {
 +        let name = scene["name"].as_str().expect("a name");
@@ -519,32 +534,38 @@ index 000cd5a..dae3f22 100644
 +                let label = format!("{name} {sheet_id} {}", rust.window.id.raw_value());
 +                let scale = event.map_scale as f64 / rust.course.print_scale as f64;
 +                report_bundled_window(&label, swift, &rust, scale);
-+                for item in rust.enclosed_items() {
-+                    if item.bounding_box().is_some_and(|ink| outside_window(&rust, scale, ink)) {
-+                        outside.push(format!("{label}: {} outside the window", layout_compare::owner_json(&item.owner)));
++                let inks: Vec<Rect> = rust.enclosed_items().iter().filter_map(|item| item.bounding_box()).collect();
++                for (reach, edge) in ink_reach(&rust, scale, &inks) {
++                    if (reach - edge).abs() > PLACE {
++                        differences.push(format!("{label}: the outermost ink reaches {reach} against the window's inner edge {edge}"));
 +                    }
 +                }
 +            }
 +        }
 +    }
-+    let mut pages = 0;
++    let mut extents = 0;
 +    for scene in fixture("sheet-layout/print-pages.json")["scenes"].as_array().expect("scenes") {
 +        let name = scene["name"].as_str().expect("a name");
 +        let event = scene_event(scene, &layouts);
 +        for record in scene["courses"].as_array().expect("courses") {
 +            let course = event.course(&CourseID::new(record["course"].as_str().expect("a course"))).expect("the course");
-+            let Some(area) = event.print_page(course).filter(|page| page.is_automatic && page.fits).and_then(|page| page.printed_area) else { continue };
++            let Some(extent) = event.course_extent(course) else { continue };
 +            let layout = if course.has_forking_elements() { event.overview_layout(course).ok() } else { event.layout(course).ok() }.expect("a layout");
-+            pages += 1;
-+            for item in layout.items.iter().filter(|item| !item.is_special()) {
-+                if item.bounding_box().is_some_and(|ink| corners(ink).iter().any(|corner| !area.inset_by(-PLACE, -PLACE).contains(*corner))) {
-+                    outside.push(format!("{name} {}: {} outside the printed area", course.id.raw_value(), layout_compare::owner_json(&item.owner)));
-+                }
++            extents += 1;
++            let inks: Vec<Rect> = layout.items.iter().filter(|item| !item.is_special()).filter_map(|item| item.bounding_box()).collect();
++            let outer = [
++                inks.iter().map(|ink| ink.min_x()).fold(f64::INFINITY, f64::min),
++                inks.iter().map(|ink| ink.min_y()).fold(f64::INFINITY, f64::min),
++                inks.iter().map(|ink| ink.max_x()).fold(f64::NEG_INFINITY, f64::max),
++                inks.iter().map(|ink| ink.max_y()).fold(f64::NEG_INFINITY, f64::max),
++            ];
++            if outer.iter().zip(sides(extent)).any(|(ink, side)| (ink - side).abs() > PLACE) {
++                differences.push(format!("{name} {}: the outermost ink {outer:?} against the course extent {:?}", course.id.raw_value(), sides(extent)));
 +            }
 +        }
 +    }
-+    assert!(windows > 20 && pages > 10, "{windows} windows and {pages} pages checked");
-+    assert!(outside.is_empty(), "{}", outside.join("\n"));
++    assert_eq!((windows, extents), (27, 25));
++    assert!(differences.is_empty(), "{}", differences.join("\n"));
 +}
 diff --git a/core/crates/omstr-model/tests/support/layout_compare.rs b/core/crates/omstr-model/tests/support/layout_compare.rs
 index bc79973..19af03f 100644
@@ -632,9 +653,9 @@ index bc79973..19af03f 100644
 
 - `fonts/` は Arimo の 4 つ、BIZ UDGothic の 2 つ、`jis-x0208.txt`、`README.md`。
 - 作り直すと同じバイト列になる（`differs` は出ない）。番号の輪郭の作り直しも `diff -r` が何も出さない。
-- `fonts/README.md` の SHA-256 の行は 4。告知の無いフォントは無い。`SIL Open Font License|Apache License` の数は 4。
+- `grep -cE 'sha256|SHA-256' fonts/README.md` は 2（SHA-256 を書いた表の見出しの行と、確かめのコマンドの行。4 つの値は表の各行にある）。告知の無いフォントは無い。`SIL Open Font License|Apache License` の数は 4。
 - name テーブル（`tmp/WT-1/font-names.txt`）: どちらの書体も予約フォント名は無い。著作権（name 0）とライセンス（name 13・14）の欄は残っている。Arimo の太字は、可変フォントから太さ 700 で切り出したため、subfamily が `Regular`、PostScript 名が `Arimo-Regular` のまま（`fonts/README.md` に書いた。同梱の書体はファイル名で選ぶので、振る舞いには効かない）。
-- JIS の字の揃い: 非漢字 531、第 1 水準 2965、第 2 水準 3390、和 6886。両方の太さで全部ある（`MISSING_JIS_CHARACTERS` は空）。
+- JIS の字の揃い: 非漢字 531、第 1 水準 2965、第 2 水準 3390、和 6886。両方の太さで全部ある（`MISSING_JIS_CHARACTERS` は空）。数は `RANGES` に定数で置き、作った一覧の数と `fonts/README.md` の数の両方をその定数と比べる。非漢字の 531 は 524 区点と、CP932 と JIS で読みが二つある 7 区点（1-29・1-33・1-34・1-61・1-81・1-82・2-44）の両方の字の 7。両方の字があることも `TWO_READINGS` で確かめる。
 - 重なった輪郭: `OVERLAPPING_GLYPHS` は 47。全部 Arimo（可変フォントの元が重なりを持つ）で、BIZ UDGothic は 0。書体ごとに Regular 10、Bold 14、Italic 9、BoldItalic 14。どれも付け記号の付いた合成の字（Å・Ç・ç・Ą・ą・ę・Ş・ş・ţ・Ų など）。数字・`/`・ASCII は 0。この端末に重なりを解く道具が無いので、表に残した。
 - 元のフォント（`tmp/fonts-src/`）は 9.9MB で、残してある。
 
@@ -704,7 +725,7 @@ index bc79973..19af03f 100644
 | Hiragino Sans・YuGothic・ほかの日本語 | BIZ UDGothic（太字は Bold、斜体は無し） |
 | 置き換えた名前（Arial） | Arimo |
 
-- 字ごとの書体の切り替え: 一行の中で、字ごとに欧文の書体を先に引き、無ければ日本語の書体を引く。日本語の書体を選んだ行でも、ASCII の字は欧文の書体で組む（Hiragino の欧文に当たる所）。カーニングは同じ書体の字どうしにだけ付ける。
+- 字ごとの書体の切り替え: 一行の中で、字ごとに欧文の書体を先に引き、無ければ日本語の書体を引く。日本語の書体を選んだ行でも、ASCII の字は欧文の書体（Arimo）で組む。これは Swift と違う（下の「計画への追記」）。Swift の CoreText は、Hiragino Sans を頼んだ行を、ASCII を含めて一つの Hiragino の run で組む（`fixtures/text/runs.json` の「Aコース（上級）・Elite 2026」は Hiragino の run 一つ、19 字）。Arial を頼んだ行で、日本語の字だけが Hiragino に切り替わる。区切り 2 のコミットメッセージ（`51470d6`）にある「which is how CoreText's cascade looks on these goldens」は誤り。カーニングは同じ書体の字どうしにだけ付ける。
 - 表に無い字（番号）: 送り幅も輪郭も Arimo から取る。
 - どちらの書体にも無い字: 並べず、`LineLayout::missing` に字を残す。四角（豆腐）は描かない。
 - 日本語の書体が渡されていないとき: 日本語の字は並べず、`missing` に残す。寸法は `None`。
@@ -758,7 +779,7 @@ index bc79973..19af03f 100644
 | 数字の送り幅 | 1139 | 1139 |
 | `/` の送り幅 | 569 | 569 |
 | `11` のカーニング | −152 | −152 |
-| `fixtures/text/` の欧文の文字の行の幅（34 行） | — | 差 0 em |
+| `fixtures/text/` の文字の ASCII の部分を Arial と Arimo で組んだ幅（34 行） | — | 差 0 em（Swift が Arial で組んだ行だけに当てはまる。Hiragino で組んだ行の ASCII は下の差がある） |
 | `1` の足 | 無し | 有り |
 | 配る形 | — | 可変フォントだけ。`hb-subset` で静的にできる |
 | 輪郭の重なり | — | 合成の字 47（数字には無い） |
@@ -768,7 +789,7 @@ index bc79973..19af03f 100644
 | 比べる物 | 値 |
 |---|---|
 | JIS 第 1・第 2 水準 | 全部ある |
-| `fixtures/text/` の日本語の字 74 の送り幅の差 | 0 em（全角は 1em） |
+| `fixtures/text/` の日本語の字 74 の送り幅の差 | 0 em（全角は 1em。日本語の字だけの値で、ASCII は含まない） |
 | 切り出した大きさ | Regular 2,371,784 バイト、Bold 2,361,436 バイト |
 | 輪郭の重なり | 無し |
 
@@ -802,6 +823,7 @@ ascent と descent は両方とも hhea でほぼ一致する。違うのは、A
   - Mac にあって同梱に無い書体は、Mac の字形でなく同梱の字形（Arimo か BIZ UDGothic）で描く。
   - 二層目は、Mac の日本語・中国語・韓国語のファミリーを全部 BIZ UDGothic に寄せる。明朝や丸ゴシックの違いは消える。
   - 一行の字の書体の切り替えは「欧文の書体を先に、無ければ日本語の書体」の一つの決まりにした。CoreText の切り替えの表（カスケード）は真似ていない。
+  - そのため、日本語の書体を頼んだ行の ASCII は、Swift では Hiragino の欧文、Rust では Arimo で組む。送り幅の差（em あたり、Hiragino − Arimo、`hb-shape`）は、数字が W3 で +0.101・W6 で +0.156、`f` +0.139、`t` +0.114、`W` +0.114。字ごとの送り幅の和で見積もると、「Aコース（上級）・Elite 2026」（W3、10 pt）は Swift の 48.31 mm に対し 46.27 mm（−2.0 mm）、「女子二十歳以下（W20A）・全長 5.2 km・登距離 180 m」（W6、6 pt）は 57.41 mm に対し 53.52 mm（−3.9 mm）。選び方を直すかは WT-2 が決める。
   - どちらの書体にも無い字と、日本語の書体が渡されていないときの日本語の字は、描かずに `missing` に残す（CoreText は別の書体で描くか豆腐にする）。
   - 斜体の日本語は、BIZ UDGothic に斜体が無いので直立で描く。Swift の CoreText が斜体の日本語をどう描いたかは、この段では比べていない（WT-3 が `fixtures/text/` の PNG で比べる）。
 
@@ -813,7 +835,8 @@ ascent と descent は両方とも hhea でほぼ一致する。違うのは、A
 - 二層の字の選び方: `FontResolver::resolve(&FontRequest { family, size, style })` が `ResolvedFont { family, face, size }` を返し、`substitutions()` が置き換えの表を返す。地図ごとに新しい `FontResolver` を作る（Swift の `Symbolizer` と同じ）。
 - 日本語の書体の渡し方: `FontLibrary::with_japanese(regular_bytes, bold_bytes)`。欧文だけなら `FontLibrary::shared_latin()`。
 - 寸法の出どころ: 上の 7 の表。Symbolizer の原点の規則は ascent と capHeight を使うので、Arimo の capHeight（1409/2048）が Arial（1467/2048）より 0.028 em 低いことと、BIZ UDGothic の leading が 0（Hiragino は 0.5）であることが効く。Swift に合わせるなら、`TableMeasures::metrics` に CoreText の値（`fixtures/text/runs.json` の `fonts`）を入れる形がある。
-- カーニングの差: `fixtures/text/` の欧文の文字の 34 行で、Arial と Arimo の行の幅の差は 0 em（`tmp/WT-1/text-ink.json`、`tmp/WT-1/measure_text.py`）。
+- カーニングの差: `fixtures/text/` の文字の ASCII の部分（34 行）を Arial と Arimo で組んだ幅の差は 0 em（`tmp/WT-1/text-ink.json`、`tmp/WT-1/measure_text.py`）。これは Swift が Arial で組んだ行にだけ当てはまる。
+- 混ざった行: 題（`SheetTitle`）は `HiraginoSans-W3`・`W6` で組み、コース名や長さに ASCII が入る。Swift はその ASCII を Hiragino の欧文で組むが、`omstr-text` は Arimo で組むので、行の幅が 2〜4 mm 短くなる（上の「計画への追記」の数）。選び方を直すか（日本語の書体を頼んだ行は ASCII も日本語の書体で組む、など）は WT-2 の判断。ただし BIZ UDGothic の ASCII は 0.5 em の固定幅で、Hiragino の欧文（比例。`0` は 0.657 em、`f` は 0.417 em）からはもっと離れる。直すなら、Hiragino の欧文の送り幅を `TableMeasures` で差し込む形もある。
 - 正解の形: `fixtures/text/runs.json` は地図 → 物（記号・文字の記号・座標・文字）→ 描き方（フォント・原点・行ごとの幅と寸法と字）。`fixtures/sheet-title/layouts.json` は場面 → 用紙 → 題の行。どちらも `fixtures/*/README.md` に書いた。
 
 ### WT-3
@@ -834,7 +857,13 @@ ascent と descent は両方とも hhea でほぼ一致する。違うのは、A
 
 ### W5a
 
-同梱の書体はどちらも TrueType の輪郭（`glyf`）。CFF ではない。
+- 同梱の書体はどちらも TrueType の輪郭（`glyf`）。CFF ではない。
+- 埋め込んだ Arimo のバイト列を外に出す公開の関数は無い（`library.rs` の `LATIN_*` と `FontData` の `bytes` は private）。PDF に埋め込むなら、読み出しの関数を足す。
+- `Arimo-Bold.ttf` は可変フォントから切り出したので、name テーブルの PostScript 名が `Arimo-Regular` のまま。PDF の `BaseFont` に PostScript 名を使うと、Regular と Bold が同じ名前で重なる。埋め込むときは名前を付け直すか、`BaseFont` を書体ごとに決める。
+
+### WT-3（混ざった行）
+
+`fixtures/text/` の PNG で、Hiragino Sans を頼んだ混ざった行（「Aコース（上級）・Elite 2026」ほか）の ASCII の所は、字の幅と形が Arimo と違う。WT-2 が選び方を直さないなら、その所の差を許容に入れる。
 
 ### W5a・W5b・WC・W3d・W4
 
@@ -865,7 +894,7 @@ ascent と descent は両方とも hhea でほぼ一致する。違うのは、A
 足したテスト:
 
 - `omstr-text`: `the_japanese_font_covers_jis_levels_one_and_two`、`no_bundled_glyph_has_overlapping_contours`、`the_mac_font_list_matches_the_swift_golden`、`the_resolver_substitutes_the_names_swift_substituted`、`a_family_name_matches_without_regard_to_case_but_a_postscript_name_does_not`、`japanese_families_take_the_japanese_face_and_its_bold`、`postscript_names_of_the_title_and_the_numbers_bypass_the_family_rule`、ほか並べ方の 7。
-- `omstr-model`: `every_bundled_number_outline_matches`、`every_swift_number_outline_matches`、`bundled_number_ink_stays_inside_every_fitted_window_and_print_page`。
+- `omstr-model`: `every_bundled_number_outline_matches`、`every_swift_number_outline_matches`、`bundled_number_ink_meets_the_edge_of_every_fitted_window_and_course_extent`。
 
 ## コミット
 
