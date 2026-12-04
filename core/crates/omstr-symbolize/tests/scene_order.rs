@@ -29,6 +29,7 @@ fn scene(top_opacity: f64) -> MapScene {
         layers: vec![square(color(0, top_opacity), RED), square(color(1, 100.0), BLUE)],
         extent: full(),
         notes: BTreeMap::new(),
+        substituted_fonts: BTreeMap::new(),
     }
 }
 

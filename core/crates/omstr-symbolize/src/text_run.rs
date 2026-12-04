@@ -233,3 +233,23 @@ pub fn map_text(file: &OcadFile, setting: &TextSetting) -> MapText {
     map.substitutions = fonts.substitutions().clone();
     map
 }
+
+pub fn needs_japanese_font(file: &OcadFile) -> bool {
+    let latin = FontLibrary::shared_latin();
+    map_text(file, &TextSetting::bundled(latin))
+        .objects
+        .iter()
+        .flat_map(|object| &object.runs)
+        .any(|run| run.lines.iter().flat_map(|line| line.chars()).any(|character| latin.glyph_for(character, run.font.face).is_none()))
+}
+
+pub fn missing_characters(file: &OcadFile, setting: &TextSetting) -> usize {
+    map_text(file, setting)
+        .objects
+        .iter()
+        .flat_map(|object| &object.runs)
+        .filter(|run| run.outline_width == 0.0)
+        .flat_map(|run| run.layout_lines(setting))
+        .map(|line| line.missing.len())
+        .sum()
+}

@@ -39,12 +39,15 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use omstr_ocad::{OcadAreaSymbol, OcadCoordinate, OcadElementKind, OcadFile, OcadLineSymbol, OcadObject, OcadSymbol, OcadSymbolElement, OcadSymbolKind};
 use omstr_path::{AffineTransform, LineCap, LineJoin, Path, Point, Rect, StrokeStyle};
+use omstr_text::{FontLibrary, FontResolver};
 
 use crate::color::naive_rgb;
 use crate::line_layout::{DashSpec, Interval, LineLayout};
 use crate::map_scene::{plain_stroke, stroke_style, DrawOp, GlyphShape, MapScene, PatternCell, SceneLayer};
 use crate::ocad_path_builder::OcadPathBuilder;
 use crate::path_metrics::PathMetrics;
+use crate::text_op::GlyphInks;
+use crate::text_run::{text_runs, TextSetting};
 
 pub const REPEAT_LIMIT: f64 = 100_000.0;
 
@@ -60,10 +63,17 @@ pub struct Symbolizer<'a> {
     layers: Vec<SceneLayer>,
     notes: BTreeMap<String, i64>,
     glyph_cache: HashMap<String, Glyph>,
+    text: TextSetting<'a>,
+    fonts: FontResolver,
+    glyph_inks: GlyphInks<'a>,
 }
 
 impl<'a> Symbolizer<'a> {
     pub fn new(file: &'a OcadFile) -> Self {
+        Symbolizer::with_fonts(file, FontLibrary::shared_latin())
+    }
+
+    pub fn with_fonts(file: &'a OcadFile, library: &'a FontLibrary) -> Self {
         let mut position_by_color_number = HashMap::new();
         for (position, color) in file.colors.iter().enumerate() {
             position_by_color_number.entry(color.number).or_insert(position);
@@ -75,7 +85,14 @@ impl<'a> Symbolizer<'a> {
             layers: file.colors.iter().map(|c| SceneLayer::new(c.clone(), naive_rgb(&c.cmyk))).collect(),
             notes: BTreeMap::new(),
             glyph_cache: HashMap::new(),
+            text: TextSetting::bundled(library),
+            fonts: FontResolver::new(),
+            glyph_inks: GlyphInks::new(library),
         }
+    }
+
+    pub fn scene_with_fonts(file: &OcadFile, library: &FontLibrary) -> MapScene {
+        Symbolizer::with_fonts(file, library).build()
     }
 
     pub fn scene(file: &OcadFile) -> MapScene {
@@ -100,7 +117,7 @@ impl<'a> Symbolizer<'a> {
         let extent = OcadFile::extent(visible.iter().copied())
             .map(|r| Rect::new(r.min_x, r.min_y, r.width(), r.height()))
             .unwrap_or(Rect::new(0.0, 0.0, 0.0, 0.0));
-        MapScene { layers: self.layers, extent, notes: self.notes }
+        MapScene { layers: self.layers, extent, notes: self.notes, substituted_fonts: self.fonts.substitutions().clone() }
     }
 
     fn note(&mut self, key: &str) {
@@ -135,7 +152,7 @@ impl<'a> Symbolizer<'a> {
             }
             OcadSymbolKind::Line(line) => self.add_line(line, &object.coordinates, symbol.number),
             OcadSymbolKind::Area(area) => self.add_area(area, object),
-            OcadSymbolKind::Text(_) | OcadSymbolKind::LineText(_) => {}
+            OcadSymbolKind::Text(_) | OcadSymbolKind::LineText(_) => self.add_text(object, symbol),
             OcadSymbolKind::Rectangle(rectangle) => {
                 if object.coordinates.len() < 4 {
                     return;
@@ -148,6 +165,17 @@ impl<'a> Symbolizer<'a> {
                 }
                 self.append(DrawOp::Shape(GlyphShape::Stroke(path, plain_stroke(mm(rectangle.line_width)))), rectangle.line_color);
             }
+        }
+    }
+
+    fn add_text(&mut self, object: &OcadObject, symbol: &OcadSymbol) {
+        let text = text_runs(object, symbol, &mut self.fonts, &self.text);
+        for note in text.notes {
+            self.note(note);
+        }
+        for run in text.runs {
+            let op = self.glyph_inks.text_op(&run, &self.text);
+            self.append(DrawOp::Text(op), run.color);
         }
     }
 

@@ -48,12 +48,16 @@ fn layers_follow_the_color_table_including_colors_without_objects() {
 }
 
 #[test]
-fn synthetic_maps_leave_no_notes_and_text_adds_no_ops() {
+fn synthetic_maps_leave_no_notes_and_only_the_text_map_adds_text_ops() {
     let without = Symbolizer::scene(&fixture("ocad/synthetic-without-text.ocd"));
     let with = Symbolizer::scene(&fixture("ocad/synthetic-with-text.ocd"));
     assert!(without.notes.is_empty() && with.notes.is_empty());
-    let ops = |s: &MapScene| s.layers.iter().map(|l| l.ops.len()).collect::<Vec<_>>();
-    assert_eq!(ops(&without), ops(&with));
+    let is_text = |op: &&DrawOp| matches!(op, DrawOp::Text(_));
+    let text_ops = |s: &MapScene| s.layers.iter().map(|l| l.ops.iter().filter(is_text).count()).sum::<usize>();
+    assert_eq!(text_ops(&without), 0);
+    assert!(text_ops(&with) > 0);
+    let other_ops = |s: &MapScene| s.layers.iter().map(|l| l.ops.iter().filter(|op| !is_text(op)).cloned().collect::<Vec<_>>()).collect::<Vec<_>>();
+    assert_eq!(other_ops(&with), other_ops(&without));
 }
 
 #[test]
@@ -75,24 +79,28 @@ fn triangle_area_of_every_op_matches_its_even_odd_fill_area_within_one_millionth
 }
 
 #[test]
-fn rectangle_symbol_becomes_a_closed_outline_and_notes_its_square_corners() {
+fn rectangle_symbol_becomes_a_closed_outline_beside_the_line_text_and_both_are_noted() {
     let scene = Symbolizer::scene(&fixture("ocad-read/fixture-line-text-and-rectangle.ocd"));
     let ops: Vec<&DrawOp> = scene.layers.iter().flat_map(|l| &l.ops).collect();
-    assert_eq!(ops.len(), 1);
+    assert_eq!(ops.len(), 2);
     assert_eq!(scene.layers[0].ops.len(), 1);
+    assert_eq!(ops.iter().filter(|op| matches!(op, DrawOp::Text(text) if !text.glyphs.is_empty())).count(), 1);
     let DrawOp::Shape(GlyphShape::Stroke(path, style)) = ops[0] else { panic!("rectangle is a stroke") };
     assert_eq!(*style, plain_stroke(0.3));
     let outline = path.flatten(0.01);
     assert_eq!(outline.len(), 1);
     assert!(outline[0].closed);
     assert_eq!(outline[0].points[..4], [Point::new(0.0, 0.0), Point::new(30.0, 0.0), Point::new(30.0, 20.0), Point::new(0.0, 20.0)]);
-    assert_eq!(scene.notes, BTreeMap::from([("rectangle corner radius drawn square".to_string(), 1)]));
+    assert_eq!(
+        scene.notes,
+        BTreeMap::from([("line text drawn straight from its first segment".to_string(), 1), ("rectangle corner radius drawn square".to_string(), 1)])
+    );
 }
 
 fn layer_with(op: DrawOp) -> MapScene {
     let mut layer = SceneLayer::new(OcadColor::new(0, "0", Cmyk::new(0.0, 0.0, 0.0, 100.0)), [0.0; 3]);
     layer.append(op);
-    MapScene { layers: vec![layer], extent: Rect::new(0.0, 0.0, 30.0, 30.0), notes: BTreeMap::new() }
+    MapScene { layers: vec![layer], extent: Rect::new(0.0, 0.0, 30.0, 30.0), notes: BTreeMap::new(), substituted_fonts: BTreeMap::new() }
 }
 
 fn square(x: f64, y: f64, size: f64) -> Path {

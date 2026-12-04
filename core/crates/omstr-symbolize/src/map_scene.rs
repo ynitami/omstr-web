@@ -5,6 +5,7 @@ use omstr_ocad::OcadColor;
 use omstr_path::{bounds_of, AffineTransform, Fill, LineCap, LineJoin, Path, Point, Rect, StrokeStyle};
 
 use crate::color::layer_opacity;
+use crate::text_op::TextOp;
 
 pub const RENDER_TOLERANCE_MM: f64 = 0.005;
 pub const MITER_LIMIT: f64 = 4.0;
@@ -145,6 +146,7 @@ impl PatternCell {
 pub enum DrawOp {
     Shape(GlyphShape),
     Pattern { area: Path, cell: PatternCell },
+    Text(TextOp),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -158,6 +160,7 @@ impl DrawOp {
         match self {
             DrawOp::Shape(s) => s.bounding_box(),
             DrawOp::Pattern { area, .. } => area.bounding_box(),
+            DrawOp::Text(text) => text.bounding_box(),
         }
     }
 
@@ -165,6 +168,7 @@ impl DrawOp {
         match self {
             DrawOp::Shape(shape) => Ink { shapes: shape.outline().components_separated(shape.fill_rule()), opacity: 1.0 },
             DrawOp::Pattern { area, cell } => Self::pattern_ink(area, cell),
+            DrawOp::Text(text) => text.ink(),
         }
     }
 
@@ -222,6 +226,7 @@ pub struct MapScene {
     pub layers: Vec<SceneLayer>,
     pub extent: Rect,
     pub notes: BTreeMap<String, i64>,
+    pub substituted_fonts: BTreeMap<String, String>,
 }
 
 impl MapScene {

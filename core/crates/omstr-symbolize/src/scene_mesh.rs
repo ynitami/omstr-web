@@ -1,8 +1,10 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use omstr_path::{Path, PathElement, Point};
 
-use crate::map_scene::{Ink, MapScene};
+use crate::map_scene::{winding, DrawOp, Ink, MapScene};
+use crate::text_op::{GlyphKey, TextOp};
 
 pub const FLOATS_PER_VERTEX: usize = 2;
 pub const CHUNK_SIZE_MM: f64 = 25.0;
@@ -92,6 +94,35 @@ pub fn triangles(shapes: &[Path]) -> Vec<[Point; 3]> {
 }
 
 #[derive(Default)]
+pub struct GlyphTriangles {
+    local: HashMap<GlyphKey, Arc<Vec<[Point; 3]>>>,
+}
+
+impl GlyphTriangles {
+    pub fn of(&mut self, text: &TextOp) -> Vec<[Point; 3]> {
+        if !text.glyphs_apart() {
+            return triangles(&text.ink().shapes);
+        }
+        let mut placed = Vec::new();
+        for glyph in &text.glyphs {
+            let local = self.local.entry(glyph.key).or_insert_with(|| Arc::new(triangles(&glyph.ink.components_separated(winding()))));
+            placed.extend(local.iter().map(|triangle| triangle.map(|p| glyph.transform.apply(p))));
+        }
+        placed
+    }
+}
+
+fn op_triangles(op: &DrawOp, glyph_triangles: &mut GlyphTriangles) -> (Vec<[Point; 3]>, f32) {
+    match op {
+        DrawOp::Text(text) => (glyph_triangles.of(text), 1.0),
+        _ => {
+            let Ink { shapes, opacity } = op.ink();
+            (triangles(&shapes), opacity as f32)
+        }
+    }
+}
+
+#[derive(Default)]
 struct ChunkBuilder {
     vertices: Vec<f32>,
     opacity: f32,
@@ -114,12 +145,12 @@ impl MapScene {
             chunks: Vec::new(),
             notes: self.notes.clone(),
         };
+        let mut glyph_triangles = GlyphTriangles::default();
         for layer in &self.layers {
             let mut chunks: BTreeMap<(i64, i64, u32), ChunkBuilder> = BTreeMap::new();
             for op in &layer.ops {
-                let Ink { shapes, opacity } = op.ink();
-                let opacity = opacity as f32;
-                for triangle in triangles(&shapes) {
+                let (op_triangles, opacity) = op_triangles(op, &mut glyph_triangles);
+                for triangle in op_triangles {
                     let cx = (triangle[0].x + triangle[1].x + triangle[2].x) / 3.0;
                     let cy = (triangle[0].y + triangle[1].y + triangle[2].y) / 3.0;
                     let key = ((cx / CHUNK_SIZE_MM).floor() as i64, (cy / CHUNK_SIZE_MM).floor() as i64, opacity.to_bits());

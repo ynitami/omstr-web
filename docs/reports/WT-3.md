@@ -2,9 +2,9 @@
 
 ## 引き継ぎ
 
-区切り 1 まで。最初に確かめる前提を測り、画面の文字は字形の輪郭を三角形にして使い回す形に仮に決めた（下の「推奨案で決めたこと」）。区切り 3 で地図の頂点の数とフレームを測って確かめる。
+区切り 2 まで。文字の op（`DrawOp::Text`）、注記、置き換えの表、非零の塗り、字形の三角形の使い回し、SVG、差し替えた二つのテストと新しいテスト `tests/text_ops.rs` ができた。
 
-残り: 文字の op・注記・塗り・三角形の使い回し・SVG と Rust のテスト（区切り 2）、境界の crate・フォントを配る・確かめのページとテスト・大きさと時間（区切り 3）。
+残り（区切り 3）: 境界の crate に日本語の書体を渡す口、フォントを配る、確かめのページとテスト、配信のビルド、大きさと時間、地図の頂点の数とフレームでの三角形の確かめ。
 
 ## 持ち込み
 
@@ -21,7 +21,17 @@
 
 ## Swift 版と Rust の対応
 
-区切り 2 で書く。
+| Swift（`MapScene.swift`） | Rust（`omstr-symbolize`） |
+|---|---|
+| `DrawOp.text(TextRun)` | `DrawOp::Text(TextOp)`。run を描く時でなく記号化の時に並べ、字ごとの `TextGlyph { key, ink, transform }` を持つ |
+| `DrawOp.boundingBox` の `.text`（届く範囲の粗い正方形） | `TextOp::bounding_box`（字ごとの墨の箱を置いた所の外接） |
+| `TextPainter.draw` の基準点へ動かして回す | `transform` = 行の原点 + 字の x へ動かし、`angle_degrees` で回し、`anchor` へ動かす |
+| 行 i の位置 `origin.x − width × alignmentFactor`、`origin.y − i × lineSpacing` | 同じ式（`GlyphInks::text_op`）。幅は WT-2 の `layout_lines` の行の幅 |
+| 縁取り（`outlineWidth > 0`）は `.stroke` で丸い角の線 | 字の輪郭を丸い角・幅 `outline_width` の線にし、非零でまとめた形を塗る。縁取りの run は本体の run より先に返るので、`append` が先に積む |
+| 塗り（CoreText は非零） | 字の輪郭を非零でまとめてから、偶奇の面として三角形と SVG に渡す（Arimo の重なった輪郭 47 字と、隣の字の重なりも塗りつぶす） |
+| `MapScene.substitutedFonts` | `MapScene::substituted_fonts`（`FontResolver::substitutions()` の写し） |
+| 注記「text shadow or rectangle framing not drawn」「line text drawn straight from its first segment」 | `text_runs` が返す注記を `Symbolizer::note` に足す |
+| 色の表に無い色の run（87〜93 行） | 既にある `append` が落として「color number not in color table」を付ける |
 
 ## ux4 を外した所
 
