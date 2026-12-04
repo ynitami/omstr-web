@@ -1,0 +1,570 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { RgbaImage } from "./png.ts";
+import { repositoryRoot } from "./environment.ts";
+
+export type Region = { minX: number; minY: number; maxX: number; maxY: number };
+export type Script = "latin" | "japanese";
+export type Feature = "回した物" | "揃え方 1" | "揃え方 2" | "複数行" | "縁取り" | "線の文字" | "太字" | "斜体";
+
+export type TextMap = {
+  name: string;
+  ocd: string;
+  reference: string;
+  region: Region;
+  without?: { ocd: string; reference: string };
+  swift?: string;
+  weightPairs?: { regular: number; bold: number }[];
+};
+
+const fixture = (path: string) => resolve(repositoryRoot, "fixtures", path);
+
+export const TEXT_MAPS: TextMap[] = [
+  {
+    name: "synthetic-with-text",
+    ocd: fixture("ocad/synthetic-with-text.ocd"),
+    reference: fixture("ocad/synthetic-with-text.png"),
+    region: { minX: -0.8, minY: -0.8, maxX: 100.8, maxY: 100.8 },
+    without: { ocd: fixture("ocad/synthetic-without-text.ocd"), reference: fixture("ocad/synthetic-without-text.png") },
+  },
+  {
+    name: "text-points",
+    ocd: fixture("text/text-points.ocd"),
+    reference: fixture("text/text-points.png"),
+    region: { minX: -0.8, minY: -0.8, maxX: 200.8, maxY: 150.8 },
+    swift: "text-points",
+    weightPairs: [{ regular: 12, bold: 14 }],
+  },
+  {
+    name: "text-lines",
+    ocd: fixture("text/text-lines.ocd"),
+    reference: fixture("text/text-lines.png"),
+    region: { minX: -0.8, minY: -0.8, maxX: 80.8, maxY: 40.8 },
+    swift: "text-lines",
+  },
+];
+
+export const DPI = 200;
+export const MM_PER_PIXEL = 25.4 / DPI;
+export const TEXT_PIXEL_TOLERANCE = 16;
+export const TEXT_RATE_THRESHOLDS = { latin: 0.3 };
+export const TEXT_SHIFT_PIXELS = 3;
+export const DILATE_PIXELS = 3;
+export const BOX_EM: Record<Script, { across: number; along: number }> = {
+  latin: { along: 0.25, across: 0.06 },
+  japanese: { along: 0.25, across: 0.23 },
+};
+export const EDGE_QUANTUM_PIXELS = 1;
+export const CENTROID_PIXELS = 2;
+export const CONTROL_EXTRA_PIXELS = 3;
+export const REGION_MARGIN_PIXELS = 4;
+export const INK_RATIO: Record<Script | "framing", { min: number; max: number }> = {
+  latin: { min: 0.75, max: 1.1 },
+  japanese: { min: 0.75, max: 1.1 },
+  framing: { min: 0.9, max: 1.3 },
+};
+
+export function inkRatioBounds(object: TextObject, color: number) {
+  const framingOnly = object.rust.filter((glyph) => glyph.color === color).every((glyph) => glyph.outline > 0);
+  return INK_RATIO[framingOnly ? "framing" : object.script];
+}
+
+export type Excluded = { map: string; object: number; comparison: string; reason: string };
+export const EXCLUDED: Excluded[] = [];
+
+export function pixelSize(region: Region) {
+  return {
+    width: Math.round(((region.maxX - region.minX) * DPI) / 25.4),
+    height: Math.round(((region.maxY - region.minY) * DPI) / 25.4),
+  };
+}
+
+type Glyph = {
+  object: number;
+  run: number;
+  line: number;
+  utf16: number;
+  script: Script;
+  x: number;
+  y: number;
+  advance: number;
+  size: number;
+  angle: number;
+  anchor: [number, number];
+  area: number;
+  outline: number;
+  color: number;
+  rgb: [number, number, number];
+};
+
+type SwiftGlyph = { line: number; utf16: number; script: Script; x: number; y: number; advance: number; size: number; outline: number };
+
+export type TextObject = {
+  index: number;
+  script: Script;
+  features: Feature[];
+  size: number;
+  angle: number;
+  anchor: [number, number];
+  rust: Glyph[];
+  swift: SwiftGlyph[];
+  palette: { color: number; rgb: [number, number, number] }[];
+};
+
+export function parseGlyphs(stride: number, fields: number[]): Glyph[] {
+  const glyphs: Glyph[] = [];
+  for (let i = 0; i < fields.length; i += stride) {
+    const f = fields.slice(i, i + stride);
+    glyphs.push({
+      object: f[0],
+      run: f[1],
+      line: f[2],
+      utf16: f[3],
+      script: f[4] === 1 ? "japanese" : "latin",
+      x: f[5],
+      y: f[6],
+      advance: f[7],
+      size: f[8],
+      angle: f[9],
+      anchor: [f[10], f[11]],
+      area: f[12],
+      outline: f[13],
+      color: f[14],
+      rgb: [Math.round(f[15] * 255), Math.round(f[16] * 255), Math.round(f[17] * 255)],
+    });
+  }
+  return glyphs;
+}
+
+type SwiftValue = Record<string, unknown> & { [key: string]: any };
+
+function swiftMap(name: string): SwiftValue {
+  const runs = JSON.parse(readFileSync(fixture("text/runs.json"), "utf8")) as { maps: SwiftValue[] };
+  const map = runs.maps.find((candidate) => candidate.name === name);
+  if (!map) throw new Error(`runs.json に ${name} が無い`);
+  return map;
+}
+
+function alignmentFactor(alignment: number) {
+  return alignment === 1 ? 0.5 : alignment === 2 ? 1 : 0;
+}
+
+function swiftGlyphs(object: SwiftValue): SwiftGlyph[] {
+  const glyphs: SwiftGlyph[] = [];
+  (object.runs as SwiftValue[]).forEach((run) => {
+    (run.lines as SwiftValue[]).forEach((line, lineIndex) => {
+      const start = run.origin[0] - line.width * alignmentFactor(run.horizontalAlignment);
+      const y = run.origin[1] - lineIndex * run.lineSpacing;
+      for (const ctRun of line.runs as SwiftValue[]) {
+        const script: Script = String(ctRun.font).startsWith("Hiragino") ? "japanese" : "latin";
+        for (const glyph of ctRun.glyphs as SwiftValue[]) {
+          glyphs.push({ line: lineIndex, utf16: glyph.stringIndex, script, x: start + glyph.position[0], y: y + glyph.position[1], advance: glyph.advance[0], size: run.sizeMm, outline: run.outlineWidth });
+        }
+      }
+    });
+  });
+  return glyphs;
+}
+
+export function textObjects(map: TextMap, glyphs: Glyph[]): TextObject[] {
+  const swift = map.swift ? swiftMap(map.swift) : null;
+  const byObject = new Map<number, Glyph[]>();
+  for (const glyph of glyphs) byObject.set(glyph.object, [...(byObject.get(glyph.object) ?? []), glyph]);
+  const objects: TextObject[] = [];
+  for (const [index, rust] of [...byObject.entries()].sort((a, b) => a[0] - b[0])) {
+    if (rust.every((glyph) => glyph.area === 0)) continue;
+    const swiftObject = swift ? (swift.objects as SwiftValue[]).find((candidate) => candidate.index === index) : undefined;
+    if (swift && !swiftObject) throw new Error(`${map.name} の物 ${index} が runs.json に無い`);
+    const features: Feature[] = [];
+    const angle = rust[0].angle;
+    if (angle !== 0) features.push("回した物");
+    if (rust.some((glyph) => glyph.line > 0)) features.push("複数行");
+    if (rust.some((glyph) => glyph.outline > 0)) features.push("縁取り");
+    if (map.name === "text-lines") features.push("線の文字");
+    if (swiftObject) {
+      const alignment = swiftObject.runs[0].horizontalAlignment;
+      if (alignment === 1) features.push("揃え方 1");
+      if (alignment === 2) features.push("揃え方 2");
+      if (swiftObject.textSymbol.weight >= 500) features.push("太字");
+      if (swiftObject.textSymbol.italic) features.push("斜体");
+    }
+    objects.push({
+      index,
+      script: rust.some((glyph) => glyph.script === "japanese") ? "japanese" : "latin",
+      features,
+      size: Math.max(...rust.map((glyph) => glyph.size)),
+      angle,
+      anchor: rust[0].anchor,
+      rust,
+      swift: swiftObject ? swiftGlyphs(swiftObject) : [],
+      palette: [...new Map(rust.map((glyph) => [glyph.color, glyph.rgb] as const)).entries()].map(([color, rgb]) => ({ color, rgb })),
+    });
+  }
+  return objects;
+}
+
+export type Frame = { region: Region; width: number; height: number };
+
+export function frameOf(map: TextMap): Frame {
+  return { region: map.region, ...pixelSize(map.region) };
+}
+
+function pixelCentre(frame: Frame, px: number, py: number): [number, number] {
+  return [frame.region.minX + (px + 0.5) * MM_PER_PIXEL, frame.region.maxY - (py + 0.5) * MM_PER_PIXEL];
+}
+
+function toLocal(object: TextObject, x: number, y: number): [number, number] {
+  const theta = (object.angle * Math.PI) / 180;
+  const dx = x - object.anchor[0];
+  const dy = y - object.anchor[1];
+  return [dx * Math.cos(theta) + dy * Math.sin(theta), -dx * Math.sin(theta) + dy * Math.cos(theta)];
+}
+
+function toMap(object: TextObject, lx: number, ly: number): [number, number] {
+  const theta = (object.angle * Math.PI) / 180;
+  return [object.anchor[0] + lx * Math.cos(theta) - ly * Math.sin(theta), object.anchor[1] + lx * Math.sin(theta) + ly * Math.cos(theta)];
+}
+
+type Rect = { minX: number; maxX: number; minY: number; maxY: number };
+
+function cell(glyph: { x: number; y: number; advance: number; size: number }, outline = 0): Rect {
+  const pad = outline / 2;
+  return { minX: glyph.x - pad, maxX: glyph.x + glyph.advance + pad, minY: glyph.y - 0.35 * glyph.size - pad, maxY: glyph.y + 1.1 * glyph.size + pad };
+}
+
+function union(rects: Rect[]): Rect {
+  return rects.reduce((a, b) => ({ minX: Math.min(a.minX, b.minX), maxX: Math.max(a.maxX, b.maxX), minY: Math.min(a.minY, b.minY), maxY: Math.max(a.maxY, b.maxY) }));
+}
+
+function grow(rect: Rect, by: number): Rect {
+  return { minX: rect.minX - by, maxX: rect.maxX + by, minY: rect.minY - by, maxY: rect.maxY + by };
+}
+
+function inside(rect: Rect, x: number, y: number) {
+  return x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY;
+}
+
+export function tolerances(object: TextObject) {
+  const em = BOX_EM[object.script];
+  const quantum = EDGE_QUANTUM_PIXELS * MM_PER_PIXEL;
+  return { along: em.along * object.size + quantum, across: em.across * object.size + quantum, centroid: CENTROID_PIXELS * MM_PER_PIXEL };
+}
+
+function objectRect(object: TextObject): Rect {
+  const cells = [...object.rust.map((glyph) => cell(glyph, glyph.outline)), ...object.swift.map((glyph) => cell(glyph, glyph.outline))];
+  const t = tolerances(object);
+  return grow(union(cells), Math.max(t.along, t.across) + (CONTROL_EXTRA_PIXELS + REGION_MARGIN_PIXELS) * MM_PER_PIXEL);
+}
+
+export type ObjectPixels = { object: TextObject; rect: Rect; cells: Rect[]; pixels: number[]; local: Float64Array; japanese: Uint8Array; owned: Uint8Array };
+
+export function objectPixels(frame: Frame, object: TextObject): ObjectPixels {
+  const rect = objectRect(object);
+  const corners = [
+    toMap(object, rect.minX, rect.minY),
+    toMap(object, rect.maxX, rect.minY),
+    toMap(object, rect.maxX, rect.maxY),
+    toMap(object, rect.minX, rect.maxY),
+  ];
+  const xs = corners.map(([x]) => (x - frame.region.minX) / MM_PER_PIXEL);
+  const ys = corners.map(([, y]) => (frame.region.maxY - y) / MM_PER_PIXEL);
+  const japaneseCells = [
+    ...object.rust.filter((glyph) => glyph.script === "japanese").map((glyph) => cell(glyph, glyph.outline)),
+    ...object.swift.filter((glyph) => glyph.script === "japanese").map((glyph) => cell(glyph)),
+  ].map((r) => grow(r, DILATE_PIXELS * MM_PER_PIXEL));
+  const pixels: number[] = [];
+  const local: number[] = [];
+  const japanese: number[] = [];
+  for (let py = Math.max(0, Math.floor(Math.min(...ys))); py <= Math.min(frame.height - 1, Math.ceil(Math.max(...ys))); py++) {
+    for (let px = Math.max(0, Math.floor(Math.min(...xs))); px <= Math.min(frame.width - 1, Math.ceil(Math.max(...xs))); px++) {
+      const [x, y] = pixelCentre(frame, px, py);
+      const [lx, ly] = toLocal(object, x, y);
+      if (!inside(rect, lx, ly)) continue;
+      pixels.push(py * frame.width + px);
+      local.push(lx, ly);
+      japanese.push(japaneseCells.some((r) => inside(r, lx, ly)) ? 1 : 0);
+    }
+  }
+  const cells = [...object.rust.map((glyph) => cell(glyph, glyph.outline)), ...object.swift.map((glyph) => cell(glyph, glyph.outline))];
+  return { object, rect, cells, pixels, local: Float64Array.from(local), japanese: Uint8Array.from(japanese), owned: new Uint8Array(pixels.length).fill(1) };
+}
+
+function distanceToCells(cells: Rect[], lx: number, ly: number) {
+  return Math.min(...cells.map((r) => Math.hypot(Math.max(r.minX - lx, 0, lx - r.maxX), Math.max(r.minY - ly, 0, ly - r.maxY))));
+}
+
+export function withOwners(objects: ObjectPixels[]): ObjectPixels[] {
+  const nearest = new Map<number, { object: number; distance: number }>();
+  const distances = objects.map((o) =>
+    o.pixels.map((pixel, k) => {
+      const distance = distanceToCells(o.cells, o.local[2 * k], o.local[2 * k + 1]);
+      const best = nearest.get(pixel);
+      if (!best || distance < best.distance) nearest.set(pixel, { object: o.object.index, distance });
+      return distance;
+    }),
+  );
+  return objects.map((o, i) => ({ ...o, owned: Uint8Array.from(o.pixels, (pixel, k) => (nearest.get(pixel)!.distance >= distances[i][k] ? 1 : 0)) }));
+}
+
+export function differs(a: Uint8Array, b: Uint8Array, offset: number) {
+  for (let channel = 0; channel < 3; channel++) if (Math.abs(a[offset + channel] - b[offset + channel]) > TEXT_PIXEL_TOLERANCE) return true;
+  return false;
+}
+
+export function inkMask(picture: RgbaImage, background: RgbaImage | null): Uint8Array {
+  const mask = new Uint8Array(picture.width * picture.height);
+  for (let index = 0; index < mask.length; index++) {
+    const offset = index * 4;
+    if (background) {
+      mask[index] = differs(picture.data, background.data, offset) ? 1 : 0;
+    } else {
+      mask[index] = [0, 1, 2].some((channel) => 255 - picture.data[offset + channel] > TEXT_PIXEL_TOLERANCE) ? 1 : 0;
+    }
+  }
+  return mask;
+}
+
+export function dilate(mask: Uint8Array, width: number, height: number, by: number): Uint8Array {
+  const horizontal = new Uint8Array(mask.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!mask[y * width + x]) continue;
+      for (let dx = Math.max(0, x - by); dx <= Math.min(width - 1, x + by); dx++) horizontal[y * width + dx] = 1;
+    }
+  }
+  const out = new Uint8Array(mask.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!horizontal[y * width + x]) continue;
+      for (let dy = Math.max(0, y - by); dy <= Math.min(height - 1, y + by); dy++) out[dy * width + x] = 1;
+    }
+  }
+  return out;
+}
+
+export type AreaRates = { latin: number; japanese: number; latinPixels: number; japanesePixels: number; outside: number };
+
+export function areaRates(reference: RgbaImage, picture: RgbaImage, referenceInk: Uint8Array, pictureInk: Uint8Array, objects: ObjectPixels[]): AreaRates & { area: Uint8Array } {
+  const { width, height } = reference;
+  const union = new Uint8Array(referenceInk.length);
+  for (let i = 0; i < union.length; i++) union[i] = referenceInk[i] | pictureInk[i];
+  const area = dilate(union, width, height, DILATE_PIXELS);
+  const japaneseArea = new Uint8Array(area.length);
+  for (const o of objects) o.pixels.forEach((pixel, k) => (japaneseArea[pixel] |= o.japanese[k]));
+  const counts = { latin: 0, latinDiff: 0, japanese: 0, japaneseDiff: 0, outside: 0, outsideDiff: 0 };
+  for (let index = 0; index < area.length; index++) {
+    const different = differs(reference.data, picture.data, index * 4);
+    if (!area[index]) {
+      counts.outside++;
+      if (different) counts.outsideDiff++;
+    } else if (japaneseArea[index]) {
+      counts.japanese++;
+      if (different) counts.japaneseDiff++;
+    } else {
+      counts.latin++;
+      if (different) counts.latinDiff++;
+    }
+  }
+  return {
+    latin: counts.latinDiff / Math.max(1, counts.latin),
+    japanese: counts.japaneseDiff / Math.max(1, counts.japanese),
+    latinPixels: counts.latin,
+    japanesePixels: counts.japanese,
+    outside: counts.outsideDiff / Math.max(1, counts.outside),
+    area,
+  };
+}
+
+export type InkPoints = { xs: number[]; ys: number[]; ws: number[]; shift: [number, number]; touchesEdge: boolean; byColor: Record<number, number> };
+
+export const NO_INK: InkPoints = { xs: [], ys: [], ws: [], shift: [0, 0], touchesEdge: false, byColor: {} };
+
+function coverage(picture: RgbaImage, background: RgbaImage | null, offset: number, rgb: [number, number, number]) {
+  const base = [0, 1, 2].map((channel) => (background ? background.data[offset + channel] : 255));
+  const towards = [0, 1, 2].map((channel) => rgb[channel] - base[channel]);
+  const length = towards.reduce((sum, v) => sum + v * v, 0);
+  if (length === 0) return { amount: 0, miss: Infinity };
+  const moved = [0, 1, 2].map((channel) => picture.data[offset + channel] - base[channel]);
+  const amount = Math.min(1, Math.max(0, moved.reduce((sum, v, channel) => sum + v * towards[channel], 0) / length));
+  const miss = moved.reduce((sum, v, channel) => sum + (v - amount * towards[channel]) ** 2, 0);
+  return { amount, miss };
+}
+
+export function inkPoints(o: ObjectPixels, ink: Uint8Array, picture: RgbaImage, background: RgbaImage | null, shift: [number, number] = [0, 0]): InkPoints {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const ws: number[] = [];
+  const byColor: Record<number, number> = {};
+  let touchesEdge = false;
+  const edge = 1.5 * MM_PER_PIXEL;
+  o.pixels.forEach((pixel, k) => {
+    if (!ink[pixel] || !o.owned[k]) return;
+    const lx = o.local[2 * k];
+    const ly = o.local[2 * k + 1];
+    if (lx + shift[0] - o.rect.minX < edge || o.rect.maxX - lx - shift[0] < edge || ly + shift[1] - o.rect.minY < edge || o.rect.maxY - ly - shift[1] < edge) touchesEdge = true;
+    const offset = pixel * 4;
+    const best = o.object.palette
+      .map(({ color, rgb }) => ({ color, ...coverage(picture, background, offset, rgb) }))
+      .reduce((a, b) => (b.miss < a.miss ? b : a));
+    xs.push(lx);
+    ys.push(ly);
+    ws.push(best.amount);
+    byColor[best.color] = (byColor[best.color] ?? 0) + best.amount;
+  });
+  return { xs, ys, ws, shift, touchesEdge, byColor };
+}
+
+export type InkShape = { count: number; left: number; right: number; bottom: number; top: number; cx: number; cy: number };
+
+export function shapeOf(points: InkPoints): InkShape {
+  const n = points.xs.length;
+  if (n === 0) return { count: 0, left: NaN, right: NaN, bottom: NaN, top: NaN, cx: NaN, cy: NaN };
+  let [left, right, bottom, top, sx, sy, sw] = [Infinity, -Infinity, Infinity, -Infinity, 0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    left = Math.min(left, points.xs[i]);
+    right = Math.max(right, points.xs[i]);
+    bottom = Math.min(bottom, points.ys[i]);
+    top = Math.max(top, points.ys[i]);
+    sx += points.xs[i] * points.ws[i];
+    sy += points.ys[i] * points.ws[i];
+    sw += points.ws[i];
+  }
+  const [dx, dy] = points.shift;
+  return { count: n, left: left + dx, right: right + dx, bottom: bottom + dy, top: top + dy, cx: sx / sw + dx, cy: sy / sw + dy };
+}
+
+export type Expected = { left: number; right: number; cx: number };
+
+type GlyphCell = { key: string; x: number; y: number; advance: number; size: number };
+
+const glyphKey = (glyph: { line: number; utf16: number }) => `${glyph.line}/${glyph.utf16}`;
+
+function glyphCentres(points: InkPoints, cells: GlyphCell[]) {
+  const sums = new Map<string, { x: number; y: number; w: number }>();
+  for (let i = 0; i < points.xs.length; i++) {
+    const [lx, ly] = [points.xs[i], points.ys[i]];
+    let owner = cells[0];
+    let best = Infinity;
+    for (const c of cells) {
+      const distance = Math.hypot(Math.max(c.x - lx, 0, lx - c.x - c.advance), Math.max(c.y - 0.35 * c.size - ly, 0, ly - c.y - 1.1 * c.size)) * 1e3 + Math.abs(lx - c.x - c.advance / 2);
+      if (distance < best) {
+        best = distance;
+        owner = c;
+      }
+    }
+    const sum = sums.get(owner.key) ?? { x: 0, y: 0, w: 0 };
+    sum.x += lx * points.ws[i];
+    sum.y += ly * points.ws[i];
+    sum.w += points.ws[i];
+    sums.set(owner.key, sum);
+  }
+  const centres = new Map<string, { x: number; y: number }>();
+  for (const [key, sum] of sums) if (sum.w > 0) centres.set(key, { x: sum.x / sum.w + points.shift[0], y: sum.y / sum.w + points.shift[1] });
+  return centres;
+}
+
+export function glyphCentreResidual(object: TextObject, swiftPoints: InkPoints, rustPoints: InkPoints) {
+  const rustCells = object.rust.filter((glyph) => glyph.outline === 0).map((glyph) => ({ key: glyphKey(glyph), x: glyph.x, y: glyph.y, advance: glyph.advance, size: glyph.size }));
+  const swiftCells = object.swift.filter((glyph) => glyph.outline === 0).map((glyph) => ({ key: glyphKey(glyph), x: glyph.x, y: glyph.y, advance: glyph.advance, size: glyph.size }));
+  const swiftAt = new Map(swiftCells.map((c) => [c.key, c]));
+  const rustAt = new Map(rustCells.map((c) => [c.key, c]));
+  const swift = glyphCentres(swiftPoints, swiftCells);
+  const rust = glyphCentres(rustPoints, rustCells);
+  const pairs = [...rust.keys()].filter((key) => swift.has(key));
+  if (pairs.length === 0) return null;
+  const mean = (f: (key: string) => number) => pairs.reduce((sum, key) => sum + f(key), 0) / pairs.length;
+  return {
+    glyphs: pairs.length,
+    expected: mean((key) => swiftAt.get(key)!.x - rustAt.get(key)!.x),
+    cx: mean((key) => swift.get(key)!.x - rust.get(key)!.x - (swiftAt.get(key)!.x - rustAt.get(key)!.x)),
+    cy: mean((key) => swift.get(key)!.y - rust.get(key)!.y),
+  };
+}
+
+export function expectedDifferences(object: TextObject): Expected {
+  if (object.swift.length === 0) return { left: 0, right: 0, cx: 0 };
+  const key = glyphKey;
+  const swift = new Map(object.swift.filter((glyph) => glyph.outline === 0).map((glyph) => [key(glyph), glyph]));
+  const shifts = object.rust
+    .filter((glyph) => glyph.outline === 0 && glyph.area > 0)
+    .map((glyph) => {
+      const partner = swift.get(key(glyph));
+      if (!partner) throw new Error(`物 ${object.index} の字 ${key(glyph)} が Swift の正解に無い`);
+      return { glyph, shift: partner.x - glyph.x };
+    });
+  const leftmost = shifts.reduce((a, b) => (b.glyph.x < a.glyph.x ? b : a));
+  const rightmost = shifts.reduce((a, b) => (b.glyph.x + b.glyph.advance > a.glyph.x + a.glyph.advance ? b : a));
+  const weight = shifts.reduce((sum, s) => sum + s.glyph.area, 0);
+  return { left: leftmost.shift, right: rightmost.shift, cx: shifts.reduce((sum, s) => sum + s.shift * s.glyph.area, 0) / weight };
+}
+
+export type Comparison = "左右の辺" | "上下の辺" | "重心";
+
+export type ObjectJudgement = {
+  object: number;
+  script: Script;
+  features: Feature[];
+  swift: InkShape;
+  rust: InkShape;
+  expected: Expected;
+  residual: { left: number; right: number; bottom: number; top: number; cx: number; cy: number };
+  tolerance: { along: number; across: number; centroid: number };
+  inkRatio: Record<number, number>;
+  ink: { swift: Record<number, number>; rust: Record<number, number> };
+  touchesEdge: boolean;
+  failed: Comparison[];
+  inkFailed: boolean;
+};
+
+export function judgeObject(object: TextObject, swiftPoints: InkPoints, rustPoints: InkPoints): ObjectJudgement {
+  const swift = shapeOf(swiftPoints);
+  const rust = shapeOf(rustPoints);
+  const expected = expectedDifferences(object);
+  const t = tolerances(object);
+  const byGlyph = object.swift.length > 0 && swift.count > 0 && rust.count > 0 ? glyphCentreResidual(object, swiftPoints, rustPoints) : null;
+  if (byGlyph) expected.cx = byGlyph.expected;
+  const residual = {
+    left: swift.left - rust.left - expected.left,
+    right: swift.right - rust.right - expected.right,
+    bottom: swift.bottom - rust.bottom,
+    top: swift.top - rust.top,
+    cx: byGlyph ? byGlyph.cx : swift.cx - rust.cx - expected.cx,
+    cy: byGlyph ? byGlyph.cy : swift.cy - rust.cy,
+  };
+  const failed: Comparison[] = [];
+  const empty = swift.count === 0 || rust.count === 0;
+  const edge = swiftPoints.touchesEdge || rustPoints.touchesEdge;
+  const over = (value: number, limit: number) => !(Math.abs(value) <= limit);
+  if (empty || edge || over(residual.left, t.along) || over(residual.right, t.along)) failed.push("左右の辺");
+  if (empty || edge || over(residual.bottom, t.across) || over(residual.top, t.across)) failed.push("上下の辺");
+  if (empty || edge || over(residual.cx, t.centroid) || over(residual.cy, t.centroid)) failed.push("重心");
+  const inkRatio: Record<number, number> = {};
+  let inkFailed = empty;
+  for (const { color } of object.palette) {
+    const ratio = (rustPoints.byColor[color] ?? 0) / (swiftPoints.byColor[color] ?? 0);
+    const bounds = inkRatioBounds(object, color);
+    inkRatio[color] = ratio;
+    if (!(ratio >= bounds.min && ratio <= bounds.max)) inkFailed = true;
+  }
+  return { object: object.index, script: object.script, features: object.features, swift, rust, expected, residual, tolerance: t, inkRatio, ink: { swift: swiftPoints.byColor, rust: rustPoints.byColor }, touchesEdge: edge, failed, inkFailed };
+}
+
+export function controlShifts(object: TextObject): { comparison: Comparison; shift: [number, number]; pixels: number }[] {
+  const t = tolerances(object);
+  const extra = CONTROL_EXTRA_PIXELS * MM_PER_PIXEL;
+  const along = t.along + extra;
+  const across = t.across + extra;
+  const centroid = t.centroid + extra;
+  return [
+    { comparison: "左右の辺", shift: [along, 0], pixels: along / MM_PER_PIXEL },
+    { comparison: "左右の辺", shift: [-along, 0], pixels: along / MM_PER_PIXEL },
+    { comparison: "上下の辺", shift: [0, across], pixels: across / MM_PER_PIXEL },
+    { comparison: "上下の辺", shift: [0, -across], pixels: across / MM_PER_PIXEL },
+    { comparison: "重心", shift: [centroid, 0], pixels: centroid / MM_PER_PIXEL },
+    { comparison: "重心", shift: [0, -centroid], pixels: centroid / MM_PER_PIXEL },
+  ];
+}
+
+export function isExcluded(map: string, object: number, comparison: string) {
+  return EXCLUDED.some((e) => e.map === map && e.object === object && (e.comparison === comparison || e.comparison === "全部"));
+}

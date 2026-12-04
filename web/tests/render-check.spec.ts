@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { repositoryRoot, screensDir, testOutDir, urls } from "./support/environment.ts";
 import { collectPageProblems } from "./support/pageProblems.ts";
 import { decodePng, encodePng, type RgbaImage } from "./support/png.ts";
+import * as text from "./support/textCheck.ts";
 
 type Region = { minX: number; minY: number; maxX: number; maxY: number };
 type LayerRange = [number, number];
@@ -319,3 +320,166 @@ test("縦通しの画面に文字なしの合成の地図を開いて撮る", as
   await page.screenshot({ path: resolve(screensDir, `${browserName}-render-check-${MAP_NAME}.png`) });
   expect(problems).toEqual([]);
 });
+
+type TextCheckApi = {
+  open(base64: string): Opened;
+  openWithJapaneseFonts(base64: string): Promise<Opened & { missing: number; glyphs: number }>;
+  textGlyphs(): { stride: number; fields: number[] };
+  renderWebgl(request: { region: Region; width: number; height: number }): Rendered;
+  renderSvg(request: { region: Region; width: number; layers: number[] }): Promise<Rendered>;
+};
+
+async function drawText(page: Page, renderer: Renderer, frame: text.Frame, layerCount: number) {
+  const rendered = await page.evaluate(
+    ({ renderer, frame, layers }) => {
+      const api = (window as unknown as { omstrRenderCheck: TextCheckApi }).omstrRenderCheck;
+      return renderer === "webgl"
+        ? api.renderWebgl({ region: frame.region, width: frame.width, height: frame.height })
+        : api.renderSvg({ region: frame.region, width: frame.width, layers });
+    },
+    { renderer, frame, layers: Array.from({ length: layerCount }, (_, position) => position) },
+  );
+  return image(rendered, frame.width, frame.height);
+}
+
+async function openTextMap(page: Page, path: string, japanese: boolean) {
+  const base64 = readFileSync(path).toString("base64");
+  return page.evaluate(
+    ({ base64, japanese }) => {
+      const api = (window as unknown as { omstrRenderCheck: TextCheckApi }).omstrRenderCheck;
+      return japanese ? api.openWithJapaneseFonts(base64) : Promise.resolve({ ...api.open(base64), missing: 0, glyphs: 0 });
+    },
+    { base64, japanese },
+  );
+}
+
+function textRatesFail(rates: text.AreaRates) {
+  return { latin: rates.latin > text.TEXT_RATE_THRESHOLDS.latin };
+}
+
+async function compareText(page: Page, browserName: string, renderer: Renderer, map: text.TextMap) {
+  const frame = text.frameOf(map);
+  const reference = decodePng(readFileSync(map.reference));
+  expect([reference.width, reference.height], map.name).toEqual([frame.width, frame.height]);
+  await page.goto(`${urls.devWithoutMaps}/render-check.html`);
+  await expect(page.getByTestId("render-check-status")).toHaveAttribute("data-ready", "true");
+
+  let rustBackground: RgbaImage | null = null;
+  let swiftBackground: RgbaImage | null = null;
+  if (map.without) {
+    const { layerCount } = await openTextMap(page, map.without.ocd, false);
+    rustBackground = await drawText(page, renderer, frame, layerCount);
+    swiftBackground = decodePng(readFileSync(map.without.reference));
+  }
+  const opened = await openTextMap(page, map.ocd, true);
+  const picture = await drawText(page, renderer, frame, opened.layerCount);
+  const { stride, fields } = await page.evaluate(() => (window as unknown as { omstrRenderCheck: TextCheckApi }).omstrRenderCheck.textGlyphs());
+  const objects = text.withOwners(text.textObjects(map, text.parseGlyphs(stride, fields)).map((object) => text.objectPixels(frame, object)));
+
+  const swiftInk = text.inkMask(reference, swiftBackground);
+  const rustInk = text.inkMask(picture, rustBackground);
+  const rates = text.areaRates(reference, picture, swiftInk, rustInk, objects);
+  const withoutText = rustBackground ?? blank(frame.width, frame.height);
+  const shifted = shiftedRight(picture, text.TEXT_SHIFT_PIXELS);
+  const rateControls = [
+    { name: "文字を描かない", picture: withoutText },
+    { name: `右に ${text.TEXT_SHIFT_PIXELS} 画素ずらす`, picture: shifted },
+  ].map(({ name, picture: control }) => {
+    const { area: _area, ...controlRates } = text.areaRates(reference, control, swiftInk, text.inkMask(control, rustBackground), objects);
+    return { name, ...controlRates, failed: textRatesFail(controlRates) };
+  });
+
+  const judgements = objects.map((o) => {
+    const swiftPoints = text.inkPoints(o, swiftInk, reference, swiftBackground);
+    const rustPoints = text.inkPoints(o, rustInk, picture, rustBackground);
+    const judgement = text.judgeObject(o.object, swiftPoints, rustPoints);
+    const notDrawn = text.judgeObject(o.object, swiftPoints, text.NO_INK);
+    const controls = text.controlShifts(o.object).map(({ comparison, shift, pixels }) => {
+      const moved = text.judgeObject(o.object, swiftPoints, text.inkPoints(o, rustInk, picture, rustBackground, shift));
+      return { comparison, shift, pixels, failed: moved.failed.includes(comparison) };
+    });
+    return { ...judgement, notDrawnFailed: notDrawn.inkFailed && notDrawn.failed.length === 3, controls };
+  });
+
+  const weightSwaps = (map.weightPairs ?? []).flatMap(({ regular, bold }) => {
+    const find = (index: number) => judgements.find((j) => j.object === index)!;
+    const object = objects.find((o) => o.object.index === regular)!.object;
+    return [
+      { name: `物 ${bold} の墨で物 ${regular} を描く`, swift: find(regular).ink.swift, rust: find(bold).ink.rust },
+      { name: `物 ${regular} の墨で物 ${bold} を描く`, swift: find(bold).ink.swift, rust: find(regular).ink.rust },
+    ].map(({ name, swift, rust }) => {
+      const ratios = object.palette.map(({ color }) => ({ color, ratio: (rust[color] ?? 0) / (swift[color] ?? 0), bounds: text.inkRatioBounds(object, color) }));
+      return { name, ratios, failed: ratios.some(({ ratio, bounds }) => !(ratio >= bounds.min && ratio <= bounds.max)) };
+    });
+  });
+  const { area, ...areaRates } = rates;
+  const report = {
+    browser: browserName,
+    renderer,
+    map: map.name,
+    missing: opened.missing,
+    glyphs: opened.glyphs,
+    thresholds: text.TEXT_RATE_THRESHOLDS,
+    pixelTolerance: text.TEXT_PIXEL_TOLERANCE,
+    outsideThreshold: PIXEL_THRESHOLDS[renderer],
+    rates: areaRates,
+    rateControls,
+    boxEm: text.BOX_EM,
+    inkRatio: text.INK_RATIO,
+    excluded: text.EXCLUDED.filter((e) => e.map === map.name),
+    objects: judgements,
+    weightSwaps,
+  };
+  mkdirSync(outDir, { recursive: true });
+  const base = `${browserName}-${renderer}-${map.name}-text`;
+  writeFileSync(resolve(outDir, `${base}.json`), JSON.stringify(report, null, 2));
+  writeFileSync(resolve(outDir, `${base}.png`), encodePng(picture));
+  const mask = new Uint8Array(area.length);
+  for (let i = 0; i < mask.length; i++) mask[i] = area[i] && text.differs(reference.data, picture.data, i * 4) ? 1 : 0;
+  writeFileSync(resolve(outDir, `${base}-diff.png`), encodePng(diffImage(reference, mask)));
+  return report;
+}
+
+for (const renderer of ["webgl", "svg"] as const) {
+  test(`${renderer === "webgl" ? "WebGL" : "SVG"} で描いた文字ありの地図が、文字の所に絞った比べと物ごとの墨の箱・重心・量で Swift の PNG と合い、負の対照は落ちる`, async ({ page, browserName }) => {
+    test.setTimeout(240_000);
+    const problems = collectPageProblems(page);
+    const reports = [];
+    for (const map of text.TEXT_MAPS) reports.push(await compareText(page, browserName, renderer, map));
+
+    const compared = reports.flatMap((report) => report.objects.map((o) => ({ map: report.map, ...o })));
+    const excludedObjects = new Set(text.EXCLUDED.map((e) => `${e.map}/${e.object}`));
+    expect(excludedObjects.size).toBeLessThanOrEqual(0.1 * compared.length);
+    for (const report of reports) {
+      expect(report.missing, report.map).toBe(0);
+      expect(report.rates.outside, `${report.map} の文字の所の外`).toBeLessThanOrEqual(report.outsideThreshold);
+      expect(report.rates.latin, `${report.map} の欧文の所`).toBeLessThanOrEqual(text.TEXT_RATE_THRESHOLDS.latin);
+      for (const control of report.rateControls) {
+        expect(control.failed.latin, `${report.map} ${control.name} 欧文`).toBe(true);
+      }
+    }
+    const weightSwaps = reports.flatMap((report) => report.weightSwaps.map((swap) => ({ map: report.map, ...swap })));
+    expect(weightSwaps.length).toBeGreaterThan(0);
+    for (const swap of weightSwaps) expect(swap.failed, `${swap.map} ${swap.name} ${JSON.stringify(swap.ratios)}`).toBe(true);
+    for (const o of compared) {
+      const label = `${o.map} の物 ${o.object}`;
+      for (const comparison of ["左右の辺", "上下の辺", "重心"] as const) {
+        if (text.isExcluded(o.map, o.object, comparison)) continue;
+        expect(o.failed.includes(comparison), `${label} ${comparison} ${JSON.stringify(o.residual)}`).toBe(false);
+      }
+      if (!text.isExcluded(o.map, o.object, "墨の量")) expect(o.inkFailed, `${label} 墨の量 ${JSON.stringify(o.inkRatio)}`).toBe(false);
+      expect(o.notDrawnFailed, `${label} を描かない`).toBe(true);
+      for (const control of o.controls) expect(control.failed, `${label} ${control.comparison} を ${control.pixels.toFixed(1)} 画素ずらす`).toBe(true);
+    }
+    const features = ["回した物", "揃え方 1", "揃え方 2", "複数行", "縁取り", "線の文字", "太字", "斜体"] as const;
+    for (const script of ["latin", "japanese"] as const) {
+      for (const feature of features) {
+        const having = compared.filter((o) => o.script === script && o.features.includes(feature));
+        if (having.length === 0) continue;
+        expect(having.some((o) => !text.isExcluded(o.map, o.object, "全部")), `${script} ${feature}`).toBe(true);
+      }
+    }
+    expect(JSON.stringify(reports)).not.toContain("unverified");
+    expect(problems).toEqual([]);
+  });
+}

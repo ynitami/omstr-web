@@ -1,6 +1,7 @@
 import init, { MapDocument, type MapMesh } from "../pkg/omstr_wasm.js";
 import { Camera, type Extent } from "../bench/camera";
 import { MapRenderer, type LayerRange } from "../bench/renderer";
+import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
 
 type Region = Extent;
 type Opened = { document: MapDocument; mesh: MapMesh; origin: [number, number]; layerCount: number; purpleSplit: number };
@@ -40,10 +41,11 @@ function upload(mesh: MapMesh) {
   });
 }
 
-function open(bytes: Uint8Array) {
+function open(bytes: Uint8Array, prepare: (document: MapDocument) => void = () => {}) {
   opened?.mesh.free();
   opened?.document.free();
   const document = new MapDocument(bytes);
+  prepare(document);
   const mesh = document.tessellate();
   upload(mesh);
   const [originX, originY] = mesh.origin();
@@ -137,9 +139,23 @@ function drawInserting(split: number): LayerRange[] {
   ];
 }
 
+async function openWithJapaneseFonts(base64: string) {
+  const fonts = await fetchJapaneseFonts();
+  const result = open(fromBase64(base64), (document) => document.use_japanese_fonts(fonts.regular.bytes, fonts.bold.bytes));
+  const { document } = current();
+  return { ...result, missing: document.missing_characters(), glyphs: document.text_glyph_count() };
+}
+
+function textGlyphs() {
+  const { document } = current();
+  return { stride: document.text_glyph_fields(), fields: [...document.text_glyphs()] };
+}
+
 Object.assign(window, {
   omstrRenderCheck: {
     open: (base64: string) => open(fromBase64(base64)),
+    openWithJapaneseFonts,
+    textGlyphs,
     renderWebgl,
     renderWebglBands,
     renderSvg,
