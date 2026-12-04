@@ -2,7 +2,7 @@
 
 ## 引き継ぎ
 
-区切り 3 まで終えた。規則セット・地物の取り出し・三つの検査を `omstr-rules` に写し、38 メソッドの書き写しと正解との比べが通る。残りは区切り 4（正解の 2 回目、コミットのあとの確かめ直し、`scripts/test.sh`、配信のビルド、報告の残りの節）。
+終わった。
 
 ## 持ち込み
 
@@ -17,7 +17,22 @@
 
 ## 完了条件
 
-<<CONDITIONS>>
+| # | 結果 | 根拠 |
+|---|---|---|
+| 1 | 満たした | `cargo test -p omstr-model -p omstr-rules --locked -j 5 -- --test-threads=5` が 0 で終わる（通った 328、落ちた 0）。四つの確かめは何も出さない。書き写した表の行は 38 で、3 列目が一つの名前の行も 38。「確かめたほかのテストファイル」の行は 22。`ignored-diff.txt` は空 |
+| 2 | 満たした | `tmp/W2c/swift-methods.txt` は 38 行。`comm -3` と `uniq -d` は何も出さない |
+| 3 | 満たした | 上の全体の実行で `rules_golden` の三つ（`every_swift_underlay_feature_matches`・`every_swift_finding_matches`・`the_bundled_rule_sets_match_swift`）が通る |
+| 4 | 満たした | 下の「完了条件 4 の詳しい結果」 |
+| 5 | 満たした | 一つ目は 0 で終わり、残りの八つは何も出さない |
+| 6 | 満たした | 二つの JSON は `cmp` で参照用のコピーと同じ。`src` に `std::fs`・`File::open`・`read_to_string` は無い |
+| 7 | 満たした | `git diff --name-only "$START" HEAD` の全部が許した範囲に収まる |
+| 8 | 満たした | `OMSTR_TEST_OUT="$PWD/tmp/W2c" scripts/test.sh` が「すべて通った」で 0 で終わる（wasm32 のビルドと Playwright の WebKit・Chromium を含む）。そのあと `git status --short` は空 |
+| 9 | 満たした | `git archive HEAD` を新しい `mktemp -d` のフォルダ（`tmp/W2c/deploy.ePabJk`）に展開して `scripts/build-deploy.sh` が 0 で終わり、`find` は何も出さない |
+| 10 | 満たした | `tmp/swift/ddcd252`・`cda3f2c`・`c066669`・`ddcd252-W2c` の `status --short` は空で、HEAD はそれぞれ ddcd252・cda3f2c・c066669・ddcd252 |
+| 11 | 満たした | この報告 |
+| 12 | 満たした | 最後のコミットのあと、`tmp/` のほかに変更は無い。ブランチは `main` |
+| 13 | 満たした | 五つとも何も出さない |
+| 14 | 満たした | `docs/test-port/W2c.md` は空でなく、報告の 13 の見出しがそろう |
 
 ### 完了条件 4 の詳しい結果
 
@@ -30,8 +45,8 @@
 | 大きさ | 304KB（上限 2,048KB） |
 | 覆う物の `jq` | 五つと見本の一つ、境の場面の四つが全部 0 で終わる |
 | 合成の地図 | `.ocd` が 2 つ |
-| 2 回目（`tmp/W2c/rebuild`）の `--compare` | <<REBUILD>> |
-| コミットのあとの確かめ直し | <<RECHECK>> |
+| 2 回目（`tmp/W2c/rebuild`）の `--compare` | `matches fixtures` で 0 で終わる |
+| コミットのあとの確かめ直し | 既にある正解と書き出しのテストの `git diff --quiet` は 0、`goldens-source.json` の `jq -e` は真、`RulesTests` を除いた記録の `diff` は空、`fixtures/rules` の UUID の `grep` は空、`.ocd` は 2 つ、記録の一覧と最後のフォルダ（`first-2`）との二つの `diff` は空 |
 
 `tmp/W2c/start-ignored.txt` は、`omstr-model` の tests と src のテストの部分を変える前に作れなかったので、作業の途中で作った。この段は `omstr-model` のテストを変えていない（完了条件 5 の一つ目が `omstr-model/tests` を含めて 0 で終わる）ので、始めの時点と同じ一覧になる。中身は 6 つの名前。`ignored-diff.txt` は空（この段は `#[ignore]` を足していない）。
 
@@ -139,7 +154,11 @@ Swift で落ちる所を Rust でどうしたか:
 
 ## 未検証
 
-<<UNVERIFIED>>
+未検証の完了条件は無い。未検証の表（`UNVERIFIED`）も空。
+
+| 物 | 埋めるのに要る物 |
+|---|---|
+| 書式（`rustfmt` がこの端末に無い） | `rustup component add rustfmt` を入れて `cargo fmt --check` を流す |
 
 ## テストの書き写し
 
@@ -147,4 +166,7 @@ Swift で落ちる所を Rust でどうしたか:
 
 ## コミット
 
-<<COMMITS>>
+| コミット | 件名 | 変更したファイル |
+|---|---|---|
+| b1c50ae | Port the course checks to omstr-rules for W2c | `README.md`、`core/Cargo.toml`・`core/Cargo.lock`、`core/crates/omstr-model/src/` の `fork_measures.rs`・`lib.rs`・`text.rs`、`core/crates/omstr-rules/` の全部（`Cargo.toml`・`resources/` の 2 つ・`src/` の 6 つ・`tests/` の 8 つ）、`docs/reports/W2c.md`、`docs/test-port/W2c.md`、`fixtures/goldens-source.json`、`fixtures/rules/` の 7 つ、`goldens/swift/RulesTests/GoldenRulesTests.swift` |
+| （このコミット） | Report W2c | `docs/reports/W2c.md` |
