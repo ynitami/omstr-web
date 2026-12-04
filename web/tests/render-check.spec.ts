@@ -398,7 +398,11 @@ async function compareText(page: Page, browserName: string, renderer: Renderer, 
       const moved = text.judgeObject(o.object, swiftPoints, text.inkPoints(o, rustInk, picture, rustBackground, shift));
       return { comparison, shift, pixels, failed: moved.failed.includes(comparison) };
     });
-    return { ...judgement, notDrawnFailed: notDrawn.inkFailed && notDrawn.failed.length === 3, controls };
+    const missingGlyphs = text.inkedGlyphs(o.object, swiftPoints).map((key) => {
+      const missing = text.judgeObject(o.object, swiftPoints, text.withoutGlyph(o.object, rustPoints, key));
+      return { key, failed: missing.failed.length > 0 || missing.inkFailed, lowest: missing.glyphInk?.lowest.ratio ?? null };
+    });
+    return { ...judgement, notDrawnFailed: notDrawn.inkFailed && notDrawn.failed.length === 4, controls, missingGlyphs };
   });
 
   const weightSwaps = (map.weightPairs ?? []).flatMap(({ regular, bold }) => {
@@ -463,12 +467,14 @@ for (const renderer of ["webgl", "svg"] as const) {
     for (const swap of weightSwaps) expect(swap.failed, `${swap.map} ${swap.name} ${JSON.stringify(swap.ratios)}`).toBe(true);
     for (const o of compared) {
       const label = `${o.map} の物 ${o.object}`;
-      for (const comparison of ["左右の辺", "上下の辺", "重心"] as const) {
+      for (const comparison of ["左右の辺", "上下の辺", "重心", "字ごとの墨"] as const) {
         if (text.isExcluded(o.map, o.object, comparison)) continue;
         expect(o.failed.includes(comparison), `${label} ${comparison} ${JSON.stringify(o.residual)}`).toBe(false);
       }
       if (!text.isExcluded(o.map, o.object, "墨の量")) expect(o.inkFailed, `${label} 墨の量 ${JSON.stringify(o.inkRatio)}`).toBe(false);
       expect(o.notDrawnFailed, `${label} を描かない`).toBe(true);
+      expect(o.missingGlyphs.length, `${label} の墨のある字`).toBeGreaterThan(0);
+      for (const missing of o.missingGlyphs) expect(missing.failed, `${label} の字 ${missing.key} を描かない`).toBe(true);
       for (const control of o.controls) expect(control.failed, `${label} ${control.comparison} を ${control.pixels.toFixed(1)} 画素ずらす`).toBe(true);
     }
     const features = ["回した物", "揃え方 1", "揃え方 2", "複数行", "縁取り", "線の文字", "太字", "斜体"] as const;

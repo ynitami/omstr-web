@@ -50,9 +50,10 @@ export const TEXT_PIXEL_TOLERANCE = 16;
 export const TEXT_RATE_THRESHOLDS = { latin: 0.3 };
 export const TEXT_SHIFT_PIXELS = 3;
 export const DILATE_PIXELS = 3;
-export const BOX_EM: Record<Script, { across: number; along: number }> = {
+export const BOX_EM: Record<Script | "cornerBrackets", { across: number; along: number }> = {
   latin: { along: 0.25, across: 0.06 },
-  japanese: { along: 0.25, across: 0.23 },
+  japanese: { along: 0.25, across: 0.06 },
+  cornerBrackets: { along: 0.25, across: 0.23 },
 };
 export const EDGE_QUANTUM_PIXELS = 1;
 export const CENTROID_PIXELS = 2;
@@ -68,6 +69,9 @@ export function inkRatioBounds(object: TextObject, color: number) {
   const framingOnly = object.rust.filter((glyph) => glyph.color === color).every((glyph) => glyph.outline > 0);
   return INK_RATIO[framingOnly ? "framing" : object.script];
 }
+
+export const GLYPH_INK_RATIO = { min: 0.5, max: 2 };
+export const GLYPH_SEARCH_PIXELS = 8;
 
 export type Excluded = { map: string; object: number; comparison: string; reason: string };
 export const EXCLUDED: Excluded[] = [];
@@ -97,7 +101,7 @@ type Glyph = {
   rgb: [number, number, number];
 };
 
-type SwiftGlyph = { line: number; utf16: number; script: Script; x: number; y: number; advance: number; size: number; outline: number };
+type SwiftGlyph = { line: number; utf16: number; script: Script; x: number; y: number; advance: number; size: number; outline: number; blank: boolean };
 
 export type TextObject = {
   index: number;
@@ -109,6 +113,7 @@ export type TextObject = {
   rust: Glyph[];
   swift: SwiftGlyph[];
   palette: { color: number; rgb: [number, number, number] }[];
+  cornerBrackets: boolean;
 };
 
 export function parseGlyphs(stride: number, fields: number[]): Glyph[] {
@@ -151,6 +156,7 @@ function alignmentFactor(alignment: number) {
 
 function swiftGlyphs(object: SwiftValue): SwiftGlyph[] {
   const glyphs: SwiftGlyph[] = [];
+  const lineTexts = String(object.text).split(/\r\n|\r|\n/);
   (object.runs as SwiftValue[]).forEach((run) => {
     (run.lines as SwiftValue[]).forEach((line, lineIndex) => {
       const start = run.origin[0] - line.width * alignmentFactor(run.horizontalAlignment);
@@ -158,7 +164,8 @@ function swiftGlyphs(object: SwiftValue): SwiftGlyph[] {
       for (const ctRun of line.runs as SwiftValue[]) {
         const script: Script = String(ctRun.font).startsWith("Hiragino") ? "japanese" : "latin";
         for (const glyph of ctRun.glyphs as SwiftValue[]) {
-          glyphs.push({ line: lineIndex, utf16: glyph.stringIndex, script, x: start + glyph.position[0], y: y + glyph.position[1], advance: glyph.advance[0], size: run.sizeMm, outline: run.outlineWidth });
+          const blank = /\s/.test(lineTexts[lineIndex]?.[glyph.stringIndex] ?? "");
+          glyphs.push({ line: lineIndex, utf16: glyph.stringIndex, script, x: start + glyph.position[0], y: y + glyph.position[1], advance: glyph.advance[0], size: run.sizeMm, outline: run.outlineWidth, blank });
         }
       }
     });
@@ -197,6 +204,7 @@ export function textObjects(map: TextMap, glyphs: Glyph[]): TextObject[] {
       anchor: rust[0].anchor,
       rust,
       swift: swiftObject ? swiftGlyphs(swiftObject) : [],
+      cornerBrackets: /[「」]/.test(swiftObject?.text ?? ""),
       palette: [...new Map(rust.map((glyph) => [glyph.color, glyph.rgb] as const)).entries()].map(([color, rgb]) => ({ color, rgb })),
     });
   }
@@ -245,7 +253,7 @@ function inside(rect: Rect, x: number, y: number) {
 }
 
 export function tolerances(object: TextObject) {
-  const em = BOX_EM[object.script];
+  const em = BOX_EM[object.cornerBrackets ? "cornerBrackets" : object.script];
   const quantum = EDGE_QUANTUM_PIXELS * MM_PER_PIXEL;
   return { along: em.along * object.size + quantum, across: em.across * object.size + quantum, centroid: CENTROID_PIXELS * MM_PER_PIXEL };
 }
@@ -375,9 +383,20 @@ export function areaRates(reference: RgbaImage, picture: RgbaImage, referenceInk
   };
 }
 
-export type InkPoints = { xs: number[]; ys: number[]; ws: number[]; shift: [number, number]; touchesEdge: boolean; byColor: Record<number, number> };
+export type InkPoints = { xs: number[]; ys: number[]; gx: number[]; gy: number[]; ws: number[]; colors: number[]; touchesEdge: boolean; byColor: Record<number, number> };
 
-export const NO_INK: InkPoints = { xs: [], ys: [], ws: [], shift: [0, 0], touchesEdge: false, byColor: {} };
+export const NO_INK: InkPoints = { xs: [], ys: [], gx: [], gy: [], ws: [], colors: [], touchesEdge: false, byColor: {} };
+
+function localToPixels(object: TextObject, [lx, ly]: [number, number]): [number, number] {
+  const [mx, my] = toMap(object, lx, ly);
+  const [ox, oy] = object.anchor;
+  return [(mx - ox) / MM_PER_PIXEL, -(my - oy) / MM_PER_PIXEL];
+}
+
+function pixelsToLocal(object: TextObject, [dx, dy]: [number, number]): [number, number] {
+  const [x, y] = toLocal(object, object.anchor[0] + dx * MM_PER_PIXEL, object.anchor[1] - dy * MM_PER_PIXEL);
+  return [x, y];
+}
 
 function coverage(picture: RgbaImage, background: RgbaImage | null, offset: number, rgb: [number, number, number]) {
   const base = [0, 1, 2].map((channel) => (background ? background.data[offset + channel] : 255));
@@ -394,24 +413,31 @@ export function inkPoints(o: ObjectPixels, ink: Uint8Array, picture: RgbaImage, 
   const xs: number[] = [];
   const ys: number[] = [];
   const ws: number[] = [];
+  const gx: number[] = [];
+  const gy: number[] = [];
+  const colors: number[] = [];
   const byColor: Record<number, number> = {};
   let touchesEdge = false;
   const edge = 1.5 * MM_PER_PIXEL;
+  const [sx, sy] = localToPixels(o.object, shift);
   o.pixels.forEach((pixel, k) => {
     if (!ink[pixel] || !o.owned[k]) return;
-    const lx = o.local[2 * k];
-    const ly = o.local[2 * k + 1];
-    if (lx + shift[0] - o.rect.minX < edge || o.rect.maxX - lx - shift[0] < edge || ly + shift[1] - o.rect.minY < edge || o.rect.maxY - ly - shift[1] < edge) touchesEdge = true;
+    const lx = o.local[2 * k] + shift[0];
+    const ly = o.local[2 * k + 1] + shift[1];
+    if (lx - o.rect.minX < edge || o.rect.maxX - lx < edge || ly - o.rect.minY < edge || o.rect.maxY - ly < edge) touchesEdge = true;
     const offset = pixel * 4;
     const best = o.object.palette
       .map(({ color, rgb }) => ({ color, ...coverage(picture, background, offset, rgb) }))
       .reduce((a, b) => (b.miss < a.miss ? b : a));
     xs.push(lx);
     ys.push(ly);
+    gx.push((pixel % picture.width) + sx);
+    gy.push(Math.floor(pixel / picture.width) + sy);
     ws.push(best.amount);
+    colors.push(best.color);
     byColor[best.color] = (byColor[best.color] ?? 0) + best.amount;
   });
-  return { xs, ys, ws, shift, touchesEdge, byColor };
+  return { xs, ys, gx, gy, ws, colors, touchesEdge, byColor };
 }
 
 export type InkShape = { count: number; left: number; right: number; bottom: number; top: number; cx: number; cy: number };
@@ -429,8 +455,7 @@ export function shapeOf(points: InkPoints): InkShape {
     sy += points.ys[i] * points.ws[i];
     sw += points.ws[i];
   }
-  const [dx, dy] = points.shift;
-  return { count: n, left: left + dx, right: right + dx, bottom: bottom + dy, top: top + dy, cx: sx / sw + dx, cy: sy / sw + dy };
+  return { count: n, left, right, bottom, top, cx: sx / sw, cy: sy / sw };
 }
 
 export type Expected = { left: number; right: number; cx: number };
@@ -439,45 +464,152 @@ type GlyphCell = { key: string; x: number; y: number; advance: number; size: num
 
 const glyphKey = (glyph: { line: number; utf16: number }) => `${glyph.line}/${glyph.utf16}`;
 
-function glyphCentres(points: InkPoints, cells: GlyphCell[]) {
-  const sums = new Map<string, { x: number; y: number; w: number }>();
-  for (let i = 0; i < points.xs.length; i++) {
-    const [lx, ly] = [points.xs[i], points.ys[i]];
-    let owner = cells[0];
-    let best = Infinity;
-    for (const c of cells) {
-      const distance = Math.hypot(Math.max(c.x - lx, 0, lx - c.x - c.advance), Math.max(c.y - 0.35 * c.size - ly, 0, ly - c.y - 1.1 * c.size)) * 1e3 + Math.abs(lx - c.x - c.advance / 2);
-      if (distance < best) {
-        best = distance;
-        owner = c;
-      }
-    }
-    const sum = sums.get(owner.key) ?? { x: 0, y: 0, w: 0 };
-    sum.x += lx * points.ws[i];
-    sum.y += ly * points.ws[i];
-    sum.w += points.ws[i];
-    sums.set(owner.key, sum);
-  }
-  const centres = new Map<string, { x: number; y: number }>();
-  for (const [key, sum] of sums) if (sum.w > 0) centres.set(key, { x: sum.x / sum.w + points.shift[0], y: sum.y / sum.w + points.shift[1] });
-  return centres;
+type CellGlyph = { line: number; utf16: number; x: number; y: number; advance: number; size: number; outline: number; blank?: boolean; area?: number };
+
+function cellsOf(glyphs: CellGlyph[]): GlyphCell[] {
+  return glyphs
+    .filter((glyph) => glyph.outline === 0 && !glyph.blank && glyph.area !== 0)
+    .map((glyph) => ({ key: glyphKey(glyph), x: glyph.x, y: glyph.y, advance: glyph.advance, size: glyph.size }));
 }
 
-export function glyphCentreResidual(object: TextObject, swiftPoints: InkPoints, rustPoints: InkPoints) {
-  const rustCells = object.rust.filter((glyph) => glyph.outline === 0).map((glyph) => ({ key: glyphKey(glyph), x: glyph.x, y: glyph.y, advance: glyph.advance, size: glyph.size }));
-  const swiftCells = object.swift.filter((glyph) => glyph.outline === 0).map((glyph) => ({ key: glyphKey(glyph), x: glyph.x, y: glyph.y, advance: glyph.advance, size: glyph.size }));
-  const swiftAt = new Map(swiftCells.map((c) => [c.key, c]));
+function swiftCellsOf(object: TextObject) {
+  return object.swift.length > 0 ? cellsOf(object.swift) : cellsOf(object.rust);
+}
+
+function nearestCell(cells: GlyphCell[], lx: number, ly: number) {
+  let owner = cells[0];
+  let best = Infinity;
+  for (const c of cells) {
+    const distance = Math.hypot(Math.max(c.x - lx, 0, lx - c.x - c.advance), Math.max(c.y - 0.35 * c.size - ly, 0, ly - c.y - 1.1 * c.size)) * 1e3 + Math.abs(lx - c.x - c.advance / 2);
+    if (distance < best) {
+      best = distance;
+      owner = c;
+    }
+  }
+  return owner;
+}
+
+function inkByGlyph(points: InkPoints, cells: GlyphCell[]) {
+  const amounts = new Map<string, number>(cells.map((c) => [c.key, 0]));
+  for (let i = 0; i < points.xs.length; i++) {
+    const key = nearestCell(cells, points.xs[i], points.ys[i]).key;
+    amounts.set(key, amounts.get(key)! + points.ws[i]);
+  }
+  return amounts;
+}
+
+export function withoutGlyph(object: TextObject, points: InkPoints, key: string): InkPoints {
+  const cells = cellsOf(object.rust);
+  const keep = points.xs.map((x, i) => nearestCell(cells, x, points.ys[i]).key !== key);
+  const pick = <T,>(values: T[]) => values.filter((_, i) => keep[i]);
+  const colors = pick(points.colors);
+  const ws = pick(points.ws);
+  const byColor: Record<number, number> = {};
+  colors.forEach((color, i) => (byColor[color] = (byColor[color] ?? 0) + ws[i]));
+  return { xs: pick(points.xs), ys: pick(points.ys), gx: pick(points.gx), gy: pick(points.gy), ws, colors, touchesEdge: points.touchesEdge, byColor };
+}
+
+export function inkedGlyphs(object: TextObject, swiftPoints: InkPoints) {
+  return [...inkByGlyph(swiftPoints, swiftCellsOf(object)).entries()].filter(([, amount]) => amount > 0).map(([key]) => key);
+}
+
+const GRID_SPAN = 1 << 15;
+
+function grid(points: InkPoints, select: (i: number) => boolean = () => true, shift: [number, number] = [0, 0]) {
+  const cells = new Map<number, number>();
+  for (let i = 0; i < points.xs.length; i++) {
+    if (!select(i)) continue;
+    const index = (Math.round(points.gx[i] + shift[0]) + GRID_SPAN / 2) * GRID_SPAN + Math.round(points.gy[i] + shift[1]) + GRID_SPAN / 2;
+    cells.set(index, (cells.get(index) ?? 0) + points.ws[i]);
+  }
+  return cells;
+}
+
+function peak(scores: number[]) {
+  const best = scores.indexOf(Math.max(...scores));
+  if (best <= 0 || best >= scores.length - 1) return best;
+  const [a, b, c] = [scores[best - 1], scores[best], scores[best + 1]];
+  const curve = a - 2 * b + c;
+  return curve < 0 ? best + (a - c) / (2 * curve) : best;
+}
+
+function glyphOffset(swift: Map<number, number>, rust: Map<number, number>) {
+  const reach = GLYPH_SEARCH_PIXELS;
+  if (swift.size === 0) return null;
+  const size = 2 * reach + 1;
+  const scores = new Float64Array(size * size);
+  for (let dx = -reach; dx <= reach; dx++) {
+    for (let dy = -reach; dy <= reach; dy++) {
+      let score = 0;
+      let energy = 0;
+      for (const [index, w] of swift) {
+        const r = rust.get(index + dx * GRID_SPAN + dy) ?? 0;
+        score += w * r;
+        energy += r * r;
+      }
+      scores[(dx + reach) * size + dy + reach] = energy > 0 ? score / Math.sqrt(energy) : 0;
+    }
+  }
+  const top = Math.max(...scores);
+  if (!(top > 0)) return { x: NaN, y: NaN };
+  const best = scores.indexOf(top);
+  const [bx, by] = [Math.floor(best / size), best % size];
+  const x = peak(Array.from({ length: size }, (_, i) => scores[i * size + by]));
+  const y = peak(Array.from({ length: size }, (_, i) => scores[bx * size + i]));
+  return { x: x - reach, y: y - reach };
+}
+
+export function glyphMeasures(object: TextObject, swiftPoints: InkPoints, rustPoints: InkPoints) {
+  const swiftCells = swiftCellsOf(object);
+  const rustCells = cellsOf(object.rust);
   const rustAt = new Map(rustCells.map((c) => [c.key, c]));
-  const swift = glyphCentres(swiftPoints, swiftCells);
-  const rust = glyphCentres(rustPoints, rustCells);
-  const pairs = [...rust.keys()].filter((key) => swift.has(key));
-  if (pairs.length === 0) return null;
-  const mean = (f: (key: string) => number) => pairs.reduce((sum, key) => sum + f(key), 0) / pairs.length;
+  const swiftInk = inkByGlyph(swiftPoints, swiftCells);
+  const rustInk = inkByGlyph(rustPoints, rustCells);
+  const inked = swiftCells.filter((c) => swiftInk.get(c.key)! > 0);
+  const ratios = inked.map((c) => ({ key: c.key, ratio: (rustInk.get(c.key) ?? 0) / swiftInk.get(c.key)! }));
+  const lowest = ratios.reduce((a, b) => (b.ratio < a.ratio ? b : a), { key: "", ratio: Infinity });
+  const highest = ratios.reduce((a, b) => (b.ratio > a.ratio ? b : a), { key: "", ratio: -Infinity });
+  const swiftOwners = swiftPoints.xs.map((x, i) => nearestCell(swiftCells, x, swiftPoints.ys[i]).key);
+  const rustGrids = new Map(
+    inked.map((c) => {
+      const partner = rustAt.get(c.key);
+      const expected = partner ? c.x - partner.x : 0;
+      const [ex, ey] = localToPixels(object, [expected, 0]);
+      return [c.key, grid(rustPoints, () => true, [ex, ey])] as const;
+    }),
+  );
+  const scriptOf = new Map(object.rust.map((glyph) => [glyphKey(glyph), glyph.script]));
+  const offsets = inked.map((c) => {
+    const partner = rustAt.get(c.key);
+    const expected = partner ? c.x - partner.x : 0;
+    const swiftGlyph = grid(swiftPoints, (i) => swiftOwners[i] === c.key);
+    const [ex, ey] = localToPixels(object, [expected, 0]);
+    const found = glyphOffset(swiftGlyph, rustGrids.get(c.key) ?? grid(NO_INK));
+    const [x, y] = found ? pixelsToLocal(object, [found.x, found.y]) : [NaN, NaN];
+    return { key: c.key, script: scriptOf.get(c.key) ?? object.script, expected, x, y };
+  });
+  const byScript = (["latin", "japanese"] as const)
+    .map((script) => {
+      const own = offsets.filter((o) => o.script === script);
+      const median = (f: (o: (typeof own)[number]) => number) => {
+        const values = own.map(f).sort((a, b) => a - b);
+        if (values.some(Number.isNaN)) return NaN;
+        const middle = values.length >> 1;
+        return values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+      };
+      return { script, glyphs: own.length, x: median((o) => o.x), y: median((o) => o.y) };
+    })
+    .filter((s) => s.glyphs > 0);
+  const largest = (f: (s: (typeof byScript)[number]) => number) => byScript.map(f).reduce((a, b) => (!(Math.abs(b) <= Math.abs(a)) ? b : a), 0);
   return {
-    glyphs: pairs.length,
-    expected: mean((key) => swiftAt.get(key)!.x - rustAt.get(key)!.x),
-    cx: mean((key) => swift.get(key)!.x - rust.get(key)!.x - (swiftAt.get(key)!.x - rustAt.get(key)!.x)),
-    cy: mean((key) => swift.get(key)!.y - rust.get(key)!.y),
+    expected: offsets.length > 0 ? offsets.reduce((sum, o) => sum + o.expected, 0) / offsets.length : 0,
+    cx: -largest((s) => s.x),
+    cy: -largest((s) => s.y),
+    byScript,
+    offsets,
+    glyphs: inked.length,
+    lowest,
+    highest,
   };
 }
 
@@ -498,7 +630,7 @@ export function expectedDifferences(object: TextObject): Expected {
   return { left: leftmost.shift, right: rightmost.shift, cx: shifts.reduce((sum, s) => sum + s.shift * s.glyph.area, 0) / weight };
 }
 
-export type Comparison = "左右の辺" | "上下の辺" | "重心";
+export type Comparison = "左右の辺" | "上下の辺" | "重心" | "字ごとの墨";
 
 export type ObjectJudgement = {
   object: number;
@@ -510,6 +642,9 @@ export type ObjectJudgement = {
   residual: { left: number; right: number; bottom: number; top: number; cx: number; cy: number };
   tolerance: { along: number; across: number; centroid: number };
   inkRatio: Record<number, number>;
+  byScript: { script: Script; glyphs: number; x: number; y: number }[];
+  glyphOffsets: { key: string; script: Script; expected: number; x: number; y: number }[];
+  glyphInk: { glyphs: number; lowest: { key: string; ratio: number }; highest: { key: string; ratio: number } } | null;
   ink: { swift: Record<number, number>; rust: Record<number, number> };
   touchesEdge: boolean;
   failed: Comparison[];
@@ -521,23 +656,25 @@ export function judgeObject(object: TextObject, swiftPoints: InkPoints, rustPoin
   const rust = shapeOf(rustPoints);
   const expected = expectedDifferences(object);
   const t = tolerances(object);
-  const byGlyph = object.swift.length > 0 && swift.count > 0 && rust.count > 0 ? glyphCentreResidual(object, swiftPoints, rustPoints) : null;
+  const empty = swift.count === 0 || rust.count === 0;
+  const byGlyph = empty ? null : glyphMeasures(object, swiftPoints, rustPoints);
   if (byGlyph) expected.cx = byGlyph.expected;
   const residual = {
     left: swift.left - rust.left - expected.left,
     right: swift.right - rust.right - expected.right,
     bottom: swift.bottom - rust.bottom,
     top: swift.top - rust.top,
-    cx: byGlyph ? byGlyph.cx : swift.cx - rust.cx - expected.cx,
-    cy: byGlyph ? byGlyph.cy : swift.cy - rust.cy,
+    cx: byGlyph ? byGlyph.cx : NaN,
+    cy: byGlyph ? byGlyph.cy : NaN,
   };
   const failed: Comparison[] = [];
-  const empty = swift.count === 0 || rust.count === 0;
   const edge = swiftPoints.touchesEdge || rustPoints.touchesEdge;
   const over = (value: number, limit: number) => !(Math.abs(value) <= limit);
   if (empty || edge || over(residual.left, t.along) || over(residual.right, t.along)) failed.push("左右の辺");
   if (empty || edge || over(residual.bottom, t.across) || over(residual.top, t.across)) failed.push("上下の辺");
   if (empty || edge || over(residual.cx, t.centroid) || over(residual.cy, t.centroid)) failed.push("重心");
+  const glyphInk = byGlyph ? { glyphs: byGlyph.glyphs, lowest: byGlyph.lowest, highest: byGlyph.highest } : null;
+  if (!glyphInk || !(glyphInk.lowest.ratio >= GLYPH_INK_RATIO.min && glyphInk.highest.ratio <= GLYPH_INK_RATIO.max)) failed.push("字ごとの墨");
   const inkRatio: Record<number, number> = {};
   let inkFailed = empty;
   for (const { color } of object.palette) {
@@ -546,7 +683,7 @@ export function judgeObject(object: TextObject, swiftPoints: InkPoints, rustPoin
     inkRatio[color] = ratio;
     if (!(ratio >= bounds.min && ratio <= bounds.max)) inkFailed = true;
   }
-  return { object: object.index, script: object.script, features: object.features, swift, rust, expected, residual, tolerance: t, inkRatio, ink: { swift: swiftPoints.byColor, rust: rustPoints.byColor }, touchesEdge: edge, failed, inkFailed };
+  return { object: object.index, script: object.script, features: object.features, swift, rust, expected, residual, tolerance: t, inkRatio, byScript: byGlyph?.byScript ?? [], glyphOffsets: byGlyph?.offsets ?? [], glyphInk, ink: { swift: swiftPoints.byColor, rust: rustPoints.byColor }, touchesEdge: edge, failed, inkFailed };
 }
 
 export function controlShifts(object: TextObject): { comparison: Comparison; shift: [number, number]; pixels: number }[] {
