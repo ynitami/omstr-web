@@ -36,4 +36,4 @@ pub mod symbol_hiding_rules;
 pub mod symbology;
 pub mod variations;
 
-mod text;
+pub mod text;

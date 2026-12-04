@@ -73,6 +73,14 @@
     ],
     "OmstrAppTests": [
       "canvas-unmasked/image-course-A.png"
+    ],
+    "RulesTests": [
+      "rules/crossing-map.ocd",
+      "rules/features.json",
+      "rules/findings.json",
+      "rules/number-formats.json",
+      "rules/rule-sets.json",
+      "rules/rules-map.ocd"
     ]
   }
 }

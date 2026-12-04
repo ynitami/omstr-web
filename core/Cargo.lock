@@ -173,6 +173,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "omstr-rules"
+version = "0.1.0"
+dependencies = [
+ "omstr-model",
+ "omstr-ocad",
+ "omstr-path",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "omstr-symbolize"
 version = "0.1.0"
 dependencies = [

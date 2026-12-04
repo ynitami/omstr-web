@@ -1,0 +1,207 @@
+{
+  "id" : "omstr.course-checks",
+  "version" : 2,
+  "title" : "Course checks with forking (IOF Foot Orienteering Competition Rules 2026, JOA competition rules 2026-05-16, ISOM 2017-2)",
+  "checked" : "2026-11-27",
+  "forbiddenCrossing" : {
+    "id" : "forbidden-crossing",
+    "severity" : "warning",
+    "sources" : [
+      {
+        "clause" : "IOF Rule 17.2 / JOA 14.2",
+        "url" : "https://orienteering.sport/orienteering/competition-rules/"
+      },
+      {
+        "clause" : "ISOM 2017-2 520 Area that shall not be entered",
+        "url" : "https://omapwiki.orienteering.sport/symbols/520-area-that-shall-not-be-entered/"
+      },
+      {
+        "clause" : "ISOM 2017-2 708 Out-of-bounds boundary",
+        "url" : "https://omapwiki.orienteering.sport/symbols/708-out-of-bounds-boundary/"
+      },
+      {
+        "clause" : "ISOM 2017-2 709 Out-of-bounds area",
+        "url" : "https://omapwiki.orienteering.sport/symbols/709-out-of-bounds-area-2/"
+      },
+      {
+        "clause" : "ISOM 2017-2 711 Out-of-bounds route",
+        "url" : "https://omapwiki.orienteering.sport/symbols/711-out-of-bounds-route/"
+      }
+    ],
+    "underlaySymbols" : [
+      520
+    ],
+    "courseSymbols" : [
+      "708",
+      "709"
+    ],
+    "crossableAtRightAngle" : [
+      "711"
+    ],
+    "minimumCrossingAngleDegrees" : 60,
+    "alongToleranceMillimetres" : 0.3,
+    "alongMinimumMillimetres" : 2.0,
+    "endpointToleranceMillimetres" : 0.5
+  },
+  "impassableCrossing" : {
+    "id" : "impassable-crossing",
+    "severity" : "notice",
+    "sources" : [
+      {
+        "clause" : "IOF Rule 16.3 / JOA 13.3",
+        "url" : "https://orienteering.sport/orienteering/competition-rules/"
+      },
+      {
+        "clause" : "ISOM 2017-2 201 Impassable cliff",
+        "url" : "https://omapwiki.orienteering.sport/symbols/201-impassable-cliff/"
+      },
+      {
+        "clause" : "ISOM 2017-2 301 Uncrossable body of water",
+        "url" : "https://omapwiki.orienteering.sport/symbols/301-uncrossable-body-of-water/"
+      },
+      {
+        "clause" : "ISOM 2017-2 307 Uncrossable marsh",
+        "url" : "https://omapwiki.orienteering.sport/symbols/307-uncrossable-marsh/"
+      },
+      {
+        "clause" : "ISOM 2017-2 515 Impassable wall",
+        "url" : "https://omapwiki.orienteering.sport/symbols/515-impassable-wall/"
+      },
+      {
+        "clause" : "ISOM 2017-2 518 Impassable fence",
+        "url" : "https://omapwiki.orienteering.sport/symbols/518-impassable-fence/"
+      },
+      {
+        "clause" : "ISOM 2017-2 529 Prominent impassable line feature",
+        "url" : "https://omapwiki.orienteering.sport/symbols/529-prominent-impassable-line-feature/"
+      }
+    ],
+    "underlaySymbols" : [
+      201,
+      301,
+      307,
+      515,
+      518,
+      529
+    ],
+    "endpointToleranceMillimetres" : 0.5
+  },
+  "missingDescription" : {
+    "id" : "missing-description",
+    "severity" : "warning",
+    "sources" : [
+      {
+        "clause" : "IOF Rule 18.2, 18.3",
+        "url" : "https://orienteering.sport/orienteering/competition-rules/"
+      },
+      {
+        "clause" : "JOA 15.2, 15.3",
+        "url" : "https://www.orienteering.or.jp/archive/rule/rule_competition_20260516.pdf"
+      }
+    ],
+    "kinds" : [
+      "control"
+    ]
+  },
+  "controlCode" : {
+    "id" : "control-code",
+    "severity" : "warning",
+    "upsideDownSeverity" : "notice",
+    "sources" : [
+      {
+        "clause" : "IOF Rule 19.6",
+        "url" : "https://orienteering.sport/orienteering/competition-rules/"
+      },
+      {
+        "clause" : "JOA 16.6",
+        "url" : "https://www.orienteering.or.jp/archive/rule/rule_competition_20260516.pdf"
+      }
+    ],
+    "kinds" : [
+      "control"
+    ],
+    "minimumCode" : 31,
+    "upsideDownDigits" : {
+      "0" : "0",
+      "1" : "1",
+      "6" : "9",
+      "8" : "8",
+      "9" : "6"
+    }
+  },
+  "forking" : {
+    "relayFairness" : {
+      "id" : "relay-fairness",
+      "severity" : "warning",
+      "sources" : [
+        {
+          "clause" : "IOF Rule 16.6, Appendix 6",
+          "url" : "https://orienteering.sport/orienteering/competition-rules/"
+        },
+        {
+          "clause" : "JOA 13.6",
+          "url" : "https://www.orienteering.or.jp/archive/rule/rule_competition_20260516.pdf"
+        }
+      ]
+    },
+    "relayLegOrder" : {
+      "id" : "relay-leg-order",
+      "severity" : "warning",
+      "sources" : [
+        {
+          "clause" : "IOF Rule 16.6, Appendix 6",
+          "url" : "https://orienteering.sport/orienteering/competition-rules/"
+        },
+        {
+          "clause" : "JOA 13.6",
+          "url" : "https://www.orienteering.or.jp/archive/rule/rule_competition_20260516.pdf"
+        }
+      ]
+    },
+    "branchLength" : {
+      "id" : "fork-branch-length",
+      "severity" : "notice",
+      "sources" : [
+        {
+          "clause" : "IOF Appendix 6",
+          "url" : "https://orienteering.sport/orienteering/competition-rules/"
+        },
+        {
+          "clause" : "JOA 13.6",
+          "url" : "https://www.orienteering.or.jp/archive/rule/rule_competition_20260516.pdf"
+        }
+      ],
+      "differenceRatio" : 0.05,
+      "minimumDifferenceMetres" : 50
+    },
+    "commonFinish" : {
+      "id" : "relay-common-finish",
+      "severity" : "warning",
+      "sources" : [
+        {
+          "clause" : "IOF Appendix 6",
+          "url" : "https://orienteering.sport/orienteering/competition-rules/"
+        },
+        {
+          "clause" : "JOA 13.6",
+          "url" : "https://www.orienteering.or.jp/archive/rule/rule_competition_20260516.pdf"
+        }
+      ],
+      "commonControls" : 2
+    },
+    "individualFork" : {
+      "id" : "individual-fork",
+      "severity" : "warning",
+      "sources" : [
+        {
+          "clause" : "IOF Rule 16.7",
+          "url" : "https://orienteering.sport/orienteering/competition-rules/"
+        },
+        {
+          "clause" : "JOA 13.7",
+          "url" : "https://www.orienteering.or.jp/archive/rule/rule_competition_20260516.pdf"
+        }
+      ]
+    }
+  }
+}

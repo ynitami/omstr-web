@@ -10,6 +10,7 @@ license = "BSD-3-Clause"
 publish = false
 
 [workspace.dependencies]
+omstr-model = { path = "crates/omstr-model" }
 omstr-ocad = { path = "crates/omstr-ocad" }
 omstr-path = { path = "crates/omstr-path" }
 omstr-symbolize = { path = "crates/omstr-symbolize" }
