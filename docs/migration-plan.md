@@ -152,6 +152,7 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 分け方と範囲（WT-1 の追記） | WT-1（フォント・`omstr-text`・番号の字形）、WT-2（SheetTitle・文字の並び・OcadFonts）、WT-3（WebGL の描画・配り方・PNG の比べ）に分けた。依存は WT-1 → WT-2 → WT-3、WT-3 → WC。W5a は WT-1 の輪郭と WT-2 の並びを使う。定義表の文字を描くことは W5a、コース番号を地図に描くことは WC に移る |
 | 許容の追記（WT-1） | 番号の字形は、同梱の書体の輪郭（`fixtures/number-glyphs/bundled/`）とハウスドルフ 0.001、Swift の輪郭とは字ごとの予想される差（`number_expectations.rs`。src より先にコミットした）+ 0.005。Swift との窓と用紙の比べは番号の墨を Swift の箱で差し込み、今の許容のまま。同梱の書体の墨は、余白を除いた窓の縁と `course_extent` に収まり、いちばん外の墨が縁に 1e-6 で接する。同梱の書体の窓は Swift の窓から最大で中心 0.59 mm ずれる（6 mm の番号） |
 | 許容の追記（WT-2） | 文字の並びと題は二つの道で比べる。Swift の送り幅と寸法を差し込んだ道 (a) と、物の基準点（`TextRun` の `anchor`）・角度・題の y と番号札の中心の y は 1e-6。同梱の書体の道 (b) は、欧文が測った最大 × 1.1（上限 0.5 mm）で、Arial→Arimo の予想される差（`omstr-symbolize/tests/support/text_expectations.rs`）を引いた残りが 0.05 mm 以下（測った残りは 1e-9 mm 未満）。日本語の書体を頼んだ行は測った最大 × 1.1（上限 6 mm）。測った最大は地図の文字の行の幅 3.90 mm、題の原点の x・`bounds` 3.47 mm（日本語の書体を頼んだ行の ASCII を Arimo で組むため） |
+| 許容の追記（WT-3） | 文字の PNG の比べ（`web/tests/support/textCheck.ts`）。文字の所は Swift と Rust の文字の墨の和を 3 画素ふくらませた範囲で、範囲の外は W1-2 の許容。欧文の所の差の大きい画素の割合は 0.30 以下（計画の初期値 0.03 から変えた。CoreText が幹を太く描くことと Arimo と Arial の字形の違いによる差で、字の位置はずれていない。測った最大 0.296。物 1 つ・字 1 つの誤りは物ごとの比べが受け持つ）。日本語の所の割合は記録だけ（Hiragino と BIZ UDGothic は別の書体で、文字を描かない負の対照を落とせない）。物ごとに、墨の箱の辺（左右 0.25 em、上下は欧文と日本語 0.06 em・かぎ括弧を含む物 0.23 em、どれも + 1 画素）、字ごとの位置合わせの重心（2 画素）、色ごとの墨の量の比（0.75〜1.1、縁取りの色 0.9〜1.3）、墨のある字ごとの墨の比（0.5〜2）を比べる。負の対照は、物を描かない・1 字ずつ描かない・許容 + 3 画素ずらす・太字と標準の取り違え。三角形にしない判断の線（文字の多い地図で Chromium のフレームの平均が文字なしの 1.5 倍、または頂点が 3 倍）には当たらず、三角形に決めた |
 
 ### WU 下絵
 
@@ -309,7 +310,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W1（OCADKit は W1-1、MapRender は W1-2） | c066669 | c066669（`fixtures/ocad-read/`。MapRender は W0c の文字なしの基準 PNG と比べ、新しい正解は作っていない） |
 | W2a（形式は W2a-1、分岐は W2a-2、版 9 は W2a-3） | cda3f2c（W2a-3。W2a-1・W2a-2 は c066669） | cda3f2c（W2a-3 が `fixtures/project-format/`・`fixtures/forking/` を作り直した）、c066669（W2a-1 の `fixtures/geodesy/`。cda3f2c で作っても同じ） |
 | W2b（配置とマスクは W2b-1、シートと分割は W2b-2） | ddcd252（W2b-2。W2b-1 は cda3f2c。29bef2a の CourseModel の部分と 79cdb4a の `SheetLayout.swift` の 1 行を入れ、7d2b7da と 29bef2a・79cdb4a の CourseEditor の部分、951ce90 は入れていない） | ddcd252（W2b-2 が `fixtures/sheet-layout/` を作り、W2b-1 の三つのフォルダも ddcd252 で作り直して同じ中身）、cda3f2c（W2b-1 が `fixtures/mask/`・`fixtures/course-layout/`・`fixtures/number-glyphs/` を作った）。ux4 の出力は書かない |
-| WT（フォントと字形は WT-1、題と文字の並びは WT-2） | ddcd252（WT-1・WT-2。持ち込んだコミットは無い） | ddcd252（WT-1 が `fixtures/text/`・`fixtures/sheet-title/` を作り、作り直しが一致した。ux4 を戻す物は無かった） |
+| WT（フォントと字形は WT-1、題と文字の並びは WT-2、画面の文字は WT-3） | ddcd252（WT-1・WT-2・WT-3。持ち込んだコミットは無い） | ddcd252（WT-1 が `fixtures/text/`・`fixtures/sheet-title/` を作り、作り直しが一致した。WT-2・WT-3 は新しい正解を作らなかった。ux4 を戻す物は無かった） |
 | W2c（Rules） | ddcd252（5c0f792 と 4269adc の Rules・RulesTests の部分を入れた。`Sources/omstr-course-check/` と CourseEditor の `CourseChecks*`・`Finding*` は入れていない） | ddcd252（`fixtures/rules/` を作った。ux4 を戻す物は無かった） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
