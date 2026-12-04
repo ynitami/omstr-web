@@ -192,6 +192,8 @@ dependencies = [
  "earcutr",
  "omstr-ocad",
  "omstr-path",
+ "omstr-text",
+ "serde_json",
 ]
 
 [[package]]

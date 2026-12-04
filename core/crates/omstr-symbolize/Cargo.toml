@@ -9,4 +9,8 @@ publish.workspace = true
 [dependencies]
 omstr-ocad.workspace = true
 omstr-path.workspace = true
+omstr-text.workspace = true
 earcutr.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -11,3 +11,4 @@ pub mod raster_frame;
 pub mod symbolizer;
 pub mod scene_mesh;
 pub mod scene_svg;
+pub mod text_run;
