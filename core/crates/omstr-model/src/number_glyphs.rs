@@ -1,4 +1,10 @@
-use omstr_path::{Path, Point, Rect};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+use std::sync::OnceLock;
+
+use omstr_path::{Path, Point};
+use omstr_text::{BundledFace, FontLibrary, LineLayout, TableMeasures};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextSize {
@@ -6,68 +12,74 @@ pub struct TextSize {
     pub height: f64,
 }
 
+pub const DIGIT_HEIGHT_PER_EM: f64 = 0.7314453125;
+
+const NUMBER_FACE: BundledFace = BundledFace::LatinRegular;
+
 pub fn number_size(text: &str, digit_height: f64) -> TextSize {
-    let glyphs = glyph_indices(text);
-    TextSize { width: digit_height * line_width(&glyphs), height: digit_height }
+    TextSize { width: line(text, digit_height).width, height: digit_height }
+}
+
+pub trait NumberInk {
+    fn number_path(&self, text: &str, digit_height: f64, center: Point) -> Path;
+}
+
+pub struct BundledNumberInk;
+
+impl NumberInk for BundledNumberInk {
+    fn number_path(&self, text: &str, digit_height: f64, center: Point) -> Path {
+        let line = line(text, digit_height);
+        let origin = Point::new(center.x - line.width / 2.0, center.y - digit_height / 2.0);
+        FontLibrary::shared_latin().line_outline(&line, origin)
+    }
+}
+
+thread_local! {
+    static NUMBER_INK: RefCell<Rc<dyn NumberInk>> = RefCell::new(Rc::new(BundledNumberInk));
+}
+
+#[must_use = "the ink goes back to the previous one when the scope is dropped"]
+pub struct NumberInkScope(Option<Rc<dyn NumberInk>>);
+
+impl Drop for NumberInkScope {
+    fn drop(&mut self) {
+        if let Some(previous) = self.0.take() {
+            NUMBER_INK.with(|ink| *ink.borrow_mut() = previous);
+        }
+    }
+}
+
+pub fn use_number_ink(ink: Rc<dyn NumberInk>) -> NumberInkScope {
+    NumberInkScope(Some(NUMBER_INK.with(|current| current.replace(ink))))
 }
 
 pub fn number_path(text: &str, digit_height: f64, center: Point) -> Path {
-    let glyphs = glyph_indices(text);
-    let origin = Point::new(center.x - digit_height * line_width(&glyphs) / 2.0, center.y - digit_height / 2.0);
-    let mut path = Path::new();
-    let mut position = 0.0;
-    for (k, glyph) in glyphs.iter().enumerate() {
-        if let Some(index) = *glyph {
-            let [x, y, width, height] = GLYPH_INK_BOXES[index];
-            let left = position + x + GLYPH_ADVANCES[index] / 2.0;
-            let bottom = y + 0.5;
-            path.add_rect(Rect::new(
-                origin.x + digit_height * left,
-                origin.y + digit_height * bottom,
-                digit_height * width,
-                digit_height * height,
-            ));
+    let ink = NUMBER_INK.with(|ink| Rc::clone(&ink.borrow()));
+    ink.number_path(text, digit_height, center)
+}
+
+fn line(text: &str, digit_height: f64) -> LineLayout {
+    FontLibrary::shared_latin().layout_line_with(text, NUMBER_FACE, digit_height / DIGIT_HEIGHT_PER_EM, swift_measures())
+}
+
+fn swift_measures() -> &'static TableMeasures {
+    static MEASURES: OnceLock<TableMeasures> = OnceLock::new();
+    MEASURES.get_or_init(|| {
+        let em = |per_digit_height: f64| per_digit_height * DIGIT_HEIGHT_PER_EM;
+        let advances = GLYPH_CHARACTERS.iter().zip(GLYPH_ADVANCES).map(|(character, advance)| (*character, em(advance))).collect();
+        let mut kerning = BTreeMap::new();
+        for (first, row) in GLYPH_CHARACTERS.iter().zip(GLYPH_PAIR_KERNS) {
+            for (second, kern) in GLYPH_CHARACTERS.iter().zip(row) {
+                kerning.insert((*first, *second), em(kern));
+            }
         }
-        position += advance(*glyph) + glyphs.get(k + 1).map_or(0.0, |next| kern(*glyph, *next));
-    }
-    path
-}
-
-fn glyph_indices(text: &str) -> Vec<Option<usize>> {
-    text.chars().map(|character| GLYPH_CHARACTERS.iter().position(|known| *known == character)).collect()
-}
-
-fn advance(glyph: Option<usize>) -> f64 {
-    glyph.map_or(0.0, |index| GLYPH_ADVANCES[index])
-}
-
-fn kern(first: Option<usize>, second: Option<usize>) -> f64 {
-    first.zip(second).map_or(0.0, |(a, b)| GLYPH_PAIR_KERNS[a][b])
-}
-
-fn line_width(glyphs: &[Option<usize>]) -> f64 {
-    let advances: f64 = glyphs.iter().map(|glyph| advance(*glyph)).sum();
-    let kerns: f64 = glyphs.windows(2).map(|pair| kern(pair[0], pair[1])).sum();
-    advances + kerns
+        TableMeasures { advances, kerning, metrics: None }
+    })
 }
 
 pub const GLYPH_CHARACTERS: [char; 11] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '/'];
 
 pub const GLYPH_ADVANCES: [f64; 11] = [0.760347129506008, 0.760347129506008, 0.760347129506008, 0.760347129506008, 0.760347129506008, 0.760347129506008, 0.760347129506008, 0.760347129506008, 0.760347129506008, 0.760347129506008, 0.37983978638184246];
-
-pub const GLYPH_INK_BOXES: [[f64; 4]; 11] = [
-    [-0.3234312416555407, -0.5166889185580774, 0.6381842456608812, 0.9993324432576769],
-    [-0.23130841121495327, -0.5, 0.3604806408544726, 0.9826435246995995],
-    [-0.33889185580774367, -0.5, 0.6469692923898531, 0.9826435246995995],
-    [-0.3227636849132176, -0.5173564753004005, 0.6408544726301735, 1.0],
-    [-0.3628170894526035, -0.5, 0.6769025367156208, 0.9786381842456608],
-    [-0.3234312416555407, -0.5166889185580774, 0.6488651535380507, 0.9819759679572764],
-    [-0.3287716955941255, -0.5166889185580774, 0.6461949265687583, 0.9993324432576769],
-    [-0.31542056074766356, -0.5, 0.6335113484646194, 0.965954606141522],
-    [-0.3247663551401869, -0.5166889185580774, 0.6448598130841121, 0.9993324432576769],
-    [-0.3234312416555407, -0.5166889185580774, 0.6435246995994659, 0.9993324432576769],
-    [-0.18991989319092123, -0.5166889185580774, 0.37983978638184246, 1.0120160213618157],
-];
 
 pub const GLYPH_PAIR_KERNS: [[f64; 11]; 11] = [
     [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.1102230246251565e-16],

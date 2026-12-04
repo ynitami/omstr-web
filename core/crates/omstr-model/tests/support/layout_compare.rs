@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use crate::golden_shapes::{closed_loops, line_difference, line_hausdorff, number_difference, region_difference, swift_path, BOOLEAN_HAUSDORFF, PLAIN_HAUSDORFF};
 use crate::mask_ideal::{departure_differences, edge_ends_off_the_neighbours, edge_ideal_differences, edge_off_its_section, SwiftDeparture, SwiftSide, EDGE_ENDS, EDGE_OFF};
 use crate::mask_oracle::MaskOracle;
+use crate::number_expectations::box_limits;
 
 pub const NUMBER_PLACE: f64 = 1e-6;
 pub const DASH: f64 = 0.001;
@@ -52,10 +53,28 @@ pub fn owner_json(owner: &LayoutOwner) -> Value {
     }
 }
 
-pub fn box_difference(name: &str, swift: Rect, rust: Option<Rect>) -> Option<String> {
+pub fn box_sides(rect: Rect) -> [f64; 4] {
+    [rect.min_x(), rect.min_y(), rect.max_x(), rect.max_y()]
+}
+
+pub fn number_box_off(swift: Rect, rust: Rect) -> [f64; 4] {
+    let (swift, rust) = (box_sides(swift), box_sides(rust));
+    [0, 1, 2, 3].map(|side| (swift[side] - rust[side]).abs())
+}
+
+pub fn box_difference(name: &str, text: &str, digit_height: f64, swift: Rect, rust: Option<Rect>) -> Option<String> {
     let Some(rust) = rust else { return Some(format!("{name}: Rust has no box")) };
-    let pairs = [(swift.x, rust.x), (swift.y, rust.y), (swift.width, rust.width), (swift.height, rust.height)];
-    pairs.iter().any(|(a, b)| (a - b).abs() > NUMBER_PLACE).then(|| format!("{name}: box {rust:?} against Swift {swift:?}"))
+    let off = number_box_off(swift, rust);
+    let limits = box_limits(text, digit_height);
+    off.iter()
+        .zip(limits)
+        .any(|(off, limit)| *off > limit)
+        .then(|| format!("{name}: box {rust:?} against Swift {swift:?}, sides off {off:?} over {limits:?}"))
+}
+
+pub fn number_label<'a>(owner: &LayoutOwner, numbers: &'a [NumberLabel]) -> Option<&'a NumberLabel> {
+    let LayoutOwner::Number(id) = owner else { return None };
+    numbers.iter().find(|number| &number.course_control == id)
 }
 
 pub struct EdgeCheck<'a> {
@@ -106,7 +125,7 @@ pub fn edge_differences(check: &EdgeCheck, swift: &Value, rust: &[LayoutItem]) -
     differences
 }
 
-pub fn item_differences(label: &str, swift: &Value, rust: &LayoutItem) -> Vec<String> {
+pub fn item_differences(label: &str, swift: &Value, rust: &LayoutItem, numbers: &[NumberLabel]) -> Vec<String> {
     let mut differences = Vec::new();
     let symbol = serde_json::to_value(rust.symbol).expect("a symbol name");
     let layer = serde_json::to_value(rust.layer).expect("a layer name");
@@ -139,7 +158,10 @@ pub fn item_differences(label: &str, swift: &Value, rust: &LayoutItem) -> Vec<St
         }
         (LayoutShape::Fill(path), Some("fill")) => {
             if matches!(rust.owner, LayoutOwner::Number(_)) {
-                differences.extend(box_difference(label, rect_of(&shape["boundingBox"]), path.bounding_box()));
+                match number_label(&rust.owner, numbers) {
+                    Some(number) => differences.extend(box_difference(label, &number.text, number.digit_height, rect_of(&shape["boundingBox"]), path.bounding_box())),
+                    None => differences.push(format!("{label}: no number label for {}", owner_json(&rust.owner))),
+                }
             } else {
                 let limit = if from_booleans { BOOLEAN_HAUSDORFF } else { PLAIN_HAUSDORFF };
                 differences.extend(region_difference(&swift_path(&shape["path"]), path, limit).map(|d| format!("{label}: fill {d}")));
@@ -150,12 +172,12 @@ pub fn item_differences(label: &str, swift: &Value, rust: &LayoutItem) -> Vec<St
     differences
 }
 
-pub fn items_differences(label: &str, swift: &Value, rust: &[LayoutItem]) -> Vec<String> {
+pub fn items_differences(label: &str, swift: &Value, rust: &[LayoutItem], numbers: &[NumberLabel]) -> Vec<String> {
     let swift = swift.as_array().expect("items");
     if swift.len() != rust.len() {
         return vec![format!("{label}: {} items against Swift {}", rust.len(), swift.len())];
     }
-    swift.iter().zip(rust).enumerate().flat_map(|(k, (s, r))| item_differences(&format!("{label}[{k}]"), s, r)).collect()
+    swift.iter().zip(rust).enumerate().flat_map(|(k, (s, r))| item_differences(&format!("{label}[{k}]"), s, r, numbers)).collect()
 }
 
 pub fn number_differences(swift: &Value, rust: &[NumberLabel]) -> Vec<String> {

@@ -2,12 +2,19 @@
 
 ## 引き継ぎ
 
-区切り 2（`omstr-text` と単体テスト）までコミットした。
+区切り 2（`omstr-text` と単体テスト）までコミットした。区切り 3 の途中で、止まって聞く条件に当たったため止まっている。
 
-残り:
+止まった所:
 
-- 区切り 3: 番号の字形の差し替え、二つの輪郭の比べ、上流の比べの許容の直し、正解の 2 回目、全テストと配信のビルド。
-- この報告の全部の節の書き直し（今は途中の版）。
+- 番号の字形を Arimo の輪郭に替えると、窓の配置が変わる。Rust の窓は項目の墨の箱を包む形で中心と大きさを決める（`sheet_layout.rs` の `Enclosure::new`）。番号の墨の箱が Arial と Arimo で違う（`1` の右で 0.18 digitHeight、6 mm の番号で 1.1 mm）ため、番号が囲みの端にある窓が丸ごとずれる。
+- `every_swift_window_layout_matches` で 38 の窓のうち 10 が落ちる。回した配置の項目の線をハウスドルフ 0.001 で比べる所が、窓のずれ（最大 1 mm ほど）で落ちる。
+- `every_swift_print_page_matches` は、番号の分を `spread` の d に足すと許容が広がり、`PRINT_PAGE_UNVERIFIED` の 4 行（course-m の `courseExtent`・`automaticPrintContent`）が「いま一致する」で落ちる。
+- どちらも、直すには「許した変更」の外（窓の比べ方、未検証の表）を変える必要がある。
+
+済んだこと（未コミット）:
+
+- `number_glyphs.rs` の差し替え、`number_glyphs_golden.rs` の二つの比べ（どちらも通る。結果は `tmp/WT-1/number-results.txt`）、`layout_compare.rs`・`course_layout_golden.rs`・`sheet_layout_golden.rs` の許した直し。
+- コースの配置の比べ（`course_layout_golden`）は全部通る。
 
 ## 持ち込み
 

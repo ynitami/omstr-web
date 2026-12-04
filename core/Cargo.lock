@@ -156,6 +156,7 @@ dependencies = [
  "crc32fast",
  "miniz_oxide",
  "omstr-path",
+ "omstr-text",
  "serde",
  "serde_json",
  "unicode-normalization",

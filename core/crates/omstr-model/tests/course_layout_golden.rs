@@ -10,6 +10,8 @@ mod mask_oracle;
 mod swift_event;
 #[path = "support/layout_compare.rs"]
 mod layout_compare;
+#[path = "support/number_expectations.rs"]
+mod number_expectations;
 
 #[path = "../../omstr-path/tests/support"]
 #[allow(dead_code)]
@@ -25,7 +27,7 @@ use layout_compare::{
 };
 use mask_cases::read_file;
 use omstr_model::event::{CourseID, Event};
-use omstr_model::number_glyphs::{number_path, number_size, GLYPH_ADVANCES, GLYPH_CHARACTERS, GLYPH_INK_BOXES, GLYPH_PAIR_KERNS};
+use omstr_model::number_glyphs::{number_path, number_size, DIGIT_HEIGHT_PER_EM, GLYPH_ADVANCES, GLYPH_CHARACTERS, GLYPH_PAIR_KERNS};
 use omstr_path::{AffineTransform, Path, Point, Rect};
 use serde_json::Value;
 use swift_event::swift_event;
@@ -67,7 +69,7 @@ fn every_swift_course_layout_matches() {
                 continue;
             }
         };
-        let mut differences = items_differences("items", &scene["items"], &layout.items);
+        let mut differences = items_differences("items", &scene["items"], &layout.items, &layout.numbers);
         let check = EdgeCheck {
             scene: name,
             event: &event,
@@ -78,7 +80,7 @@ fn every_swift_course_layout_matches() {
             exceptions: SWIFT_EDGE_DIFFERS,
         };
         differences.extend(edge_differences(&check, &scene["items"], &layout.items));
-        differences.extend(items_differences("pickOnlyItems", &scene["pickOnlyItems"], &layout.pick_only_items));
+        differences.extend(items_differences("pickOnlyItems", &scene["pickOnlyItems"], &layout.pick_only_items, &layout.numbers));
         differences.extend(number_differences(&scene["numbers"], &layout.numbers));
         if !differences.is_empty() {
             failures.push(format!("{label}: {}", differences.join("; ")));
@@ -94,8 +96,11 @@ fn the_number_glyph_table_gives_the_swift_widths_and_boxes() {
         golden["characters"].as_array().expect("characters").iter().map(|c| c.as_str().expect("a character").chars().next().expect("one")).collect();
     assert_eq!(characters, GLYPH_CHARACTERS.to_vec());
     assert_eq!(numbers_of(&golden["advances"]), GLYPH_ADVANCES.to_vec());
-    let boxes: Vec<Vec<f64>> = golden["inkBoxes"].as_array().expect("inkBoxes").iter().map(numbers_of).collect();
-    assert_eq!(boxes, GLYPH_INK_BOXES.iter().map(|b| b.to_vec()).collect::<Vec<_>>());
+    let boxes: Vec<Rect> = golden["inkBoxes"].as_array().expect("inkBoxes").iter().map(rect_of).collect();
+    for (character, swift_box) in GLYPH_CHARACTERS.iter().zip(boxes) {
+        let text = character.to_string();
+        assert_eq!(box_difference(&text, &text, 1.0, swift_box, number_path(&text, 1.0, Point::ZERO).bounding_box()), None);
+    }
     let pairs = golden["pairs"].as_array().expect("pairs");
     assert_eq!(pairs.len(), 121);
     for pair in pairs {
@@ -113,14 +118,15 @@ fn the_number_glyph_table_gives_the_swift_widths_and_boxes() {
         let width = number_size(text, digit_height).width;
         assert!((width - string["width"].as_f64().expect("a width")).abs() <= NUMBER_PLACE, "{text} width {width}");
         let path: Path = number_path(text, digit_height, Point::ZERO);
-        assert_eq!(box_difference(text, rect_of(&string["box"]), path.bounding_box()), None);
+        assert_eq!(box_difference(text, text, digit_height, rect_of(&string["box"]), path.bounding_box()), None);
     }
     assert!(seen.len() > 10, "{seen:?}");
 }
 
 #[test]
-fn a_character_outside_the_table_has_no_width_and_no_ink() {
-    assert_eq!(number_size("?", 6.0).width, 0.0);
-    assert!(number_path("?", 6.0, Point::ZERO).bounding_box().is_none());
-    assert_eq!(number_size("1?2", 6.0).width, number_size("12", 6.0).width);
+fn a_character_outside_the_table_takes_the_advance_and_ink_of_the_bundled_font() {
+    let question_mark = 1139.0 / 2048.0 / DIGIT_HEIGHT_PER_EM * 6.0;
+    assert!((number_size("?", 6.0).width - question_mark).abs() <= NUMBER_PLACE);
+    assert!(number_path("?", 6.0, Point::ZERO).bounding_box().is_some());
+    assert!((number_size("1?2", 6.0).width - number_size("12", 6.0).width - question_mark).abs() <= NUMBER_PLACE);
 }

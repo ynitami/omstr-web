@@ -8,6 +8,10 @@ mod mask_compare;
 mod mask_ideal;
 #[path = "support/mask_oracle.rs"]
 mod mask_oracle;
+#[path = "support/number_expectations.rs"]
+mod number_expectations;
+#[path = "support/swift_number_ink.rs"]
+mod swift_number_ink;
 #[path = "support/swift_event.rs"]
 mod swift_event;
 
@@ -23,15 +27,16 @@ use std::collections::HashSet;
 
 use golden_shapes::{line_hausdorff, number_difference, swift_path, FLATTENING};
 use layout_compare::{
-    box_difference, edge_differences, items_differences, number_differences, numbers_of, rect_of, EdgeCheck, EdgeException, COINCIDENT_BOUNDARY,
-    NUMBER_PLACE, SWIFT_EDGE_DIFFERS,
+    box_difference, edge_differences, items_differences, number_box_off, number_differences, number_label, numbers_of, rect_of, EdgeCheck, EdgeException,
+    COINCIDENT_BOUNDARY, NUMBER_PLACE, SWIFT_EDGE_DIFFERS,
 };
+use number_expectations::box_limits;
 use mask_compare::{layout_summary_differences, mask_edge_differences, region_differences};
 use mask_ideal::{region_ideal_differences, SwiftDeparture};
 use mask_oracle::MaskOracle;
-use omstr_model::course_layout::{CourseLayout, LayoutItem, LayoutOwner};
+use omstr_model::course_layout::{CourseLayout, LayoutItem, LayoutOwner, NumberLabel};
 use omstr_model::event::{Course, CourseID, Event};
-use omstr_model::number_glyphs::{number_path, number_size};
+use omstr_model::number_glyphs::{number_path, number_size, use_number_ink};
 use omstr_model::sheet::{SheetPaper, SheetWindow, WindowShape};
 use omstr_model::sheet_layout::{SheetRotation, SheetWindowLayout};
 use omstr_model::split_ranges::{SplitPointMark, SplitRange, SplitRangeDrawing};
@@ -39,6 +44,7 @@ use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_path::{AffineTransform, Point, Rect};
 use serde_json::Value;
 use swift_event::swift_event;
+use swift_number_ink::SwiftNumberInk;
 
 const SHEET_LAYOUT_EXCEPTIONS: &[EdgeException] = &[
     ("sample sheet-splits window-whole", "course-m", "section-corridor", &COINCIDENT_BOUNDARY),
@@ -165,16 +171,43 @@ fn excepted(item: &Value, sections: &[&str]) -> bool {
     item["owner"]["kind"] == "corridorEdge" && sections.iter().any(|section| item["owner"]["section"] == *section)
 }
 
-fn spread(swift: &Value, rust: &[LayoutItem], excepted_sections: &[&str]) -> f64 {
-    swift
+#[derive(Default)]
+struct Spread {
+    others: f64,
+    numbers: f64,
+    numbers_over: Vec<String>,
+}
+
+impl Spread {
+    fn d(&self) -> f64 {
+        self.others.max(self.numbers)
+    }
+}
+
+fn spread(swift: &Value, rust: &[LayoutItem], numbers: &[NumberLabel], excepted_sections: &[&str]) -> Spread {
+    let boxes: Vec<(Rect, Rect, &LayoutItem)> = swift
         .as_array()
         .expect("items")
         .iter()
         .zip(rust)
         .filter(|(s, _)| !s["isSpecial"].as_bool().expect("isSpecial") && !excepted(s, excepted_sections))
-        .filter_map(|(s, r)| Some((swift_box(s)?, r.bounding_box()?)))
-        .flat_map(|(a, b)| sides(a).into_iter().zip(sides(b)).map(|(x, y)| (x - y).abs()))
-        .fold(0.0, f64::max)
+        .filter_map(|(s, r)| Some((swift_box(s)?, r.bounding_box()?, r)))
+        .collect();
+    let mut spread = Spread::default();
+    for (swift_box, rust_box, item) in boxes {
+        let Some(number) = number_label(&item.owner, numbers) else {
+            let off = sides(swift_box).into_iter().zip(sides(rust_box)).map(|(x, y)| (x - y).abs()).fold(0.0, f64::max);
+            spread.others = spread.others.max(off);
+            continue;
+        };
+        let off = number_box_off(swift_box, rust_box);
+        let limits = box_limits(&number.text, number.digit_height);
+        spread.numbers = off.iter().copied().fold(spread.numbers, f64::max);
+        if off.iter().zip(limits).any(|(off, limit)| *off > limit) {
+            spread.numbers_over.push(format!("number {:?} box sides off {off:?} over {limits:?}", number.text));
+        }
+    }
+    spread
 }
 
 fn box_presence_differences(label: &str, swift: &Value, rust: &[LayoutItem]) -> Vec<String> {
@@ -284,10 +317,10 @@ fn drawing_differences(swift: &Value, rust: &SplitRangeDrawing) -> Vec<String> {
 }
 
 fn layout_differences(swift: &Value, rust: &CourseLayout, edges: &EdgeCheck) -> Vec<String> {
-    let mut differences = items_differences("items", &swift["items"], &rust.items);
+    let mut differences = items_differences("items", &swift["items"], &rust.items, &rust.numbers);
     differences.extend(box_presence_differences("items", &swift["items"], &rust.items));
     differences.extend(edge_differences(edges, &swift["items"], &rust.items));
-    differences.extend(items_differences("pickOnlyItems", &swift["pickOnlyItems"], &rust.pick_only_items));
+    differences.extend(items_differences("pickOnlyItems", &swift["pickOnlyItems"], &rust.pick_only_items, &rust.numbers));
     differences.extend(number_differences(&swift["numbers"], &rust.numbers));
     differences
 }
@@ -336,9 +369,9 @@ impl Failures {
     }
 }
 
-fn report_spread(label: &str, spread: f64) {
+fn report_spread(label: &str, spread: &Spread) {
     if std::env::var_os("OMSTR_PRINT_SPREAD").is_some() {
-        eprintln!("spread {label} {spread:e}");
+        eprintln!("spread {label} {:e} numbers {:e}", spread.others, spread.numbers);
     }
 }
 
@@ -367,17 +400,18 @@ fn window_differences(label: &str, event: &Event, swift: &Value, rust: &SheetWin
     differences.extend(exact("range", &swift["range"], &rust.range.as_ref().map_or(Value::Null, range_json)));
 
     let spread = match (&swift["rotatedLayout"], &rust.rotated_layout) {
-        (Value::Null, None) => 0.0,
+        (Value::Null, None) => Spread::default(),
         (Value::Null, Some(_)) | (_, None) => {
             differences.push(format!("rotatedLayout present {} against Swift {}", rust.rotated_layout.is_some(), !swift["rotatedLayout"].is_null()));
-            0.0
+            Spread::default()
         }
-        (swift_layout, Some(layout)) => spread(&swift_layout["items"], &layout.items, &excepted_edges(label, rust.course.id.raw_value())),
+        (swift_layout, Some(layout)) => spread(&swift_layout["items"], &layout.items, &layout.numbers, &excepted_edges(label, rust.course.id.raw_value())),
     };
-    report_spread(label, spread);
+    report_spread(label, &spread);
+    differences.extend(spread.numbers_over.iter().cloned());
     let scale = event.map_scale as f64 / rust.course.print_scale as f64;
-    let on_map = Tolerance::of(spread, 1.0).for_shape(rust.window.shape);
-    let on_paper = Tolerance::of(spread, scale).for_shape(rust.window.shape);
+    let on_map = Tolerance::of(spread.d(), 1.0).for_shape(rust.window.shape);
+    let on_paper = Tolerance::of(spread.d(), scale).for_shape(rust.window.shape);
 
     differences.extend(point_difference("mapCenter", &swift["mapCenter"], rust.map_center.point(), on_map));
     differences.extend(size_difference("size", &swift["size"], rust.size.width, rust.size.height, on_paper));
@@ -467,6 +501,7 @@ fn every_swift_window_layout_matches() {
     let layouts = fixture("course-layout/layouts.json");
     let scenes = golden["scenes"].as_array().expect("scenes");
     assert_eq!(scenes.len(), 8);
+    let swift_ink = use_number_ink(SwiftNumberInk::from_golden());
     let failures = Failures::new(WINDOW_UNVERIFIED);
     let mut windows = 0;
     for scene in scenes {
@@ -490,6 +525,7 @@ fn every_swift_window_layout_matches() {
     }
     assert_eq!(windows, 38);
     failures.check("windows");
+    drop(swift_ink);
 
     let widths = fixture("sheet-layout/number-widths.json");
     for string in widths["strings"].as_array().expect("strings") {
@@ -497,7 +533,7 @@ fn every_swift_window_layout_matches() {
         let digit_height = string["digitHeight"].as_f64().expect("a digit height");
         let width = number_size(text, digit_height).width;
         assert!((width - string["width"].as_f64().expect("a width")).abs() <= NUMBER_PLACE, "{text} width {width}");
-        assert_eq!(box_difference(text, rect_of(&string["box"]), number_path(text, digit_height, Point::ZERO).bounding_box()), None);
+        assert_eq!(box_difference(text, text, digit_height, rect_of(&string["box"]), number_path(text, digit_height, Point::ZERO).bounding_box()), None);
     }
 }
 
@@ -603,14 +639,16 @@ fn every_swift_overview_layout_matches() {
         match event.overview_layout(course) {
             Err(error) => failures.add(&label, vec![format!("overview: {error:?}")]),
             Ok(overview) => {
-                let mut differences = items_differences("items", &record["items"], &overview.items);
+                let mut differences = items_differences("items", &record["items"], &overview.items, &overview.numbers);
                 differences.extend(box_presence_differences("items", &record["items"], &overview.items));
                 let edges = overview.pickable_items().filter(|item| matches!(item.owner, LayoutOwner::CorridorEdge(_))).count();
                 differences.extend(exact("corridor edges in the overview", 0, edges));
                 let numbers: Vec<&str> = overview.numbers.iter().map(|number| number.text.as_str()).collect();
                 let swift_numbers: Vec<&str> = record["numbers"].as_array().expect("numbers").iter().map(|n| n.as_str().expect("a text")).collect();
                 differences.extend(exact("numbers", swift_numbers, numbers));
-                report_spread(&label, spread(&record["items"], &overview.items, &[]));
+                let spread = spread(&record["items"], &overview.items, &overview.numbers, &[]);
+                report_spread(&label, &spread);
+                differences.extend(spread.numbers_over);
                 failures.add(&label, differences);
             }
         }
@@ -646,6 +684,7 @@ fn every_swift_print_page_matches() {
     let layouts = fixture("course-layout/layouts.json");
     let scenes = golden["scenes"].as_array().expect("scenes");
     assert_eq!(scenes.len(), 20);
+    let _swift_ink = use_number_ink(SwiftNumberInk::from_golden());
     let failures = Failures::new(PRINT_PAGE_UNVERIFIED);
     let mut courses = 0;
     for scene in scenes {
@@ -663,9 +702,10 @@ fn every_swift_print_page_matches() {
                 continue;
             };
             let mut differences = extent_items_differences(&record["extentItems"], &source.items);
-            let spread = spread(&record["extentItems"], &source.items, &excepted_edges(name, id.raw_value()));
-            report_spread(&label, spread);
-            let on_map = Tolerance::of(spread, 1.0).plain;
+            let spread = spread(&record["extentItems"], &source.items, &source.numbers, &excepted_edges(name, id.raw_value()));
+            report_spread(&label, &spread);
+            differences.extend(spread.numbers_over.iter().cloned());
+            let on_map = Tolerance::of(spread.d(), 1.0).plain;
             differences.extend(
                 ((record["paperPerCanonical"].as_f64().expect("paperPerCanonical") - event.paper_per_canonical(course)).abs() > NUMBER_VALUE)
                     .then(|| format!("paperPerCanonical {}", event.paper_per_canonical(course))),
@@ -696,4 +736,81 @@ fn every_swift_print_page_matches() {
     }
     assert_eq!(courses, 28);
     failures.check("print pages");
+}
+
+fn corners(rect: Rect) -> [Point; 4] {
+    [Point::new(rect.min_x(), rect.min_y()), Point::new(rect.max_x(), rect.min_y()), Point::new(rect.min_x(), rect.max_y()), Point::new(rect.max_x(), rect.max_y())]
+}
+
+fn outside_window(rust: &SheetWindowLayout, scale: f64, ink: Rect) -> bool {
+    let center = rust.map_center.point();
+    let (half_width, half_height) = (rust.size.width / 2.0 / scale, rust.size.height / 2.0 / scale);
+    corners(ink).iter().any(|corner| match rust.window.shape {
+        WindowShape::Circle => corner.distance(center) > half_width + PLACE,
+        WindowShape::Rectangle => (corner.x - center.x).abs() > half_width + PLACE || (corner.y - center.y).abs() > half_height + PLACE,
+    })
+}
+
+fn report_bundled_window(label: &str, swift: &Value, rust: &SheetWindowLayout, scale: f64) {
+    if std::env::var_os("OMSTR_PRINT_WINDOWS").is_none() {
+        return;
+    }
+    let numbers = rust.rotated_layout.as_ref().map_or(&[][..], |layout| &layout.numbers[..]);
+    let side = numbers.iter().flat_map(|number| box_limits(&number.text, number.digit_height)).fold(0.0, f64::max);
+    let reach = match rust.window.shape {
+        WindowShape::Circle => std::f64::consts::SQRT_2 * side,
+        WindowShape::Rectangle => side,
+    };
+    let center = numbers_of(&swift["mapCenter"]);
+    let size = numbers_of(&swift["size"]);
+    let moved = (center[0] - rust.map_center.x).abs().max((center[1] - rust.map_center.y).abs());
+    let grown = (size[0] - rust.size.width).abs().max((size[1] - rust.size.height).abs());
+    eprintln!("window {label} mapCenter {moved:e} within {reach:e} size {grown:e} within {:e}", 2.0 * reach * scale);
+}
+
+#[test]
+fn bundled_number_ink_stays_inside_every_fitted_window_and_print_page() {
+    let layouts = fixture("course-layout/layouts.json");
+    let mut outside = Vec::new();
+    let mut windows = 0;
+    for scene in fixture("sheet-layout/windows.json")["scenes"].as_array().expect("scenes") {
+        let name = scene["name"].as_str().expect("a name");
+        let event = scene_event(scene, &layouts);
+        for sheet_record in scene["sheets"].as_array().expect("sheets") {
+            let sheet_id = sheet_record["sheet"].as_str().expect("a sheet id");
+            let sheet = event.sheets.iter().find(|sheet| sheet.id.raw_value() == sheet_id).expect("the sheet");
+            for (swift, rust) in sheet_record["windows"].as_array().expect("windows").iter().zip(event.window_layouts(sheet, catalog())) {
+                if rust.window.manual_frame.is_some() || rust.rotated_layout.is_none() {
+                    continue;
+                }
+                windows += 1;
+                let label = format!("{name} {sheet_id} {}", rust.window.id.raw_value());
+                let scale = event.map_scale as f64 / rust.course.print_scale as f64;
+                report_bundled_window(&label, swift, &rust, scale);
+                for item in rust.enclosed_items() {
+                    if item.bounding_box().is_some_and(|ink| outside_window(&rust, scale, ink)) {
+                        outside.push(format!("{label}: {} outside the window", layout_compare::owner_json(&item.owner)));
+                    }
+                }
+            }
+        }
+    }
+    let mut pages = 0;
+    for scene in fixture("sheet-layout/print-pages.json")["scenes"].as_array().expect("scenes") {
+        let name = scene["name"].as_str().expect("a name");
+        let event = scene_event(scene, &layouts);
+        for record in scene["courses"].as_array().expect("courses") {
+            let course = event.course(&CourseID::new(record["course"].as_str().expect("a course"))).expect("the course");
+            let Some(area) = event.print_page(course).filter(|page| page.is_automatic && page.fits).and_then(|page| page.printed_area) else { continue };
+            let layout = if course.has_forking_elements() { event.overview_layout(course).ok() } else { event.layout(course).ok() }.expect("a layout");
+            pages += 1;
+            for item in layout.items.iter().filter(|item| !item.is_special()) {
+                if item.bounding_box().is_some_and(|ink| corners(ink).iter().any(|corner| !area.inset_by(-PLACE, -PLACE).contains(*corner))) {
+                    outside.push(format!("{name} {}: {} outside the printed area", course.id.raw_value(), layout_compare::owner_json(&item.owner)));
+                }
+            }
+        }
+    }
+    assert!(windows > 20 && pages > 10, "{windows} windows and {pages} pages checked");
+    assert!(outside.is_empty(), "{}", outside.join("\n"));
 }
