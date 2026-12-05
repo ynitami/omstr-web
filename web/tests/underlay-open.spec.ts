@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { repositoryRoot, screensDir, urls } from "./support/environment.ts";
 import { collectPageProblems } from "./support/pageProblems.ts";
+import { A1_POINTS, largeLinePdf } from "./support/largePdf.ts";
 
 const folder = resolve(repositoryRoot, "fixtures/underlay");
 const map = resolve(repositoryRoot, "fixtures/ocad/synthetic-without-text.ocd");
@@ -58,5 +59,27 @@ test("縦通しで開いた下絵は、地図の範囲の中央に、読めた�
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   mkdirSync(screensDir, { recursive: true });
   await page.screenshot({ path: resolve(screensDir, `${browserName}-vertical-underlay.png`) });
+  expect(problems).toEqual([]);
+});
+
+test("縦通しで画素の上限を超える PDF を開くと、上限の中に縮めたことを画素の数と一緒に出す", async ({ page }) => {
+  const problems = collectPageProblems(page);
+  await openVertical(page);
+  await page.getByTestId("underlay-file").setInputFiles({ name: "a1-lines.pdf", mimeType: "application/pdf", buffer: largeLinePdf(100) });
+  await expect(page.getByTestId("underlay-name")).toHaveText("a1-lines.pdf", { timeout: 60_000 });
+  const status = (await page.getByTestId("underlay-status").textContent()) ?? "";
+  const shrunk = status.match(/^画素が多すぎるので、(\d+)×(\d+) 画素に縮めて描きました$/);
+  expect(shrunk, status).not.toBeNull();
+  const [width, height] = [Number(shrunk![1]), Number(shrunk![2])];
+  expect(width * height).toBeLessThanOrEqual(16 * 1024 * 1024);
+  expect(Math.abs(width / height - A1_POINTS.width / A1_POINTS.height)).toBeLessThan(2 / width);
+  expect(problems).toEqual([]);
+});
+
+test("縦通しで PDF・PNG・JPEG・TIFF でないファイルを下絵に選ぶと、開けない理由を出す", async ({ page }) => {
+  const problems = collectPageProblems(page);
+  await openVertical(page);
+  await page.getByTestId("underlay-file").setInputFiles(map);
+  await expect(page.getByTestId("underlay-status")).toHaveText("下絵を開けませんでした（PDF・PNG・JPEG・TIFF のどれでもありません）");
   expect(problems).toEqual([]);
 });

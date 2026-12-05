@@ -1,4 +1,4 @@
-const A1_POINTS = { width: 1684, height: 2384 };
+export const A1_POINTS = { width: 1684, height: 2384 };
 
 function lcg(seed: number) {
   let state = seed >>> 0;

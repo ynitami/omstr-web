@@ -49,6 +49,8 @@ type OpenedSummary = {
   tileCount: number;
   rasterWidth: number;
   rasterHeight: number;
+  requestedPixels: number;
+  reduced: boolean;
   liveWorkers: number;
 };
 type Region = { minX: number; minY: number; maxX: number; maxY: number };
@@ -56,11 +58,12 @@ type CompositionLayer = { map: true } | { underlay: string; toReference: Affine;
 type OpenInput = {
   id: string;
   base64: string;
-  kind: "pdf" | "image";
+  fileName: string;
   pdfPage: number;
   pixelsPerMillimetre: number | null;
   toReference: Affine;
   tileLimit?: number;
+  pixelLimit?: number;
 };
 
 type UnderlayCheckApi = {
@@ -111,7 +114,7 @@ function openInput(underlay: RecordedUnderlay & { kind: "pdf" | "image" }, overr
   return {
     id: underlay.id,
     base64: base64Of(underlay.file),
-    kind: underlay.kind,
+    fileName: underlay.file,
     pdfPage: underlay.pdf_page ?? 0,
     pixelsPerMillimetre: underlay.pixels_per_millimetre,
     toReference: affine(underlay.to_reference),
@@ -289,16 +292,38 @@ test("Worker が読む画像の解像度と PDF の頁の箱が、ImageIO と Co
   await openPage(page);
   const dpi: { read_pixels_per_millimetre: Record<string, number | null> } = JSON.parse(readFileSync(resolve(folder, "dpi.json"), "utf8"));
   for (const [file, expected] of Object.entries(dpi.read_pixels_per_millimetre)) {
-    const result = await openUnderlay(page, { id: file, base64: base64Of(file), kind: "image", pdfPage: 0, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0] });
+    const result = await openUnderlay(page, { id: file, base64: base64Of(file), fileName: file, pdfPage: 0, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0] });
     expect(result.filePixelsPerMillimetre, file).toBe(expected);
   }
   const boxes: { pages: { index: number; media_box_pt: Rect; rotation_angle: number }[] } = JSON.parse(readFileSync(resolve(folder, "pdf-boxes.json"), "utf8"));
   for (const box of boxes.pages) {
-    const result = await openUnderlay(page, { id: `page-${box.index}`, base64: base64Of("pages.pdf"), kind: "pdf", pdfPage: box.index, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0] });
+    const result = await openUnderlay(page, { id: `page-${box.index}`, base64: base64Of("pages.pdf"), fileName: "pages.pdf", pdfPage: box.index, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0] });
     expect(result.mediaBoxPt, `頁 ${box.index}`).toEqual(fields(box.media_box_pt));
     expect(result.pageRotation, `頁 ${box.index}`).toBe(box.rotation_angle);
     expect(result.pageCount).toBe(boxes.pages.length);
   }
   expect(await page.evaluate(() => (window as unknown as UnderlayWindow).omstrRenderCheck.liveWorkerCount())).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test("画素の上限を超える下絵は縦横の比を保って上限の中に縮め、上限までの下絵は縮めない", async ({ page }) => {
+  const problems = collectPageProblems(page);
+  await openPage(page);
+  for (const file of ["pages.pdf", "image-a.png"]) {
+    const input: OpenInput = { id: file, base64: base64Of(file), fileName: file, pdfPage: 0, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0] };
+    const whole = await openUnderlay(page, input);
+    expect(whole.reduced, file).toBe(false);
+    expect(whole.rasterWidth * whole.rasterHeight, file).toBe(whole.requestedPixels);
+    const atLimit = await openUnderlay(page, { ...input, pixelLimit: whole.requestedPixels });
+    expect([atLimit.reduced, atLimit.rasterWidth, atLimit.rasterHeight], file).toEqual([false, whole.rasterWidth, whole.rasterHeight]);
+    const pixelLimit = Math.floor(whole.requestedPixels / 5);
+    const shrunk = await openUnderlay(page, { ...input, pixelLimit });
+    expect(shrunk.reduced, file).toBe(true);
+    expect(shrunk.requestedPixels, file).toBe(whole.requestedPixels);
+    expect(shrunk.rasterWidth * shrunk.rasterHeight, file).toBeLessThanOrEqual(pixelLimit);
+    expect(shrunk.rasterWidth * shrunk.rasterHeight, file).toBeGreaterThan(pixelLimit * 0.98);
+    expect(Math.abs(shrunk.rasterWidth / shrunk.rasterHeight - whole.rasterWidth / whole.rasterHeight), file).toBeLessThan(2 / Math.min(shrunk.rasterWidth, shrunk.rasterHeight));
+    expect(shrunk.nativeBounds, file).toEqual(whole.nativeBounds);
+  }
   expect(problems).toEqual([]);
 });

@@ -1,4 +1,4 @@
-import type { MapText, UnderlaySourceKind } from "../heavy/protocol";
+import type { MapText } from "../heavy/protocol";
 import { runInWorker } from "../heavy/runInWorker";
 import { contentHash, openUnderlay } from "../heavy/underlays";
 import { registerServiceWorker } from "../app/serviceWorkerRegistration";
@@ -112,25 +112,17 @@ fileInput.addEventListener("change", () => {
     .catch(reportFailure);
 });
 
-const UNDERLAY_KINDS: Record<string, UnderlaySourceKind> = { pdf: "pdf", png: "image", jpg: "image", jpeg: "image", tif: "image", tiff: "image" };
-
-function underlayKindOf(name: string): UnderlaySourceKind | null {
-  return UNDERLAY_KINDS[name.split(".").pop()?.toLowerCase() ?? ""] ?? null;
-}
-
 function underlayDisplay() {
   return { dimPercent: Number(underlayDim.value), grayscale: underlayGrayscale.checked };
 }
 
 async function openUnderlayFile(file: File) {
-  const kind = underlayKindOf(file.name);
-  if (!kind) throw new Error("PDF・PNG・JPEG・TIFF のどれでもありません");
   underlayStatus.textContent = `${file.name} を開いています…`;
   const bytes = await file.arrayBuffer();
   const hash = await contentHash(bytes);
   const opened = await openUnderlay({
     bytes,
-    kind,
+    fileName: file.name,
     pdfPage: 0,
     pixelsPerMillimetre: null,
     toReference: [1, 0, 0, 1, 0, 0],

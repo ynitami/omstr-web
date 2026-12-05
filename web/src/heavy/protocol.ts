@@ -43,7 +43,7 @@ export type UnderlayPlacing = { near: [x: number, y: number] | null };
 
 export type UnderlayRasterRequest = {
   bytes: ArrayBuffer;
-  kind: UnderlaySourceKind;
+  fileName: string;
   pdfPage: number;
   pdfPixelsPerMm: number;
   pixelsPerMillimetre: number | null;

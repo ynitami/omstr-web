@@ -1,5 +1,5 @@
 import { runInWorker } from "./runInWorker";
-import { DEFAULT_IMAGE_PIXELS_PER_MILLIMETRE, type AffineFields, type OpenedUnderlay, type UnderlayPlacing, type UnderlaySourceKind } from "./protocol";
+import { DEFAULT_IMAGE_PIXELS_PER_MILLIMETRE, type AffineFields, type OpenedUnderlay, type UnderlayPlacing } from "./protocol";
 
 export const DEFAULT_PDF_PIXELS_PER_MM = 12;
 export const UNDERLAY_PIXEL_LIMIT = 16 * 1024 * 1024;
@@ -7,7 +7,7 @@ export { DEFAULT_IMAGE_PIXELS_PER_MILLIMETRE };
 
 export type UnderlayOpenRequest = {
   bytes: ArrayBuffer;
-  kind: UnderlaySourceKind;
+  fileName: string;
   pdfPage: number;
   pixelsPerMillimetre: number | null;
   toReference: AffineFields;

@@ -3,6 +3,7 @@ import {
   underlay_image_native_bounds,
   underlay_image_pixels_per_millimetre,
   underlay_jpeg_without_orientation,
+  underlay_kind_of,
   underlay_pdf_native_bounds,
   underlay_pdf_page_box,
   underlay_reference_bounds,
@@ -156,8 +157,19 @@ async function openPdf(request: UnderlayRasterRequest, started: number): Promise
   };
 }
 
+function openByKind(request: UnderlayRasterRequest, started: number): Promise<OpenedUnderlay> {
+  switch (underlay_kind_of(request.fileName)) {
+    case "pdf":
+      return openPdf(request, started);
+    case "image":
+      return openImage(request, started);
+    default:
+      throw new Error("PDF・PNG・JPEG・TIFF のどれでもありません");
+  }
+}
+
 export async function openUnderlay(request: UnderlayRasterRequest): Promise<HeavyTaskResult<"openUnderlay">> {
   const started = performance.now();
-  const output = request.kind === "pdf" ? await openPdf(request, started) : await openImage(request, started);
+  const output = await openByKind(request, started);
   return { output, transfer: output.tiles.map((tile) => tile.bitmap) };
 }
