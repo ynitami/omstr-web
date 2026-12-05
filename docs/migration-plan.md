@@ -164,6 +164,8 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 最初に確かめる前提 | PDF を描く部品（pdf.js、PDFium の WebAssembly 版など）を、容量・Worker で動くか・メモリで比べて選ぶ（WM で iPad に載せることも考えて、メモリの少ないものを選ぶ） |
 | 機械で判定 | 下絵入りの基準 PNG と W1 と同じ条件で一致する |
 | 持ち主の確認点 | PDF の下絵を開いても、PC のブラウザのタブが落ちない |
+| 部品と比べ方（WU の追記） | PDF は pdf.js 6.5.438 を仕事ごとの Worker で動かす。配信に 1.69 MB 足し、Service Worker は全部を前もって保存したまま（始めの 1.43 倍）。PDFium の wasm は FreeType と libpng のライセンスを告知に揃えられず外した。正解は画面のタイルと同じ道（下絵ごとに透明な context に描き、白の地に重ねる）で ddcd252 から作り、比べは WebGL に絞った。SVG と出力の PDF に下絵を入れるのは W5a。許容は W1 のまま変えず、名指しで外した見本は無い |
+| 解像度の読み方（WU の追記） | ImageIO の DPI の読み方はゴールプロンプトの記述と違い、測った振る舞いに合わせた。PNG の pHYs の単位 0 は単位無しとして読まない。pHYs は整数の dpi に丸める。TIFF と Exif の分数は Float で読み、単位 3（cm）は 2.54 を掛けたあと整数の dpi に丸める。JFIF の単位 2（dpcm）は丸めない。JFIF と Exif の両方があれば Exif を使う。白黒で塗っていない所は 146 の灰（Swift の正解で測った値）で、PDF の背景の白は透明なので白黒にすると灰の地になる |
 
 ### W2a 形式と分岐
 
@@ -312,6 +314,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W2b（配置とマスクは W2b-1、シートと分割は W2b-2） | ddcd252（W2b-2。W2b-1 は cda3f2c。29bef2a の CourseModel の部分と 79cdb4a の `SheetLayout.swift` の 1 行を入れ、7d2b7da と 29bef2a・79cdb4a の CourseEditor の部分、951ce90 は入れていない） | ddcd252（W2b-2 が `fixtures/sheet-layout/` を作り、W2b-1 の三つのフォルダも ddcd252 で作り直して同じ中身）、cda3f2c（W2b-1 が `fixtures/mask/`・`fixtures/course-layout/`・`fixtures/number-glyphs/` を作った）。ux4 の出力は書かない |
 | WT（フォントと字形は WT-1、題と文字の並びは WT-2、画面の文字は WT-3） | ddcd252（WT-1・WT-2・WT-3。持ち込んだコミットは無い） | ddcd252（WT-1 が `fixtures/text/`・`fixtures/sheet-title/` を作り、作り直しが一致した。WT-2・WT-3 は新しい正解を作らなかった。ux4 を戻す物は無かった） |
 | W2c（Rules） | ddcd252（5c0f792 と 4269adc の Rules・RulesTests の部分を入れた。`Sources/omstr-course-check/` と CourseEditor の `CourseChecks*`・`Finding*` は入れていない） | ddcd252（`fixtures/rules/` を作った。ux4 を戻す物は無かった） |
+| WU（下絵） | ddcd252（持ち込んだコミットは無い） | ddcd252（`fixtures/underlay/` を作り、0ca3e93 のあとの作り直しが一致した。ux4 を戻す物は無かった） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -405,6 +408,9 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - WT-2: 日本語の書体を頼んだ行（題の行の全部を含む）の ASCII は Arimo で組む。題は用紙の右に寄せるので、題の原点の x と `bounds` も最大 3.5 mm 動く。採らなかった案: ASCII も BIZ UDGothic で組む（0.5 em の固定幅で Hiragino の欧文からもっと離れる）、Hiragino の欧文の送り幅を差し込む（描く字形と送り幅が食い違う）
 - WT-2: 日本語の書体を渡していない `FontLibrary` で日本語の run の原点を決めるときは、欧文の書体の寸法を使う（Swift は常に Hiragino の寸法を持つ）
 - WT-2: `OcadFontsTests` は上流の一覧で W5a・W5b に回っていたが、WT-2 が書き写した
+- WU: CoreGraphics の `drawPDFPage` は MediaBox で切らないが、Web は MediaBox の大きさの絵に描くので、MediaBox の外の墨は描かない（見本の円は MediaBox の中に収めた）
+- WU: 一つの下絵の画素を 16M までにした。超えたら縦横の比を保って縮め、画面に出す。Swift 版はタイルを拡大に合わせて描き直すので上限が無い
+- WU: PDF の下絵は 12 px/mm で一度だけ描き、拡大しても描き直さない（Swift 版は拡大に合わせてタイルを描き直す）
 
 ## 参照
 
