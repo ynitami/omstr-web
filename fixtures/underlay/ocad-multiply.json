@@ -1,0 +1,95 @@
+{
+  "height" : 800,
+  "name" : "ocad-multiply",
+  "order" : [
+    "u0",
+    "u1"
+  ],
+  "pixels_per_mm" : 7.8740157480314963,
+  "png" : "ocad-multiply.png",
+  "purple_mode" : "multiply_on_top",
+  "region" : {
+    "max_x" : 100.8,
+    "max_y" : 100.8,
+    "min_x" : -0.80000000000000004,
+    "min_y" : -0.80000000000000004
+  },
+  "underlays" : [
+    {
+      "display" : {
+        "dim_percent" : 0,
+        "grayscale" : false
+      },
+      "file" : "..\/ocad\/synthetic-without-text.ocd",
+      "id" : "u0",
+      "image_size" : null,
+      "kind" : "ocad",
+      "media_box_pt" : null,
+      "native_bounds" : {
+        "max_x" : 98,
+        "max_y" : 95,
+        "min_x" : 5,
+        "min_y" : 3
+      },
+      "pdf_page" : null,
+      "pixels_per_millimetre" : null,
+      "purple_blend" : "multiply",
+      "read_pixels_per_millimetre" : null,
+      "reference_bounds" : {
+        "max_x" : 98,
+        "max_y" : 95,
+        "min_x" : 5,
+        "min_y" : 3
+      },
+      "to_reference" : {
+        "a" : 1,
+        "b" : 0,
+        "c" : 0,
+        "d" : 1,
+        "tx" : 0,
+        "ty" : 0
+      }
+    },
+    {
+      "display" : {
+        "dim_percent" : 50,
+        "grayscale" : false
+      },
+      "file" : "pages.pdf",
+      "id" : "u1",
+      "image_size" : null,
+      "kind" : "pdf",
+      "media_box_pt" : {
+        "max_x" : 340,
+        "max_y" : 300,
+        "min_x" : 40,
+        "min_y" : 60
+      },
+      "native_bounds" : {
+        "max_x" : 119.94444444444444,
+        "max_y" : 105.83333333333331,
+        "min_x" : 14.111111111111111,
+        "min_y" : 21.166666666666664
+      },
+      "pdf_page" : 0,
+      "pixels_per_millimetre" : null,
+      "purple_blend" : "multiply",
+      "read_pixels_per_millimetre" : null,
+      "reference_bounds" : {
+        "max_x" : 109.46384978479607,
+        "max_y" : 100.87907761239185,
+        "min_x" : -9.4638497847960519,
+        "min_y" : -0.87907761239186755
+      },
+      "to_reference" : {
+        "a" : 0.98480775301220802,
+        "b" : 0.17364817766693033,
+        "c" : -0.17364817766693033,
+        "d" : 0.98480775301220802,
+        "tx" : -4.9828159408848638,
+        "ty" : -24.174543780450286
+      }
+    }
+  ],
+  "width" : 800
+}

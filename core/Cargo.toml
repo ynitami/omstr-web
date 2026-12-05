@@ -15,6 +15,7 @@ omstr-ocad = { path = "crates/omstr-ocad" }
 omstr-path = { path = "crates/omstr-path" }
 omstr-symbolize = { path = "crates/omstr-symbolize" }
 omstr-text = { path = "crates/omstr-text" }
+omstr-underlay = { path = "crates/omstr-underlay" }
 wasm-bindgen = "=0.2.130"
 js-sys = "=0.3.107"
 earcutr = "=0.4.3"

@@ -1,0 +1,59 @@
+{
+  "height" : 800,
+  "name" : "pdf-gray-dim",
+  "order" : [
+    "u0"
+  ],
+  "pixels_per_mm" : 7.8740157480314963,
+  "png" : "pdf-gray-dim.png",
+  "purple_mode" : "multiply_on_top",
+  "region" : {
+    "max_x" : 100.8,
+    "max_y" : 100.8,
+    "min_x" : -0.80000000000000004,
+    "min_y" : -0.80000000000000004
+  },
+  "underlays" : [
+    {
+      "display" : {
+        "dim_percent" : 30,
+        "grayscale" : true
+      },
+      "file" : "pages.pdf",
+      "id" : "u0",
+      "image_size" : null,
+      "kind" : "pdf",
+      "media_box_pt" : {
+        "max_x" : 340,
+        "max_y" : 300,
+        "min_x" : 40,
+        "min_y" : 60
+      },
+      "native_bounds" : {
+        "max_x" : 119.94444444444444,
+        "max_y" : 105.83333333333331,
+        "min_x" : 14.111111111111111,
+        "min_y" : 21.166666666666664
+      },
+      "pdf_page" : 0,
+      "pixels_per_millimetre" : null,
+      "purple_blend" : "multiply",
+      "read_pixels_per_millimetre" : null,
+      "reference_bounds" : {
+        "max_x" : 99.656198307042601,
+        "max_y" : 91.669360892996494,
+        "min_x" : 0.34380169295740792,
+        "min_y" : 4.330639107003508
+      },
+      "to_reference" : {
+        "a" : 0.77274066103125472,
+        "b" : -0.20705523608201659,
+        "c" : 0.20705523608201659,
+        "d" : 0.77274066103125472,
+        "tx" : -14.943096798664092,
+        "ty" : 12.809420376346054
+      }
+    }
+  ],
+  "width" : 800
+}

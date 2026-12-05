@@ -1,0 +1,57 @@
+{
+  "height" : 800,
+  "name" : "png-default",
+  "order" : [
+    "u0"
+  ],
+  "pixels_per_mm" : 7.8740157480314963,
+  "png" : "png-default.png",
+  "purple_mode" : "multiply_on_top",
+  "region" : {
+    "max_x" : 100.8,
+    "max_y" : 100.8,
+    "min_x" : -0.80000000000000004,
+    "min_y" : -0.80000000000000004
+  },
+  "underlays" : [
+    {
+      "display" : {
+        "dim_percent" : 0,
+        "grayscale" : false
+      },
+      "file" : "image-a.png",
+      "id" : "u0",
+      "image_size" : {
+        "height" : 360,
+        "width" : 480
+      },
+      "kind" : "image",
+      "media_box_pt" : null,
+      "native_bounds" : {
+        "max_x" : 40.640000000000001,
+        "max_y" : 0,
+        "min_x" : 0,
+        "min_y" : -30.48
+      },
+      "pdf_page" : null,
+      "pixels_per_millimetre" : null,
+      "purple_blend" : "multiply",
+      "read_pixels_per_millimetre" : 5.9055118110236222,
+      "reference_bounds" : {
+        "max_x" : 86.566800122460378,
+        "max_y" : 76.697602488900102,
+        "min_x" : 17.433199877539625,
+        "min_y" : 19.302397511099898
+      },
+      "to_reference" : {
+        "a" : 1.4672214011007085,
+        "b" : 0.31186753622663899,
+        "c" : -0.31186753622663899,
+        "d" : 1.4672214011007085,
+        "tx" : 17.433199877539625,
+        "ty" : 64.023305816649497
+      }
+    }
+  ],
+  "width" : 800
+}

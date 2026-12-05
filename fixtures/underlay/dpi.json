@@ -1,0 +1,16 @@
+{
+  "read_pixels_per_millimetre" : {
+    "dpi-jfif-dpcm.jpg" : 3.9999999399260275,
+    "dpi-jfif-unit0.jpg" : null,
+    "dpi-png-phys-4000.png" : 4.015748031496063,
+    "dpi-png-phys-only.png" : 5.9055118110236222,
+    "dpi-png-unit0.png" : null,
+    "dpi-tiff-dpcm.tif" : 4.015748031496063,
+    "dpi-tiff-fraction.tif" : 5.9094490591935287,
+    "dpi-tiff-no-unit.tif" : 3.7795275590551185,
+    "dpi-tiff-unit1.tif" : 4.7244094488188981,
+    "image-a.png" : 5.9055118110236222,
+    "image-b.jpg" : 7.8740157480314963,
+    "image-c.tif" : 5
+  }
+}

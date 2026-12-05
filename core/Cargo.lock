@@ -190,6 +190,7 @@ name = "omstr-symbolize"
 version = "0.1.0"
 dependencies = [
  "earcutr",
+ "omstr-model",
  "omstr-ocad",
  "omstr-path",
  "omstr-text",
@@ -206,13 +207,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "omstr-underlay"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide",
+ "omstr-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "omstr-wasm"
 version = "0.1.0"
 dependencies = [
  "js-sys",
+ "omstr-model",
  "omstr-ocad",
  "omstr-symbolize",
  "omstr-text",
+ "omstr-underlay",
  "wasm-bindgen",
 ]
 

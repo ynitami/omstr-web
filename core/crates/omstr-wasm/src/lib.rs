@@ -1,3 +1,5 @@
+mod underlay;
+
 use std::cell::OnceCell;
 
 use omstr_ocad::OcadFile;

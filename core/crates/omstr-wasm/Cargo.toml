@@ -13,5 +13,7 @@ crate-type = ["cdylib", "rlib"]
 omstr-ocad.workspace = true
 omstr-symbolize.workspace = true
 omstr-text.workspace = true
+omstr-model.workspace = true
+omstr-underlay.workspace = true
 wasm-bindgen.workspace = true
 js-sys.workspace = true

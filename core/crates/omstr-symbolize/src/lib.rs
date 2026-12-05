@@ -2,6 +2,7 @@ pub use omstr_path;
 
 
 pub mod color;
+pub mod display_adjustment;
 pub mod line_layout;
 pub mod map_scene;
 pub mod ocad_path_builder;

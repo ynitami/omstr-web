@@ -1,0 +1,52 @@
+{
+  "pages" : [
+    {
+      "crop_box_pt" : {
+        "max_x" : 300,
+        "max_y" : 280,
+        "min_x" : 60,
+        "min_y" : 80
+      },
+      "index" : 0,
+      "media_box_pt" : {
+        "max_x" : 340,
+        "max_y" : 300,
+        "min_x" : 40,
+        "min_y" : 60
+      },
+      "rotation_angle" : 0
+    },
+    {
+      "crop_box_pt" : {
+        "max_x" : 200,
+        "max_y" : 150,
+        "min_x" : 0,
+        "min_y" : 0
+      },
+      "index" : 1,
+      "media_box_pt" : {
+        "max_x" : 200,
+        "max_y" : 150,
+        "min_x" : 0,
+        "min_y" : 0
+      },
+      "rotation_angle" : 0
+    },
+    {
+      "crop_box_pt" : {
+        "max_x" : 220,
+        "max_y" : 160,
+        "min_x" : 0,
+        "min_y" : 0
+      },
+      "index" : 2,
+      "media_box_pt" : {
+        "max_x" : 220,
+        "max_y" : 160,
+        "min_x" : 0,
+        "min_y" : 0
+      },
+      "rotation_angle" : 90
+    }
+  ]
+}
