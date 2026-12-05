@@ -1,6 +1,6 @@
 # WU のテストの書き写し
 
-WU に割り当てた 3 つの組・11 メソッドを振り分けた。7 を「書き写した」、3 を「保留」、1 を「W4 の Playwright で置き換え」に載せた。「不要」は無い。
+WU に割り当てた 3 つの組・11 メソッドを振り分けた。7 を「書き写した」、3 を「保留」、1 を「W4a の Playwright で置き換え」に載せた。「不要」は無い。`testAdjustsDisplayAndDetectsChangedFiles` は書き写したが、表示の調整を記録して取り消す所だけを保留の表にも載せた。
 
 Swift 版の参照は ddcd252。`UnderlayUITests` は `OmstrAppTests.swift`（W3a に割り当て）の中にあるが、画面に依らない確かめをこの段で引き取った。W3a はこのクラスを数えなくてよい。
 
@@ -24,6 +24,9 @@ Swift 版に無いテストとして、次を足した。
 | `inserting_purple_puts_the_ocad_underlays_above_the_others_and_splits_at_the_first_inserting_ocad` | 同上 | 差し込みのときの重ねる順と分け目 |
 | `the_underlay_being_registered_is_left_out_of_the_layers` | 同上 | 位置合わせ中の下絵を重ねる順から除く |
 | `an_adjusted_scene_changes_every_layer_colour_and_nothing_else` | `core/crates/omstr-symbolize/tests/display_adjustment.rs` | `MapScene::adjusted` が色だけを変える |
+| `画素の上限を超える下絵は縦横の比を保って上限の中に縮め、上限までの下絵は縮めない` | `web/tests/underlay-check.spec.ts` | PDF と画像を小さな上限で開くと縮み、上限ちょうどなら縮まない |
+| `縦通しで画素の上限を超える PDF を開くと、上限の中に縮めたことを画素の数と一緒に出す` | `web/tests/underlay-open.spec.ts` | A1 の PDF を既定の上限 16M 画素で開いたときの画面の文言と画素の数 |
+| `縦通しで PDF・PNG・JPEG・TIFF でないファイルを下絵に選ぶと、開けない理由を出す` | 同上 | 種類を Rust の `kind_of` で決め、下絵にならないファイルを断る |
 
 ## 書き写した（Rust と Playwright のテスト名）
 
@@ -33,7 +36,7 @@ Swift 版に無いテストとして、次を足した。
 | ExportTests（DisplayAdjustmentTests） | testDimmingBlendsTowardsWhite | `dimming_blends_towards_white` | `core/crates/omstr-symbolize/tests/display_adjustment.rs` | そのまま |
 | ExportTests（CourseMapComposerTests） | testRasterUnderlaysAlwaysTakePurpleByMultiply | `raster_underlays_always_take_the_purple_by_multiplying` | `core/crates/omstr-underlay/tests/files_and_order.rs` | 100 dpi の画像の幅 100 mm と、画像の下絵だけなら掛け合わせになること。画像はファイルを作らず、画素の数と欄の値で範囲を計算する |
 | ExportTests（CourseMapComposerTests） | testDimmedRasterUnderlayIsLighter | `下絵を描く: Swift の正解の見本 jpeg-gray-dim と W1 の三つの判定で合い、負の対照は落ちる`（`pdf-gray-dim`・`ocad-multiply` も同じ形の名前） | `web/tests/underlay-check.spec.ts` | 黒の画像を薄く 50 で描くと 127.5 になる所を、薄くを付けた見本（`jpeg-gray-dim`・`pdf-gray-dim`・`ocad-multiply`）の比べと、「表示の調整を付けない」負の対照が落ちることで確かめる |
-| OmstrAppTests（UnderlayUITests） | testAdjustsDisplayAndDetectsChangedFiles | `loading_decides_the_status_from_the_stored_extent_and_hash`・`an_image_placed_without_a_resolution_is_three_hundred_dpi_and_a_wider_file_changes_the_extent` | `core/crates/omstr-underlay/tests/files_and_order.rs` | hash が変わっても範囲が同じなら読めたまま、幅 1400 画素にすると範囲が変わった状態になり、幅が 1400/(300/25.4) mm になる所。表示の調整を記録して取り消す所は W4 へ保留 |
+| OmstrAppTests（UnderlayUITests） | testAdjustsDisplayAndDetectsChangedFiles | `loading_decides_the_status_from_the_stored_extent_and_hash`・`an_image_placed_without_a_resolution_is_three_hundred_dpi_and_a_wider_file_changes_the_extent` | `core/crates/omstr-underlay/tests/files_and_order.rs` | hash が変わっても範囲が同じなら読めたまま、幅 1400 画素にすると範囲が変わった状態になり、幅が 1400/(300/25.4) mm になる所。表示の調整を記録して取り消す所は W4a へ保留（保留の表） |
 | OmstrAppTests（UnderlayUITests） | testStoresTheContentHashInTheSameFormAsAConvertedProject | `下絵の内容の hash は sha256: と小文字の 16 進で、変換した計画と同じ形になる` | `web/tests/underlay-open.spec.ts` | Web Crypto で求めた hash を、Node で求めた SHA-256 と比べる |
 | OmstrAppTests（UnderlayUITests） | testRefreshesTheStoredExtentWhenOnlyTheCalculationChanged | `loading_decides_the_status_from_the_stored_extent_and_hash` | `core/crates/omstr-underlay/tests/files_and_order.rs` | 記録の範囲だけがずれていて hash が同じなら、読めたままで記録の範囲を新しい値に直す |
 
@@ -42,14 +45,15 @@ Swift 版に無いテストとして、次を足した。
 | Swift のファイル | Swift のメソッド | 引き取る段 | 理由 |
 |---|---|---|---|
 | ExportTests（CourseMapComposerTests） | testMultipliedPurpleVanishesOnBlackAndShowsOnWhite | W5a | コースの紫を下絵に掛け合わせる確かめで、コースの描画が要る |
-| OmstrAppTests（UnderlayUITests） | testPlacesOCADUnderlayWithPurpleEstimateAndMultiplyChoice | W4 | OCAD の下絵の縮尺・紫の見積もり・コースを足したときの層の名前を、画面のモデルで確かめる。実地図（`OMSTR_MAP`）が要る。重ねる順の規則は `inserting_purple_puts_the_ocad_underlays_above_the_others_and_splits_at_the_first_inserting_ocad` で先に確かめた |
-| OmstrAppTests（UnderlayUITests） | testFilePresenterNoticesWritesThroughFileCoordination | W4 | ファイルの変化の見張りは画面の側の仕事。読み直す条件だけを `a_changed_file_is_read_again_only_when_its_hash_differs` で先に確かめた |
+| OmstrAppTests（UnderlayUITests） | testAdjustsDisplayAndDetectsChangedFiles のうち、表示の調整を記録して取り消す所 | W4a | 表示の調整を計画に記録し、取り消しで戻すのは画面のモデルの仕事で、下絵の追加と一緒に W4a が作る。調整の式は `dimming_blends_towards_white` などで先に確かめた |
+| OmstrAppTests（UnderlayUITests） | testPlacesOCADUnderlayWithPurpleEstimateAndMultiplyChoice | W4a | このテストが確かめるのは、OCAD の下絵を読んだときの組み立て（基準の下絵にする、地図の縮尺を計画に写す、紫の見積もりの分け目を計画に書く、地物と色の表を持つ）と、コースを足したときの層の名前。組み立て（Swift の `UnderlayFiles.load`）はこの段で移していないので、合成の `synthetic-without-text.ocd` を使っても書き写す先が無い。部品は既にテストがある（紫の見積もりは `omstr-symbolize/tests/purple_insertion.rs`、縮尺は `omstr-ocad/tests/ocad_scale_parameters.rs`）。重ねる順の規則は `inserting_purple_puts_the_ocad_underlays_above_the_others_and_splits_at_the_first_inserting_ocad` で先に確かめた |
+| OmstrAppTests（UnderlayUITests） | testFilePresenterNoticesWritesThroughFileCoordination | W4a | ファイルの変化の見張りは画面の側の仕事。読み直す条件だけを `a_changed_file_is_read_again_only_when_its_hash_differs` で先に確かめた |
 
-## W4 の Playwright で置き換え
+## W4a の Playwright で置き換え
 
 | Swift のファイル | Swift のメソッド | 理由 |
 |---|---|---|
-| OmstrAppTests（UnderlayUITests） | testPlacesImageAndPDFUnderlaysAndRegistersThemWithTwoClickedPairs | 2 点ずつ押して位置を合わせる操作の確かめ。画面の操作として W4 で書く。置いた直後の範囲（DPI の読み方と 300 dpi の既定）は `native_and_reference_bounds_of_pdf_and_image_underlays_match_swift` と `image_resolution_is_read_as_image_io_reads_it` で確かめた |
+| OmstrAppTests（UnderlayUITests） | testPlacesImageAndPDFUnderlaysAndRegistersThemWithTwoClickedPairs | 2 点ずつ押して位置を合わせる操作の確かめ。画面の操作として W4a で書く。置いた直後の範囲（DPI の読み方と 300 dpi の既定）は `native_and_reference_bounds_of_pdf_and_image_underlays_match_swift` と `image_resolution_is_read_as_image_io_reads_it` で確かめた |
 
 ## 不要（理由）
 
