@@ -27,7 +27,7 @@
 | 4 わざと壊す | 満たす | 下の「わざと壊した確かめ」。壊した変更はコミットしていない。戻したあとの `scripts/test.sh` が通った |
 | 5 範囲の外 | 満たす | 一つ目は 0 で終わる。消した行は 10（下の表）。`omstr-model/src` で変えたのは `forking.rs`・`project_archive.rs`・`project_format.rs` の三つ（`leg_pairs.rs` は変えていない。深い入れ子は移行の前に断る） |
 | 6 許した範囲 | 満たす | 何も出さない。`core/Cargo.toml` は変えていない（`serde_json` は `omstr-wasm/Cargo.toml` に足した。`Cargo.lock` は 1 行） |
-| 7 全テスト | 満たす | `OMSTR_TEST_OUT="$PWD/tmp/W2d" scripts/test.sh` が 0 で終わった（Rust 616 通過・17 ignore、Playwright WebKit 69 通過・10 skip、Chromium 75 通過・4 skip）。ログは `tmp/W2d/test-sh-4.log`。報告のコミット（a31a4ee）のあとに 2 回流した。1 回目は前の段の `縦通し: 入口から試作を開き、置いて保存し、開き直して書き出す` が WebKit で一度だけ落ちた（`sw.js` の読み込みが「access control checks」で失敗。`tmp/W2d/test-sh-5.log`）。このテストを WebKit で一つずつ 5 回流すと全部通り、2 回目の全テストは 0 で終わった（`tmp/W2d/test-sh-6.log`、数は上と同じ）。そのあと `git status --short` は空 |
+| 7 全テスト | 満たす | `OMSTR_TEST_OUT="$PWD/tmp/W2d" scripts/test.sh` が 0 で終わった（Rust 616 通過・17 ignore、Playwright WebKit 69 通過・10 skip、Chromium 75 通過・4 skip）。ログは `tmp/W2d/test-sh-4.log`。報告のコミット（a31a4ee）のあとに 2 回流した。1 回目は前の段の `縦通し: 入口から試作を開き、置いて保存し、開き直して書き出す` が WebKit で一度だけ落ちた（`sw.js` の読み込みが「access control checks」で失敗。`tmp/W2d/test-sh-5.log`）。このテストを WebKit で一つずつ 5 回流すと全部通り、2 回目の全テストは 0 で終わった（`tmp/W2d/test-sh-6.log`、数は上と同じ）。そのあと `git status --short` は空。確かめの指摘を直したあとにもう一度流し、0 で終わった（Rust 616 通過・17 ignore、Playwright WebKit 71 通過・12 skip、Chromium 79 通過・4 skip。`tmp/W2d/test-sh-7.log`） |
 | 8 告知の一覧 | 満たす | `node scripts/third-party-list.mjs --check` が 0 で終わる。足した依存は `serde_json`（既に `omstr-model` が使っていて、告知の表にある）。11・13 行目の古い文は、`omstr-wasm` が保存形式と zip のために `omstr-model` を使う形に直した |
 | 9 配信のビルド | 満たす | `tmp/W2d/deploy.irrYsT` で流した。見本と正解は無い（二つ目は何も出さない）。`projects.html` が `web/dist` にあり、`sw.js` の前もって保存する一覧に入る。新しい部品（`projects-*.js`・`omstr_wasm-*.js`・`underlays-*.js`）も一覧にある。新しいページは、テストごとに `startSwitchableServer(dir, { pagesRedirects: true })` で立てたサーバーで開く（`web/tests/support/projects.ts` の `launchProjects`）。表 2 |
 | 10 測った物 | 満たす | 下の表 1〜3 |
@@ -54,17 +54,17 @@
 | 10 Finder の zip | `Finder の形で固め直した .zip を、拡張子でなく中身で見分けて取り込む` | `projects-import.spec.ts` | 両方 |
 | 11 元の入力と比べる | 1 の二つのテスト（1 回目を元のバイト列から作った文書と比べる）・`下絵の相対パスはパッケージの親から解き、地図はバイトで等しく、下絵の欄を書き換えない` | `projects-import.spec.ts` | 両方 |
 | 12 選んだフォルダの外 | `パッケージの親を選ぶと、それより上を指す ../maps/MAP.ocd は、中の紛らわしい同じ名前のファイルを使わず「無い」になる` | `projects-import.spec.ts` | 両方 |
-| 13 ファイル名の比べ方 | `ファイル名は NFC にそろえて比べ、大文字小文字だけが違う名前は一つに決まるときに使う` | `projects-import.spec.ts` | 両方 |
+| 13 ファイル名の比べ方 | `ファイル名は NFC にそろえて比べ、大文字小文字だけが違う名前は一つに決まるときに使う`（両方）・`大文字小文字だけが違うファイルが二つあれば、どちらも選ばず「一つに決められない」とし、完全に一致する名前があればそれを使う`（ページを開かないので Chromium で一度だけ。macOS のディスクは大文字小文字だけが違う二つのファイルを同じフォルダに置けないので、フォルダ選択の解き方を直接呼ぶ） | `projects-import.spec.ts`・`projects-swift-folder.spec.ts` | 左に書いた |
 | 14 `.omstr` が二つ | `.omstr が二つあれば、黙って一つを選ばず、両方を別々のプロジェクトとして取り込む` | `projects-import.spec.ts` | 両方 |
 | 15 hash と種類 | `下絵の hash が合えば黙って使い、違えば使うかを聞く。足すときも同じ比べをかけ、種類の違うファイルは断る`・`拡張子の違う地図を足すと relativePath のファイル名を足したファイルに替え、書き出した zip の名前と中身が食い違わない` | `projects-import.spec.ts` | 両方 |
 | 16 名前を変える | `名前を変えても一覧の名前だけが変わり、project.json のバイト列と大会名は変わらない。知らない付帯のキーは残る` | `projects-storage.spec.ts` | 両方 |
-| 17 書き潰し | `上書きする先のファイルがほかで変えられていたら、書き潰さずに知らせる` | `projects-save-file.spec.ts` | Chromium（7 と同じ理由） |
+| 17 書き潰し | `上書きする先のファイルがほかで変えられていたら、書き潰さずに知らせる`（大きさが変わる）・`上書きする先のファイルが同じ大きさのまま時刻だけ変わっていても、書き潰さずに知らせる` | `projects-save-file.spec.ts` | Chromium（7 と同じ理由） |
 | 18 鍵の受け渡し | `書けるタブを閉じると、読むだけのタブが鍵を受け取り、端末から読み直してから書く` | `projects-storage.spec.ts` | 両方 |
 | 19 一覧の操作の鍵 | `別のタブで開いているプロジェクトは一覧から消せず名前も変えられない。開いているタブが消すと戻らない` | `projects-storage.spec.ts` | 両方 |
-| 20 置き方の版の鍵 | 知らないキーを残すことは 16 のテスト。版の鍵の共有と占有は、移行が無い（版 1 だけ）ので動かして確かめていない（「未検証」） | `projects-storage.spec.ts` | 両方 |
+| 20 置き方の版の鍵 | `開いたあとにほかのタブが置き方の版を上げると、自動保存も名前を変える・消すも書かず、理由を出す`（書くたびに版を読み直し、上がっていたら書かない）。知らないキーを残すことは 16 のテスト。版の鍵の共有と占有は、移行が無い（版 1 だけ）ので動かして確かめていない（「未検証」） | `projects-layout.spec.ts`・`projects-storage.spec.ts` | 両方 |
 | 21 版 1 の見本の中身 | 5 の一つ目（文書が元の入力と等しく、地図の sha256 が元の合成の地図と等しい） | `projects-layout.spec.ts` | 両方 |
 | 22 失敗を握りつぶさない | `自動保存の失敗は日本語で出て、保存していない状態が残り、次の操作で書き直す`（3 の止め方と、容量が足りない場合を模した `QuotaExceededError`）・`地図を書いている途中で取り込みが止まると、そのプロジェクトは一覧に出ず、端末にも残らない` | `projects-storage.spec.ts` | 両方 |
-| 23 書き出したことの記録 | `ダウンロードの書き出しは「始めた」として控え、保存できたと押すまで書き出していない変更の表示を消さない` | `projects-save-file.spec.ts` | 両方 |
+| 23 書き出したことの記録 | `ダウンロードの書き出しは「始めた」として控え、保存できたと押すまで書き出していない変更の表示を消さない`・`書き出しを始めたあとに変えてから「保存できた」と押しても、書き出していない変更の表示は消さない` | `projects-save-file.spec.ts` | 両方 |
 | 24 空の一覧と一般の文 | 1 の一つ目（見本が 10 件あることを確かめてから回す）・`Rust の誤りの全部の種類に、その種類だけの日本語の文がある` | `projects-import.spec.ts`・`projects-messages.spec.ts` | 一つ目は両方、二つ目はページを開かないので Chromium で一度だけ |
 
 取り込みの守りの 1 は、Rust の `import_guards.rs` と、Playwright の `分岐の鎖がとても長いファイルは、ブラウザの WebAssembly の既定のスタックでも落ちずに決めた誤りで断る`（両方）が受け持つ。
@@ -84,6 +84,10 @@
 | 取り込みの守り 3（下絵） | 目録の id が下絵に無いときに断る行を消した | `a_manifest_naming_an_underlay_the_project_does_not_have_is_refused` |
 | `relativePath` の起点（`.omstr` そのもの） | 起点を `.omstr` のフォルダにした | 両方で 4: `下絵の相対パスはパッケージの親から解き、地図はバイトで等しく、下絵の欄を書き換えない`・`パッケージの親を選ぶと、それより上を指す ../maps/MAP.ocd は、中の紛らわしい同じ名前のファイルを使わず「無い」になる`・`ファイル名は NFC にそろえて比べ、大文字小文字だけが違う名前は一つに決まるときに使う`・`下絵の hash が合えば黙って使い、違えば使うかを聞く。足すときも同じ比べをかけ、種類の違うファイルは断る` |
 | `relativePath` の起点（選んだフォルダの根） | 起点を選んだフォルダの根にした | 両方で 3: 上の一つ目・三つ目・四つ目 |
+| 書くたびに置き方の版を読み直す検査（確かめ 20） | `deviceStore.ts` の、版が今の版でなければ `layoutChangedByNewerTab` で断る行を `void found;` に替えた | `開いたあとにほかのタブが置き方の版を上げると、自動保存も名前を変える・消すも書かず、理由を出す`（両方）。projects-layout・storage・save-file・import のほかのテストは全部通った |
+| 上書き保存の時刻の比べ（確かめ 17） | `saveHandles.ts` の `writeOver` から `lastModified` の比べを外し、大きさだけを比べた | `上書きする先のファイルが同じ大きさのまま時刻だけ変わっていても、書き潰さずに知らせる`（Chromium） |
+| 書き出しのあとの変更（確かめ 23） | 「保存できた」で、いつも書き出していない変更を無しにする形に戻した | `書き出しを始めたあとに変えてから「保存できた」と押しても、書き出していない変更の表示は消さない`（両方） |
+| 大文字小文字だけが違う二つのファイル（確かめ 13） | 大文字小文字を区別しない比べで二つ以上見つかっても、一つ目を使う形にした | `大文字小文字だけが違うファイルが二つあれば、どちらも選ばず「一つに決められない」とし、完全に一致する名前があればそれを使う` |
 
 再帰の `visit` が 1 MiB のスタックで溢れることは、区切り 1 で直す前に確かめた（`tmp/W2d/break-recursive-visit.txt`）。
 
@@ -99,14 +103,14 @@
 
 ### 表 1 WebAssembly の大きさ
 
-配信の `omstr_wasm_bg-*.wasm`。gzip は `gzip -9`。`opt-level` の比べは、`core/target` を分けて wasm だけを作り直して測った（`tmp/W2d/pkg-opt-*`）。
+配信の `omstr_wasm_bg-*.wasm`。gzip は `gzip -9`。`opt-level` の比べは、fdff182 の中身で、`opt-level` ごとに `core/target` を分けて wasm だけを作り直して測った（`tmp/W2d/pkg-head-opt-*`）。三つとも同じ口（`relink_underlay` を含む）を持つ。初めに測った `s`・`z`（`tmp/W2d/pkg-opt-*`）は `relink_underlay` を足す前の中身だったので、測り直した。
 
 | 物 | 生の大きさ | gzip |
 |---|---|---|
 | 始め（a8ac5ef） | 752,872 B | 303,184 B |
-| 今（`opt-level = 3`、選んだ物） | 1,748,427 B（始めの 2.32 倍） | 648,930 B（2.14 倍） |
-| `opt-level = "s"` | 2,311,491 B | 611,148 B |
-| `opt-level = "z"` | 2,505,379 B | 609,475 B |
+| 今（`opt-level = 3`、選んだ物） | 1,748,427 B（始めの 2.32 倍） | 648,921 B（2.14 倍） |
+| `opt-level = "s"` | 2,312,907 B | 611,496 B |
+| `opt-level = "z"` | 2,506,825 B | 609,968 B |
 
 増えたのは、`omstr-wasm` が保存形式（版 1〜9 の移行を含む）と zip の読み書きのために `omstr-model` の `ProjectFormat`・`ProjectArchive` と `serde_json` を呼ぶようになったため。埋め込んだ JSON のデータは入っていない。始めの 2 倍を超えたので `s`・`z` を測ったが、生の大きさがかえって 32〜43% 大きくなり、gzip で 6% 小さくなるだけだった。描く速さ（`web/bench.html`）の比べは優先 B で、行っていない。`3` のままにした。
 
@@ -160,7 +164,7 @@
 | 置き方の版と移行の規則 | 版の数を一つ持ち、読める版より新しければ読まず書かない。古ければ移行の列を順に当て、最後に版を書く。移行は版の鍵を占有で取り、ふだんの読み書きは共有で取る。書くたびに版を読み直し、ほかのタブが上げていたら書かない | 版をプロジェクトごとに持つ案。置き方の全体（フォルダの名前）を変えるときに使えない |
 | 自動保存の待つ時間 | 1.5 秒。隠れたときと閉じるときは待たない | 変えるたびに書く案。文字を打つたびに書くことになる |
 | 二つのタブの扱い | プロジェクトごとの Web Locks の鍵を、書けるタブが開いている間持つ。二つ目は読むだけで開き、鍵を待つ。一覧の消す・名前を変えるは、鍵が空いているときだけ行う | BroadcastChannel で知らせ合う案。閉じたタブの鍵を確実に放せない |
-| 促す規則 | 書き出していない変更がある間、一覧と開いたプロジェクトに「書き出していない変更があります」を出す。ダウンロードで書き出したときは「始めた」と控え、「書き出したファイルを保存できた」を押すまで表示を消さない。上書き保存と「別の名前で保存」で書き終えたときだけ書き出したことにする。初めて取り込んだときに `navigator.storage.persist()` を頼み、結果をページに出す | 決まった間隔で窓を出して促す案。編集の画面が無い今は、表示で足りる |
+| 促す規則 | 書き出していない変更がある間、一覧と開いたプロジェクトに「書き出していない変更があります」を出す。ダウンロードで書き出したときは「始めた」と控え、「書き出したファイルを保存できた」を押すまで表示を消さない。書き出しを始めたあとに変えていれば、押しても表示を残す（書き出した時刻は始めた時刻にする）。上書き保存と「別の名前で保存」で書き終えたときだけ書き出したことにする。初めて取り込んだときに `navigator.storage.persist()` を頼み、結果をページに出す | 決まった間隔で窓を出して促す案。編集の画面が無い今は、表示で足りる |
 | 誤りの文の表 | Rust は `_` の無い `match` で種類の名前（`project.*`・`archive.*`・`encode.*`・`archiveWrite.*`）を返し、`web/` は `satisfies Record<種類, …>` で種類ごとに文を持つ。端末内の保存の誤りは DOMException の名前から種類を決める | Rust で日本語の文を作る案。文言を変えるたびに wasm を作り直すことになる |
 | 取り込みの守りの上限 | 分岐の入れ子は 100 段まで。zip の中の地図の合計は 1 GiB まで（1 ファイルの上限と同じ値） | `leg_pairs` の再帰を書き直す案。尾と輪郭の扱いが細かく、実際のプロジェクトの入れ子は数段 |
 | `opt-level` | `3` のまま | `s`・`z`。生の大きさがかえって 32〜43% 大きくなり、gzip で 6% 小さくなるだけだった（下の表 1）。描く速さは比べていない |
@@ -220,7 +224,7 @@
   - 版 1 の見本 `web/tests/fixtures/device-layout-v1/` は、後の段で作り直さない。版 1 を読めることの確かめの元なので、置き方を変えても、この見本から移行して読めることを確かめる。
 - 「Swift 版は読み、Rust は断る形」（W2a-1 の行。整数の欄の `10000.0`、値を持つ enum のオブジェクトに混じったケース名でないキー、使わないキーの不正な値、余りのビットが 0 でない base64 の `bookmark`）は断ることにした。`core/crates/omstr-model/tests/import_guards.rs` が見本で固定し、画面では「omstr が書かない形が含まれている」の文を出す。
 - Swift 版と違えた規則:
-  - 分岐の入れ子は 100 段までにした。それより深い project.json は、移行の前に生の forks を数えて `ForksNestedTooDeeply` で断る。Swift 版は上限を持たない（深いとスタックが溢れる）。実際のプロジェクトの入れ子は数段。
+  - 分岐の入れ子は 100 段までにした。それより深い project.json は、移行の前に生の forks を数えて `ForksNestedTooDeeply` で断る。Swift 版は上限を持たない（深いとスタックが溢れる）。実際のプロジェクトの入れ子は数段。`ProjectFormat::encode` はこの上限を確かめないので、101 段の文書は保存できても開き直せない。分岐を編集する段（W3c）は、100 段を超える入れ子を作らせない（または `encode` で断る）。
   - zip の中の地図の合計を 1 GiB までにし、同じ項目を二度指す目録、`archiveVersion` が 1 より小さい目録、下絵に無い id を持つ目録を断る。
   - 自動保存は端末内（OPFS）に書き、元のファイルには利用者が「上書き保存」を押したときだけ書く。Swift 版は元のファイルそのものに自動保存する。ブラウザは元のファイルに黙って書けないため。
   - 下絵の hash の比べ: Swift 版は範囲が同じなら hash が違っても読めたとし、hash は範囲が変わったときの見分けに使う（`DocumentModel.swift` 228〜234 行）。Web 版は取り込みのときに範囲を読まないので、hash だけで比べる。自動で見つけた地図にも、あとで足した地図にも同じ比べをかけ、違えば使うかを聞く。拡張子から決まる種類が下絵の種類と違えば断る。
@@ -230,7 +234,7 @@
 
 ## 次の段へ
 
-- W4a: 編集の画面から自動保存の口（`ProjectSession` の文書を変える口と `Autosaver`）につなぐこと。今はテスト用の口 `window.omstrProjectsTesting.changeEventName` だけが文書を変える。`vertical.html` と `v-prototype/` の片付け。下絵の状態（無い・読めない）の画面と、欠けた地図を足す口を編集の画面に移すこと。`revert`（保存した版に戻す）と取り消し。
+- W4a: 編集の画面から自動保存の口（`ProjectSession` の文書を変える口と `Autosaver`）につなぐこと。今はテスト用の口 `window.omstrProjectsTesting.changeEventName` だけが文書を変える。W3 の編集が作った文書を wasm の `ProjectFile` に渡す口（`Event` を丸ごと置き換える口か、変わったことを知らせる口）はまだ無いので、W4a が足す。`vertical.html` と `v-prototype/` の片付け。下絵の状態（無い・読めない）の画面と、欠けた地図を足す口を編集の画面に移すこと。`revert`（保存した版に戻す）と取り消し。
 - WM: iOS のホーム画面のアプリと Safari のタブがデータを共有しないこと（V の報告）。共有シートでの書き出し。iPad では File System Access が無いので、書き出しはダウンロードか共有シートになる。
 - W6・WX: 置き方の版を上げるときの決まり（「計画への追記」）。版 1 は移行の列が空なので、移行の列そのものを動かす確かめと、移行の途中で止まったときの確かめは、置き方を初めて上げる段で足す。
 - 優先 B の残り: manifest の `file_handlers`（Chromium で `.omstrz` をこのアプリで開く）。`opt-level` と描く速さの比べ。`OMSTR_MAPS_DIR` の実際のプロジェクトでの取り込みと書き出しの時間。
@@ -247,7 +251,8 @@
 | 容量が本当に足りないときの振る舞い | 容量の小さい端末。テストでは `QuotaExceededError` を投げる口で模した |
 | Finder の「圧縮」が作る zip | 持ち主の確認の 3 |
 | `pagehide` の中の非同期の書き込みを、ブラウザが本当に閉じる前に終えるか | 実機でタブを閉じる確かめ。テストは `pagehide` を起こして、待つ時間の前に書き切ることを確かめた |
-| 置き方の版の鍵（移行は占有、読み書きは共有）を動かす確かめ | 版 1 には移行が無い。置き方を初めて上げる段 |
+| 置き方の版の鍵（移行は占有、読み書きは共有）を動かす確かめ | 版 1 には移行が無い。置き方を初めて上げる段。書くたびに版を読み直して断ることは、テストで確かめた |
+| 読むだけのタブが、書けるタブの書き換えの途中で古い世代を読む競合 | 推測で、確かめていない。読むだけのタブは読み直すときに `meta.json` の指し先を読むが、指し先を読んだあとに古い世代が消されると読めない。起きたら読み直しを一度やり直す形にする |
 | `opt-level` を替えたときの描く速さ | 優先 B。`web/bench.html` の自動計測を 3 通りで流す |
 | 実際のプロジェクトでの取り込みと書き出しの時間 | `OMSTR_MAPS_DIR` が無かった |
 | 前の段の `vertical.spec.ts` が全テストの中で WebKit で一度だけ落ちた（`sw.js` が「access control checks」で読めない）原因 | 一度きりで、一つずつ 5 回流すと通った。固定のポートの preview を WebKit の持続するコンテキストどうしで同時に使うことと関わるかは確かめていない。続けて起きるなら、テストごとにポートを分ける |
@@ -265,3 +270,5 @@
 | Keep projects on the device and exchange them as files | `web/index.html`、`web/projects.html`、`web/src/heavy/protocol.ts`、`web/src/projects/main.ts`、`web/src/storage/*.ts`（13 ファイル）、`web/src/workers/{heavyWorker,projectFiles}.ts`、`web/tests/fixtures/device-layout-v1/*`、`web/tests/projects-{autosave-timing,import,layout-sample,layout,messages,save-file,storage}.spec.ts`、`web/tests/support/{largeProject,layoutSample,projects,zipFiles}.ts`、`web/tsconfig.json`、`web/vite.config.ts` |
 | Report W2d | `docs/reports/W2d.md`、`docs/test-port/W2d.md` |
 | Record the final test runs in the W2d report | `docs/reports/W2d.md` |
+| Pin the layout recheck and keep the reminder after later changes | `web/src/projects/main.ts`、`web/src/storage/projectSession.ts`、`web/tests/projects-{layout,save-file,storage,swift-folder}.spec.ts` |
+| Update the W2d report after the check | `docs/reports/W2d.md`、`docs/test-port/W2d.md` |

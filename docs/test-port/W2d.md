@@ -18,7 +18,7 @@ Swift 版の参照は cda3f2c。保存まわりのファイルは cda3f2c から
 | 下絵を付け直すと `relativePath` と `bookmark` を書き換える（relink） | `DocumentModel.swift` | `拡張子の違う地図を足すと relativePath のファイル名を足したファイルに替え、書き出した zip の名前と中身が食い違わない` | `web/tests/projects-import.spec.ts` |
 | 元のファイルがほかで変えられていたら書き潰さない | `NSDocument` の既定 | `上書きする先のファイルがほかで変えられていたら、書き潰さずに知らせる`（Chromium だけ） | `web/tests/projects-save-file.spec.ts` |
 | 同じ書類を二つの窓で開かない | `NSDocumentController` の既定 | `同じプロジェクトを二つのページで開くと書けるのは一つだけで、二つ目が変えても端末に書かない`・`書けるタブを閉じると、読むだけのタブが鍵を受け取り、端末から読み直してから書く` | `web/tests/projects-storage.spec.ts` |
-| `revert`（保存した版に戻す） | `ProjectDocument.swift` | 受け持たない。Web 版には「保存した版に戻す」操作がまだ無い。取り消し（undo）と一緒に、編集の画面を作る段（W3a 以降）に回す | — |
+| `revert`（保存した版に戻す） | `ProjectDocument.swift` | 受け持たない。Web 版には「保存した版に戻す」操作がまだ無い。取り消し（undo）と一緒に、編集の画面を作る W4a に回す | — |
 
 ## Swift 版に無いテストとして足した物
 
@@ -26,8 +26,9 @@ Swift 版の参照は cda3f2c。保存まわりのファイルは cda3f2c から
 |---|---|---|
 | 分岐の鎖・目録の守り・Swift 版が読み Rust が断る形の 10 のテスト | `core/crates/omstr-model/tests/import_guards.rs` | 取り込みの守りの 1〜3 と、10 件の見本の往復 |
 | `ProjectFile`・`ArchiveContents`・`ArchiveBuilder` の 6 のテスト | `core/crates/omstr-wasm/tests/project_file.rs` | wasm の口の往復と誤りの種類 |
-| 置き方の版の 4 のテスト | `web/tests/projects-layout.spec.ts` | 版 1 の見本・古い project.json・新しすぎる版・端末内に保存できないとき |
+| 置き方の版の 5 のテスト | `web/tests/projects-layout.spec.ts` | 版 1 の見本・古い project.json・新しすぎる版・開いたあとに版が上がったとき・端末内に保存できないとき |
 | 取り込みの 13 のテスト | `web/tests/projects-import.spec.ts` | 確かめの 1・8・10〜15 |
 | 端末内の保存の 10 のテスト | `web/tests/projects-storage.spec.ts` | 確かめの 2〜4・6・9・16・18〜20・22 |
-| 上書き保存と書き出しの記録の 4 のテスト | `web/tests/projects-save-file.spec.ts` | 確かめの 7・17・23 |
+| 上書き保存と書き出しの記録の 6 のテスト | `web/tests/projects-save-file.spec.ts` | 確かめの 7・17・23 |
 | `Rust の誤りの全部の種類に、その種類だけの日本語の文がある` | `web/tests/projects-messages.spec.ts` | 確かめの 24 |
+| `大文字小文字だけが違うファイルが二つあれば、どちらも選ばず「一つに決められない」とし、完全に一致する名前があればそれを使う` | `web/tests/projects-swift-folder.spec.ts` | 確かめの 13 の曖昧な側 |
