@@ -22,10 +22,10 @@
 | 1 Rust のテスト | 満たす | `cargo test` が通った（600 通過・17 ignore）。始めの名前は全部ある。増えた ignore は無い（`tmp/WU/ignored-diff.txt` が空） |
 | 2 画面のテストを消していない | 満たす | 一つ目のコマンドも、`render-check.spec.ts` と `textCheck.ts` の消した行の確かめも何も出さない。判定は `web/tests/support/pixelJudge.ts` に新しく置き、`render-check.spec.ts` は自分の判定を持ったまま、末尾のテストで共通の判定が W1-2 の入力に同じ数と同じ合否を出すことを確かめる |
 | 3 下絵の比べ | 満たす | 下の「下絵の比べ」。`scripts/test.sh` の中で WebKit と Chromium の両方で通った。結果の JSON は 8 見本 × 2 ブラウザの 16 と、升を分けた道の 4 で計 20。比べた見本の数 8 は `fixtures/underlay/` の描き方の記録の数と同じ |
-| 4 正解 | 満たす | `fixtures/underlay/` に入力・記録・基準 PNG・README がある。PDF は 1、PNG は 12（基準 8・入力 4）。`goldens-source.json` に `underlay/` が並ぶ。既にある正解は変えていない（三つ目は何も出さない）。`--compare` の出力は「作った正解」にある |
-| 5 範囲の外 | 満たす | 一つ目は 0 で終わる。消した行は 5（下の表） |
+| 4 正解 | 満たす | `fixtures/underlay/` に入力・記録・基準 PNG・README がある。PDF は 1、PNG は 12（基準 8・入力 4）。`goldens-source.json` に `underlay/` が並ぶ。既にある正解は変えていない（三つ目は何も出さない）。`--compare` の出力は「作った正解」にある。ゴールの指定は `--compare tmp/WU/rebuild` だが、`rebuild` は 2 頁目の見本を直したコミット（0ca3e93）の前に作った物で、今の正解とは合わない。0ca3e93 のあと `tmp/WU/rebuild-2` に作り直して比べた |
+| 5 範囲の外 | 満たす | 一つ目は 0 で終わる。消した行は 4（下の表） |
 | 6 許した範囲 | 満たす | 何も出さない。`scripts/swift-goldens.sh` は変えていない（PNG が完全に一致したので `png_tolerance()` の行は要らなかった）。`goldens/swift/` の既にあるファイルは変えていない |
-| 7 全テスト | 満たす | `OMSTR_TEST_OUT="$PWD/tmp/WU" scripts/test.sh` が 0 で終わった（Rust 600 通過・17 ignore、Playwright WebKit 37 通過・5 skip、Chromium 41 通過・1 skip）。ログは `tmp/WU/test-all.log`。skip は計測のテスト（`OMSTR_MEASURE_UNDERLAY=1` のときだけ流す）と、前の段からの Chromium だけ・WebKit だけのテスト |
+| 7 全テスト | 満たす | `OMSTR_TEST_OUT="$PWD/tmp/WU" scripts/test.sh` が 0 で終わった（Rust 600 通過・17 ignore、Playwright WebKit 37 通過・5 skip、Chromium 41 通過・1 skip）。ログは `tmp/WU/test-all.log`。確かめの直しのあとにもう一度流し、0 で終わった（Rust 600 通過・17 ignore、Playwright WebKit 40 通過・5 skip、Chromium 44 通過・1 skip。ログは `tmp/WU/test-all-4.log`）。skip は計測のテスト（`OMSTR_MEASURE_UNDERLAY=1` のときだけ流す）と、前の段からの Chromium だけ・WebKit だけのテスト |
 | 8 配信のビルド | 満たす | `tmp/WU/deploy.ndCWuZ` で流した。見本と正解は無い（二つ目は何も出さない）。pdf.js の部品は `assets/pdf.worker.min-<hash>.mjs` と wasm の三つ（openjpeg・jbig2・qcms）で、どれも `sw.js` の前もって保存する一覧にある。19 ファイル、7,744 KB（下の表 2） |
 | 9 告知の一覧 | 満たす | `node scripts/third-party-list.mjs --check` が 0 で終わる。npm の節に pako・pdfjs-dist・utif2 があり、wasm の三つの出どころの表とライセンス全文がある。配信の `third-party-notices.txt` に PDF.js が 12 回出る |
 | 10 測った物 | 満たす | 下の表 1〜3。フレームの表（優先 B）は作っていない（「未検証」） |
@@ -34,17 +34,27 @@
 | 13 報告の見出し | 満たす | 見出しの確かめが何も出さない |
 | 14 コミット | 満たす | 変更は全部コミットした。ブランチは `main` のまま |
 
-### 消した行（`src` の 5 行）
+### 消した行（`src` の 4 行）
 
 | 行 | ファイル | 理由 |
 |---|---|---|
 | `import init, { MapDocument, type MapMesh } from "../pkg/omstr_wasm.js";` | `web/src/renderCheck/main.ts` | 下絵の関数を同じ import に足した |
 | `const { origin } = current();` | `web/src/renderCheck/main.ts` | 地図を開かずに下絵だけを描く見本のため、origin を `opened?.origin ?? [0,0]` にした |
-| `import type { MapText } from "../heavy/protocol";` | `web/src/vertical/main.ts` | 下絵の型を同じ import に足した |
 | `import type { OpenedMap } from "../heavy/protocol";` | `web/src/vertical/mapView.ts` | 同上 |
 | `this.renderer.draw(this.camera);` | `web/src/vertical/mapView.ts` | 下絵を地図の下に描くため、描く所を `drawMap` にまとめた |
 
 前の段の公開の関数の形（引数と戻り値）は変えていない。
+
+### 画素の上限で縮める道のテスト
+
+上限で縮めるかどうかは、いつも流れる二つのテストで確かめる。前は計測のテスト（`OMSTR_MEASURE_UNDERLAY=1` のときだけ流れ、縮めなくても通る）にしか無かった。
+
+| テスト | 確かめること |
+|---|---|
+| `underlay-check.spec.ts` の「画素の上限を超える下絵は縦横の比を保って上限の中に縮め、上限までの下絵は縮めない」 | `pages.pdf` と `image-a.png` を、上限を指定せず・上限を画素の数ちょうどに・上限を 5 分の 1 にして開く。5 分の 1 のときだけ `reduced` が true で、縮んだ幅 × 高さが上限以下で上限の 98% を超え、縦横の比を保ち、範囲は変わらない |
+| `underlay-open.spec.ts` の「縦通しで画素の上限を超える PDF を開くと、上限の中に縮めたことを画素の数と一緒に出す」 | `vertical.html` で A1 の 100 本の線の PDF（12 px/mm で約 7,200 万画素）を開くと、文言が「画素が多すぎるので、W×H 画素に縮めて描きました」の形で、W×H が 16M 以下、縦横の比が A1 の頁と同じ |
+
+わざと壊して落ちることを一度確かめた。上限の判定 `requestedPixels <= pixelLimit` を `requestedPixels <= pixelLimit * 8` に変えると、二つとも落ちた（一つ目は `reduced` が false、二つ目は文言が「開きました」で形に合わない）。確かめたあと元に戻した。
 
 ### 下絵の比べ
 
@@ -165,7 +175,7 @@ Chromium のヘッドレスで、`vertical.html` に合成の地図を開いて�
 | 白黒 | 下絵を描いたあと、`CGColor(gray: 0.5)` を saturation の混ぜ方で全面に塗る。saturation は彩度を 0 にし、輝度 Lum = 0.3R + 0.59G + 0.11B を残す。塗っていない所は 0.5 の灰（sRGB で 146）が残る | `gray = 146/255 · (1 − a) + dot(rgb, [0.3, 0.59, 0.11])`、α は 1 |
 | 薄く | 白を `dimPercent/100` の不透明度で上に塗る（normal） | `vec4(dim) + color · (1 − dim)`、dim = min(1, dimPercent/100) |
 
-塗っていない所が 128 でなく 146 になるのは、CGColor(gray:) が灰の色空間の 0.5 で、sRGB に写すと 146 になるため。ocad-insert の見本で 128 では落ち、146 で通った。
+塗っていない所の灰の 146 は、Swift の正解の PNG（pdf-gray-dim と ocad-insert の、下絵の塗っていない所）で測った値。灰の色空間の 0.5 を式で sRGB に写した値ではない（Generic Gray のγ 2.2 の 0.5 は sRGB で約 128 になり、合わない）。CoreGraphics が saturation の混ぜ方の中で灰をどう写すかは突き止めていない。ocad-insert の見本は 128 では落ち、146 で通った。
 
 ## ux4 を外した所
 
@@ -183,8 +193,8 @@ Chromium のヘッドレスで、`vertical.html` に合成の地図を開いて�
 | pdf-gray-dim | `pages.pdf` の 0 頁 | PDF の白黒と薄く、塗っていない所の灰 |
 | pdf-second-page | `pages.pdf` の 1 頁 | 頁の取り違え |
 | pdf-rotate | `pages.pdf` の回転した頁 | /Rotate を無視して MediaBox で描くこと |
-| ocad-insert | 合成の OCAD と画像 | 差し込みの重ねる順 |
-| ocad-multiply | 合成の OCAD と画像 | 掛け合わせの重ねる順 |
+| ocad-insert | 合成の `fixtures/ocad/synthetic-without-text.ocd` と `pages.pdf` | 差し込みの重ねる順 |
+| ocad-multiply | 合成の `fixtures/ocad/synthetic-without-text.ocd` と `pages.pdf` | 掛け合わせの重ねる順 |
 
 ほかに `dpi.json` と DPI の見本 9 ファイル（PNG・JPEG・TIFF の単位と値の組）、`pdf-boxes.json`。どれも合成で、地図の実データは入っていない。
 
@@ -212,7 +222,7 @@ swift-goldens: <リポジトリ>/tmp/WU/rebuild-2 matches fixtures
 | PDF の部品 | pdf.js 6.5.438 を Worker の中で動かす | PDFium の wasm（配布物に FreeType と libpng のライセンスが無い。大きさも 2.7 倍）。MuPDF と Poppler（GPL・AGPL） |
 | pdf.js の起こし方 | 自前の `new Worker(..., {type:"module"})` を `PDFWorker({port})` に渡し、OffscreenCanvas の描き手を渡す | pdf.js に Worker を起こさせる案（`window.location` を見るので Worker の中では偽の Worker になり、解析が描く側と同じスレッドで走る） |
 | Service Worker | 今の決まりのまま全部を前もって保存（1.43 倍） | PDF の部品だけ遅らせて取る案（2 倍を超えないので要らない。離線で下絵が開けなくなる） |
-| 描く解像度 | PDF は 12 px/mm（約 305 dpi）で一度だけ描く | 拡大したときに描き直す仕組み（W4 で要るか決める） |
+| 描く解像度 | PDF は 12 px/mm（約 305 dpi）で一度だけ描く | 拡大したときに描き直す仕組み（W4a で要るか決める） |
 | 画素の上限 | 一つの下絵で 16M 画素（RGBA で 64 MB）。超えたら縮め、画面に日本語で出す | 32M（表 3 で renderer の山が +971 MB、GPU が +226 MB） |
 | テクスチャの分け方 | 升の大きさを min(`MAX_TEXTURE_SIZE`, 4096) にして分ける | 縮めて一枚にする案（A1 の頁の線が潰れる） |
 | PDF の頁の箱 | Rust の小さな読み手で MediaBox と /Rotate を読む | pdf.js の `page.view`（CropBox を返すので、切った頁がずれる） |
@@ -238,7 +248,7 @@ swift-goldens: <リポジトリ>/tmp/WU/rebuild-2 matches fixtures
 5. タブが落ちないか、動きが重くならないかを見る。
 6. 続けて Safari で同じことをする。
 
-セッションが確かめた所: Chromium のヘッドレスで、この PDF を開いて縮めて描くまで 2.1 秒、renderer の山の増えは +717 MB（表 3）。画面の文言は Playwright で確かめた。実機の GPU と Safari のメモリは確かめていない。
+セッションが確かめた所: Chromium のヘッドレスで、この PDF を開いて縮めて描くまで 2.1 秒、renderer の山の増えは +717 MB（表 3）。縮めたときの画面の文言と画素の数は、いつも流れる Playwright のテスト（A1 の 100 本の線の PDF を開く）で、WebKit と Chromium の両方で確かめた。実機の GPU と Safari のメモリは確かめていない。
 
 ### 2. 画像の下絵が地図と同じ縮尺と位置で見えるか
 
@@ -246,7 +256,7 @@ swift-goldens: <リポジトリ>/tmp/WU/rebuild-2 matches fixtures
 2. 下の欄の「解像度」の値が、画像を作ったアプリの DPI と同じか（px/mm で出る。300 dpi なら 11.81）。
 3. 縮尺の分かる画像（例 地図を 300 dpi で書き出した物）を開き、地図の上で同じ大きさに見えるか。
 
-セッションが確かめた所: 12 ファイルの DPI を ImageIO の値と比べ（Rust）、置いた範囲を Swift の値と 1e-9 mm で比べた。画面の欄の値と範囲は Playwright で確かめた。下絵は地図の中央に置く（位置合わせは W4）。
+セッションが確かめた所: 12 ファイルの DPI を ImageIO の値と比べ（Rust）、置いた範囲を Swift の値と 1e-9 mm で比べた。画面の欄の値と範囲は Playwright で確かめた。下絵は地図の中央に置く（位置合わせは W4a）。
 
 ## 計画への追記
 
@@ -257,6 +267,8 @@ swift-goldens: <リポジトリ>/tmp/WU/rebuild-2 matches fixtures
 - ImageIO の DPI の読み方は、ゴールプロンプトの記述と違った。測った振る舞いに合わせた。
   - PNG の pHYs の単位 0 は「単位無し」として読まない（メートルとして読むのではない）。pHYs は整数の dpi に丸める。
   - TIFF と Exif の分数は Float で読む。JFIF と Exif の両方があれば Exif を使う。
+  - TIFF と Exif の単位 3（cm）は、2.54 を掛けたあと整数の dpi に丸める。`dpi-tiff-dpcm.tif` の 40 は 101.6 から 102 dpi に、`image-c.tif` の 50 は 127 dpi になる。
+  - JFIF の単位 2（dpcm）は丸めず、Float のまま 2.54 を掛ける。`dpi-jfif-dpcm.jpg` は 1 mm あたり 3.99999994 画素になる。
 - Swift 版と違えた規則:
   - CoreGraphics の `drawPDFPage` は MediaBox で切らない。Web は MediaBox の大きさの絵に描くので、外の墨は描かない。見本の円を MediaBox の中に収めた。
   - 一つの下絵の画素を 16M までにした。超えたら縮め、画面に出す。Swift 版はタイルを拡大に合わせて描き直すので上限が無い。
@@ -264,24 +276,30 @@ swift-goldens: <リポジトリ>/tmp/WU/rebuild-2 matches fixtures
 
 ## 次の段へ
 
+- WC: wasm の `underlay_order` は、紫の分け目（`PurpleMode::Insert { split }`）を返さず、`lower_purple_position` も受け取らない。差し込みの上下に分けて描くには、分け目を返す形に足す。OCAD の下絵の表示の調整（白黒・薄く）は画面に効いていない（Rust の `MapScene::adjusted` はある）。
 - WC: 下絵を重ねる順は `underlay_layer_order`（差し込みのとき OCAD の下絵を上にし、初めの差し込みの OCAD で分ける。位置合わせ中の下絵を除く）と `purple_mode`。コースを重ねるときはこの順を使う。`canvas-unmasked` の画像の下絵の見本は、この段の描き手（`web/src/bench/underlayRenderer.ts`）で描ける。
-- W4: 下絵を置く操作、2 点ずつ押す位置合わせ、ファイルの持ち方、変化の見張り（読み直す条件は `needs_reload`）、表示の調整を記録して取り消すこと。拡大したときの PDF の描き直しは作っていない（12 px/mm で一度だけ描く）。持ち主の確認で粗さが問題になれば足す。`vertical.html` の下絵は持ち主の確認のための入口だけ。
+- W4a: 下絵を置く操作、2 点ずつ押す位置合わせ、ファイルの持ち方、変化の見張り（読み直す条件は `needs_reload`）、表示の調整を記録して取り消すこと。拡大したときの PDF の描き直しは作っていない（12 px/mm で一度だけ描く）。持ち主の確認で粗さが問題になれば足す。`vertical.html` の下絵は持ち主の確認のための入口だけ。
+  - `UnderlayFiles.load` の組み立て（地物・紫の見積もり・色の表）は移していない。部品（`UnderlayFeatures::extract`・`PurpleInsertion::estimate`）はある。
+  - wasm に出ていない物: `UnderlayStatus`（読み込みの状態）、`same_extent`、`relative_path`、`needs_reload`、`MapScene::adjusted`。どれも Rust のテストはある。
+  - Worker の失敗は文字列のエラーで返る。「頁が無い」と「読めない」を型で区別できないので、画面で分けて出すなら型を足す。
+  - 大きな PDF を開いたあと、Worker を捨てても renderer に +250 MB 残る（表 3）。測った値は renderer のプロセス全体の常駐の大きさで、本体と Worker に分けていない。残る理由（テクスチャ、GPU への写し、Worker の後始末の遅れなど）を調べることと、同じ PDF を開き直したときに溜まらないかを確かめることが残っている。
 - W5a: pdf.js は PDF を描くだけで、出力の PDF にベクターのまま取り込む機能を持たない。取り込みには別の道が要る（PDF の頁をそのまま Form XObject として写す仕組みなど）。頁の箱は `pdf_page_box` が読める。
 - W3a: `OmstrAppTests.swift` の `UnderlayUITests`（6 メソッド）は WU が振り分けた。W3a は数えなくてよい。
 - W5b など: OCAD の下絵の格子（`OcadGeoreference`）は移していない。macOS の bookmark も移していない。
-- 範囲の外で見つけたこと: README の `omstr-model` の行の「まだ `omstr-wasm` にはつながない」が古い（`omstr-wasm` の依存に `omstr-model` がある）。この段は触れていない。
+- 範囲の外で見つけたこと: 無し。README の `omstr-model` の行は、この段が `omstr-wasm` の依存に `omstr-model` を足して古くなったので、この段で直した。
 
 ## 未検証
 
 | 項目 | 埋めていない理由 | 埋めるのに要る物 |
 |---|---|---|
 | 下絵ありの地図のフレームの計測（優先 B） | 時間を区切り 3 の完了条件に使った | 大きな PDF を開いた `vertical.html` で拡大・移動したときのフレームの時間を測る |
+| 大きな PDF を開いたあとに残るメモリ | renderer のプロセス全体しか測っておらず、本体と Worker に分けていない。開き直しは測っていない | 同じ PDF を 3 回開き直したときの増えを測る（「次の段へ」の W4a） |
 | WebKit と Safari のメモリ | WebKit に CDP が無く、プロセスのメモリを測れない | 持ち主の確認 1 |
 | 実機の GPU でタブが落ちないか | ヘッドレスのブラウザは実機の GPU と違う | 持ち主の確認 1 |
 | PDFium のメモリと時間 | ライセンスで外したので、比べの手間の上限のとおり測っていない | 要らない（採らない） |
 | 実地図の PDF での計測（優先 B） | 手元に下絵の PDF が無い | `OMSTR_MAPS_DIR` に PDF を置いて `underlay-memory.spec.ts` を流す |
 | 書体を埋め込まない PDF の字 | pdf.js の標準の書体と cmap を配っていないので、字が違って見えるか描けないことがある | 実際の下絵の PDF で確かめる。要るなら標準の書体と cmap を配り、そのライセンスを告知の一覧に足す |
-| `vertical.html` の重ねる順 | OCAD を差し込みにした既定だけを通した | 掛け合わせの選択の画面（W4） |
+| `vertical.html` の重ねる順 | OCAD を差し込みにした既定だけを通した | 掛け合わせの選択の画面（W4a） |
 
 ## テストの書き写し
 
@@ -290,11 +308,11 @@ swift-goldens: <リポジトリ>/tmp/WU/rebuild-2 matches fixtures
 | 振り分け | 数 | 引き取り先 |
 |---|---|---|
 | 書き写した | 7 | Rust（`omstr-underlay`・`omstr-symbolize`）と Playwright（`underlay-check.spec.ts`・`underlay-open.spec.ts`） |
-| 保留 | 3 | W5a（コースの紫の掛け合わせ）、W4（OCAD の下絵を置く画面、ファイルの見張り） |
-| W4 の Playwright で置き換え | 1 | 2 点を押して位置を合わせる操作 |
+| 保留 | 3 | W5a（コースの紫の掛け合わせ）、W4a（OCAD の下絵を読んだときの組み立て、ファイルの見張り）。書き写した `testAdjustsDisplayAndDetectsChangedFiles` のうち、表示の調整を記録して取り消す所も W4a に保留した |
+| W4a の Playwright で置き換え | 1 | 2 点を押して位置を合わせる操作 |
 | 不要 | 0 | — |
 
-Swift 版に無いテストとして、範囲・DPI・PDF の箱・重ねる順・JPEG の向き・PDF の構造（圧縮したオブジェクトストリームなど）・相対パス・sameExtent を足した。
+Swift 版に無いテストとして、範囲・DPI・PDF の箱・重ねる順・JPEG の向き・PDF の構造（圧縮したオブジェクトストリームなど）・相対パス・sameExtent・画素の上限で縮めること・下絵にならないファイルを断ることを足した。`testPlacesOCADUnderlayWithPurpleEstimateAndMultiplyChoice` は、合成の地図を使っても書き写す先（読み込みの組み立て）がこの段に無いので保留にした。理由は一覧にある。
 
 ## コミット
 
@@ -305,3 +323,6 @@ Swift 版に無いテストとして、範囲・DPI・PDF の箱・重ねる順�
 | Keep the second-page PDF sample inside its MediaBox | `fixtures/underlay/{README.md,pages.pdf,pdf-second-page.png}`、`goldens/swift/OmstrAppTests/GoldenUnderlayTests.swift` |
 | Draw image and PDF underlays in WebGL from a worker | `README.md`、`web/src/bench/underlayRenderer.ts`、`web/src/heavy/{protocol,underlays}.ts`、`web/src/renderCheck/main.ts`、`web/src/vertical/{main,mapView}.ts`、`web/src/workers/{assets.d.ts,heavyWorker.ts,pdfPages.ts,underlayRaster.ts}`、`web/tests/render-check.spec.ts`、`web/tests/support/{largePdf,pixelJudge}.ts`、`web/tests/underlay-{check,memory,open}.spec.ts`、`web/vertical.html`、`web/vite.config.ts` |
 | Report WU | `docs/reports/WU.md`、`docs/test-port/WU.md` |
+| Name W4a in the WU test list and update the omstr-model row | `README.md`、`docs/test-port/WU.md` |
+| Test the pixel limit on every run and take the underlay kind from Rust | `web/src/heavy/{protocol,underlays}.ts`、`web/src/vertical/main.ts`、`web/src/workers/underlayRaster.ts`、`web/tests/support/largePdf.ts`、`web/tests/underlay-{check,open}.spec.ts` |
+| Fix the WU report after the review | `docs/reports/WU.md` |
