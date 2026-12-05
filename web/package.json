@@ -21,5 +21,14 @@
     "@types/node": "26.6.11",
     "typescript": "7.0.2",
     "vite": "8.4.0"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438",
+    "utif2": "4.1.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@napi-rs/canvas": "-"
+    }
   }
 }
