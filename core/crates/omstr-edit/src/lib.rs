@@ -1,1 +1,16 @@
+pub mod course_structure;
+pub mod event_editing;
+pub mod finish_conversion;
+pub mod fork_editing;
+pub mod insertion_anchor;
+pub mod leg_editing;
+pub mod leg_handles;
+pub mod leg_plus;
+pub mod leg_trace;
+pub mod mask_editing;
+pub mod other_branches;
+pub mod pick_order;
+pub mod picking;
 pub mod press_rules;
+pub mod selection_group;
+pub mod split_editing;
