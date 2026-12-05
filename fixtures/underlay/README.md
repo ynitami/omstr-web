@@ -13,7 +13,7 @@ Swift 版が画像と PDF の下絵をどう置き、どう描くかの正解。
 |---|---|
 | 元のコミット | `fixtures/goldens-source.json` の `commit`（omstr の `ddcd25260cbc4d7b2027c7f5e3f7f4296efa89e7`） |
 | 書き出しのテスト | `goldens/swift/OmstrAppTests/GoldenUnderlayTests.swift`（`testGoldenWriteUnderlays`） |
-| PNG を描いた道具 | Swift 版の `UnderlayRendering.draw` と `CourseMapComposer`。sRGB の premultiplied の透明な文脈に描き、白の上に重ねずに書き出す |
+| PNG を描いた道具 | Swift 版の `UnderlayRendering.draw`。下絵ごとに sRGB の premultiplied の透明な文脈に描き、白の地に重ねる順のとおり source-over で重ねる。重ねる順は `CourseMapComposer.purpleMode` で決める |
 | 正解を作った Mac | macOS バージョン 27.2.1（ビルド 26B131） |
 
 作り直すコマンドは次の通り（リポジトリの根で）。
@@ -31,7 +31,7 @@ scripts/swift-goldens.sh --commit ddcd252 --out "$PWD/fixtures"
 | `image-a.png` | 色の帯と透明な帯がある PNG。eXIf に 150 dpi |
 | `image-b.jpg` | JFIF に 100 dpi、Exif に 200 dpi と向き 6 を持つ JPEG |
 | `image-c.tif` | 手で組んだ非圧縮の RGB の TIFF。50 画素/cm（単位 3） |
-| `pages.pdf` | 手で組んだ 3 頁の PDF。0 頁目は MediaBox `40 60 340 300` と、それより狭い CropBox `60 80 300 280`。1 頁目は別の絵。2 頁目は `/Rotate 90` |
+| `pages.pdf` | 手で組んだ 3 頁の PDF。0 頁目は MediaBox `40 60 340 300` と、それより狭い CropBox `60 80 300 280`。1 頁目は別の絵。2 頁目は `/Rotate 90`。どの頁も、描く物は MediaBox の中に収める（CoreGraphics は MediaBox の外の物も切らずに描くが、Web 版は MediaBox で切るため） |
 | `dpi-*.png`・`dpi-*.jpg`・`dpi-*.tif` | 解像度の読み方だけを確かめる小さな見本。PNG の pHYs の単位 0 と 1、pHYs の丸め、JFIF の単位 0 と 2、TIFF の単位 1・無し・3・端数 |
 
 OCAD の下絵の見本は `../ocad/synthetic-without-text.ocd` を使い、ここには写さない。
