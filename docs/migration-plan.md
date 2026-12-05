@@ -211,6 +211,9 @@ W0a の後、W0b と W0c は同時に進められる。W0c の後に V、W0b と
 | 前提 | 確認 2 の決定に従う。V の報告で Safari の OPFS が使えないと分かったら、IndexedDB に替える。保存先は差し替えられる境界の向こうに置き、後で持ち主のマイページ（サーバー側の保存）を足せるようにする。マイページそのものは作らない |
 | 機械で判定 | Playwright で、保存・開き直し・書き出し・取り込みが通る（WebKit で OPFS が動かなければ V と同じ扱い）。古い版のデータを入れた状態で新しい版を開いても読める |
 | 持ち主の確認点 | PC のブラウザで数日使ってもデータが残る |
+| 端末内の置き方（W2d の追記） | OPFS の根の `omstr/` に置く。`omstr/layout.json` の `layoutVersion` が置き方の版で、今は 1。プロジェクトは `omstr/projects/<id>/` に `meta.json`（付帯の情報）・`project-<世代>.json`（Swift 版の版 9 の project.json と同じバイト列の形）・`maps/map-<下絵の id を encodeURIComponent した名前>` を置く。書くときは新しい世代のファイルを書き切ってから `meta.json` の指し先を替え、取り込みは `meta.json` を最後に書く。`meta.json` の無いフォルダは書きかけとして一覧に出さない。`meta.json` を書き直すときは知らないキーを残すので、後の段は版を上げずにキーを足してよい |
+| 置き方の版の上げ方（W2d の追記） | 置き方を変える段は `layoutVersion` を上げ、`web/src/storage/deviceStore.ts` の移行の列に一つ前の版から移す関数を足す。移行は Web Locks の `omstr-layout` を占有で取って行い、最後に `layout.json` を書く。ふだんの読み書きは同じ鍵を共有で取り、書くたびに版を読み直して、上がっていたら書かない。読める版より新しい置き方は読まず書かない。版 1 の見本 `web/tests/fixtures/device-layout-v1/` は作り直さず、置き方を変えてもこの見本から移行して読めることを確かめる |
+| 取り込みの決め（W2d の追記） | X は cda3f2c（保存まわりの Swift 版のファイルは ux4 のどのコミットも触らない）。「Swift 版は読み、Rust は断る形」（W2a-1 の行）は断ることにし、`core/crates/omstr-model/tests/import_guards.rs` が見本で固定する。画面では「omstr が書かない形が含まれている」の文を出す。試作の `v-prototype/` は残して一覧に出さず、`vertical.html` を置き換える W4a が捨てる |
 
 ### W3 編集の中核
 
@@ -315,6 +318,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | WT（フォントと字形は WT-1、題と文字の並びは WT-2、画面の文字は WT-3） | ddcd252（WT-1・WT-2・WT-3。持ち込んだコミットは無い） | ddcd252（WT-1 が `fixtures/text/`・`fixtures/sheet-title/` を作り、作り直しが一致した。WT-2・WT-3 は新しい正解を作らなかった。ux4 を戻す物は無かった） |
 | W2c（Rules） | ddcd252（5c0f792 と 4269adc の Rules・RulesTests の部分を入れた。`Sources/omstr-course-check/` と CourseEditor の `CourseChecks*`・`Finding*` は入れていない） | ddcd252（`fixtures/rules/` を作った。ux4 を戻す物は無かった） |
 | WU（下絵） | ddcd252（持ち込んだコミットは無い） | ddcd252（`fixtures/underlay/` を作り、0ca3e93 のあとの作り直しが一致した。ux4 を戻す物は無かった） |
+| W2d（端末内の保存） | cda3f2c（持ち込んだコミットは無い。保存まわりのファイルは ddcd252 まで変わっていない） | ―（Swift 版を動かす正解は無い。版 1 の置き方の見本 `web/tests/fixtures/device-layout-v1/` を作った） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -411,6 +415,12 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - WU: CoreGraphics の `drawPDFPage` は MediaBox で切らないが、Web は MediaBox の大きさの絵に描くので、MediaBox の外の墨は描かない（見本の円は MediaBox の中に収めた）
 - WU: 一つの下絵の画素を 16M までにした。超えたら縦横の比を保って縮め、画面に出す。Swift 版はタイルを拡大に合わせて描き直すので上限が無い
 - WU: PDF の下絵は 12 px/mm で一度だけ描き、拡大しても描き直さない（Swift 版は拡大に合わせてタイルを描き直す）
+- W2d: 分岐の入れ子は 100 段までにした。それより深い project.json は、移行の前に生の forks を数えて `ForksNestedTooDeeply` で断る（Swift 版は上限を持たず、深いとスタックが溢れる）。`ProjectFormat::encode` はこの上限を確かめないので、分岐を編集する段（W3c）は 100 段を超える入れ子を作らせない（または `encode` で断る）
+- W2d: zip の中の地図の合計を 1 GiB までにし、同じ項目を二度指す目録、`archiveVersion` が 1 より小さい目録、下絵に無い id を持つ目録を断る
+- W2d: 自動保存は端末内（OPFS）に書き、元のファイルには利用者が「上書き保存」を押したときだけ書く（Swift 版は元のファイルそのものに自動保存する。ブラウザは元のファイルに黙って書けない）
+- W2d: 下絵の地図は hash だけで比べる（Swift 版は範囲が同じなら hash が違っても読めたとする。`DocumentModel.swift` 228〜234 行）。Web 版は取り込みのときに範囲を読まないため。自動で見つけた地図にもあとで足した地図にも同じ比べをかけ、違えば使うかを聞く。拡張子から決まる種類が下絵の種類と違えば断る
+- W2d: 足した地図の `relativePath` は、フォルダの部分を残してファイル名を足したファイルに替え、`bookmark` を空にする（Swift 版は足したファイルへの相対パスと bookmark に書き換える。Web 版にはファイルの場所が分からない）
+- W2d: 上書き保存の書き潰しの検査は、前に書いたときの `lastModified` と大きさで見分ける（Swift 版の NSDocument は更新時刻で見分ける）
 
 ## 参照
 
