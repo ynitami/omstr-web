@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -36,6 +36,10 @@ pub enum ArchiveReadError {
     NewerArchiveVersion { found: i64, supported: i64 },
     MissingEntry(String),
     Project(ProjectFormatError),
+    InvalidArchiveVersion { found: i64 },
+    RepeatedEntry(String),
+    TooLargeInTotal,
+    UnknownUnderlay(String),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -61,6 +65,7 @@ const FIXED_TIME: u16 = 0;
 const FIXED_DATE: u16 = (1 << 5) | 1;
 const DEFLATE_LEVEL: u8 = 6;
 const LARGEST_ENTRY: u64 = 1 << 30;
+const LARGEST_TOTAL: u64 = 1 << 30;
 const IGNORED_FOLDER: &str = "__MACOSX";
 
 impl ProjectArchive {
@@ -98,8 +103,12 @@ impl ProjectArchive {
     pub fn read(bytes: &[u8]) -> Result<ProjectArchive, ArchiveReadError> {
         let zip = ZipReader::open(bytes)?;
         let manifest = zip.manifest()?;
+        zip.refuse_repeated_or_too_large(&manifest)?;
         let project = zip.entry(&manifest.project)?;
         let event = ProjectFormat::decode(&project).map_err(ArchiveReadError::Project)?;
+        if let Some(id) = manifest.maps.keys().find(|id| event.underlay(&UnderlayID::new(id.as_str())).is_none()) {
+            return Err(ArchiveReadError::UnknownUnderlay(id.clone()));
+        }
         let mut maps = BTreeMap::new();
         for (id, name) in &manifest.maps {
             maps.insert(UnderlayID::new(id.clone()), zip.entry(name)?);
@@ -357,6 +366,9 @@ impl<'a> ZipReader<'a> {
             .get("archiveVersion")
             .and_then(as_int)
             .ok_or_else(|| ArchiveReadError::UnreadableManifest("archiveVersion is missing".to_string()))?;
+        if version < 1 {
+            return Err(ArchiveReadError::InvalidArchiveVersion { found: version });
+        }
         if version > ProjectArchive::ARCHIVE_VERSION {
             return Err(ArchiveReadError::NewerArchiveVersion { found: version, supported: ProjectArchive::ARCHIVE_VERSION });
         }
@@ -368,6 +380,21 @@ impl<'a> ZipReader<'a> {
             }
         }
         Ok(manifest)
+    }
+
+    fn refuse_repeated_or_too_large(&self, manifest: &Manifest) -> Result<(), ArchiveReadError> {
+        let mut referenced: HashSet<&str> = HashSet::from([ProjectArchive::MANIFEST_NAME]);
+        let mut total: u64 = 0;
+        for name in std::iter::once(&manifest.project).chain(manifest.maps.values()) {
+            if !referenced.insert(name.as_str()) {
+                return Err(ArchiveReadError::RepeatedEntry(name.clone()));
+            }
+            total += self.entries.get(name).map_or(0, |entry| u64::from(entry.size));
+        }
+        if total > LARGEST_TOTAL {
+            return Err(ArchiveReadError::TooLargeInTotal);
+        }
+        Ok(())
     }
 
     fn entry(&self, name: &str) -> Result<Vec<u8>, ArchiveReadError> {

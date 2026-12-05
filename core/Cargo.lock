@@ -226,6 +226,7 @@ dependencies = [
  "omstr-symbolize",
  "omstr-text",
  "omstr-underlay",
+ "serde_json",
  "wasm-bindgen",
 ]
 

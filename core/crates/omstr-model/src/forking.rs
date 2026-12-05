@@ -170,24 +170,59 @@ impl ForkCatalog {
     }
 
     fn visit(
-        id: &ForkID,
+        start: &ForkID,
         by_id: &HashMap<ForkID, Fork>,
         state: &mut HashMap<ForkID, bool>,
         finished: &mut Vec<ForkID>,
+    ) -> Result<(), ForkingError> {
+        let mut path: Vec<(ForkID, std::vec::IntoIter<ForkID>)> = Vec::new();
+        ForkCatalog::enter(start, by_id, state, &mut path)?;
+        loop {
+            let next = match path.last_mut() {
+                None => return Ok(()),
+                Some((_, inner)) => inner.next(),
+            };
+            match next {
+                Some(inner) => ForkCatalog::enter(&inner, by_id, state, &mut path)?,
+                None => {
+                    if let Some((id, _)) = path.pop() {
+                        state.insert(id.clone(), true);
+                        finished.push(id);
+                    }
+                }
+            }
+        }
+    }
+
+    fn enter(
+        id: &ForkID,
+        by_id: &HashMap<ForkID, Fork>,
+        state: &mut HashMap<ForkID, bool>,
+        path: &mut Vec<(ForkID, std::vec::IntoIter<ForkID>)>,
     ) -> Result<(), ForkingError> {
         if let Some(done) = state.get(id) {
             return if *done { Ok(()) } else { Err(ForkingError::ContainsItself(id.clone())) };
         }
         let fork = by_id.get(id).ok_or_else(|| ForkingError::UnknownFork(id.clone()))?;
         state.insert(id.clone(), false);
-        for branch in &fork.branches {
-            for inner in referenced_forks(&branch.elements) {
-                ForkCatalog::visit(&inner, by_id, state, finished)?;
-            }
-        }
-        state.insert(id.clone(), true);
-        finished.push(id.clone());
+        let inner: Vec<ForkID> = fork.branches.iter().flat_map(|branch| referenced_forks(&branch.elements)).collect();
+        path.push((id.clone(), inner.into_iter()));
         Ok(())
+    }
+
+    pub fn nesting_depth(&self) -> usize {
+        let mut depths: HashMap<&ForkID, usize> = HashMap::new();
+        for id in self.outer_first.iter().rev() {
+            let inner = self.forks[id]
+                .branches
+                .iter()
+                .flat_map(|branch| referenced_forks(&branch.elements))
+                .map(|inner| depths.get(&inner).copied().unwrap_or(0))
+                .max()
+                .unwrap_or(0);
+            depths.insert(id, inner + 1);
+        }
+        depths.into_values().max().unwrap_or(0)
     }
 
     pub fn get(&self, id: &ForkID) -> Option<&Fork> {

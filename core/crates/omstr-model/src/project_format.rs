@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::event::Event;
-use crate::forking::{referenced_forks, ForkingError};
+use crate::forking::{referenced_forks, Fork, ForkCatalog, ForkingError};
 use crate::migrations;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,6 +15,7 @@ pub enum ProjectFormatError {
     UnconvertibleDescription { control_code: String },
     UndecodableEvent { message: String },
     InvalidForks(ForkingError),
+    ForksNestedTooDeeply { depth: usize, deepest: usize },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,6 +75,7 @@ impl ProjectFormat {
     pub const CURRENT_VERSION: i64 = 9;
     pub const FILE_NAME: &'static str = "project.json";
     pub const VERSION_KEY: &'static str = "formatVersion";
+    pub const DEEPEST_FORK_NESTING: usize = 100;
 
     pub fn migration_chain() -> MigrationChain {
         MigrationChain {
@@ -115,6 +117,7 @@ impl ProjectFormat {
             Value::Array(_) => return Err(ProjectFormatError::NotAProject),
             _ => return Err(ProjectFormatError::UnreadableJson { message: "the top level is neither an object nor an array".to_string() }),
         };
+        ProjectFormat::refuse_deeply_nested_forks(&object)?;
         let upgraded = chain.upgrade(object)?;
         let mut event = serde_json::from_value::<ProjectEnvelopeIn>(Value::Object(upgraded))
             .map_err(|error| ProjectFormatError::UndecodableEvent { message: error.to_string() })?
@@ -124,6 +127,17 @@ impl ProjectFormat {
         event.normalize_splits();
         ProjectFormat::validate_forks(&event)?;
         Ok(event)
+    }
+
+    fn refuse_deeply_nested_forks(object: &ProjectObject) -> Result<(), ProjectFormatError> {
+        let Some(forks) = object.get("event").and_then(|event| event.get("forks")) else { return Ok(()) };
+        let Ok(forks) = Vec::<Fork>::deserialize(forks) else { return Ok(()) };
+        let Ok(catalog) = ForkCatalog::new(&forks) else { return Ok(()) };
+        let depth = catalog.nesting_depth();
+        if depth > ProjectFormat::DEEPEST_FORK_NESTING {
+            return Err(ProjectFormatError::ForksNestedTooDeeply { depth, deepest: ProjectFormat::DEEPEST_FORK_NESTING });
+        }
+        Ok(())
     }
 
     fn validate_forks(event: &Event) -> Result<(), ProjectFormatError> {

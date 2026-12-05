@@ -1,4 +1,7 @@
+mod project_file;
 mod underlay;
+
+pub use project_file::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError};
 
 use std::cell::OnceCell;
 
