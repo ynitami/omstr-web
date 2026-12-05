@@ -25,7 +25,7 @@ omstr（オリエンテーリングのコース設定アプリ）の Web 版で�
 | `omstr-text` | 文字の中核。同梱のフォント（欧文は Arimo を埋め込み、日本語は BIZ UDGothic を渡して読む）の読み込み、Mac のフォント名から同梱の書体への二層の選び方、一行の並べ方（送り幅とカーニング。差し替えの形で表の値に替えられる）、寸法、字形の輪郭（`omstr-path` のパス）。`omstr-symbolize` を通して `omstr-wasm` の依存に入るが、境界の crate はまだ文字を呼ばない |
 | `omstr-underlay` | 画像と PDF の下絵のうち画面に依らない所。範囲（`native_bounds`・`reference_bounds`）、画像の解像度の読み取り（ImageIO と同じ規則）、JPEG の向きの書き換え、PDF の頁の箱（MediaBox と回転）の読み取り、ファイルの種類と相対パス、読み込みの状態、下絵を重ねる順 |
 | `omstr-rules` | 交差・分岐・コントロールの検査と、規則セット v1・v2。下絵の OCAD から検査に使う地物を取り出す。まだ `omstr-wasm` にはつながない |
-| `omstr-edit` | 編集（W3 が作る） |
+| `omstr-edit` | 編集の規則と操作。押した物の規則、選択とピック、差し込む位置、まとめて選ぶ、地図のメニューと、それらが呼ぶ文書の編集の関数。まだ `omstr-wasm` にはつながない |
 | `omstr-export` | 出力（W5 が作る）。今は書き出す .ocd の書体の名前（Mac の名前から Windows の名前への置き換え）だけ |
 | `omstr-wasm` | WebAssembly の境界。`wasm-bindgen` に依存するのはこの crate だけ |
 

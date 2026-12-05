@@ -107,7 +107,7 @@ pub(crate) fn update_elements(
             update_branch(event, id, &mut |branch| body.take().map_or(Ok(()), |body| body(&mut branch.elements)))?;
         }
     }
-    check_fork_cycles(event)
+    Ok(())
 }
 
 fn update_branch_in(
@@ -160,10 +160,6 @@ fn forking_error(error: ForkingError) -> EditError {
 
 pub(crate) fn store_fork(event: &mut Event, fork: Fork) -> Result<(), EditError> {
     event.set_fork(fork).map_err(forking_error)
-}
-
-fn check_fork_cycles(event: &Event) -> Result<(), EditError> {
-    event.fork_catalog().map(|_| ()).map_err(forking_error)
 }
 
 pub fn location_of(event: &Event, course_control: &CourseControlID, course_id: &CourseID) -> Option<ElementLocation> {

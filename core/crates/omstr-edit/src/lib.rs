@@ -7,6 +7,7 @@ pub mod leg_editing;
 pub mod leg_handles;
 pub mod leg_plus;
 pub mod leg_trace;
+pub mod map_menu;
 pub mod mask_editing;
 pub mod other_branches;
 pub mod pick_order;

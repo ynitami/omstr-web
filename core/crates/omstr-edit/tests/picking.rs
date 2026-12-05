@@ -8,6 +8,7 @@ use omstr_edit::picking::{CourseDisplay, CourseView, Selection};
 use omstr_model::course_mask::{CourseMask, MapLength, MaskSection, MaskStyle};
 use omstr_model::event::{ControlID, ControlKind, CourseControlID, CourseID, Event};
 use omstr_model::symbology::CourseSymbolID;
+use omstr_model::variations::{ForkChoice, Variation};
 use support::{ids, point, Forked};
 
 struct Subject {
@@ -174,4 +175,22 @@ fn the_distance_along_a_leg_is_measured_from_its_start() {
     let placed = s.placed();
     let along = s.view().distance_along_leg(&placed[0], &placed[1], point(30.0, 5.0)).unwrap();
     assert!((along - 30.0).abs() <= 0.5, "{along}");
+}
+
+#[test]
+fn a_preferred_variation_is_picked_from_its_own_flattened_layout() {
+    let forked = Forked::new();
+    let fork = forked.event.forks()[0].clone();
+    let second = fork.branches[1].id.clone();
+    let preferred = Variation { choices: vec![ForkChoice { fork: fork.id.clone(), branch: second }], loop_orders: Vec::new() };
+    let view = CourseView::with(&forked.event, Some(&forked.course_id), CourseDisplay::Variation, Some(&preferred), true);
+    assert_eq!(view.shown_variation.as_ref(), Some(&preferred));
+    let shown: Vec<ControlID> = view.shown_course.as_ref().unwrap().course_controls().into_iter().map(|placed| placed.control_id.clone()).collect();
+    assert!(shown.contains(&forked.down));
+    assert!(!shown.contains(&forked.up));
+    let at = |control: &ControlID| forked.event.control(control).unwrap().position;
+    let picked = view.pick(at(&forked.down), 0.5, None, anything);
+    let Some(Selection::Control(id)) = &picked else { panic!("{picked:?}") };
+    assert_eq!(view.control_id_of(id), Some(forked.down.clone()));
+    assert_eq!(view.pick(at(&forked.up), 0.5, None, anything), None);
 }
