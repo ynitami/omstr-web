@@ -143,6 +143,10 @@ dependencies = [
 [[package]]
 name = "omstr-edit"
 version = "0.1.0"
+dependencies = [
+ "omstr-model",
+ "omstr-path",
+]
 
 [[package]]
 name = "omstr-export"
