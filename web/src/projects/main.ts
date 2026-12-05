@@ -69,6 +69,7 @@ let deviceStore: DeviceProjectStore | null = null;
 let session: ProjectSession | null = null;
 let persistAsked = false;
 let importsDone = 0;
+let downloadedRevision: { session: ProjectSession; revision: number } | null = null;
 
 function importFinished(): void {
   importsDone += 1;
@@ -394,6 +395,7 @@ async function exportDownload(): Promise<void> {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
     if (open.mode === "writable") await open.updateMeta({ exportStartedAt: new Date().toISOString() });
+    downloadedRevision = { session: open, revision: open.revision };
     confirmExportedButton.hidden = false;
     openedStatus.textContent = "書き出しを始めました。ダウンロードしたファイルを保存できたら「書き出したファイルを保存できた」を押してください。";
   } catch (error) {
@@ -406,9 +408,14 @@ async function exportDownload(): Promise<void> {
 async function confirmExported(): Promise<void> {
   const open = session;
   if (!open || open.mode !== "writable") return;
-  await open.updateMeta({ exportedAt: new Date().toISOString(), changedSinceExport: false });
+  const exportedAt = open.meta.exportStartedAt ?? new Date().toISOString();
+  const changedAfterDownload = downloadedRevision?.session !== open || downloadedRevision.revision !== open.revision;
+  await open.updateMeta(changedAfterDownload ? { exportedAt } : { exportedAt, changedSinceExport: false });
+  downloadedRevision = null;
   confirmExportedButton.hidden = true;
-  openedStatus.textContent = "書き出したことを記録しました。";
+  openedStatus.textContent = changedAfterDownload
+    ? "書き出したことを記録しました。書き出しを始めたあとに変えた所はまだ書き出していないので、表示は残します。"
+    : "書き出したことを記録しました。";
   renderSession();
   await refreshList();
 }

@@ -16,6 +16,7 @@ export class ProjectSession {
   private lock: HeldProjectLock | null = null;
   private cancelWaiting: (() => void) | null = null;
   private closed = false;
+  private changes = 0;
 
   private constructor(
     private readonly store: ProjectStore,
@@ -59,6 +60,10 @@ export class ProjectSession {
     return parseProjectSummary(this.file.summary());
   }
 
+  get revision(): number {
+    return this.changes;
+  }
+
   get hasUnsavedChanges(): boolean {
     return this.autosaver?.hasUnsavedChanges ?? false;
   }
@@ -69,11 +74,13 @@ export class ProjectSession {
 
   changeEventName(name: string): void {
     this.file.change_event_name(name);
+    this.changes += 1;
     this.autosaver?.changed();
   }
 
   relinkUnderlay(underlayId: string, fileName: string): void {
     this.file.relink_underlay(underlayId, fileName);
+    this.changes += 1;
     this.autosaver?.changed();
   }
 
@@ -89,6 +96,7 @@ export class ProjectSession {
   }
 
   async putMap(underlayId: string, bytes: Uint8Array): Promise<ProjectMeta> {
+    this.changes += 1;
     this.currentMeta = await this.store.putMap(this.id, underlayId, bytes, { changedSinceExport: true });
     return this.currentMeta;
   }

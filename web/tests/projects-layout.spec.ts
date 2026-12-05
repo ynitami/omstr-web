@@ -2,13 +2,16 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { layoutSampleFiles } from "./support/layoutSample.ts";
 import {
+  acceptDialogs,
   encodedLikeTheApp,
   expectImported,
   importArchive,
+  importSwiftFolder,
   launchProjects,
   listItems,
   openFirstProject,
   opfsSnapshot,
+  projectIds,
   projectsUrlOf,
   samplePhoto,
   sampleProjectPath,
@@ -16,6 +19,7 @@ import {
   skipWithoutOpfs,
   storedMap,
   storeWhere,
+  swiftFolder,
   syntheticMap,
   testing,
   waitReady,
@@ -86,6 +90,42 @@ test.describe("端末内の置き方の版", () => {
       await expect(window.page.getByTestId("swift-folder")).toBeDisabled();
       await window.page.waitForTimeout(500);
       expect(await opfsSnapshot(window.page)).toEqual(before);
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("開いたあとにほかのタブが置き方の版を上げると、自動保存も名前を変える・消すも書かず、理由を出す", async ({ playwright, browserName }) => {
+    const window = await launchProjects(playwright, browserName, "layout-raised");
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      const dialogs = await acceptDialogs(window.page);
+      await importSwiftFolder(window.page, swiftFolder("layout-raised").selected);
+      await expectImported(window.page);
+      const ids = await projectIds(window.page);
+      await writeOpfsFiles(window.page, { "omstr/layout.json": new TextEncoder().encode('{"layoutVersion": 2}\n') });
+      const before = await opfsSnapshot(window.page);
+
+      await testing(window.page, "changeEventName", "版が上がったあとの変更");
+      await testing(window.page, "flushAutosave");
+      await expect(window.page.getByTestId("autosave-status")).toHaveAttribute("data-status", "failed");
+      await expect(window.page.getByTestId("autosave-status")).toContainText("新しい版のアプリが端末内のデータを移し替えました");
+
+      dialogs.promptAnswers.push("版が上がったあとの名前");
+      await listItems(window.page).first().getByTestId("rename-project").click();
+      await expect(window.page.getByTestId("list-status")).toContainText("新しい版のアプリが端末内のデータを移し替えました");
+      expect(await opfsSnapshot(window.page)).toEqual(before);
+
+      await writeOpfsFiles(window.page, { "omstr/layout.json": new TextEncoder().encode('{"layoutVersion": 1}\n') });
+      await window.page.reload();
+      await waitReady(window.page);
+      await expect(listItems(window.page)).toHaveCount(1);
+      await writeOpfsFiles(window.page, { "omstr/layout.json": new TextEncoder().encode('{"layoutVersion": 2}\n') });
+      const beforeRemoval = await opfsSnapshot(window.page);
+      await listItems(window.page).first().getByTestId("remove-project").click();
+      await expect(window.page.getByTestId("list-status")).toContainText("新しい版のアプリが端末内のデータを移し替えました");
+      expect(await opfsSnapshot(window.page)).toEqual(beforeRemoval);
+      expect(await projectIds(window.page)).toEqual(ids);
     } finally {
       await window.close();
     }

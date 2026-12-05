@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
   acceptDialogs,
@@ -11,7 +10,6 @@ import {
   projectIds,
   readOpfsFile,
   reopen,
-  sampleProjectPath,
   skipWithoutOpfs,
   storedMeta,
   swiftFolder,
@@ -59,6 +57,14 @@ async function targetEventName(page: Page): Promise<string | null> {
   const bytes = await readOpfsFile(page, TARGET);
   if (!bytes || bytes.length === 0) return null;
   return JSON.parse(new TextDecoder().decode(zipEntries(bytes).get("project.json"))).event.name;
+}
+
+async function targetLastModified(page: Page): Promise<number> {
+  return page.evaluate(async (path) => {
+    const [folder, name] = path.split("/");
+    const root = await navigator.storage.getDirectory();
+    return (await (await (await root.getDirectoryHandle(folder)).getFileHandle(name)).getFile()).lastModified;
+  }, TARGET);
 }
 
 async function importSample(page: Page, label: string) {
@@ -129,6 +135,30 @@ test.describe("元のファイルへの上書き保存", () => {
     }
   });
 
+  test("上書きする先のファイルが同じ大きさのまま時刻だけ変わっていても、書き潰さずに知らせる", async ({ playwright, browserName }) => {
+    test.skip(browserName !== "chromium", "File System Access の showSaveFilePicker は Chromium だけにある");
+    const window = await launchProjects(playwright, browserName, "save-touched");
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      await importSample(window.page, "save-touched");
+      await pickOpfsTarget(window.page);
+      await window.page.getByTestId("save-in-place").click();
+      await expect(window.page.getByTestId("opened-status")).toContainText("に保存しました");
+      const saved = (await readOpfsFile(window.page, TARGET))!;
+      const savedAt = await targetLastModified(window.page);
+      await expect.poll(async () => {
+        await writeOpfsFiles(window.page, { [TARGET]: saved });
+        return targetLastModified(window.page);
+      }).toBeGreaterThan(savedAt);
+      await testing(window.page, "changeEventName", "時刻だけ変わった先に書きたい大会");
+      await window.page.getByTestId("save-in-place").click();
+      await expect(window.page.getByTestId("opened-status")).toContainText("ほかで変えられています");
+      expect(await targetEventName(window.page)).toBe("Sample event");
+    } finally {
+      await window.close();
+    }
+  });
+
   test("Safari（WebKit）では上書き保存の口を出さず、ダウンロードの書き出しが通る", async ({ playwright, browserName }) => {
     test.skip(browserName !== "webkit", "WebKit には File System Access の保存の窓が無いことを確かめる");
     const window = await launchProjects(playwright, browserName, "save-webkit");
@@ -166,7 +196,29 @@ test("ダウンロードの書き出しは「始めた」として控え、保�
     expect(confirmed.exportedAt).toEqual(expect.any(String));
     await testing(window.page, "changeEventName", "書き出した後の変更");
     await expect(listItems(window.page).first().getByTestId("unexported")).toContainText("書き出していない変更があります");
-    expect(readFileSync(sampleProjectPath("format-v9")).length).toBeGreaterThan(0);
+  } finally {
+    await window.close();
+  }
+});
+
+test("書き出しを始めたあとに変えてから「保存できた」と押しても、書き出していない変更の表示は消さない", async ({ playwright, browserName }) => {
+  const window = await launchProjects(playwright, browserName, "download-then-change");
+  try {
+    await skipWithoutOpfs(window.page, browserName);
+    const id = await importSample(window.page, "download-then-change");
+    await exportDownload(window.page);
+    await expect(window.page.getByTestId("confirm-exported")).toBeVisible();
+    const started = (await storedMeta(window.page, id)).exportStartedAt;
+    expect(started).toEqual(expect.any(String));
+    await testing(window.page, "changeEventName", "書き出しのあとに変えた大会");
+    await testing(window.page, "flushAutosave");
+    await window.page.getByTestId("confirm-exported").click();
+    await expect(window.page.getByTestId("opened-status")).toContainText("まだ書き出していない");
+    await expect(window.page.getByTestId("export-reminder")).toContainText("書き出していない変更があります");
+    await expect(listItems(window.page).first().getByTestId("unexported")).toContainText("書き出していない変更があります");
+    const meta = await storedMeta(window.page, id);
+    expect(meta.changedSinceExport).toBe(true);
+    expect(meta.exportedAt).toBe(started);
   } finally {
     await window.close();
   }

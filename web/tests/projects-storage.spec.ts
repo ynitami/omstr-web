@@ -14,7 +14,6 @@ import {
   projectIds,
   readOpfsFile,
   reopen,
-  sampleProjectPath,
   sha256Of,
   skipWithoutOpfs,
   storedMap,
@@ -279,7 +278,6 @@ test("v-prototype の試作のデータは、一覧に出ず、取り込んで�
     await expect(listItems(window.page)).toHaveCount(1);
     const prototypeAfter = Object.entries(await opfsSnapshot(window.page)).filter(([path]) => path.startsWith("v-prototype/"));
     expect(prototypeAfter).toEqual(prototypeBefore);
-    expect(readFileSync(sampleProjectPath("format-v9")).length).toBeGreaterThan(0);
   } finally {
     await window.close();
   }
