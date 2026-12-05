@@ -64,6 +64,22 @@
           <dd data-testid="text-status">―</dd>
         </dl>
 
+        <h2>下絵</h2>
+        <p class="note">PDF か画像（PNG・JPEG・TIFF）を開くと、地図の範囲の中央に置きます。</p>
+        <label>下絵を開く <input type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" data-testid="underlay-file" /></label>
+        <p data-testid="underlay-status" class="note">下絵はまだありません</p>
+        <dl>
+          <dt>下絵の名前</dt>
+          <dd data-testid="underlay-name">―</dd>
+          <dt>範囲</dt>
+          <dd data-testid="underlay-extent">―</dd>
+          <dt>解像度</dt>
+          <dd data-testid="underlay-resolution">―</dd>
+        </dl>
+        <label>薄く <input type="range" min="0" max="100" step="5" value="0" data-testid="underlay-dim" /> <span data-testid="underlay-dim-value">0%</span></label>
+        <br />
+        <label><input type="checkbox" data-testid="underlay-grayscale" /> 白黒</label>
+
         <h2>コース</h2>
         <p class="note">地図をクリックするとコントロールを置きます。ドラッグで移動、ホイールで拡大縮小します。</p>
         <dl>

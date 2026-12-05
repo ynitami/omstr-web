@@ -23,6 +23,9 @@ export default defineConfig({
   worker: {
     format: "es",
   },
+  optimizeDeps: {
+    include: ["pdfjs-dist", "utif2"],
+  },
   build: {
     target: "es2022",
     assetsInlineLimit: 0,

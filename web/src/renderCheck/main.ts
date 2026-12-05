@@ -1,16 +1,25 @@
-import init, { MapDocument, type MapMesh } from "../pkg/omstr_wasm.js";
+import init, { MapDocument, underlay_order, type MapMesh } from "../pkg/omstr_wasm.js";
 import { Camera, type Extent } from "../bench/camera";
 import { MapRenderer, type LayerRange } from "../bench/renderer";
 import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
+import { textureTileLimit, UnderlayRenderer, type UnderlayDisplayFields, type UploadedUnderlay } from "../bench/underlayRenderer";
+import { openUnderlay, type UnderlayOpenRequest } from "../heavy/underlays";
+import type { AffineFields, OpenedUnderlay } from "../heavy/protocol";
+import { liveWorkerCount } from "../heavy/runInWorker";
 
 type Region = Extent;
 type Opened = { document: MapDocument; mesh: MapMesh; origin: [number, number]; layerCount: number; purpleSplit: number };
 type Rendered = { pixels: string; skippedChunks: number };
+type UnderlayOpenInput = Omit<UnderlayOpenRequest, "bytes" | "tileLimit"> & { id: string; base64: string; tileLimit?: number };
+type CompositionLayer = { map: true } | { underlay: string; toReference: AffineFields; display: UnderlayDisplayFields };
+type CompositionRequest = { region: Region; width: number; height: number; layers: CompositionLayer[] };
 type WebglRequest = { region: Region; width: number; height: number; layers?: LayerRange[]; clear?: boolean };
 
 const status = document.querySelector<HTMLParagraphElement>("[data-testid=render-check-status]")!;
 const preview = document.querySelector<HTMLCanvasElement>("[data-testid=render-check-canvas]")!;
 const renderer = new MapRenderer(document.createElement("canvas"));
+const underlayRenderer = new UnderlayRenderer(renderer.gl);
+const underlays = new Map<string, UploadedUnderlay>();
 let opened: Opened | null = null;
 
 await init();
@@ -72,7 +81,7 @@ function showPreview(pixels: Uint8Array, width: number, height: number) {
 }
 
 function cameraFor(region: Region, width: number, height: number) {
-  const { origin } = current();
+  const origin = opened?.origin ?? [0, 0];
   const camera = new Camera();
   camera.resize(width, height);
   camera.set((region.minX + region.maxX) / 2 - origin[0], (region.minY + region.maxY) / 2 - origin[1], width / (region.maxX - region.minX));
@@ -151,6 +160,56 @@ function textGlyphs() {
   return { stride: document.text_glyph_fields(), fields: [...document.text_glyphs()] };
 }
 
+async function openUnderlayFromBytes(input: UnderlayOpenInput) {
+  const { id, base64, ...request } = input;
+  const result: OpenedUnderlay = await openUnderlay({ ...request, bytes: fromBase64(base64).buffer, tileLimit: input.tileLimit ?? textureTileLimit(renderer.gl) });
+  const previous = underlays.get(id);
+  if (previous) underlayRenderer.release(previous);
+  const tileCount = result.tiles.length;
+  underlays.set(id, underlayRenderer.upload(result));
+  const { tiles: _tiles, ...summary } = result;
+  return { ...summary, tileCount, liveWorkers: liveWorkerCount() };
+}
+
+function renderComposition(request: CompositionRequest): Rendered {
+  const { region, width, height } = request;
+  const camera = cameraFor(region, width, height);
+  const origin = opened?.origin ?? ([0, 0] as const);
+  const target = renderer.createTarget(width, height);
+  try {
+    const gl = renderer.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.samples.framebuffer);
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(1, 1, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    let skippedChunks = 0;
+    for (const layer of request.layers) {
+      if ("map" in layer) {
+        skippedChunks += renderer.draw(camera, { target, clear: false }).skippedChunks;
+        continue;
+      }
+      const uploaded = underlays.get(layer.underlay);
+      if (!uploaded) throw new Error(`下絵 ${layer.underlay} を開いていません`);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.samples.framebuffer);
+      gl.viewport(0, 0, width, height);
+      underlayRenderer.draw(camera, origin, { width, height }, uploaded, layer);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const pixels = target.readTopDown();
+    showPreview(pixels, width, height);
+    return { pixels: toBase64(pixels), skippedChunks };
+  } finally {
+    target.dispose();
+  }
+}
+
+function underlayOrder(ids: string[], kinds: string[], insertsPurple: boolean[]) {
+  const order = underlay_order(ids, kinds, new Uint8Array(insertsPurple.map(Number)));
+  const result = { insertsPurple: order.inserts_purple(), ids: order.ids() };
+  order.free();
+  return result;
+}
+
 Object.assign(window, {
   omstrRenderCheck: {
     open: (base64: string) => open(fromBase64(base64)),
@@ -160,6 +219,10 @@ Object.assign(window, {
     renderWebglBands,
     renderSvg,
     drawInserting,
+    openUnderlay: openUnderlayFromBytes,
+    renderComposition,
+    underlayOrder,
+    liveWorkerCount,
   },
 });
 status.textContent = "地図を待っています";

@@ -5,6 +5,7 @@ import { repositoryRoot, screensDir, testOutDir, urls } from "./support/environm
 import { collectPageProblems } from "./support/pageProblems.ts";
 import { decodePng, encodePng, type RgbaImage } from "./support/png.ts";
 import * as text from "./support/textCheck.ts";
+import * as sharedJudge from "./support/pixelJudge.ts";
 
 type Region = { minX: number; minY: number; maxX: number; maxY: number };
 type LayerRange = [number, number];
@@ -489,3 +490,21 @@ for (const renderer of ["webgl", "svg"] as const) {
     expect(problems).toEqual([]);
   });
 }
+
+test("下絵の比べが使う共通の判定は、W1-2 の入力に、この判定と同じ数と同じ許容を出す", () => {
+  const reference = decodePng(readFileSync(REFERENCE_PNG));
+  expect([sharedJudge.PIXEL_TOLERANCE, sharedJudge.BLOCK, sharedJudge.WEBGL_PIXEL_THRESHOLD, sharedJudge.EDGE_FREE_THRESHOLD, sharedJudge.BLOCK_THRESHOLD]).toEqual([
+    PIXEL_TOLERANCE,
+    BLOCK,
+    PIXEL_THRESHOLDS.webgl,
+    EDGE_FREE_THRESHOLD,
+    BLOCK_THRESHOLD,
+  ]);
+  for (const picture of [reference, blank(SIZE, SIZE), shiftedRight(reference, SHIFT_PIXELS)]) {
+    const local = judge(reference, picture);
+    const shared = sharedJudge.judge(reference, picture);
+    expect(sharedJudge.summary(shared)).toEqual(summary(local));
+    expect(Buffer.from(shared.mask).equals(Buffer.from(local.mask))).toBe(true);
+    expect(sharedJudge.fails(shared)).toBe(fails(local, PIXEL_THRESHOLDS.webgl));
+  }
+});

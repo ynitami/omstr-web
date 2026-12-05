@@ -1,6 +1,7 @@
 import { Camera, type Extent } from "../bench/camera";
 import { MapRenderer } from "../bench/renderer";
-import type { OpenedMap } from "../heavy/protocol";
+import { textureTileLimit, UnderlayRenderer, type UnderlayDisplayFields, type UploadedUnderlay } from "../bench/underlayRenderer";
+import type { AffineFields, OpenedMap, OpenedUnderlay } from "../heavy/protocol";
 import type { MapPoint } from "./course";
 
 const CLICK_TOLERANCE_CSS_PX = 4;
@@ -9,9 +10,13 @@ const COURSE_COLOR = "rgb(166, 38, 255)";
 
 export type ShownMap = { absoluteExtent: Extent; layerCount: number };
 
+type ShownUnderlay = { uploaded: UploadedUnderlay; toReference: AffineFields; display: UnderlayDisplayFields };
+
 export class MapView {
   private readonly camera = new Camera();
   private readonly renderer: MapRenderer;
+  private readonly underlayRenderer: UnderlayRenderer;
+  private underlay: ShownUnderlay | null = null;
   private readonly overlay: CanvasRenderingContext2D;
   private origin: [number, number] = [0, 0];
   private controls: readonly MapPoint[] = [];
@@ -26,6 +31,7 @@ export class MapView {
     private readonly onPlace: (point: MapPoint) => void,
   ) {
     this.renderer = new MapRenderer(mapCanvas);
+    this.underlayRenderer = new UnderlayRenderer(this.renderer.gl);
     const overlay = overlayCanvas.getContext("2d");
     if (!overlay) throw new Error("2D の描画が使えません");
     this.overlay = overlay;
@@ -55,6 +61,28 @@ export class MapView {
       absoluteExtent: { minX: minX + originX, minY: minY + originY, maxX: maxX + originX, maxY: maxY + originY },
       layerCount: map.ranges.length / 2,
     };
+  }
+
+  get tileLimit() {
+    return textureTileLimit(this.renderer.gl);
+  }
+
+  showUnderlay(opened: OpenedUnderlay, display: UnderlayDisplayFields) {
+    if (this.underlay) this.underlayRenderer.release(this.underlay.uploaded);
+    this.underlay = { uploaded: this.underlayRenderer.upload(opened), toReference: opened.toReference, display };
+    if (!this.shown) {
+      const [minX, minY, maxX, maxY] = opened.referenceBounds;
+      this.syncCanvasSize();
+      this.camera.fit({ minX: minX - this.origin[0], minY: minY - this.origin[1], maxX: maxX - this.origin[0], maxY: maxY - this.origin[1] });
+      this.shown = true;
+    }
+    this.requestFrame();
+  }
+
+  setUnderlayDisplay(display: UnderlayDisplayFields) {
+    if (!this.underlay) return;
+    this.underlay = { ...this.underlay, display };
+    this.requestFrame();
   }
 
   showControls(controls: readonly MapPoint[]) {
@@ -104,9 +132,22 @@ export class MapView {
     requestAnimationFrame(() => {
       this.frameRequested = false;
       this.syncCanvasSize();
-      this.renderer.draw(this.camera);
+      this.drawMap();
       this.drawCourse();
     });
+  }
+
+  private drawMap() {
+    if (!this.underlay) {
+      this.renderer.draw(this.camera);
+      return;
+    }
+    this.renderer.draw(this.camera, { layers: [] });
+    const gl = this.renderer.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.camera.widthPx, this.camera.heightPx);
+    this.underlayRenderer.draw(this.camera, this.origin, { width: this.camera.widthPx, height: this.camera.heightPx }, this.underlay.uploaded, this.underlay);
+    this.renderer.draw(this.camera, { clear: false });
   }
 
   private drawCourse() {

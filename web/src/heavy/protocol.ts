@@ -32,9 +32,52 @@ export type OpenedMap = {
   timings: { fontsMs: number; tessellateMs: number; totalMs: number };
 };
 
+export type UnderlaySourceKind = "pdf" | "image";
+
+export type AffineFields = [a: number, b: number, c: number, d: number, tx: number, ty: number];
+export type RectFields = [minX: number, minY: number, maxX: number, maxY: number];
+
+export const DEFAULT_IMAGE_PIXELS_PER_MILLIMETRE = 300 / 25.4;
+
+export type UnderlayPlacing = { near: [x: number, y: number] | null };
+
+export type UnderlayRasterRequest = {
+  bytes: ArrayBuffer;
+  kind: UnderlaySourceKind;
+  pdfPage: number;
+  pdfPixelsPerMm: number;
+  pixelsPerMillimetre: number | null;
+  toReference: AffineFields;
+  placing: UnderlayPlacing | null;
+  tileLimit: number;
+  pixelLimit: number;
+};
+
+export type UnderlayTile = { x: number; y: number; width: number; height: number; bitmap: ImageBitmap };
+
+export type OpenedUnderlay = {
+  kind: UnderlaySourceKind;
+  rasterWidth: number;
+  rasterHeight: number;
+  requestedPixels: number;
+  reduced: boolean;
+  nativeBounds: RectFields;
+  referenceBounds: RectFields;
+  mediaBoxPt: RectFields | null;
+  pageRotation: number | null;
+  pageCount: number | null;
+  imageSize: [width: number, height: number] | null;
+  filePixelsPerMillimetre: number | null;
+  pixelsPerMillimetre: number | null;
+  toReference: AffineFields;
+  tiles: UnderlayTile[];
+  timings: { decodeMs: number; totalMs: number };
+};
+
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
   openMap: { input: { bytes: ArrayBuffer }; output: OpenedMap };
+  openUnderlay: { input: UnderlayRasterRequest; output: OpenedUnderlay };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;

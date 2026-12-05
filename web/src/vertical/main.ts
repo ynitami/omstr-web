@@ -1,5 +1,6 @@
-import type { MapText } from "../heavy/protocol";
+import type { MapText, UnderlaySourceKind } from "../heavy/protocol";
 import { runInWorker } from "../heavy/runInWorker";
+import { contentHash, openUnderlay } from "../heavy/underlays";
 import { registerServiceWorker } from "../app/serviceWorkerRegistration";
 import { controlsOf, courseFor, exportFileName, legCount, type MapPoint } from "./course";
 import { MapView } from "./mapView";
@@ -30,12 +31,21 @@ const exportButton = field<HTMLButtonElement>("export-button");
 const persistResult = field("persist-result");
 const storageStatus = field("storage-status");
 const savedList = field<HTMLUListElement>("saved-list");
+const underlayInput = field<HTMLInputElement>("underlay-file");
+const underlayStatus = field("underlay-status");
+const underlayName = field("underlay-name");
+const underlayExtent = field("underlay-extent");
+const underlayResolution = field("underlay-resolution");
+const underlayDim = field<HTMLInputElement>("underlay-dim");
+const underlayDimValue = field("underlay-dim-value");
+const underlayGrayscale = field<HTMLInputElement>("underlay-grayscale");
 
 type OpenMap = { name: string; bytes: ArrayBuffer };
 
 let current: OpenMap | null = null;
 let controls: MapPoint[] = [];
 let store: PrototypeStore | null = null;
+let mapCentre: MapPoint | null = null;
 
 const view = new MapView(mapCanvas, field<HTMLCanvasElement>("course-canvas"), (point) => {
   controls = [...controls, point];
@@ -77,6 +87,7 @@ async function openMap(name: string, bytes: ArrayBuffer, placed: MapPoint[]) {
   const shown = view.show(opened);
   const { minX, minY, maxX, maxY } = shown.absoluteExtent;
   mapCanvas.dataset.extent = [minX, minY, maxX, maxY].join(",");
+  mapCentre = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
   mapName.textContent = name;
   objectCount.textContent = String(opened.objectCount);
   layerCount.textContent = String(shown.layerCount);
@@ -100,6 +111,62 @@ fileInput.addEventListener("change", () => {
     .then((bytes) => openMap(file.name, bytes, []))
     .catch(reportFailure);
 });
+
+const UNDERLAY_KINDS: Record<string, UnderlaySourceKind> = { pdf: "pdf", png: "image", jpg: "image", jpeg: "image", tif: "image", tiff: "image" };
+
+function underlayKindOf(name: string): UnderlaySourceKind | null {
+  return UNDERLAY_KINDS[name.split(".").pop()?.toLowerCase() ?? ""] ?? null;
+}
+
+function underlayDisplay() {
+  return { dimPercent: Number(underlayDim.value), grayscale: underlayGrayscale.checked };
+}
+
+async function openUnderlayFile(file: File) {
+  const kind = underlayKindOf(file.name);
+  if (!kind) throw new Error("PDF・PNG・JPEG・TIFF のどれでもありません");
+  underlayStatus.textContent = `${file.name} を開いています…`;
+  const bytes = await file.arrayBuffer();
+  const hash = await contentHash(bytes);
+  const opened = await openUnderlay({
+    bytes,
+    kind,
+    pdfPage: 0,
+    pixelsPerMillimetre: null,
+    toReference: [1, 0, 0, 1, 0, 0],
+    placing: { near: mapCentre ? [mapCentre.x, mapCentre.y] : null },
+    tileLimit: view.tileLimit,
+  });
+  view.showUnderlay(opened, underlayDisplay());
+  const [minX, minY, maxX, maxY] = opened.referenceBounds;
+  underlayName.textContent = file.name;
+  underlayExtent.textContent = `x ${mm(minX)}〜${mm(maxX)} mm、y ${mm(minY)}〜${mm(maxY)} mm`;
+  underlayExtent.dataset.referenceBounds = opened.referenceBounds.join(",");
+  underlayResolution.textContent =
+    opened.pixelsPerMillimetre === null
+      ? `PDF を 1 mm あたり ${(opened.rasterWidth / (opened.nativeBounds[2] - opened.nativeBounds[0])).toFixed(1)} 画素で描きました`
+      : `1 mm あたり ${opened.pixelsPerMillimetre.toFixed(3)} 画素（${opened.filePixelsPerMillimetre === null ? "ファイルに解像度が無いので 300 dpi" : "ファイルの解像度"}）`;
+  underlayResolution.dataset.pixelsPerMillimetre = String(opened.pixelsPerMillimetre);
+  underlayStatus.dataset.hash = hash;
+  underlayStatus.textContent = opened.reduced
+    ? `画素が多すぎるので、${opened.rasterWidth}×${opened.rasterHeight} 画素に縮めて描きました`
+    : `開きました（${opened.rasterWidth}×${opened.rasterHeight} 画素、${Math.round(opened.timings.totalMs)} ms）`;
+}
+
+underlayInput.addEventListener("change", () => {
+  const file = underlayInput.files?.[0];
+  if (!file) return;
+  openUnderlayFile(file).catch((error) => {
+    underlayStatus.textContent = `下絵を開けませんでした（${describe(error)}）`;
+  });
+});
+
+for (const control of [underlayDim, underlayGrayscale]) {
+  control.addEventListener("input", () => {
+    underlayDimValue.textContent = `${underlayDim.value}%`;
+    view.setUnderlayDisplay(underlayDisplay());
+  });
+}
 
 undoButton.addEventListener("click", () => {
   controls = controls.slice(0, -1);
