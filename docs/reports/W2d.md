@@ -27,7 +27,7 @@
 | 4 わざと壊す | 満たす | 下の「わざと壊した確かめ」。壊した変更はコミットしていない。戻したあとの `scripts/test.sh` が通った |
 | 5 範囲の外 | 満たす | 一つ目は 0 で終わる。消した行は 10（下の表）。`omstr-model/src` で変えたのは `forking.rs`・`project_archive.rs`・`project_format.rs` の三つ（`leg_pairs.rs` は変えていない。深い入れ子は移行の前に断る） |
 | 6 許した範囲 | 満たす | 何も出さない。`core/Cargo.toml` は変えていない（`serde_json` は `omstr-wasm/Cargo.toml` に足した。`Cargo.lock` は 1 行） |
-| 7 全テスト | 満たす | `OMSTR_TEST_OUT="$PWD/tmp/W2d" scripts/test.sh` が 0 で終わった（Rust 616 通過・17 ignore、Playwright WebKit 69 通過・10 skip、Chromium 75 通過・4 skip）。ログは `tmp/W2d/test-sh-4.log`。最後のコミットのあとにもう一度流した（「コミット」の節の下） |
+| 7 全テスト | 満たす | `OMSTR_TEST_OUT="$PWD/tmp/W2d" scripts/test.sh` が 0 で終わった（Rust 616 通過・17 ignore、Playwright WebKit 69 通過・10 skip、Chromium 75 通過・4 skip）。ログは `tmp/W2d/test-sh-4.log`。報告のコミット（a31a4ee）のあとに 2 回流した。1 回目は前の段の `縦通し: 入口から試作を開き、置いて保存し、開き直して書き出す` が WebKit で一度だけ落ちた（`sw.js` の読み込みが「access control checks」で失敗。`tmp/W2d/test-sh-5.log`）。このテストを WebKit で一つずつ 5 回流すと全部通り、2 回目の全テストは 0 で終わった（`tmp/W2d/test-sh-6.log`、数は上と同じ）。そのあと `git status --short` は空 |
 | 8 告知の一覧 | 満たす | `node scripts/third-party-list.mjs --check` が 0 で終わる。足した依存は `serde_json`（既に `omstr-model` が使っていて、告知の表にある）。11・13 行目の古い文は、`omstr-wasm` が保存形式と zip のために `omstr-model` を使う形に直した |
 | 9 配信のビルド | 満たす | `tmp/W2d/deploy.irrYsT` で流した。見本と正解は無い（二つ目は何も出さない）。`projects.html` が `web/dist` にあり、`sw.js` の前もって保存する一覧に入る。新しい部品（`projects-*.js`・`omstr_wasm-*.js`・`underlays-*.js`）も一覧にある。新しいページは、テストごとに `startSwitchableServer(dir, { pagesRedirects: true })` で立てたサーバーで開く（`web/tests/support/projects.ts` の `launchProjects`）。表 2 |
 | 10 測った物 | 満たす | 下の表 1〜3 |
@@ -250,6 +250,7 @@
 | 置き方の版の鍵（移行は占有、読み書きは共有）を動かす確かめ | 版 1 には移行が無い。置き方を初めて上げる段 |
 | `opt-level` を替えたときの描く速さ | 優先 B。`web/bench.html` の自動計測を 3 通りで流す |
 | 実際のプロジェクトでの取り込みと書き出しの時間 | `OMSTR_MAPS_DIR` が無かった |
+| 前の段の `vertical.spec.ts` が全テストの中で WebKit で一度だけ落ちた（`sw.js` が「access control checks」で読めない）原因 | 一度きりで、一つずつ 5 回流すと通った。固定のポートの preview を WebKit の持続するコンテキストどうしで同時に使うことと関わるかは確かめていない。続けて起きるなら、テストごとにポートを分ける |
 | 一覧の描き直しが重なって同じ項目が二度並ぶ不具合の確かめ | 直した。重なりは負荷が高いときの WebKit でだけ起き、決まって起こすテストを書けなかったので足していない。往復のテスト（20 件を数える）が負荷の高いときに落ちていた |
 
 ## テストの書き写し
@@ -263,3 +264,4 @@
 | Guard project imports and expose project files to WebAssembly | `THIRD_PARTY_NOTICES.md`、`core/Cargo.lock`、`core/crates/omstr-model/src/{forking,project_archive,project_format}.rs`、`core/crates/omstr-model/tests/import_guards.rs`、`core/crates/omstr-wasm/{Cargo.toml,src/lib.rs,src/project_file.rs,tests/project_file.rs}` |
 | Keep projects on the device and exchange them as files | `web/index.html`、`web/projects.html`、`web/src/heavy/protocol.ts`、`web/src/projects/main.ts`、`web/src/storage/*.ts`（13 ファイル）、`web/src/workers/{heavyWorker,projectFiles}.ts`、`web/tests/fixtures/device-layout-v1/*`、`web/tests/projects-{autosave-timing,import,layout-sample,layout,messages,save-file,storage}.spec.ts`、`web/tests/support/{largeProject,layoutSample,projects,zipFiles}.ts`、`web/tsconfig.json`、`web/vite.config.ts` |
 | Report W2d | `docs/reports/W2d.md`、`docs/test-port/W2d.md` |
+| Record the final test runs in the W2d report | `docs/reports/W2d.md` |
