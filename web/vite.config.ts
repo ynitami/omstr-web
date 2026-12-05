@@ -34,6 +34,7 @@ export default defineConfig({
       input: {
         index: resolve(webRoot, "index.html"),
         vertical: resolve(webRoot, "vertical.html"),
+        projects: resolve(webRoot, "projects.html"),
       },
     },
   },

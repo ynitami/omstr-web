@@ -1,0 +1,33 @@
+{
+  "name": "sample",
+  "createdAt": "2026-12-05T08:56:43.234Z",
+  "savedAt": "2026-12-05T08:56:43.234Z",
+  "exportedAt": null,
+  "exportStartedAt": null,
+  "changedSinceExport": true,
+  "projectFile": "project-1.json",
+  "maps": {
+    "underlay-map": "map-underlay-map",
+    "underlay-photo": "map-underlay-photo"
+  },
+  "summary": {
+    "courseCount": 4,
+    "eventName": "Sample event",
+    "underlays": [
+      {
+        "contentHash": "sha256:0000",
+        "id": "underlay-map",
+        "kind": "ocad",
+        "relativePath": "../maps/MAP.ocd"
+      },
+      {
+        "contentHash": null,
+        "id": "underlay-photo",
+        "kind": "image",
+        "relativePath": "photo.jpg"
+      }
+    ]
+  },
+  "saveHandleKey": null,
+  "saveFileStamp": null
+}

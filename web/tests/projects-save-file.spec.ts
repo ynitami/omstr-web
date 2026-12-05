@@ -1,0 +1,173 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import {
+  acceptDialogs,
+  exportDownload,
+  expectImported,
+  importSwiftFolder,
+  launchProjects,
+  listItems,
+  openFirstProject,
+  projectIds,
+  readOpfsFile,
+  reopen,
+  sampleProjectPath,
+  skipWithoutOpfs,
+  storedMeta,
+  swiftFolder,
+  testing,
+  writeOpfsFiles,
+} from "./support/projects.ts";
+import { zipEntries } from "./support/zipFiles.ts";
+
+const TARGET = "save-target/大会.omstrz";
+
+async function pickOpfsTarget(page: Page) {
+  await page.evaluate((path) => {
+    const parts = path.split("/");
+    (window as unknown as { showSaveFilePicker: () => Promise<FileSystemFileHandle> }).showSaveFilePicker = async () => {
+      const root = await navigator.storage.getDirectory();
+      const folder = await root.getDirectoryHandle(parts[0], { create: true });
+      return folder.getFileHandle(parts[1], { create: true });
+    };
+  }, TARGET);
+}
+
+async function refusePicker(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as { showSaveFilePicker: () => Promise<never> }).showSaveFilePicker = async () => {
+      throw new Error("the remembered handle should be used");
+    };
+  });
+}
+
+async function permissionAnswers(page: Page, query: PermissionState, request: PermissionState) {
+  await page.evaluate(
+    ({ query, request }) => {
+      const prototype = FileSystemHandle.prototype as unknown as Record<string, unknown>;
+      prototype.queryPermission = async () => query;
+      prototype.requestPermission = async () => {
+        document.body.dataset.permissionRequested = "true";
+        return request;
+      };
+    },
+    { query, request },
+  );
+}
+
+async function targetEventName(page: Page): Promise<string | null> {
+  const bytes = await readOpfsFile(page, TARGET);
+  if (!bytes || bytes.length === 0) return null;
+  return JSON.parse(new TextDecoder().decode(zipEntries(bytes).get("project.json"))).event.name;
+}
+
+async function importSample(page: Page, label: string) {
+  await acceptDialogs(page);
+  await importSwiftFolder(page, swiftFolder(label).selected);
+  await expectImported(page);
+  const [id] = await projectIds(page);
+  return id;
+}
+
+test.describe("元のファイルへの上書き保存", () => {
+  test("Chrome では選んだファイルに上書き保存し、開き直しても覚えた handle で同じファイルに書く。許しを聞き直し、断られたら書かない", async ({ playwright, browserName }) => {
+    test.skip(browserName !== "chromium", "File System Access の showSaveFilePicker は Chromium だけにある");
+    let window = await launchProjects(playwright, browserName, "save-in-place");
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      const id = await importSample(window.page, "save-in-place");
+      await expect(window.page.getByTestId("save-in-place")).toBeVisible();
+      await pickOpfsTarget(window.page);
+      await window.page.getByTestId("save-in-place").click();
+      await expect(window.page.getByTestId("opened-status")).toContainText("に保存しました");
+      expect(await targetEventName(window.page)).toBe("Sample event");
+      const meta = await storedMeta(window.page, id);
+      expect(meta.changedSinceExport).toBe(false);
+      expect(meta.saveHandleKey).toEqual(expect.any(String));
+      await expect(listItems(window.page).first().getByTestId("unexported")).toContainText("書き出した後の変更はありません");
+
+      window = await reopen(window, playwright, browserName);
+      await openFirstProject(window.page);
+      await refusePicker(window.page);
+      await permissionAnswers(window.page, "prompt", "granted");
+      await testing(window.page, "changeEventName", "開き直して変えた大会");
+      await expect(listItems(window.page).first().getByTestId("unexported")).toContainText("書き出していない変更があります");
+      await window.page.getByTestId("save-in-place").click();
+      await expect(window.page.getByTestId("opened-status")).toContainText("に保存しました");
+      await expect(window.page.locator("body")).toHaveAttribute("data-permission-requested", "true");
+      expect(await targetEventName(window.page)).toBe("開き直して変えた大会");
+
+      await permissionAnswers(window.page, "prompt", "denied");
+      await testing(window.page, "changeEventName", "断られた大会");
+      await window.page.getByTestId("save-in-place").click();
+      await expect(window.page.getByTestId("opened-status")).toContainText("書き込みが許されなかった");
+      await expect(window.page.getByTestId("opened-status")).toContainText("書き出し（ダウンロード）");
+      expect(await targetEventName(window.page)).toBe("開き直して変えた大会");
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("上書きする先のファイルがほかで変えられていたら、書き潰さずに知らせる", async ({ playwright, browserName }) => {
+    test.skip(browserName !== "chromium", "File System Access の showSaveFilePicker は Chromium だけにある");
+    const window = await launchProjects(playwright, browserName, "save-clobber");
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      await importSample(window.page, "save-clobber");
+      await pickOpfsTarget(window.page);
+      await window.page.getByTestId("save-in-place").click();
+      await expect(window.page.getByTestId("opened-status")).toContainText("に保存しました");
+      await window.page.waitForTimeout(50);
+      const changedElsewhere = new TextEncoder().encode("changed by another app");
+      await writeOpfsFiles(window.page, { [TARGET]: changedElsewhere });
+      await testing(window.page, "changeEventName", "書き潰したくない大会");
+      await window.page.getByTestId("save-in-place").click();
+      await expect(window.page.getByTestId("opened-status")).toContainText("ほかで変えられています");
+      expect(await readOpfsFile(window.page, TARGET)).toEqual(changedElsewhere);
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("Safari（WebKit）では上書き保存の口を出さず、ダウンロードの書き出しが通る", async ({ playwright, browserName }) => {
+    test.skip(browserName !== "webkit", "WebKit には File System Access の保存の窓が無いことを確かめる");
+    const window = await launchProjects(playwright, browserName, "save-webkit");
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      await importSample(window.page, "save-webkit");
+      await expect(window.page.getByTestId("save-in-place")).toBeHidden();
+      await expect(window.page.getByTestId("save-as")).toBeHidden();
+      await expect(window.page.getByTestId("open-archive-with-handle")).toBeHidden();
+      const exported = await exportDownload(window.page);
+      expect(exported.name).toBe("sample.omstrz");
+      expect(zipEntries(exported.bytes).has("project.json")).toBe(true);
+    } finally {
+      await window.close();
+    }
+  });
+});
+
+test("ダウンロードの書き出しは「始めた」として控え、保存できたと押すまで書き出していない変更の表示を消さない", async ({ playwright, browserName }) => {
+  const window = await launchProjects(playwright, browserName, "download-record");
+  try {
+    await skipWithoutOpfs(window.page, browserName);
+    const id = await importSample(window.page, "download-record");
+    await expect(window.page.getByTestId("export-reminder")).toContainText("書き出していない変更があります");
+    await exportDownload(window.page);
+    await expect(window.page.getByTestId("export-reminder")).toContainText("書き出しを始めましたが、保存できたかは確かめていません");
+    const started = await storedMeta(window.page, id);
+    expect(started.exportStartedAt).toEqual(expect.any(String));
+    expect(started.exportedAt).toBeNull();
+    expect(started.changedSinceExport).toBe(true);
+    await window.page.getByTestId("confirm-exported").click();
+    await expect(window.page.getByTestId("export-reminder")).toContainText("書き出した後の変更はありません");
+    const confirmed = await storedMeta(window.page, id);
+    expect(confirmed.changedSinceExport).toBe(false);
+    expect(confirmed.exportedAt).toEqual(expect.any(String));
+    await testing(window.page, "changeEventName", "書き出した後の変更");
+    await expect(listItems(window.page).first().getByTestId("unexported")).toContainText("書き出していない変更があります");
+    expect(readFileSync(sampleProjectPath("format-v9")).length).toBeGreaterThan(0);
+  } finally {
+    await window.close();
+  }
+});

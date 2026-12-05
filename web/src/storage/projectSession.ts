@@ -1,0 +1,155 @@
+import { ProjectFile } from "../pkg/omstr_wasm.js";
+import { Autosaver, type AutosaveState } from "./autosave";
+import { claimProjectLock, type HeldProjectLock } from "./locks";
+import type { MetaChange, ProjectId, ProjectMeta, ProjectStore } from "./projectStore";
+import { parseProjectSummary, type ProjectSummary } from "./projectSummary";
+
+export type SessionMode = "writable" | "readOnly";
+
+export type SessionEvents = {
+  onAutosave(state: AutosaveState): void;
+  onModeChange(mode: SessionMode): void;
+};
+
+export class ProjectSession {
+  private autosaver: Autosaver | null = null;
+  private lock: HeldProjectLock | null = null;
+  private cancelWaiting: (() => void) | null = null;
+  private closed = false;
+
+  private constructor(
+    private readonly store: ProjectStore,
+    readonly id: ProjectId,
+    private file: ProjectFile,
+    private currentMeta: ProjectMeta,
+    private readonly events: SessionEvents,
+  ) {}
+
+  static async open(store: ProjectStore, id: ProjectId, events: SessionEvents): Promise<ProjectSession> {
+    const claim = await claimProjectLock(id);
+    try {
+      const stored = await store.read(id);
+      const session = new ProjectSession(store, id, ProjectFile.from_project_json(stored.projectJson), stored.meta, events);
+      if (claim.held) {
+        session.becomeWritable(claim.lock);
+      } else {
+        session.cancelWaiting = claim.cancel;
+        claim.waiting.then(
+          (lock) => void session.takeOverFromAnotherTab(lock),
+          () => undefined,
+        );
+      }
+      return session;
+    } catch (error) {
+      if (claim.held) claim.lock.release();
+      else claim.cancel();
+      throw error;
+    }
+  }
+
+  get mode(): SessionMode {
+    return this.lock ? "writable" : "readOnly";
+  }
+
+  get meta(): ProjectMeta {
+    return this.currentMeta;
+  }
+
+  get summary(): ProjectSummary {
+    return parseProjectSummary(this.file.summary());
+  }
+
+  get hasUnsavedChanges(): boolean {
+    return this.autosaver?.hasUnsavedChanges ?? false;
+  }
+
+  projectJson(): Uint8Array {
+    return this.file.project_json();
+  }
+
+  changeEventName(name: string): void {
+    this.file.change_event_name(name);
+    this.autosaver?.changed();
+  }
+
+  relinkUnderlay(underlayId: string, fileName: string): void {
+    this.file.relink_underlay(underlayId, fileName);
+    this.autosaver?.changed();
+  }
+
+  async saveNow(): Promise<void> {
+    if (!this.autosaver) return;
+    if (!this.autosaver.hasUnsavedChanges) this.autosaver.changed();
+    await this.autosaver.flush();
+  }
+
+  async updateMeta(change: MetaChange): Promise<ProjectMeta> {
+    this.currentMeta = await this.store.updateMeta(this.id, change);
+    return this.currentMeta;
+  }
+
+  async putMap(underlayId: string, bytes: Uint8Array): Promise<ProjectMeta> {
+    this.currentMeta = await this.store.putMap(this.id, underlayId, bytes, { changedSinceExport: true });
+    return this.currentMeta;
+  }
+
+  readMap(underlayId: string): Promise<Uint8Array | null> {
+    return this.store.readMap(this.id, underlayId);
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      await this.autosaver?.stop();
+    } finally {
+      this.release();
+    }
+  }
+
+  async closeForRemoval(): Promise<void> {
+    this.closed = true;
+    this.autosaver?.discard();
+  }
+
+  release(): void {
+    this.cancelWaiting?.();
+    this.lock?.release();
+    this.lock = null;
+    this.file.free();
+  }
+
+  private becomeWritable(lock: HeldProjectLock): void {
+    this.lock = lock;
+    this.cancelWaiting = null;
+    this.autosaver = new Autosaver(() => this.writeProject(), (state) => this.events.onAutosave(state));
+    this.events.onModeChange("writable");
+  }
+
+  private async takeOverFromAnotherTab(lock: HeldProjectLock): Promise<void> {
+    if (this.closed) {
+      lock.release();
+      return;
+    }
+    try {
+      const stored = await this.store.read(this.id);
+      const reread = ProjectFile.from_project_json(stored.projectJson);
+      this.file.free();
+      this.file = reread;
+      this.currentMeta = stored.meta;
+      this.becomeWritable(lock);
+    } catch {
+      lock.release();
+      this.events.onModeChange("readOnly");
+    }
+  }
+
+  private async writeProject(): Promise<void> {
+    const projectJson = this.file.project_json();
+    this.currentMeta = await this.store.saveProject(this.id, projectJson, {
+      savedAt: new Date().toISOString(),
+      changedSinceExport: true,
+      summary: this.summary,
+    });
+  }
+}

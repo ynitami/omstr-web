@@ -1,4 +1,6 @@
 import type { FontResponse } from "../fonts/japaneseFonts";
+import type { ProjectFileOutcome } from "../storage/projectFileProblem";
+import type { ProjectSummary } from "../storage/projectSummary";
 
 export type JapaneseFontLoad =
   | { loaded: true; regular: FontResponse; bold: FontResponse; fetchMs: number; readMs: number }
@@ -74,10 +76,19 @@ export type OpenedUnderlay = {
   timings: { decodeMs: number; totalMs: number };
 };
 
+export type MapBytes = { id: string; bytes: Uint8Array };
+
+export type ArchiveRead = { projectJson: Uint8Array; summary: ProjectSummary; maps: MapBytes[] };
+
+export type SwiftProjectRead = { projectJson: Uint8Array; summary: ProjectSummary };
+
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
   openMap: { input: { bytes: ArrayBuffer }; output: OpenedMap };
   openUnderlay: { input: UnderlayRasterRequest; output: OpenedUnderlay };
+  readArchive: { input: { bytes: ArrayBuffer }; output: ProjectFileOutcome<ArchiveRead> };
+  writeArchive: { input: { projectJson: Uint8Array; maps: MapBytes[] }; output: ProjectFileOutcome<Uint8Array> };
+  readSwiftProject: { input: { bytes: ArrayBuffer }; output: ProjectFileOutcome<SwiftProjectRead> };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;

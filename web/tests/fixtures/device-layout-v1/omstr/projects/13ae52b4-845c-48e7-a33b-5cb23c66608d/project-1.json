@@ -1,0 +1,1195 @@
+{
+  "event": {
+    "assignments": {
+      "competitors": [],
+      "teamLegs": [
+        {
+          "course": "course-r",
+          "leg": 1,
+          "team": "team-1",
+          "variation": {
+            "choices": [
+              {
+                "branch": "branch-x1",
+                "fork": "fork-x"
+              }
+            ],
+            "loopOrders": [
+              {
+                "branches": [
+                  "branch-y1",
+                  "branch-y2"
+                ],
+                "loop": "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course": "course-r",
+          "leg": 2,
+          "team": "team-1",
+          "variation": {
+            "choices": [
+              {
+                "branch": "branch-x2",
+                "fork": "fork-x"
+              }
+            ],
+            "loopOrders": [
+              {
+                "branches": [
+                  "branch-y2",
+                  "branch-y1"
+                ],
+                "loop": "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course": "course-r",
+          "leg": 1,
+          "team": "team-2",
+          "variation": {
+            "choices": [
+              {
+                "branch": "branch-x2",
+                "fork": "fork-x"
+              }
+            ],
+            "loopOrders": [
+              {
+                "branches": [
+                  "branch-y2",
+                  "branch-y1"
+                ],
+                "loop": "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course": "course-r",
+          "leg": 2,
+          "team": "team-2",
+          "variation": {
+            "choices": [
+              {
+                "branch": "branch-x1",
+                "fork": "fork-x"
+              }
+            ],
+            "loopOrders": [
+              {
+                "branches": [
+                  "branch-y1",
+                  "branch-y2"
+                ],
+                "loop": "loop-y"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "classes": [
+      {
+        "courseID": "course-a",
+        "id": "class-m21",
+        "name": "M21A"
+      },
+      {
+        "courseID": "course-a",
+        "id": "class-w21",
+        "name": "W21A"
+      },
+      {
+        "id": "class-open",
+        "name": "Open"
+      },
+      {
+        "id": "class-relay",
+        "name": "Relay",
+        "relayLegs": [
+          {
+            "courseID": "course-r"
+          },
+          {
+            "courseID": "course-r"
+          }
+        ]
+      }
+    ],
+    "competitors": [
+      {
+        "classID": "class-relay",
+        "id": "competitor-1",
+        "leg": 1,
+        "name": "競技者 1",
+        "number": 101,
+        "teamID": "team-1"
+      }
+    ],
+    "controls": [
+      {
+        "code": "S1",
+        "description": {
+          "feature": "1.3"
+        },
+        "id": "control-s1",
+        "kind": "start",
+        "position": {
+          "x": 100.0,
+          "y": -150.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "31",
+        "description": {
+          "appearance": "8.5",
+          "dimensions": {
+            "text": "2"
+          },
+          "feature": "1.13",
+          "location": "11.1",
+          "similar": "0.2"
+        },
+        "id": "control-31",
+        "kind": "control",
+        "position": {
+          "x": 140.0,
+          "y": -110.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "32",
+        "description": {
+          "dimensions": {
+            "text": "1.5"
+          },
+          "feature": "2.4",
+          "location": "11.6",
+          "other": "12.1"
+        },
+        "id": "control-32",
+        "kind": "control",
+        "position": {
+          "x": 180.0,
+          "y": -140.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "F1",
+        "description": {},
+        "id": "control-f1",
+        "kind": "finish",
+        "position": {
+          "x": 200.0,
+          "y": -100.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "33",
+        "description": {},
+        "id": "control-33",
+        "kind": "control",
+        "position": {
+          "x": 160.0,
+          "y": -170.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "34",
+        "description": {},
+        "id": "control-34",
+        "kind": "control",
+        "position": {
+          "x": 120.0,
+          "y": -125.0
+        },
+        "similarFeature": false
+      }
+    ],
+    "courses": [
+      {
+        "climb": 120.0,
+        "descriptionPlacement": {
+          "cellSize": 6.0,
+          "topLeft": {
+            "x": 85.0,
+            "y": -85.0
+          }
+        },
+        "elements": [
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-s1",
+              "id": "cc-a-s1"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [
+                {
+                  "startDegrees": 200.0,
+                  "sweepDegrees": 30.0
+                }
+              ],
+              "controlID": "control-31",
+              "id": "cc-a-31",
+              "instructionAfter": {
+                "length": 80.0,
+                "symbol": "13.1"
+              },
+              "numberOffset": {
+                "x": 6.0,
+                "y": 4.0
+              }
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-32",
+              "id": "cc-a-32"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-f1",
+              "id": "cc-a-f1"
+            }
+          }
+        ],
+        "finishInstruction": {
+          "length": 60.0,
+          "symbol": "14.1"
+        },
+        "id": "course-a",
+        "kind": "individual",
+        "legs": [
+          {
+            "from": "control-31",
+            "gaps": [
+              {
+                "length": 4.0,
+                "start": 20.0
+              }
+            ],
+            "id": "leg-31-32",
+            "lengthMeasure": "straight",
+            "shape": [
+              {
+                "control1": {
+                  "x": 150.0,
+                  "y": -90.0
+                },
+                "control2": {
+                  "x": 170.0,
+                  "y": -100.0
+                }
+              }
+            ],
+            "to": "control-32"
+          },
+          {
+            "from": "control-32",
+            "gaps": [],
+            "id": "leg-32-f1",
+            "lengthMeasure": "straight",
+            "markedRoute": {
+              "fromBend": 0
+            },
+            "shape": [
+              {
+                "bend": {
+                  "x": 190.0,
+                  "y": -125.0
+                }
+              },
+              {}
+            ],
+            "to": "control-f1"
+          }
+        ],
+        "name": "A",
+        "omitsNorthLines": false,
+        "printArea": {
+          "maxX": 220.0,
+          "maxY": -80.0,
+          "minX": 80.0,
+          "minY": -180.0
+        },
+        "printScale": 10000,
+        "symbolHiding": [
+          {
+            "hiddenEverywhere": [
+              "401.0",
+              "501.0"
+            ],
+            "hiddenInWhite": [],
+            "underlay": "underlay-map"
+          }
+        ]
+      },
+      {
+        "elements": [
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-s1",
+              "id": "cc-b-s1"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-32",
+              "id": "cc-b-32"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-f1",
+              "id": "cc-b-f1"
+            }
+          }
+        ],
+        "id": "course-b",
+        "kind": "individual",
+        "legs": [
+          {
+            "from": "control-32",
+            "gaps": [],
+            "id": "leg-32-f1",
+            "lengthMeasure": "alongPath",
+            "shape": [
+              {
+                "control1": {
+                  "x": 185.0,
+                  "y": -150.0
+                },
+                "control2": {
+                  "x": 210.0,
+                  "y": -115.0
+                }
+              }
+            ],
+            "to": "control-f1"
+          }
+        ],
+        "name": "B",
+        "omitsNorthLines": true,
+        "printScale": 15000,
+        "symbolHiding": []
+      },
+      {
+        "elements": [
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-s1",
+              "id": "cc-r-s1"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-31",
+              "id": "cc-r-31"
+            }
+          },
+          {
+            "fork": "fork-x"
+          },
+          {
+            "loop": {
+              "branches": [
+                {
+                  "elements": [
+                    {
+                      "control": {
+                        "circleGaps": [],
+                        "controlID": "control-32",
+                        "id": "cc-y1-32"
+                      }
+                    }
+                  ],
+                  "id": "branch-y1"
+                },
+                {
+                  "elements": [
+                    {
+                      "control": {
+                        "circleGaps": [],
+                        "controlID": "control-34",
+                        "id": "cc-y2-34"
+                      }
+                    }
+                  ],
+                  "id": "branch-y2"
+                }
+              ],
+              "center": {
+                "circleGaps": [],
+                "controlID": "control-33",
+                "id": "cc-r-33"
+              },
+              "id": "loop-y"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-f1",
+              "id": "cc-r-f1"
+            }
+          }
+        ],
+        "id": "course-r",
+        "kind": "relayLeg",
+        "legs": [
+          {
+            "from": "control-31",
+            "gaps": [
+              {
+                "length": 4.0,
+                "start": 20.0
+              }
+            ],
+            "id": "leg-31-32",
+            "lengthMeasure": "straight",
+            "shape": [
+              {
+                "control1": {
+                  "x": 150.0,
+                  "y": -90.0
+                },
+                "control2": {
+                  "x": 170.0,
+                  "y": -100.0
+                }
+              }
+            ],
+            "to": "control-32"
+          }
+        ],
+        "name": "R",
+        "omitsNorthLines": false,
+        "printScale": 10000,
+        "symbolHiding": []
+      },
+      {
+        "elements": [
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-s1",
+              "id": "cc-m-s1"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-31",
+              "id": "cc-m-31"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-32",
+              "id": "cc-m-32",
+              "split": {
+                "numbering": "continuing",
+                "startMark": "start"
+              }
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-33",
+              "id": "cc-m-33",
+              "split": {
+                "numbering": "restarting",
+                "startMark": "mapExchange"
+              }
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-34",
+              "id": "cc-m-34"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "control-f1",
+              "id": "cc-m-f1"
+            }
+          }
+        ],
+        "id": "course-m",
+        "kind": "individual",
+        "legs": [
+          {
+            "from": "control-31",
+            "gaps": [
+              {
+                "length": 4.0,
+                "start": 20.0
+              }
+            ],
+            "id": "leg-31-32",
+            "lengthMeasure": "straight",
+            "shape": [
+              {
+                "control1": {
+                  "x": 150.0,
+                  "y": -90.0
+                },
+                "control2": {
+                  "x": 170.0,
+                  "y": -100.0
+                }
+              }
+            ],
+            "to": "control-32"
+          }
+        ],
+        "mask": {
+          "edits": [
+            {
+              "id": "edit-grow",
+              "isEnabled": true,
+              "operation": "addToWhiteRange",
+              "shape": {
+                "rectangle": {
+                  "_0": {
+                    "maxX": 240.0,
+                    "maxY": -160.0,
+                    "minX": 200.0,
+                    "minY": -200.0
+                  }
+                }
+              }
+            },
+            {
+              "id": "edit-shrink",
+              "isEnabled": true,
+              "operation": "removeFromWhiteRange",
+              "shape": {
+                "polygon": {
+                  "_0": [
+                    {
+                      "x": 80.0,
+                      "y": -80.0
+                    },
+                    {
+                      "x": 110.0,
+                      "y": -80.0
+                    },
+                    {
+                      "x": 80.0,
+                      "y": -110.0
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": "edit-white",
+              "isEnabled": true,
+              "operation": "addWhite",
+              "shape": {
+                "circle": {
+                  "center": {
+                    "x": 150.0,
+                    "y": -150.0
+                  },
+                  "radius": 5.0
+                }
+              }
+            },
+            {
+              "id": "edit-clear",
+              "isEnabled": false,
+              "operation": "removeWhite",
+              "shape": {
+                "circle": {
+                  "center": {
+                    "x": 130.0,
+                    "y": -180.0
+                  },
+                  "radius": 8.0
+                }
+              }
+            }
+          ],
+          "keepClear": {
+            "unit": "printMillimetres",
+            "value": 4.0
+          },
+          "sections": [
+            {
+              "first": "cc-m-31",
+              "id": "section-corridor",
+              "last": "cc-m-32",
+              "radius": {
+                "unit": "groundMetres",
+                "value": 75.0
+              },
+              "style": "corridor",
+              "width": {
+                "unit": "printMillimetresScaledLikeCourseSymbols",
+                "value": 8.0
+              }
+            },
+            {
+              "first": "cc-m-33",
+              "id": "section-window",
+              "last": "cc-m-34",
+              "radius": {
+                "unit": "mapMillimetres",
+                "value": 6.0
+              },
+              "style": "window",
+              "width": {
+                "unit": "groundMetres",
+                "value": 100.0
+              }
+            }
+          ],
+          "whiteContent": "mapWithoutHiddenSymbols",
+          "whiteOpacityPercent": 80.0
+        },
+        "name": "M",
+        "omitsNorthLines": false,
+        "printArea": {
+          "maxX": 240.0,
+          "maxY": -80.0,
+          "minX": 80.0,
+          "minY": -200.0
+        },
+        "printScale": 15000,
+        "symbolHiding": [
+          {
+            "hiddenEverywhere": [
+              "520.0"
+            ],
+            "hiddenInWhite": [
+              "406.0",
+              "505.1",
+              "601.0"
+            ],
+            "underlay": "underlay-map"
+          }
+        ]
+      }
+    ],
+    "custom": {
+      "colors": [
+        {
+          "id": "color-lower",
+          "layer": {
+            "position": 0,
+            "tier": "betweenUnderlayBands"
+          },
+          "name": "Taping",
+          "rgb": {
+            "blue": 0.0,
+            "green": 0.5,
+            "red": 1.0
+          }
+        },
+        {
+          "id": "color-top",
+          "layer": {
+            "position": 1,
+            "tier": "top"
+          },
+          "name": "Notes",
+          "rgb": {
+            "blue": 0.6,
+            "green": 0.1,
+            "red": 0.1
+          }
+        }
+      ],
+      "objects": [
+        {
+          "geometry": {
+            "point": {
+              "_0": {
+                "x": 150.0,
+                "y": -120.0
+              }
+            }
+          },
+          "id": "object-dot",
+          "rotationDegrees": 0.0,
+          "symbol": "symbol-dot"
+        },
+        {
+          "geometry": {
+            "path": {
+              "_0": [
+                {
+                  "x": 100.0,
+                  "y": -100.0
+                },
+                {
+                  "x": 120.0,
+                  "y": -100.0
+                },
+                {
+                  "x": 110.0,
+                  "y": -90.0
+                }
+              ],
+              "closed": true
+            }
+          },
+          "id": "object-zone",
+          "rotationDegrees": 0.0,
+          "symbol": "symbol-zone"
+        },
+        {
+          "courses": [
+            "course-m"
+          ],
+          "geometry": {
+            "point": {
+              "_0": {
+                "x": 90.0,
+                "y": -190.0
+              }
+            }
+          },
+          "id": "object-note",
+          "rotationDegrees": 15.0,
+          "symbol": "symbol-note",
+          "text": {
+            "alignment": "centre",
+            "size": 4.0,
+            "string": "Water"
+          }
+        }
+      ],
+      "symbols": [
+        {
+          "id": "symbol-dot",
+          "kind": {
+            "point": {
+              "color": "color-lower",
+              "diameter": 1.2
+            }
+          },
+          "name": "Dot"
+        },
+        {
+          "id": "symbol-tape",
+          "kind": {
+            "line": {
+              "color": "color-lower",
+              "dash": {
+                "dashed": {
+                  "dash": 2.0,
+                  "gap": 1.0
+                }
+              },
+              "width": 0.5
+            }
+          },
+          "name": "Tape"
+        },
+        {
+          "id": "symbol-zone",
+          "kind": {
+            "area": {
+              "border": "color-top",
+              "borderWidth": 0.3,
+              "fill": "color-lower"
+            }
+          },
+          "name": "Zone"
+        },
+        {
+          "id": "symbol-note",
+          "kind": {
+            "text": {
+              "bold": true,
+              "color": "color-top",
+              "fontName": "Helvetica",
+              "italic": false,
+              "size": 3.0
+            }
+          },
+          "name": "Note"
+        }
+      ]
+    },
+    "date": "2026-11-26",
+    "drawnNorthLines": {
+      "angleDegrees": 7.5,
+      "angleReference": "trueNorth",
+      "color": {
+        "blue": 0.9,
+        "green": 0.4,
+        "red": 0.0
+      },
+      "extent": "whiteArea",
+      "lineWidth": {
+        "unit": "printMillimetresScaledLikeCourseSymbols",
+        "value": 0.18
+      },
+      "purpleSide": "abovePurple",
+      "spacing": {
+        "unit": "groundMetres",
+        "value": 450.0
+      }
+    },
+    "forks": [
+      {
+        "branches": [
+          {
+            "elements": [
+              {
+                "control": {
+                  "circleGaps": [],
+                  "controlID": "control-32",
+                  "id": "cc-x1-32"
+                }
+              }
+            ],
+            "id": "branch-x1"
+          },
+          {
+            "elements": [
+              {
+                "control": {
+                  "circleGaps": [],
+                  "controlID": "control-34",
+                  "id": "cc-x2-34"
+                }
+              }
+            ],
+            "id": "branch-x2"
+          }
+        ],
+        "id": "fork-x"
+      }
+    ],
+    "georeferencing": {
+      "manualPoints": [
+        {
+          "id": "geo-1",
+          "latitude": 62.85,
+          "longitude": 27.6,
+          "map": {
+            "x": 100.0,
+            "y": -150.0
+          }
+        },
+        {
+          "id": "geo-2",
+          "latitude": 62.8546,
+          "longitude": 27.6195,
+          "map": {
+            "x": 200.0,
+            "y": -100.0
+          }
+        }
+      ],
+      "mode": "manual"
+    },
+    "mapScale": 10000,
+    "name": "Sample event",
+    "referenceUnderlayID": "underlay-map",
+    "ruleSet": {
+      "id": "omstr.course-checks",
+      "version": 2
+    },
+    "sheets": [
+      {
+        "drawsCutLines": true,
+        "drawsTitle": true,
+        "id": "sheet-rotation",
+        "name": "回す練習",
+        "paper": {
+          "orientation": "landscape",
+          "size": "a4"
+        },
+        "titlePosition": {
+          "x": 200.0,
+          "y": 20.0
+        },
+        "windows": [
+          {
+            "course": "course-a",
+            "id": "window-north",
+            "paperCenter": {
+              "x": 60.0,
+              "y": 70.0
+            },
+            "rotationDegrees": 0.0,
+            "shape": "circle"
+          },
+          {
+            "course": "course-a",
+            "id": "window-turned",
+            "paperCenter": {
+              "x": 150.0,
+              "y": 120.0
+            },
+            "rotationDegrees": 135.0,
+            "shape": "rectangle"
+          },
+          {
+            "course": "course-b",
+            "id": "window-manual",
+            "manualFrame": {
+              "height": 64.0,
+              "mapCenter": {
+                "x": 120.0,
+                "y": -140.0
+              },
+              "width": 64.0
+            },
+            "paperCenter": {
+              "x": 70.0,
+              "y": 150.0
+            },
+            "rotationDegrees": 300.0,
+            "shape": "circle"
+          }
+        ]
+      },
+      {
+        "drawsCutLines": false,
+        "drawsTitle": false,
+        "id": "sheet-window-o",
+        "name": "ウィンドウ O",
+        "paper": {
+          "orientation": "portrait",
+          "size": "a3"
+        },
+        "windows": [
+          {
+            "course": "course-b",
+            "id": "window-square",
+            "manualFrame": {
+              "height": 120.0,
+              "mapCenter": {
+                "x": 100.0,
+                "y": -120.0
+              },
+              "width": 90.0
+            },
+            "paperCenter": {
+              "x": 148.5,
+              "y": 210.0
+            },
+            "rotationDegrees": 90.0,
+            "shape": "rectangle"
+          }
+        ]
+      },
+      {
+        "drawsCutLines": false,
+        "drawsTitle": true,
+        "id": "sheet-splits",
+        "name": "分割範囲",
+        "paper": {
+          "orientation": "landscape",
+          "size": "a4"
+        },
+        "windows": [
+          {
+            "course": "course-m",
+            "id": "window-whole",
+            "paperCenter": {
+              "x": 60.0,
+              "y": 60.0
+            },
+            "rotationDegrees": 0.0,
+            "shape": "circle"
+          },
+          {
+            "course": "course-m",
+            "id": "window-range-first",
+            "paperCenter": {
+              "x": 140.0,
+              "y": 60.0
+            },
+            "range": {},
+            "rotationDegrees": 0.0,
+            "shape": "circle"
+          },
+          {
+            "course": "course-m",
+            "id": "window-range-third",
+            "paperCenter": {
+              "x": 100.0,
+              "y": 150.0
+            },
+            "range": {
+              "after": "cc-m-33"
+            },
+            "rotationDegrees": 45.0,
+            "shape": "rectangle"
+          }
+        ]
+      }
+    ],
+    "specialSymbols": [
+      {
+        "angleDegrees": 0.0,
+        "id": "special-708",
+        "points": [
+          {
+            "x": 150.0,
+            "y": -160.0
+          },
+          {
+            "x": 170.0,
+            "y": -120.0
+          }
+        ],
+        "symbol": "outOfBoundsBoundary"
+      },
+      {
+        "angleDegrees": 0.0,
+        "courses": [
+          "course-a"
+        ],
+        "id": "special-712",
+        "points": [
+          {
+            "x": 205.0,
+            "y": -95.0
+          }
+        ],
+        "symbol": "firstAidPost"
+      }
+    ],
+    "teams": [
+      {
+        "classID": "class-relay",
+        "id": "team-1",
+        "name": "チーム 1",
+        "number": 1
+      },
+      {
+        "classID": "class-relay",
+        "id": "team-2",
+        "name": "チーム 2",
+        "number": 2
+      }
+    ],
+    "underlays": [
+      {
+        "contentHash": "sha256:0000",
+        "correspondences": [],
+        "display": {
+          "dimPercent": 0.0,
+          "grayscale": false
+        },
+        "extent": {
+          "maxX": 300.0,
+          "maxY": 0.0,
+          "minX": 0.0,
+          "minY": -200.0
+        },
+        "gridReference": {
+          "epsg": 3067,
+          "localOffsetEasting": 0.0,
+          "localOffsetNorthing": 0.0,
+          "mapScale": 10000.0,
+          "ocadGrid": 6005,
+          "originEasting": 530000.0,
+          "originNorthing": 6972000.0,
+          "rotationDegrees": 10.0
+        },
+        "id": "underlay-map",
+        "kind": "ocad",
+        "lowerPurplePosition": 12,
+        "northLineSymbols": {
+          "chosen": {
+            "_0": [
+              "601.0",
+              "601.1"
+            ]
+          }
+        },
+        "purpleBlend": "insert",
+        "relativePath": "../maps/MAP.ocd",
+        "toReference": {
+          "a": 1.0,
+          "b": 0.0,
+          "c": 0.0,
+          "d": 1.0,
+          "tx": 0.0,
+          "ty": 0.0
+        }
+      },
+      {
+        "correspondences": [
+          {
+            "reference": {
+              "x": 110.0,
+              "y": -60.0
+            },
+            "underlay": {
+              "x": 10.0,
+              "y": -10.0
+            }
+          },
+          {
+            "reference": {
+              "x": 190.0,
+              "y": -120.0
+            },
+            "underlay": {
+              "x": 90.0,
+              "y": -70.0
+            }
+          }
+        ],
+        "display": {
+          "dimPercent": 40.0,
+          "grayscale": true
+        },
+        "id": "underlay-photo",
+        "kind": "image",
+        "northLineSymbols": {
+          "automatic": {}
+        },
+        "pixelsPerMillimetre": 11.811023622047244,
+        "purpleBlend": "multiply",
+        "relativePath": "photo.jpg",
+        "toReference": {
+          "a": 1.0,
+          "b": 0.0,
+          "c": 0.0,
+          "d": 1.0,
+          "tx": 100.0,
+          "ty": -50.0
+        }
+      }
+    ]
+  },
+  "formatVersion": 9
+}

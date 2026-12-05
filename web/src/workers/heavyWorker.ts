@@ -1,6 +1,7 @@
 import init, { core_version, MapDocument } from "../pkg/omstr_wasm.js";
 import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
 import { openUnderlay } from "./underlayRaster";
+import { readArchive, readSwiftProject, writeArchive } from "./projectFiles";
 import type { HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, JapaneseFontLoad, OpenedMap } from "../heavy/protocol";
 
 type TaskTable = { [K in HeavyTaskName]: (input: HeavyTasks[K]["input"]) => HeavyTaskResult<K> | Promise<HeavyTaskResult<K>> };
@@ -58,6 +59,9 @@ const tasks: TaskTable = {
   coreVersion: () => ({ output: core_version() }),
   openMap,
   openUnderlay,
+  readArchive,
+  writeArchive,
+  readSwiftProject,
 };
 
 addEventListener(
