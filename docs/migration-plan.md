@@ -319,7 +319,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W2c（Rules） | ddcd252（5c0f792 と 4269adc の Rules・RulesTests の部分を入れた。`Sources/omstr-course-check/` と CourseEditor の `CourseChecks*`・`Finding*` は入れていない） | ddcd252（`fixtures/rules/` を作った。ux4 を戻す物は無かった） |
 | WU（下絵） | ddcd252（持ち込んだコミットは無い） | ddcd252（`fixtures/underlay/` を作り、0ca3e93 のあとの作り直しが一致した。ux4 を戻す物は無かった） |
 | W2d（端末内の保存） | cda3f2c（持ち込んだコミットは無い。保存まわりのファイルは ddcd252 まで変わっていない） | ―（Swift 版を動かす正解は無い。版 1 の置き方の見本 `web/tests/fixtures/device-layout-v1/` を作った） |
-| W3a（押した物の規則は W3a-1） | ddcd252（W3a-1。c066669 の形に c801c8b・4269adc のコースを取る形・5c0f792・56e79a9 と da7f754 のマスク区間の 1 行を手で足した。e2fc20d は入れていない） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 のテストのソースから写した） |
+| W3a（押した物の規則は W3a-1、文書の状態と取り消しは W3a-2） | ddcd252（W3a-1。c066669 の形に c801c8b・4269adc のコースを取る形・5c0f792・56e79a9 と da7f754 のマスク区間の 1 行を手で足した。e2fc20d は入れていない。W3a-2。c066669 の形に aa482bc の `perform`/`attempt`・c801c8b の二つの旗・4269adc のコースを取る形を手で足した。0d6c284・7206ee1・0badc35 は W3d、652292d は WX、465f7ad・7d2b7da・79cdb4a は W3c・W5a） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 のテストのソースから写した） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -404,6 +404,8 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W2a-3: 同じ分岐を多くの枝が指す木や、素通りの分岐の入れ子では、Swift の `LegPairWalk` は分岐をたどり直すたびに手間が倍になり、40 段では終わらない。Rust は分岐ごとに入口とひな形を記号で作り、同じ組を同じ順で返して終わる
 - W2b-1: MaskGeneration は 652292d の前の形（`MaskSection` は半径の `radius`、既定 75m・100m）で写した。MaskGenerationTests の 7 メソッドは 652292d の前の期待。WX で直す
 - W2b-1: CourseLayout の `hit` は c066669 の形（ux4 の `wholeCutLegs` と `rimDistance` を入れない）
+- W3a-2: 取り消しの履歴は 100 段まで（やり直しも同じ）。超えたら古い方から捨てる。Swift の UndoManager は既定で上限が無い（`levelsOfUndo = 0`）が、Decisions の「メモリ」に合わせた
+- W3a-2: Swift の UndoManager の一つのイベントのまとめ（`groupsByEvent`）の代わりに、一つの公開の操作の中の `perform` を `in_one_operation` で一つの段にまとめ、名前は最後の物にした
 - W2b-1: 番号の字形の表に無い字は、送り幅 0・墨の矩形無し。Swift は CoreText が字形を出す。WT-1 で Arimo の字形と送り幅に差し替え、この違いは無くなった
 - W2b-1: 正解は cda3f2c の使い捨てのコピーから取り、ux4 の出力（`disc`・`wholeCutLegs`・`drawnRange`）を書かず比べなかった。ux4 を戻したコピーから取るという持ち込みの決まりの読み替え。ux4 は描く形を変えないので、外した出力だけで比べれば ux4 の振る舞いは入らない
 - W2c: 道のりのサンプルの数に上限 1,000,000 を足した。超えたレッグは交差と直角の判定を飛ばす。Swift 版は上限が無く、とても長いレッグでメモリを食う
