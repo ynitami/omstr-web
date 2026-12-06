@@ -94,54 +94,54 @@ Rust のテストはどれも `core/crates/omstr-edit/tests/` にある。「期
 | Swift のファイル | メソッド | 扱い |
 |---|---|---|
 | OmstrAppTests.swift | testCreatesRenamesAssignsAndDeletesClassesWithUndoAndKeepsThemOnReopen | 書き写した: creates_renames_assigns_and_deletes_classes_with_undo_and_keeps_them_on_reopen（開き直しは `ProjectFormat` の書き読み） |
-| OmstrAppTests.swift | testOpensConvertedSubjectCoursesAndChecksThem | 保留（W4a 以降。持ち主の実データ `OMSTR_SUBJECT_PROJECT` を使うため使わない） |
+| OmstrAppTests.swift | testOpensConvertedSubjectCoursesAndChecksThem | 保留（持ち主の実データ `OMSTR_SUBJECT_PROJECT` を使うので、実データで確かめられる段まで。検査の件数は W4a 以降、IOF XML の書き出しの部分は W5b） |
 | OmstrAppTests.swift | testPlacesSpecialSymbolsAndSetsPrintScaleClimbAndArea（外した行） | 書き写した: places_special_symbols_and_sets_print_scale_climb_and_area_settings |
 | StageTests.swift | testTheRailCountsWarningsOfEveryCourseOnceAndTicksFinishedStages | 書き写した: the_rail_counts_warnings_of_every_course_once_and_ticks_finished_stages |
 | DescriptionFieldTests.swift | testARowWithoutAFeatureCarriesTheWarning | 書き写した: a_row_without_a_feature_carries_the_warning |
-| FindingMarkerTests.swift | testMarksTheMapOnlyWhereALegMeetsAFeature | W4（地図の印の描画が中心） |
+| FindingMarkerTests.swift | testMarksTheMapOnlyWhereALegMeetsAFeature | W4（描画）。`findingMarkers`（脚の指摘だけが位置を持つ絞り込み）は状態だが、どの段にも移っていない。W4 が関数ごと移して Rust で書き写す。規則の部分は omstr-rules が受け持つ |
 | FindingsNavigationTests.swift | testTheTopBarOpensTheFindingsPageInEveryStageWithoutLeavingIt | W4a（ページの開閉） |
-| FindingsNavigationTests.swift | testAControlFindingSaysWhereItGoesAndSelectsTheControlInStage2 | 書き写した: every_finding_target_goes_to_its_stage_course_card_and_focus、each_kind_of_object_has_its_own_stage_and_label |
+| FindingsNavigationTests.swift | testAControlFindingSaysWhereItGoesAndSelectsTheControlInStage2 | 書き写した: every_finding_target_goes_to_its_stage_course_card_and_focus（移動・選択・カード）、a_control_finding_goes_to_stage_2_in_the_current_course_when_that_course_has_it（現在のコースを優先）、finding_titles_and_row_headings_read_as_swift_wrote_them（見出し・コース欄）、every_target_reads_as_swift_wrote_it_in_the_current_course_in_another_course_and_with_no_course（ラベル） |
 | FindingsNavigationTests.swift | testAFindingOfAnotherCourseNamesThatCourseAndSwitchesToIt | 書き写した: going_to_a_finding_in_another_course_switches_the_course_before_entering_the_stage |
 | FindingsNavigationTests.swift | testAForkFindingOpensTheTreeAtThatFork | 書き写した（`focused_fork` の部分）: every_finding_target_goes_to_its_stage_course_card_and_focus。木を開く画面は W4a |
-| FindingsNavigationTests.swift | testARelayClassFindingPicksThatClassInTheAssignmentPanel | 書き写した（段階と戻り値の `assignment_class`）: every_finding_target_goes_to_its_stage_course_card_and_focus。パネルは W4a |
+| FindingsNavigationTests.swift | testARelayClassFindingPicksThatClassInTheAssignmentPanel | 書き写した: every_finding_target_goes_to_its_stage_course_card_and_focus（段階と戻り値の `assignment_class`）、a_relay_class_finding_without_a_course_picks_the_class_and_leaves_the_current_course_and_goes_to_output（コースが替わらないこと）。パネルは W4a |
 | FindingsNavigationTests.swift | testAWhiteNoticeGoesToStage3AndSelectsTheHandEdit | 書き写した（段階と戻り値の `mask_edit`）: every_finding_target_goes_to_its_stage_course_card_and_focus。手修正の選択は W3d |
-| ForkEditingUITests.swift | testClickingControlsIntoEachBranchMakesTwoVariationsAndTheChosenBranchIsSolidWhileTheOtherIsDashedAndFaint | W4（描画が中心。枝への置き方は W3a-2 が書き写した） |
-| ForkEditingUITests.swift | testEveryForkEditUndoesAndRedoesAndSurvivesSaveAndReopen | 書き写した（取り消し）: every_fork_tree_edit_changes_the_document_carries_its_swift_name_and_is_undone_by_one_undo。開き直しは fork_nesting_limit.rs の書き読み |
-| ForkEditingUITests.swift | testACyclicEditIsRefusedWithAReasonAndAnEmptyLoopBranchIsNotedAtOnce | 書き写した: a_refused_edit_leaves_the_message_alone、an_edit_that_changes_the_document_sets_the_notice_message_and_a_later_clean_edit_clears_it |
-| ForkEditingUITests.swift | testDeletingAControlInsideABranchTakesItOutOfThatBranch | W3a-2 が書き写した範囲（`delete_selection`）。W3c は変えていない |
-| ForkEditingUITests.swift | testARelayClassGetsLegsAndTeamAssignmentsWithReasonsWhenImpossible | 書き写した: an_unassignable_class_is_refused_with_its_reasons_and_leaves_the_document_alone、building_assignments_creates_entrants_and_one_undo_removes_them |
-| ForkEditingUITests.swift | testAMassStartClassAssignsCompetitorsAndWritesAMapForEachUsedVariation | W5a（割り当ての PDF）。割り当ての部分は building_assignments_creates_entrants_and_one_undo_removes_them |
+| ForkEditingUITests.swift | testClickingControlsIntoEachBranchMakesTwoVariationsAndTheChosenBranchIsSolidWhileTheOtherIsDashedAndFaint | W4（描画の部分。画素の alpha）。状態の部分は fork_editing_notices.rs（`structure_rows` の深さ）、fork_tree.rs（他の枝の表示）、document_fork_panels.rs の showing_a_variation_or_the_overview_names_the_variation_and_clears_the_placement_marks と pressing_a_branch_makes_it_the_placement_and_the_representative_and_the_next_control_goes_into_it。`controlListNote` は `DocumentModel+ControlList` の物で W3c の外 |
+| ForkEditingUITests.swift | testEveryForkEditUndoesAndRedoesAndSurvivesSaveAndReopen | 書き写した: every_fork_tree_edit_changes_the_document_carries_its_swift_name_and_is_undone_by_one_undo（名前と取り消し）、every_fork_edit_redoes_in_order_and_the_edited_document_survives_a_write_and_read（連続した取り消し・やり直し・編集後の文書の書き読み） |
+| ForkEditingUITests.swift | testACyclicEditIsRefusedWithAReasonAndAnEmptyLoopBranchIsNotedAtOnce | 書き写した: a_cyclic_edit_is_refused_with_a_reason_and_an_empty_loop_branch_is_noted_at_once（自分自身を含む挿入の断りと「空の枝」の知らせ）。a_refused_edit_leaves_the_message_alone は断りの後で文書が変わらないことの別の確かめ |
+| ForkEditingUITests.swift | testDeletingAControlInsideABranchTakesItOutOfThatBranch | 書き写した: deleting_a_control_inside_a_branch_takes_it_out_of_that_branch_and_undo_brings_it_back（`delete_selection` は W3a-2 の関数。枝の中の物が外れることを W3c で確かめた） |
+| ForkEditingUITests.swift | testARelayClassGetsLegsAndTeamAssignmentsWithReasonsWhenImpossible | 書き写した（状態の部分）: a_forked_relay_gets_legs_and_team_rows_with_reasons_when_impossible_and_one_undo_goes_back_a_step、a_relay_class_without_a_leg_course_or_without_teams_is_refused_and_several_reasons_are_joined_by_newlines。PDF は W5a、IOF の書き出しは W5b |
+| ForkEditingUITests.swift | testAMassStartClassAssignsCompetitorsAndWritesAMapForEachUsedVariation | 書き写した（状態の部分）: a_mass_start_class_spreads_competitors_over_the_variations_and_one_can_move_to_a_class_of_its_kind（行の名前・バリエーション・`destinations`・`move_entrant`）。PDF は W5a、IOF の書き出しは W5b |
 | ForkEditingUITests.swift | testTheSidebarShowsTheForkPanelsForAForkedCourseAndTheyDraw | W4（画面） |
-| ForkTreeWindowTests.swift | testPressingABranchMakesItThePlacementAndTheRepresentative | W4a（`is_placement`・`representative_label_text` は移した） |
-| ForkTreeWindowTests.swift | testPressingAnEmptyBranchMakesItThePlacementSoTheNextControlStartsIt | W4a（同上） |
-| ForkTreeWindowTests.swift | testEveryButtonAndMenuOfTheOldForkPanelsCanStillBeReached | W4（画面）。命令の実行は every_fork_tree_edit_changes_the_document_carries_its_swift_name_and_is_undone_by_one_undo |
-| ForkTreeWindowTests.swift | testAForkThatOnlyAnotherCourseHasGoesAfterThePlacement | W4a（`other_forks`・`insert_existing_fork_at_placement` は移した。テストは区切り後の残り） |
-| ForkTreeWindowTests.swift | testTheSettingForControlsOutsideTheCourseLivesOnTheControlsPageOnly | W4（画面） |
+| ForkTreeWindowTests.swift | testPressingABranchMakesItThePlacementAndTheRepresentative | 書き写した: pressing_a_branch_makes_it_the_placement_and_the_representative_and_the_next_control_goes_into_it。`tree-placement-B` の識別子は W4a |
+| ForkTreeWindowTests.swift | testPressingAnEmptyBranchMakesItThePlacementSoTheNextControlStartsIt | 書き写した: pressing_an_empty_branch_makes_it_the_placement_so_the_next_control_starts_it。識別子は W4a |
+| ForkTreeWindowTests.swift | testEveryButtonAndMenuOfTheOldForkPanelsCanStillBeReached | 書き写した（状態の部分）: the_tree_menu_of_a_control_offers_the_old_panels_commands_and_appending_a_fork_goes_last（`tree_control_menu` の項目名・`run_fork_tree_command`・`append_fork`・`place_into_course`）、every_fork_tree_edit_changes_the_document_carries_its_swift_name_and_is_undone_by_one_undo。識別子の存在と `forkAddActions`（`ForkPanels.swift` の行の作り）は W4b |
+| ForkTreeWindowTests.swift | testAForkThatOnlyAnotherCourseHasGoesAfterThePlacement | 書き写した: a_fork_only_another_course_has_goes_after_the_placement_or_before_the_end |
+| ForkTreeWindowTests.swift | testTheSettingForControlsOutsideTheCourseLivesOnTheControlsPageOnly | W4（画面。ページごとの面の組み合わせ）。`DocumentState` の切り替えは W4 が `set_shows_pool_controls` を移すとき書き写す。`CourseView` 側は fork_tree.rs の `pool_controls` |
 | ForkTreeWindowTests.swift | testTheWhitePageSaysTheOverviewHasNoWhiteOnItsFirstLine | W4（画面） |
 | ForkTreeWindowTests.swift | testTheBranchLengthNoticeIsShownUnderTheTree | 書き写した（行の中身）: the_branch_length_notice_lines_are_the_messages_of_the_branch_length_rule。表示は W4 |
-| NoticeTagPlacementTests.swift | testTheTagGoesRightTopThenLeftTopThenBelow | W4（札の置き場所） |
-| NoticeTagPlacementTests.swift | testEachPlacementKeepsTheGapFromTheWindow | W4（札の置き場所） |
-| RuleSetNoticeTests.swift | testAVersionOneProjectStaysOnVersionOneAndIsToldAboutVersionTwo | 書き写した: switching_the_rule_set_is_one_undoable_edit_named_after_the_version、rule_set_notice_texts_read_as_swift_wrote_them |
-| RuleSetNoticeTests.swift | testSwitchingToVersionTwoIsUndoableAndKeptOnReopen | 書き写した: switching_the_rule_set_is_one_undoable_edit_named_after_the_version（開き直しは書き読みの round trip で W4a が確かめる） |
-| RuleSetNoticeTests.swift | testAProjectNamingAnUnbundledRuleSetSaysSoOnOpen | 書き写した: rule_set_notice_texts_read_as_swift_wrote_them |
+| NoticeTagPlacementTests.swift | testTheTagGoesRightTopThenLeftTopThenBelow | W4（`Canvas/NoticeTagPlacement.swift` は幾何だけの純関数で、W3c の外。W4 が関数ごと移して表をそのまま書き写す） |
+| NoticeTagPlacementTests.swift | testEachPlacementKeepsTheGapFromTheWindow | W4（同上） |
+| RuleSetNoticeTests.swift | testAVersionOneProjectStaysOnVersionOneAndIsToldAboutVersionTwo | 書き写した: switching_the_rule_set_is_one_undoable_edit_named_after_the_version、rule_set_notice_texts_read_as_swift_wrote_them（`Newer` の値・文・札・閉じられること）。v1 の検査に relay-・fork-branch-length が出ないのは course_checks.rs（the_individual_fork_warning_comes_only_from_version_two）。`dismissRuleSetNotice`・`shownRuleSetNotice`・`message` が nil のことは W4a（表示の状態） |
+| RuleSetNoticeTests.swift | testSwitchingToVersionTwoIsUndoableAndKeptOnReopen | 書き写した: switching_the_rule_set_is_one_undoable_edit_named_after_the_version（名前と取り消し）。開き直しは omstr-model の書き読み（規則セットの参照を保つ） |
+| RuleSetNoticeTests.swift | testAProjectNamingAnUnbundledRuleSetSaysSoOnOpen | 書き写した: rule_set_notice_texts_read_as_swift_wrote_them（`Missing` の文・札・閉じられないこと）、course_checks.rs の an_unbundled_rule_set_is_reported_instead_of_silently_checking_nothing（検査が空）。`message` が nil のことと閉じる動作は W4a |
 | RuleSetNoticeTests.swift | testANewProjectUsesVersionTwoAndHasNoNotice | 書き写した: a_new_project_uses_version_two_and_has_no_rule_set_notice |
 | SheetAndClassPagesTests.swift | testTheSheetPlusAddsAnOpenSheetAndOnlyTheOpenRowShowsItsSettings | W3d・W4（シート） |
 | SheetAndClassPagesTests.swift | testTheWindowMenuMovesAndRemovesWithTheEndsDisabledAndTheSelectedWindowIsAForm | W3d・W4（窓） |
 | SheetAndClassPagesTests.swift | testOneClassRowOpensAtATimeWithItsRelayLegsAndItIsTheAssignmentClass | W4a（開いたクラスは表示の状態） |
-| SheetAndClassPagesTests.swift | testATeamIsOneAssignmentRowWithItsLegsJoinedAndItsMenuChangesTheClass | 書き写した（行の組み立て）: building_assignments_creates_entrants_and_one_undo_removes_them、every_class_edit_carries_its_swift_name_and_is_undone_by_one_undo。メニューは W4 |
-| SheetAndClassPagesTests.swift | testTheAssignmentRefusalIsOneLineUnderTheBuildButton | 書き写した: an_unassignable_class_is_refused_with_its_reasons_and_leaves_the_document_alone。表示は W4 |
-| NorthLineOmissionUITests.swift | testThePageToggleReachesTheSavedFileAndUndoesInOneStep | 書き写した: the_toggle_is_one_edit_that_can_be_undone（書き読みは W4a） |
+| SheetAndClassPagesTests.swift | testATeamIsOneAssignmentRowWithItsLegsJoinedAndItsMenuChangesTheClass | 書き写した（状態の部分）: a_forked_relay_gets_legs_and_team_rows_with_reasons_when_impossible_and_one_undo_goes_back_a_step（`assignment_entries` が走ごとのバリエーションを「・」で繋ぐ）、a_mass_start_class_spreads_competitors_over_the_variations_and_one_can_move_to_a_class_of_its_kind（`destinations`・`move_entrant`）。メニューの項目名は W4（`ForkPanels.swift`） |
+| SheetAndClassPagesTests.swift | testTheAssignmentRefusalIsOneLineUnderTheBuildButton | W4（枠の位置と高さの画面）。拒否理由の字句は assignment_refusal_texts.rs・an_unassignable_class_is_refused_with_its_reasons_and_leaves_the_document_alone |
+| NorthLineOmissionUITests.swift | testThePageToggleReachesTheSavedFileAndUndoesInOneStep | 書き写した（文書側の切り替え）: the_toggle_is_one_edit_that_can_be_undone。取り消しの名前「磁北線を描かない」と 1 手は `DocumentModel+NorthLines` の `perform` の物で、計画では W5b。W5b が移すときに書き写す。書き読みは W2 の north_line_format.rs |
 | NorthLineOmissionUITests.swift | testWithoutACourseThePageHasNoCourseBoxAndNoSharedHeading | W4（画面） |
-| NorthLineOmissionUITests.swift | testTheOmittedRowsNameTheNorthLineSymbolsOfEachOcadUnderlay | W4（画面。`NorthLineOmission::name` の端は the_underlay_name_in_a_north_line_notice_is_the_last_path_component） |
-| NorthLineOmissionUITests.swift | testTheWindowFieldShowsTheNoticeAndTheButtonTurnsItIntoTheOmittingLine | W3d・W4（窓の欄） |
-| NorthLineOmissionUITests.swift | testTheChangedWindowsTextIsOneRunOrSkipsAndNamesOtherSheets | W3d・W4（文の組み立ては窓の欄） |
+| NorthLineOmissionUITests.swift | testTheOmittedRowsNameTheNorthLineSymbolsOfEachOcadUnderlay | W5b（`DocumentModel+NorthLines` の `omittedNorthLineRows` の文の組み立て。OCAD の下絵の記号の説明が要るので WU の後）。`NorthLineOmission::name` の端は the_underlay_name_in_a_north_line_notice_is_the_last_path_component |
+| NorthLineOmissionUITests.swift | testTheWindowFieldShowsTheNoticeAndTheButtonTurnsItIntoTheOmittingLine | W5b・W4（`changedWindowsText`・`omittingWindowText`・`northLineNotice(of:)` の文の組み立ては `DocumentModel+NorthLines`＝W5b。窓の欄の画面は W4） |
+| NorthLineOmissionUITests.swift | testTheChangedWindowsTextIsOneRunOrSkipsAndNamesOtherSheets | W5b（`DocumentModel+NorthLines` の文の組み立て。文書だけで決まるので W5b が Rust でそのまま書き写す） |
 | NorthLineOmissionUITests.swift | testTypingAnAngleThenPressingTheButtonStillUndoesTheToggleInOneStep | W4（入力欄） |
 | NorthLineOmissionUITests.swift | testTheNorthLinePageLinkGoesToStageThreeWithTheWindowCourse | W4a（ページの移動） |
-| NorthLineOmissionUITests.swift | testTheNoticeLeavesEveryListAtOnceAndComesBackAfterTheCheck | W4a（検査の裏の回し方） |
-| PageFormUITests.swift | testTheUnderlayRowMenuRemovesTheUnderlayAndUndoPutsItBack | W4（画面） |
+| NorthLineOmissionUITests.swift | testTheNoticeLeavesEveryListAtOnceAndComesBackAfterTheCheck | W3d（`shownSheetNotices` の絞り込みと `totalNotices`＝`DocumentModel+Sheets`）。通知の関数側は sheet_notices.rs の an_omitting_course_is_never_noticed。一覧の「磁北線あり」の行は W3c の `finding_rows` に通知を渡して確かめられる。検査を裏で回すことは W4a |
+| PageFormUITests.swift | testTheUnderlayRowMenuRemovesTheUnderlayAndUndoPutsItBack | W4（メニュー）。`removeUnderlay`（`perform("下絵を外す")`）の名前と取り消しは W3c の関数ではない。下絵を扱う段（WU）か W3a-2 が移すときに書き写す |
 | PageFormUITests.swift | testDeletingTheCourseLivesInTheHeaderMenuOfTheCourseSettingsPageOnly | 書き写した（操作）: course_setting_edits_carry_swift_names_and_are_undone_by_one_undo。メニューの置き場は W4 |
 | PageFormUITests.swift | testTheLengthExplanationOpensFromItsInfoButtonAndClosesWhenThePageChanges | W4（画面） |
-| PageFormUITests.swift | testTheCourseSettingsRowsGoThroughTheFormRowWithTheClimbInANarrowNumberField | 書き写した（操作）: course_setting_edits_carry_swift_names_and_are_undone_by_one_undo。欄の作りは W4 |
+| PageFormUITests.swift | testTheCourseSettingsRowsGoThroughTheFormRowWithTheClimbInANarrowNumberField | W4（欄の幅と左端の揃いだけを見る画面。操作は無い） |
 | PageFormUITests.swift | testEveryPageKeepsItsRowsInsideThePageColumn | W4（画面） |
 | PageFormUITests.swift | testAFormInsideAnOpenedRowNarrowsItsLabelColumnToItsLongestLabel | W4（画面） |
 | PageFormUITests.swift | testALabelLongerThanThePageColumnStillWrapsInsideIt | W4（画面） |
@@ -171,6 +171,21 @@ W3d のファイル（`MaskEditingUITests`・`MaskUndoTests`・`SheetStateTests`
 | the_notice_kind_lists_hold_every_kind_in_swifts_order | finding_stages.rs | 四つの `Kind` の一覧が Swift の並び |
 | a_paper_notice_leads_to_the_print_area_page | finding_stages.rs | 紙の知らせの行き先と「印刷範囲を見る →」 |
 | a_window_near_the_paper_edge_is_noticed_and_one_in_the_middle_is_not | sheet_notices.rs | 紙の縁の知らせ（Swift の NorthLineNoticeTests は確かめない `Kind`） |
+| a_window_on_a_forked_course_is_noticed_as_forked_and_one_on_a_plain_course_is_not | notice_kinds.rs | `forked` の知らせが出る文書（分岐のあるコースの窓）と出ない文書。Swift は確かめない `Kind` |
+| a_window_too_small_for_the_course_symbols_is_noticed_and_a_large_enough_one_is_not | notice_kinds.rs | `symbolsDoNotFit` が出る文書（手動の枠が小さい窓）と出ない文書。Swift は確かめない `Kind` |
+| each_mask_notice_kind_comes_from_a_white_edit_that_reaches_only_its_own_place | notice_kinds.rs | マスクの知らせ三つが、それぞれ自分の場所だけに届く白の手修正で一つずつ出ること（コントロールの位置・見える領域・守る距離の内側） |
+| a_white_edit_away_from_the_course_a_disabled_one_and_other_operations_give_no_mask_notice | notice_kinds.rs | マスクの知らせが出ない文書（離れた白・無効の手修正・白を足す以外の操作・手修正の無いマスク・マスクの無いコース） |
+| a_split_range_without_a_window_of_its_own_is_noticed_even_beside_a_whole_course_window | notice_kinds.rs | `notOnAnySheet` の出る・出ない（窓の無い範囲、コース全体の窓だけ、範囲ごとの窓） |
+| every_target_reads_as_swift_wrote_it_in_the_current_course_in_another_course_and_with_no_course | destination_labels.rs | `FindingDestination::label` の八つの `Target` × 今のコース・別のコース・コース無しの全部の文を字句と比べる |
+| the_stage_number_and_an_unknown_course_name_come_into_the_label | destination_labels.rs | 段階の番号 1〜4 と、見つからないコースの `?` |
+| an_individual_class_without_a_course_or_without_competitors_is_refused_in_swifts_words | assignment_refusal_texts.rs | 個人戦の割り当ての断りの文（コース無し・競技者無し）と、操作が失敗したときの全文 |
+| a_relay_class_without_a_leg_course_or_without_teams_is_refused_and_several_reasons_are_joined_by_newlines | assignment_refusal_texts.rs | リレーの断りの文（走のコース無し・チーム無し）と、理由が複数のときの改行つなぎ |
+| a_class_whose_course_is_gone_is_refused_as_having_no_such_course | assignment_refusal_texts.rs | コースが消えたクラスの断りの文 |
+| fork_edit_error_names_every_case_of_swifts_list_and_the_one_added_for_nesting | exhaustive_names.rs | `ForkEditError` の全部の値を `_` の無い `match` で名指しし、Swift のソースの並びを写した一覧と比べる（Web で足した `NestedTooDeep` は別に数える） |
+| edit_error_names_every_case_of_swifts_list_and_the_ones_that_wrap_other_errors | exhaustive_names.rs | `EditError` の全部の値と Swift の一覧との比べ（他の誤りを包む物は別に数える） |
+| fork_tree_command_and_finding_object_name_every_case_of_swifts_list | exhaustive_names.rs | `ForkTreeCommand`・`FindingObject` の全部の値の比べ |
+| destination_targets_and_stage_keys_name_every_case_of_swifts_list | exhaustive_names.rs | `FindingTarget`・`FindingStageKey` の全部の値の比べ（79cdb4a の `printArea`・`paperNotice` を含む） |
+| notice_kinds_rule_set_notices_and_forking_problems_name_every_case_of_swifts_list | exhaustive_names.rs | マスク・シート・分割・紙の `Kind`、`RuleSetNotice`、`ForkingProblem` の全部の値の比べ |
 | two_windows_on_the_same_spot_overlap_and_name_each_other | sheet_notices.rs | 重なりの知らせと相手の窓（同上） |
 | a_window_that_leaves_the_reference_map_is_noticed_as_outside | sheet_notices.rs | 地図の外の知らせ（同上） |
 | the_underlay_name_in_a_north_line_notice_is_the_last_path_component | sheet_notices.rs | `NorthLineOmission::name` の `"/"`・`"maps/a.ocd/"`・`"//"`・空 |
@@ -220,5 +235,9 @@ W3a-2 が一覧に書かずに移した `+Forks` の関数は、`insertFork`・`
 |---|---|
 | emptyWindowCenter | W3d |
 | 全コースの検査を裏で回すこと | W4a |
+| forkAddActions（`ForkPanels.swift` の行の作り。`append_fork`・`other_forks` は移した） | W4b |
+| findingMarkers（脚の指摘だけが位置を持つ絞り込み） | W4（地図の印と一緒に） |
+| removeUnderlay の取り消し | WU か W3a-2 |
+| changedWindowsText・omittingWindowText・northLineNotice(of:)・omittedNorthLineRows・setOmitsNorthLines の `perform`（`DocumentModel+NorthLines`） | W5b |
 | assignmentSheets・writeAssignmentPDF・exportAssignmentPDF | W5a |
 | assignmentClassID・dismissRuleSetNotice・shownRuleSetNotice・fileName(of:) | W4a（表示の状態か、まだ画面が要る物） |
