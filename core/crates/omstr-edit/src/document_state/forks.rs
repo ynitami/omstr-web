@@ -11,6 +11,13 @@ use crate::insertion_anchor::{end_location, location_of_anchor};
 use crate::picking::{CourseDisplay, Selection};
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct VariationRow {
+    pub variation: Variation,
+    pub name: String,
+    pub length: omstr_model::leg_geometry::CourseLength,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct OtherFork {
     pub id: ForkID,
     pub title: String,
@@ -146,5 +153,42 @@ impl DocumentState {
         let Ok(rules) = omstr_rules::RuleSet::bundled(&self.event.rule_set) else { return Vec::new() };
         let Some(forking) = rules.forking else { return Vec::new() };
         findings.iter().filter(|finding| finding.rule_id == forking.branch_length.id).map(|finding| finding.message.clone()).collect()
+    }
+
+    pub fn structure_rows(&self) -> Vec<crate::course_structure::StructureRow> {
+        self.course().map(|course| crate::course_structure::structure_rows(&self.event, course)).unwrap_or_default()
+    }
+
+    pub fn variation_rows(&self) -> Vec<VariationRow> {
+        let Some(course) = self.course() else { return Vec::new() };
+        if !course.has_forking_elements() {
+            return Vec::new();
+        }
+        let Ok(output) = self.event.output_variations(course) else { return Vec::new() };
+        output
+            .variations
+            .iter()
+            .filter_map(|variation| self.event.summary(course, variation).map(|summary| VariationRow { variation: variation.clone(), name: summary.name.clone(), length: summary.length }))
+            .collect()
+    }
+
+    pub fn shown_variation_name(&self) -> Option<String> {
+        let course = self.course()?;
+        let shown = self.view().shown_variation?;
+        Some(self.event.variation_name(course, &shown))
+    }
+
+    pub fn tree_control_menu(&self, chip: &ForkTreeChip) -> Vec<crate::map_menu::MapMenuItem> {
+        use crate::map_menu::{map_menu, MapMenuCommand, MapMenuEntry, MapMenuState, MapMenuSubject};
+        let Some(course) = self.course_id.clone() else { return Vec::new() };
+        let entries = map_menu(&self.event, &MapMenuSubject::CourseControl(chip.id.clone()), &MapMenuState::new(Some(course)));
+        let items = entries.into_iter().flat_map(|entry| match entry {
+            MapMenuEntry::Item(item) => vec![item],
+            MapMenuEntry::Submenu(_, items) => items,
+            MapMenuEntry::Separator => Vec::new(),
+        });
+        items
+            .filter(|item| matches!(item.command, MapMenuCommand::AddBranch(_) | MapMenuCommand::ForkAfter | MapMenuCommand::MakeLoop | MapMenuCommand::RemoveFromCourse))
+            .collect()
     }
 }

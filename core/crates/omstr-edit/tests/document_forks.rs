@@ -134,8 +134,20 @@ fn a_refused_edit_leaves_the_message_alone() {
     let lone = nested.event().forks().last().unwrap().id.clone();
     let remaining = branch_ids(nested.event(), &lone);
     assert_eq!(remaining.len(), 1);
-    let kept = nested.message().cloned();
     nested.remove_branch(&remaining[0]);
     assert_eq!(nested.undo_count(), events);
-    assert_eq!(nested.message().cloned(), kept);
+    assert!(matches!(nested.message(), Some(PageMessage::Failure(text)) if text.starts_with("「枝を消す」はできませんでした")));
+}
+
+#[test]
+fn a_forked_course_lists_its_variations_and_its_structure_and_an_unforked_one_lists_no_variations() {
+    let (s, _) = forked_state();
+    let rows = s.variation_rows();
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().all(|row| !row.name.is_empty()));
+    assert!(!s.structure_rows().is_empty());
+
+    let plain = state(Event::new("Plain", 10000));
+    assert!(plain.variation_rows().is_empty());
+    assert!(plain.structure_rows().is_empty());
 }

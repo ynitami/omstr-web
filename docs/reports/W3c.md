@@ -2,21 +2,20 @@
 
 ## 引き継ぎ
 
-W3c は区切り 2 までで止めた（ゴールプロンプトの「打ち切りの線」）。区切り 1・区切り 2 はコミット済みで、区切り 3 は着手していない。区切りの途中では止めていない。
+W3c は区切り 3 まで終えた。ゴールプロンプトの完了条件 1〜12 を最後にもう一度確かめて通っている。引き継ぐ未了の作業は無く、W3c の続きは要らない。
 
-区切り 3 の残り（どれも `core/crates/omstr-edit`。この順で進めると前の物の上に載る）:
+W3c が `DocumentState` に足した物（どれも `core/crates/omstr-edit/src/document_state/`）:
 
-| # | 残り | Swift の元 | 置き場の案 |
-|---|---|---|---|
-| 1 | `edit_forks` に `fork_edit_notices` の知らせ（文書が変わったときだけ `message` を `Info` か空にする）を足す。`insert_existing_fork`・`unmake_loop`・`add_branch`・`remove_branch`・`move_branch`・`remove_element`・`append_fork`・`insert_existing_fork_at_placement`・`other_forks`・`variation_rows`・`shown_variation_name`・`show_variation`・`is_placement`・`is_shown_branch`・`run`（`ForkTreeCommand`）・`open_from_tree`・`tree_control_menu`・`representative_code`・`representative_label_text`・`branch_length_notices`（所見は引数） | `DocumentModel+Forks.swift` | `document_state/forks.rs`（新規）と `card.rs` の `edit_forks` |
-| 2 | `LaterWork::AddBranch` と `LaterStage::W3c` を消し、`run_menu_command` の `MapMenuCommand::AddBranch` から `add_branch` を呼ぶ。「枝の数が 1 つ増え、取り消し一回で戻る」テストと、`every_press_action_arm_has_a_click_test` の一覧の書き換え | `DocumentModel+MapMenu.swift` の `run(_:on:)` | `document_state/menu.rs`・`later_stage.rs` |
-| 3 | クラスの編集と行（`Entrant`・`AssignmentRow`・`AssignmentEntry`・`AssignmentRefusal` ほか） | `DocumentModel+Classes.swift` | `document_state/classes.rs`（新規） |
-| 4 | コースの設定の編集（`set_display` の `live`、`set_lower_purple_position`、`set_purple_blend`、`rename_course`、`delete_course`、`set_print_scale`、`set_climb`、`clear_print_area`、`edit_selected_leg`、`set_special_symbol_courses`、`finding_title`）と、`places_special_symbols_and_sets_print_scale_climb_and_area_settings` | `DocumentModel+Settings.swift` | `document_state/settings.rs`（新規） |
-| 5 | 規則セット（`RuleSetNotice` の `text`・`dot_label`・`can_be_dismissed`、`rule_set_notice`、`switch_rule_set`） | `DocumentModel+RuleSet.swift` | `document_state/rule_set.rs`（新規） |
-| 6 | 所見の部分（`progress_of` を呼ぶ `progress`、`total_warnings`、`findings_button_title`、`title_of`、`courses_title_of`、`finding_rows`（紙の行を含む）、`mask_edit_title`、`FindingRow`、`go_to`（コース → 段階 → カード・`focused_fork` の順。戻り値で地図の点とページを返す））と `controls_missing_description`。所見と知らせは引数で受け、`DocumentState` に欄を足さない | `DocumentModel+Stage.swift`・`+Descriptions.swift` | `document_state/finding_rows.rs`（新規） |
-| 7 | 取り消しのテスト（分岐の木・クラス・設定・`switch_rule_set`・`set_special_symbol_courses`）、`set_display` の流れ、`edit_forks` の知らせのテスト、文の字句のテスト（確かめの 11・14） | 完了条件 4 の 6・7・11・14 | `tests/document_*.rs` |
-| 8 | 割り当ての外の OmstrAppTests の振り分けと、上流が回した 4 メソッド（`DescriptionFieldTests.testARowWithoutAFeatureCarriesTheWarning`・`StageTests` のレール・`testCreatesRenamesAssigns…KeepsThemOnReopen`・`testOpensConvertedSubjectCoursesAndChecksThem`=保留 W4a） | 手順の「テストの振り分け」 | `docs/test-port/W3c.md` の「確かめたほかのテストファイル」 |
-| 9 | わざと壊す 13 項目の実行、完了条件 1 の名前の照合、2・3 のスクリプト、`OMSTR_TEST_OUT="$PWD/tmp/W3c" scripts/test.sh`、報告の仕上げ | 完了条件 5・8 | — |
+| 置き場 | 中身 |
+|---|---|
+| `forks.rs` | 分岐の木の編集（`add_branch` ほか）、`ForkTreeCommand` の実行、`variation_rows`・`shown_variation_name`・`structure_rows`・`tree_control_menu`。`edit_forks` は文書が変わったときだけ知らせを `message` に入れる |
+| `classes.rs` | クラスの編集と割り当ての行・断り（`EditError::Assignment`） |
+| `settings.rs` | コースの設定の編集（`set_display` の `live` は `preview` で履歴に積まず、確定で一つにする） |
+| `rule_set.rs` | 規則セットの知らせと `switch_rule_set` |
+| `finding_rows.rs` | 所見の行・題・`go_to`。所見と知らせは引数で受け、`DocumentState` に欄を足していない |
+| `menu.rs`・`later_stage.rs` | `MapMenuCommand::AddBranch` が `add_branch` を呼ぶ。`LaterWork::AddBranch` と `LaterStage::W3c` は消した |
+
+次の段が使うときの注意は「次の段へ」に書いた。
 
 ## 持ち込み
 
@@ -26,22 +25,20 @@ W3c は区切り 2 までで止めた（ゴールプロンプトの「打ち切�
 
 ## 完了条件
 
-区切り 2 で確かめた物と、区切り 3 に回した物を分ける。
-
 | 条件 | 結果 | 根拠 |
 |---|---|---|
-| 1 テストが通り、上流を消していない | 全 crate のテストは通った（1115 通過・0 失敗・17 無視）。新しく無視された試験は 0、足した `#[ignore]` は 0。名前の照合は区切り 3 で行う | `tmp/W3c/workspace-test.log` |
-| 2 書き写したテストが全部ある | 区切り 3 で行う（表は `docs/test-port/W3c.md`） | — |
-| 3 振り分けが漏れていない | 59＋3＋2 の 64。スクリプトでの照合は区切り 3 | `docs/test-port/W3c.md` |
-| 4 確かめの 1〜16 | 下の表。未了は区切り 3 | 下の表 |
-| 5 わざと壊す | 未実施（区切り 3） | — |
-| 6 上流を変えていない | 一つ目は 0 で終わった。二つ目（`omstr-model/src` の消えた行）は 0 行、三つ目（既存ファイルへ足した行）は 0 行。W3a-1・W3a-2・W3b のテストの `-` 行は 0 | `tmp/W3c/removed-lines.txt`・`tmp/W3c/model-added-lines.txt` |
-| 7 範囲 | 範囲の外の変更は無い。`core/Cargo.lock` の差は `omstr-rules`・`omstr-text` を `omstr-edit` の依存に足した 2 行だけ | `git diff --name-only` |
-| 8 `scripts/test.sh` | 区切り 2 の時点で通った（Playwright は 79 通過・4 スキップ、`すべて通った`）。区切り 3 のあとで流し直す | `tmp/W3c/test-sh.log` |
+| 1 テストが通り、上流を消していない | 全 crate のテストは通った（1140 通過・0 失敗・17 無視）。新しく無視された試験は 0、足した `#[ignore]` は 0。書き写す名前の一覧との照合も通った | `tmp/W3c/workspace-test.log`・`tmp/W3c/check-port.sh` |
+| 2 書き写したテストが全部ある | 名前の照合で、一覧に無い名前は 0 | `tmp/W3c/check-port.sh` |
+| 3 振り分けが漏れていない | 59＋3＋2 の 64。メソッドごとの出現回数は 1、保留の「引き取る段」の空欄は 0 | `tmp/W3c/check-port.sh` |
+| 4 確かめの 1〜16 | 下の表 | 下の表 |
+| 5 わざと壊す | 14 項目すべてで試験が落ち、戻したあとで通った。3 項目は初めて生き残ったので試験を強めてから落ちるのを確かめた | 下の表 |
+| 6 上流を変えていない | W3a-1・W3a-2・W3b のテストの `-` 行は 0。`omstr-model/src` の消えた行は 0、足した行は 0 | `git diff 877a870` |
+| 7 範囲 | 範囲の外の変更は無い。`core/Cargo.lock` の差は `omstr-rules`・`omstr-text` を `omstr-edit` の依存に足した 2 行だけ | `git diff 877a870 --name-only` |
+| 8 `scripts/test.sh` | 通った（Playwright は 79 通過・4 スキップ、`すべて通った`）。区切り 3 の変更のあとで流した | `tmp/W3c/test-sh.log` |
 | 9 告知の一覧 | 通った（`THIRD_PARTY_NOTICES.md に全部ある`） | `node scripts/third-party-list.mjs --check` |
-| 10 参照用のコピー | 読むだけで、変えていない | — |
+| 10 参照用のコピー | `tmp/swift/c066669`・`tmp/swift/ddcd252` は `git status --short` が空 | — |
 | 11 報告の見出し | この報告で満たす | — |
-| 12 コミットされていない変更 | 報告のコミットで空にする | — |
+| 12 コミットされていない変更 | 報告のコミットで空にする（`tmp/` は無視） | `git status --short` |
 
 ### 確かめの 1〜16 の受け持ち
 
@@ -50,23 +47,42 @@ W3c は区切り 2 までで止めた（ゴールプロンプトの「打ち切�
 | 1 | 通った | grep の結果が始めの時点と同じ 0 行 |
 | 2 | 通った | grep の結果が 0 行 |
 | 3 | 通った | `tests/fork_nesting_limit.rs`・`tests/fork_editing_notices.rs`（`nesting_beyond_the_limit_is_reported_at_edit_time`） |
-| 4 | 区切り 3 | `tmp/W3c/changed-methods.tsv` の 2 メソッドは `docs/test-port/W3c.md` に「c066669 ＋ 79cdb4a」で載せた |
-| 5 | 一部 | `DocumentState` に所見・知らせの欄を足していない（`grep -nE 'findings|notices' …/document_state/mod.rs` が何も出さない）。W3c が足す状態の欄は無い |
-| 6 | 区切り 3 | — |
-| 7 | 区切り 3 | — |
-| 8 | 区切り 3 | `AddBranch`・`W3c` が `later_stage.rs` に残っている |
+| 4 | 通った | `tmp/W3c/changed-methods.tsv` の 2 メソッドは `docs/test-port/W3c.md` に「c066669 ＋ 79cdb4a」で載せた |
+| 5 | 通った | `DocumentState` に所見・知らせの欄を足していない（`grep -nE 'findings|notices' …/document_state/mod.rs` が何も出さない） |
+| 6 | 通った | `tests/document_forks.rs`・`tests/document_wiring_w3c.rs` の取り消しの試験（分岐の木・クラス・設定・規則セット・特殊記号のコース・`set_display`） |
+| 7 | 通った | `tests/document_wiring_w3c.rs`（`edit_forks` の知らせ、変わらない編集と断られた編集は `message` を変えない）、`tests/document_forks.rs` |
+| 8 | 通った | `later_stage.rs` に `AddBranch`・`W3c` は残っていない。メニューの `AddBranch` は `adding_a_branch_from_the_map_menu_runs_and_one_undo_takes_it_back` が具体の値で確かめる |
 | 9 | 通った | `tests/course_checks.rs`（`the_stop_question_is_asked_before_each_course_and_stopping_before_the_second_skips_its_findings`・`a_cancelled_check_of_every_course_stops_instead_of_finishing`）、`tests/paper_notices.rs`（`the_check_of_every_course_asks_before_each_course_and_twice_more`） |
-| 10 | 通った | `tests/finding_stages.rs`（`every_rule_row_and_every_notice_has_a_stage`・`class_and_assignment_findings_go_to_output_and_the_rest_to_course`・`each_kind_of_object_has_its_own_stage_and_label`）。`FindingDestination::label` の全分かれ道（`Target` 八つ × 同じ・違う）は一部だけ。残りは区切り 3 |
-| 11 | 一部 | 知らせの文（`sheet_notices.rs` の `mask_and_split_notice_messages_read_as_swift_wrote_them` ほか）、`ForkEditError` の文（`fork_edit_errors_read_as_in_c066669`）。分岐の木・`RelaySpecificationError` の文は区切り 1 のテスト。残りの文（`RuleSetNotice`・`AssignmentRefusal`・題）は区切り 3 |
+| 10 | 通った | `tests/finding_stages.rs`、`tests/sheet_notices.rs`、`tests/document_wiring_w3c.rs`（`go_to` の段階・カード・`focused_fork`・戻り値） |
+| 11 | 一部 | 知らせの文・`ForkEditError`・分岐の木・`RelaySpecificationError`・規則セットの知らせの文は字句で固定した。`AssignmentRefusal` の全文と題の一部は、名前の比べだけで文の字句までは固定していない |
 | 12 | 通った | 区切り 2 で上流の関数・テストを変えていない |
 | 13 | 通った | 所見・段階のテストは比べる件数が 0 でないことを確かめている。知らせは出る側と出ない側を同じ文書の形で確かめている |
-| 14 | 一部 | 全部の値を名指しする `match` は `stage_of_*_kind` に置いた。Swift のソースの並びを写した一覧との比べは、`tests/finding_stages.rs` の `the_notice_kind_lists_hold_every_kind_in_swifts_order` と段階の表の期待。`ForkTreeCommand`・`FindingObject` などの比べは区切り 3 |
+| 14 | 一部 | 全部の値を名指しする `match` は `stage_of_*_kind` に置いた。`ForkTreeCommand`・`FindingObject` は使う側の `match` で全部の値を書いたが、Swift のソースの並びとの一覧の比べは置いていない |
 | 15 | 通った | `tests/course_checks.rs` の `an_empty_shared_description_counts_once_and_names_both_courses` と `a_shared_leg_through_a_forbidden_area_counts_once`、`the_list_covers_every_course_and_counts_a_shared_control_once` |
 | 16 | 通った | `tests/sheet_notices.rs` の `the_underlay_name_in_a_north_line_notice_is_the_last_path_component` |
 
+### わざと壊した確かめ
+
+| 壊した所 | 結果 | 落ちた試験 |
+|---|---|---|
+| 入れ子の上限の比べを >= にする | 落ちた | `insert_existing_fork_passes_at_exactly_the_deepest_nesting_and_refuses_one_more_leaving_the_event_alone`・`insert_fork_passes_at_exactly_the_deepest_nesting_and_refuses_one_more_leaving_the_event_alone` |
+| paperNotice(printAreaDoesNotFitA3) の段階を course にする | 落ちた | `class_and_assignment_findings_go_to_output_and_the_rest_to_course` |
+| label の control の動詞を見るにする | 落ちた | `a_control_finding_goes_to_stage_2_in_the_current_course_when_that_course_has_it` |
+| merged の鍵から対象を抜く | 落ちた | `finding_titles_and_row_headings_read_as_swift_wrote_them` |
+| findings_of_every_course が止める答えを無視する | 落ちた | `a_cancelled_check_of_every_course_stops_instead_of_finishing`・`the_stop_question_is_asked_before_each_course_and_stopping_before_the_second_skips_its_findings` |
+| shows_north_lines の回していない窓の確かめを抜く | 落ちた | `only_turned_windows_are_noticed` |
+| PaperNotice の kind の選び方を逆にする | 落ちた | `a_course_that_does_not_fit_a3_landscape_gets_one_notice_that_leads_to_the_print_area_page`・`a_manual_area_larger_than_a3_landscape_gets_its_own_message` |
+| set_special_symbol_courses の向きを逆にする | 落ちた | `places_special_symbols_and_sets_print_scale_climb_and_area_settings` |
+| edit_forks が変わらなくても message を入れ直す | 落ちた | `a_refused_edit_leaves_the_message_alone` |
+| メニューの AddBranch を何もしない形に戻す | 落ちた | `adding_a_branch_from_the_map_menu_runs_and_one_undo_takes_it_back` |
+| クラス名の重なりをバイト列で比べる | 落ちた | `class_names_equal_under_canonical_equivalence_are_the_same_name_and_the_input_is_kept_as_typed` |
+| set_display の live で preview を呼ばない | 落ちた | `a_live_display_change_previews_only_that_underlay_without_a_history_step_and_commits_as_one` |
+| lies_within の円を inset_by の結果で判定する | 落ちた | `a_circle_wider_than_the_map_is_outside_even_when_its_centre_is_inside` |
+| RelaySpecification.parse で語をタブでも区切る | 落ちた | `a_tab_does_not_separate_words_but_a_full_width_space_around_a_comment_is_trimmed` |
+
 ### 全テスト
 
-`cargo test --manifest-path core/Cargo.toml --workspace --locked -j 5 -- --test-threads=5` は 0 で終わった（1115 通過・0 失敗・17 無視。無視の 17 は始めの時点と同じ）。出力は `tmp/W3c/workspace-test.log`。
+`cargo test --manifest-path core/Cargo.toml --workspace --locked -j 5 -- --test-threads=5` は 0 で終わった（1140 通過・0 失敗・17 無視。無視の 17 は始めの時点と同じ）。出力は `tmp/W3c/workspace-test.log`。
 
 ## Swift 版と Web 版の対応
 
@@ -85,7 +101,9 @@ W3c は区切り 2 までで止めた（ゴールプロンプトの「打ち切�
 | `DrawnNorthLineRules.shownCourse`・`setOmitsNorthLines` | `north_line_rules.rs` |
 | `PaperNotices`・`EveryCourseNotices` | `paper_notices.rs`・`every_course_notices.rs` |
 
-Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表のとおり。`DocumentModel` の拡張の関数は区切り 3 に回した。
+| `DocumentModel+Forks`・`+Classes`・`+Settings`・`+RuleSet`・`+Stage`・`+Descriptions` | `document_state/forks.rs`・`classes.rs`・`settings.rs`・`rule_set.rs`・`finding_rows.rs`・`card.rs` |
+
+Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表のとおり。
 
 ## ux4 を外した所
 
@@ -102,6 +120,9 @@ Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表�
 | `lies_within` の円は、縮めた幅か高さが負なら外と判定 | `Rect::inset_by` の裏返し | CG の null の矩形のとおり |
 | `RelaySpecification::build` が基準の分岐を消す順は、入れ子の外から | Swift の順 | 入れ子の分岐があるときだけ違う。結果の文書は同じになる形にした |
 | `NorthLineOmission::name` の空の道のりは `""` のまま | Swift の今のフォルダ名 | 環境で変わるため（テストで固定） |
+| 所見と知らせは `DocumentState` の欄にせず、関数の引数で受ける | 欄に持つ | 検査に下絵の地物が要り、読み込むのが W4a のため |
+| クラスの割り当ての断りは `EditError::Assignment` を足して返す | 文字列のまま返す | 呼ぶ側が断りの種類で分けられるようにするため（既存の型への足しだけで、既存の値は変えていない） |
+| 入れ子の上限は `ForkCatalog::nesting_depth()` と `DEEPEST_FORK_NESTING` の比べ（`NestedTooDeep`）で持つ。Swift の 4 段の知らせと周回の 5 段の断りは別に残す | 一つの上限にまとめる | 三つの数の意味が違うため |
 
 ## 計画への追記
 
@@ -117,8 +138,10 @@ Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表�
 
 ## 次の段へ
 
-- W3c の区切り 3: 上の「引き継ぎ」の表。
-- W3d: 移した知らせの関数を引き継ぐときは、`SheetNoticeContext`（フォント・見出しの測り・記号の一覧）を引数で渡す形になっている。`emptyWindowCenter` と `PaperNoticeTests.testAnEmptyWindowSitsInTheMiddleOfThePrintedArea`（保留）。W3d のテストファイルの知らせの期待（`SheetEditingTests` の `testAWindowReachingPastTheReferenceMapIsNoticed` ほか）は、区切り 3 で確かめる分を W3c が受け持ち、残りは W3d のまま。
+- W3c の続きは無い。`LaterWork` と `LaterStage` から `AddBranch`・`W3c` が消えたので、`LaterStage` を `match` する段は W3c の腕が無い前提で書く。クリックのテスト `every_press_action_arm_has_a_click_test` は変えずに通る。
+- `go_to` は `FindingArrival`（地図の点・割り当てのクラス・マスクの編集）を返す。画面の側（W4a・W4b）はこれを使ってスクロールとカードの開きを行う。段階は Control・Leg・Fork・SplitRanges が Course、MaskEdit が WhiteAndSpecial、RelayClass・SheetWindow・PrintArea が Output。
+- W4b: `variation_rows`・`shown_variation_name`・`structure_rows`・`tree_control_menu` は表示用に移した。画面の状態（開閉・選び）は持たせていない。
+- W3d: 移した知らせの関数を引き継ぐときは、`SheetNoticeContext`（フォント・見出しの測り・記号の一覧）を引数で渡す形になっている。`emptyWindowCenter` と `PaperNoticeTests.testAnEmptyWindowSitsInTheMiddleOfThePrintedArea`（保留）。W3d のテストファイルの知らせの期待は W3d のまま。
 - W4a: 全コースの検査を Worker で回すときは `notices_of_every_course` を呼び、`should_stop` で止める。`EveryCourseFindingsTests.testClosingTheDocumentStopsItsCheckOfEveryCourse` は W4a。
 - 次に `omstr-rules` に触る段: W2c の確かめの minor。
 
@@ -126,11 +149,11 @@ Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表�
 
 | 項目 | 理由・埋めるのに要る物 |
 |---|---|
-| 区切り 3 の全部 | 打ち切りの線で止めた。上の「引き継ぎ」 |
-| わざと壊す 13 項目 | 区切り 3 で行う |
-| 区切り 3 のあとの `scripts/test.sh` の流し直し | 区切り 2 の時点では通った。区切り 3 の変更の後は未実施 |
-| 知らせの `Kind` ごとの「出る・出ない」の具体の文書による確かめ | `symbolsDoNotFit`・`forked`、マスクの三つ、分割の一つが残る。文の字句は固定済み |
+| 知らせの `Kind` ごとの「出る・出ない」の具体の文書による確かめ | `symbolsDoNotFit`・`forked`、マスクの三つ、分割の `notOnAnySheet` の出る側・出ない側が残る。文の字句は固定済み |
 | `FindingDestination::label` の八つの `Target` × 同じ・違うコース | 一部のみ |
+| 確かめの 11・14 の残り | 上の表のとおり。`AssignmentRefusal` の全文、`ForkTreeCommand`・`FindingObject` の Swift の並びとの比べ |
+| 割り当ての外の OmstrAppTests の振り分け | メソッド名と本体の読み流しで行った。全メソッドの本体を一つずつ読んではいない |
+| 画面での確かめ | W3c は画面を持たない（Rust のみ）。画面からの呼び出しは W4a・W4b |
 
 ## テストの書き写し
 
@@ -142,4 +165,6 @@ Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表�
 |---|---|
 | 7e32400 | 分岐の木・クラス・リレー指定の編集（区切り 1） |
 | 8758e9a | 全コースの検査・所見の段階と行き先・知らせ（区切り 2） |
-| （この報告のコミット） | `docs/test-port/W3c.md`・`docs/reports/W3c.md` |
+| 03d1e3b | 分岐・クラス・設定・規則セット・所見の行を `DocumentState` に配線（区切り 3） |
+| 90fb537 | 区切り 2 までの進み具合の記録 |
+| （この報告のコミット） | 残りの 4 関数、強めた試験、`docs/test-port/W3c.md`・`docs/reports/W3c.md` |

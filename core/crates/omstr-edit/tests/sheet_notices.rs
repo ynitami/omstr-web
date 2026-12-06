@@ -246,3 +246,21 @@ fn mask_and_split_notice_messages_read_as_swift_wrote_them() {
     let split = SplitNotice { course: course_id(), course_name: "A".to_string(), range: 2, kind: SplitNoticeKind::NotOnAnySheet };
     assert_eq!(split.message(), "Aの分割範囲 2 がどのシートにも入っていません");
 }
+
+#[test]
+fn a_circle_wider_than_the_map_is_outside_even_when_its_centre_is_inside() {
+    use omstr_model::symbology::CourseSymbolCatalog;
+    let mut event = default_event(&[0.0]);
+    let layouts = event.window_layouts(&event.sheets[0], CourseSymbolCatalog::isom2017_2());
+    let layout = &layouts[0];
+    let height = layout.paper_size.height;
+    let inverse = layout.paper_from_map.inverted().unwrap();
+    let centre = omstr_path::Point::new(layout.window.paper_center.x, height - layout.window.paper_center.y).applying(&inverse);
+    let mut underlay = Underlay::new(map(), UnderlayKind::Ocad, "map.ocd");
+    underlay.extent = Some(MapRect { min_x: centre.x - 0.5, min_y: centre.y - 0.5, max_x: centre.x + 0.5, max_y: centre.y + 0.5 });
+    event.underlays = vec![underlay];
+    event.reference_underlay_id = Some(map());
+    assert!(kinds_of(&event).contains(&SheetNoticeKind::OutsideMap));
+    event.underlays[0].extent = Some(MapRect { min_x: centre.x - 500.0, min_y: centre.y - 500.0, max_x: centre.x + 500.0, max_y: centre.y + 500.0 });
+    assert!(!kinds_of(&event).contains(&SheetNoticeKind::OutsideMap));
+}

@@ -274,6 +274,8 @@ fn finding_titles_and_row_headings_read_as_swift_wrote_them() {
     let all = every_course(s.event());
     let missing = all.iter().find(|merged| merged.finding().rule_id == "missing-description").unwrap();
     assert_eq!(s.title_of(missing), "31");
+    let missing_titles: Vec<String> = all.iter().filter(|merged| merged.finding().rule_id == "missing-description").map(|merged| s.title_of(merged)).collect();
+    assert_eq!(missing_titles, vec!["31".to_string(), "32".to_string()]);
     assert_eq!(s.courses_title_of(missing), "コース A・B で");
     let rows = s.finding_rows(&FindingLists { every_course: &all, mask_notices: &[], sheet_notices: &[], split_notices: &[], paper_notices: &[] });
     assert!(!rows.is_empty());
@@ -396,4 +398,41 @@ fn the_branch_length_notice_lines_are_the_messages_of_the_branch_length_rule() {
     let id = omstr_rules::RuleSet::bundled(&s.event().rule_set).unwrap().forking.unwrap().branch_length.id;
     let lines = s.branch_length_notices(&[finding(&id, "枝の長さが違います"), finding("control-code", "別の規則")]);
     assert_eq!(lines, vec!["枝の長さが違います".to_string()]);
+}
+
+#[test]
+fn a_new_project_uses_version_two_and_has_no_rule_set_notice() {
+    let s = state(two_courses());
+    assert_eq!(s.event().rule_set, RuleSetReference::current());
+    assert_eq!(s.rule_set_notice(), None);
+}
+
+#[test]
+fn every_target_has_its_label_for_the_same_course_and_for_another_course() {
+    let s = state(two_courses());
+    let event = s.event();
+    let a = CourseID::new("course-b");
+    let b = CourseID::new("elsewhere");
+    let cc = CourseControlID::new("x");
+    let with = |target: FindingTarget, course: &CourseID| FindingDestination { stage: stage_of_target(&target), course: Some(course.clone()), target, location: None };
+    let named = |name: &str| {
+        let mut event = event.clone();
+        event.courses.push(Course::new(b.clone(), name, 10000));
+        event
+    };
+    let other = named("Z");
+    let rows: Vec<(FindingTarget, &str, &str)> = vec![
+        (FindingTarget::Control(cc.clone()), "段階 2 で直す →", "コース Z に替えて直す →"),
+        (FindingTarget::Leg { from: cc.clone(), to: cc.clone() }, "段階 2 で直す →", "コース Z に替えて直す →"),
+        (FindingTarget::Fork(ForkID::new("f")), "段階 2 で見る →", "コース Z に替えて見る →"),
+        (FindingTarget::MaskEdit(MaskEditID::new("m")), "段階 3 で直す →", "コース Z に替えて直す →"),
+        (FindingTarget::RelayClass(omstr_model::competition_class::CompetitionClassID::new("r")), "割り当てを見る →", "コース Z に替えて見る →"),
+        (FindingTarget::SheetWindow(SheetID::new("p"), None), "紙で見る →", "紙で見る →"),
+        (FindingTarget::SplitRanges(a.clone()), "分割範囲を見る →", "分割範囲を見る →"),
+        (FindingTarget::PrintArea(a.clone()), "印刷範囲を見る →", "印刷範囲を見る →"),
+    ];
+    for (target, same, different) in rows {
+        assert_eq!(with(target.clone(), &a).label(&other, Some(&a)), same, "{target:?}");
+        assert_eq!(with(target.clone(), &b).label(&other, Some(&a)), different, "{target:?}");
+    }
 }
