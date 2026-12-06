@@ -147,6 +147,8 @@ dependencies = [
  "omstr-edit",
  "omstr-model",
  "omstr-path",
+ "omstr-rules",
+ "omstr-text",
  "serde",
  "serde_json",
  "unicode-normalization",
