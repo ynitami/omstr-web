@@ -3,7 +3,7 @@ use omstr_model::primitives::MapPoint;
 use omstr_model::symbology::DescriptionColumn;
 
 use super::DocumentState;
-use crate::later_stage::{TraceDraft, TracedLeg};
+use super::trace::{TraceDraft, TracedLeg};
 use crate::map_press::MapCard;
 
 impl DocumentState {

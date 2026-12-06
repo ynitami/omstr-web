@@ -1,4 +1,4 @@
-use omstr_model::event::{Correspondence, CourseControlID, UnderlayID};
+use omstr_model::event::{Correspondence, UnderlayID};
 use omstr_model::primitives::MapPoint;
 
 use crate::map_menu::MapMenuCommand;
@@ -6,7 +6,6 @@ use crate::press_rules::{PressAction, SectionCardButton};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LaterStage {
-    W3b,
     W3c,
     W3d,
     W4a,
@@ -15,13 +14,6 @@ pub enum LaterStage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LaterWork {
     RegistrationClick,
-    PlaceCustomObject,
-    RemoveCustomObject,
-    MoveCustomObject,
-    MoveCustomObjectVertex,
-    StartTrace,
-    ContinueTrace,
-    ClearDescriptionField,
     AddBranch,
     AddDrawnMaskEdit,
     ApplySectionCard,
@@ -36,13 +28,6 @@ impl LaterWork {
     pub fn stage(self) -> LaterStage {
         match self {
             LaterWork::RegistrationClick => LaterStage::W4a,
-            LaterWork::PlaceCustomObject
-            | LaterWork::RemoveCustomObject
-            | LaterWork::MoveCustomObject
-            | LaterWork::MoveCustomObjectVertex
-            | LaterWork::StartTrace
-            | LaterWork::ContinueTrace
-            | LaterWork::ClearDescriptionField => LaterStage::W3b,
             LaterWork::AddBranch => LaterStage::W3c,
             LaterWork::AddDrawnMaskEdit
             | LaterWork::ApplySectionCard
@@ -95,17 +80,6 @@ impl Outcome {
             Outcome::Done => None,
         }
     }
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TraceDraft {
-    pub points: Vec<MapPoint>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct TracedLeg {
-    pub from: CourseControlID,
-    pub to: CourseControlID,
 }
 
 #[derive(Clone, Debug, PartialEq)]

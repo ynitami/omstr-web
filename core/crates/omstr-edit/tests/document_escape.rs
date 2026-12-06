@@ -3,7 +3,9 @@ mod support;
 use omstr_edit::document_state::escape::EscapeStep;
 use omstr_edit::fork_editing::ElementContainer;
 use omstr_edit::insertion_anchor::{AnchorPosition, InsertionAnchor};
-use omstr_edit::later_stage::{RegistrationSession, TraceDraft};
+use omstr_edit::document_state::trace::TraceDraft;
+use omstr_edit::later_stage::RegistrationSession;
+use omstr_edit::trace_target::TraceStartRefusal;
 use omstr_edit::map_press::{MapCard, PendingPress, PressInput};
 use omstr_edit::picking::Selection;
 use omstr_edit::press_rules::{PressAction, PressRefusal, PressTarget, Stage};
@@ -14,6 +16,18 @@ use omstr_model::event::{ControlKind, UnderlayID};
 use omstr_model::symbology::DescriptionColumn;
 use omstr_model::primitives::MapPoint;
 use support::{point, App, HARNESS_TOLERANCE};
+
+fn draft(points: Vec<MapPoint>) -> TraceDraft {
+    TraceDraft {
+        pending: PendingPress::new(&PressInput::new(points[0], HARNESS_TOLERANCE), PressTarget::Empty),
+        start: Err(TraceStartRefusal::NotInCourse),
+        circle: None,
+        points,
+        map_per_point: 1.0,
+        target: None,
+        target_tag: None,
+    }
+}
 
 const STEPS: [EscapeStep; 10] = [
     EscapeStep::Tracing,
@@ -112,10 +126,10 @@ fn holding_from(step: EscapeStep) -> App {
     }
     if holds(EscapeStep::KeptTrace) {
         app.model.perform_click(PressAction::Nothing(PressRefusal::NeedsLeg), &PendingPress::new(&PressInput::new(point(0.0, 0.0), HARNESS_TOLERANCE), PressTarget::Empty));
-        app.model.set_kept_trace_for_test(Some(TraceDraft { points: vec![point(1.0, -1.0), point(2.0, -2.0)] }));
+        app.model.set_kept_trace_for_test(Some(draft(vec![point(1.0, -1.0), point(2.0, -2.0)])));
     }
     if holds(EscapeStep::Tracing) {
-        app.model.set_tracing_for_test(Some(TraceDraft { points: vec![point(3.0, -3.0)] }));
+        app.model.set_tracing_for_test(Some(draft(vec![point(3.0, -3.0)])));
     }
     app
 }

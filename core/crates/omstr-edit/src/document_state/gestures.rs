@@ -1,5 +1,6 @@
 use omstr_model::primitives::{MapPoint, MapRect};
 
+use super::custom::{moved_custom_object, moved_custom_vertex};
 use super::DocumentState;
 use crate::event_editing::set_print_area;
 use crate::later_stage::{LaterCall, LaterTrigger, LaterWork, Outcome};
@@ -54,7 +55,6 @@ impl DocumentState {
     }
 
     pub fn start_gesture_for(&mut self, action: PressAction, pending: &PendingPress) -> Gesture {
-        let later = |work| Gesture::Later(LaterCall::new(LaterTrigger::Drag(action), work));
         match action {
             PressAction::Draw => self.start_drawing(pending),
             PressAction::Move => self.start_move(pending, action),
@@ -70,8 +70,8 @@ impl DocumentState {
                 self.begin_preview();
                 Gesture::AddBend { selection: picked, grabbed: plus.position, start: pending.point, base: self.event.clone() }
             }
-            PressAction::Trace => later(LaterWork::StartTrace),
-            PressAction::ContinueTrace => later(LaterWork::ContinueTrace),
+            PressAction::Trace => self.start_trace(pending),
+            PressAction::ContinueTrace => self.continue_trace(pending),
             PressAction::AddBend | PressAction::EditLeg => {
                 let Some(picked @ Selection::Leg { .. }) = pending.picked.clone() else { return Gesture::Pan };
                 let Some((from, to)) = picked.leg().and_then(|(from, to)| self.view().leg_controls(from, to)) else { return Gesture::Pan };
@@ -151,8 +151,11 @@ impl DocumentState {
         if pending.target == PressTarget::DescriptionTable {
             return later(LaterWork::StartDescriptionMove);
         }
-        if pending.target == PressTarget::CustomObject && pending.custom_object.is_some() {
-            return later(LaterWork::MoveCustomObject);
+        if let (PressTarget::CustomObject, Some(id)) = (pending.target, pending.custom_object.clone()) {
+            self.set_selection(None);
+            self.selected_custom_object = Some(id.clone());
+            self.begin_preview();
+            return Gesture::CustomMove { id, start: pending.point, base: self.event.clone() };
         }
         let Some(picked) = pending.picked.clone() else { return Gesture::Pan };
         if self.group.contains(&picked) {
@@ -176,8 +179,9 @@ impl DocumentState {
         if pending.target == PressTarget::PrintHandle && pending.print_area_hit.is_some() {
             return later(LaterWork::StartPrintAreaEdit);
         }
-        if pending.custom_object.is_some() && pending.custom_vertex.is_some() {
-            return later(LaterWork::MoveCustomObjectVertex);
+        if let (Some(id), Some(vertex)) = (pending.custom_object.clone(), pending.custom_vertex) {
+            self.begin_preview();
+            return Gesture::CustomVertex { id, vertex, base: self.event.clone() };
         }
         let Some(picked) = pending.picked.clone() else { return Gesture::Pan };
         self.set_selection(Some(picked.clone()));
@@ -195,6 +199,10 @@ impl DocumentState {
     pub fn dragged(&mut self, gesture: Gesture, point: MapPoint) -> Gesture {
         let course = self.course_id.clone();
         let edited = match &gesture {
+            Gesture::Trace => {
+                self.trace_dragged(point);
+                None
+            }
             Gesture::Pan | Gesture::Later(_) => None,
             Gesture::Move { selection, start, base } => {
                 let view = CourseView::with(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
@@ -223,6 +231,8 @@ impl DocumentState {
                 let mut edited = base.clone();
                 bend_leg(&mut edited, from, to, course, *grabbed, point, &mut self.random_bytes).ok().map(|_| edited)
             }),
+            Gesture::CustomMove { id, start, base } => moved_custom_object(base, id, *start, point),
+            Gesture::CustomVertex { id, vertex, base } => moved_custom_vertex(base, id, *vertex, point),
             Gesture::Marquee { .. } | Gesture::PrintArea { .. } | Gesture::MaskShape { .. } | Gesture::Vertex { .. } => None,
         };
         if let Some(edited) = edited {
@@ -240,6 +250,9 @@ impl DocumentState {
             | Gesture::Reshape { .. }
             | Gesture::AddBend { .. }
             | Gesture::BendLeg { .. }
+            | Gesture::Trace
+            | Gesture::CustomMove { .. }
+            | Gesture::CustomVertex { .. }
             | Gesture::Later(_)) => other,
         }
     }
@@ -287,6 +300,9 @@ impl DocumentState {
                 return Outcome::Later(LaterCall::new(LaterTrigger::Release, LaterWork::AddDrawnMaskEdit));
             }
             Gesture::Vertex { current, tolerance } => return self.add_vertex(current, tolerance, 1, LaterTrigger::Release),
+            Gesture::Trace => return self.trace_released(),
+            Gesture::CustomMove { .. } => self.commit_preview("オブジェクトを動かす"),
+            Gesture::CustomVertex { .. } => self.commit_preview("オブジェクトの頂点を動かす"),
             Gesture::Later(call) => return Outcome::Later(LaterCall::new(LaterTrigger::Release, call.work)),
         }
         Outcome::Done

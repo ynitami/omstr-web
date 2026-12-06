@@ -55,7 +55,6 @@ pub struct LaterStageHits {
     pub split_tag: Option<CourseControlID>,
     pub print_area: Option<PrintAreaHit>,
     pub description_table: bool,
-    pub custom_vertex: Option<usize>,
     pub custom_object: Option<CustomObjectID>,
 }
 
@@ -176,6 +175,9 @@ pub enum Gesture {
     PrintArea { start: MapPoint, current: MapPoint },
     MaskShape { shape: MaskShapeKind, start: MapPoint, current: MapPoint },
     Vertex { current: MapPoint, tolerance: f64 },
+    Trace,
+    CustomMove { id: CustomObjectID, start: MapPoint, base: Event },
+    CustomVertex { id: CustomObjectID, vertex: usize, base: Event },
     Later(LaterCall),
 }
 
@@ -192,6 +194,9 @@ impl Gesture {
             | Gesture::PrintArea { .. }
             | Gesture::MaskShape { .. }
             | Gesture::Vertex { .. }
+            | Gesture::Trace
+            | Gesture::CustomMove { .. }
+            | Gesture::CustomVertex { .. }
             | Gesture::Later(_) => false,
         }
     }

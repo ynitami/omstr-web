@@ -1,11 +1,14 @@
 mod support;
 
 use omstr_edit::event_editing::{add_control, move_control, EditError};
-use omstr_edit::later_stage::{TraceDraft, TracedLeg};
-use omstr_edit::map_press::{MapCard, PageMessage};
+use omstr_edit::document_state::trace::TraceDraft;
+use omstr_edit::map_press::{MapCard, PageMessage, PendingPress, PressInput};
+use omstr_edit::press_rules::PressTarget;
+use omstr_edit::tool::Tool;
+use omstr_edit::trace_target::TraceStartRefusal;
 use omstr_edit::undo_history::{UndoHistory, UNDO_LIMIT};
-use omstr_model::event::{ControlKind, CourseControlID, Event};
-use support::{point, state, two_courses};
+use omstr_model::event::{ControlKind, Event};
+use support::{point, state, two_courses, HARNESS_TOLERANCE};
 
 fn moved(event: &Event, x: f64) -> Event {
     let mut edited = event.clone();
@@ -166,9 +169,24 @@ fn undo_closes_the_trace_card_and_drops_the_kept_trace() {
         event.name = "x".to_string();
         Ok(())
     });
-    model.set_card_for_test(Some(MapCard::Trace));
-    model.set_traced_for_test(Some(TracedLeg { from: CourseControlID::new("a"), to: CourseControlID::new("b") }));
-    model.set_kept_trace_for_test(Some(TraceDraft { points: vec![point(0.0, 0.0)] }));
+    model.set_tool(Tool::Curve);
+    model.press_down(&PressInput::new(point(0.0, 0.0), HARNESS_TOLERANCE));
+    for step in 1..=40 {
+        let t = step as f64 / 40.0;
+        model.press_moved(point(40.0 * t, -10.0 * t + 6.0 * (t * std::f64::consts::PI).sin()));
+    }
+    model.press_up();
+    assert_eq!(model.card(), Some(&MapCard::Trace));
+    assert!(model.traced().is_some());
+    model.set_kept_trace_for_test(Some(TraceDraft {
+        pending: PendingPress::new(&PressInput::new(point(0.0, 0.0), HARNESS_TOLERANCE), PressTarget::Empty),
+        start: Err(TraceStartRefusal::NotInCourse),
+        circle: None,
+        points: vec![point(0.0, 0.0)],
+        map_per_point: 1.0,
+        target: None,
+        target_tag: None,
+    }));
     model.undo();
     assert_eq!(model.card(), None);
     assert_eq!(model.traced(), None);

@@ -1,0 +1,242 @@
+import CourseModel
+import Foundation
+import XCTest
+@testable import CourseEditor
+
+final class TraceFitExportTests: XCTestCase {
+    struct SegmentOut: Encodable {
+        var control1: [Double]?
+        var control2: [Double]?
+        var bend: [Double]?
+    }
+
+    struct BendOut: Encodable {
+        var position: [Double]
+        var isCorner: Bool
+    }
+
+    struct FitOut: Encodable {
+        var shape: [SegmentOut]
+        var bends: [BendOut]
+        var cornerCount: Int
+        var maxDeviationPoints: Double
+        var bendPositions: [[Double]]
+    }
+
+    struct CircleOut: Encodable {
+        var center: [Double]
+        var radius: Double
+    }
+
+    struct TraceOut: Encodable {
+        var id: String
+        var variant: String?
+        var record: String?
+        var zoom: Double
+        var start: [Double]?
+        var end: [Double]?
+        var mapPerPoint: Double
+        var pointCount: Int
+        var firstPoint: [Double]
+        var lastPoint: [Double]
+        var startCircle: CircleOut
+        var endCircle: CircleOut
+        var fits: [String: FitOut]?
+    }
+
+    struct VariantOut: Encodable {
+        var name: String
+        var points: [[Double]]
+    }
+
+    struct Export: Encodable {
+        var seeds: [UInt64]
+        var zooms: [Double]
+        var variants: [VariantOut]
+        var traces: [TraceOut]
+    }
+
+    struct SplitMixOut: Encodable {
+        var seed: UInt64
+        var values: [UInt64]
+    }
+
+    struct RecordOut: Encodable {
+        var timeZone: String
+        var recordedAt: [Double]
+        var fileNames: [String]
+        var encoded: String
+    }
+
+    static let seeds: [UInt64] = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89]
+
+    var folder: URL {
+        URL(fileURLWithPath: ProcessInfo.processInfo.environment["TRACE_FIT_EXPORT_DIR"]!)
+    }
+
+    static func xy(_ v: TraceVector) -> [Double] { [v.x, v.y] }
+    static func xy(_ p: MapPoint) -> [Double] { [p.x, p.y] }
+
+    static func fitOut(_ fit: TraceFit) -> FitOut {
+        FitOut(shape: fit.shape.map { SegmentOut(control1: $0.control1.map(xy), control2: $0.control2.map(xy), bend: $0.bend.map(xy)) },
+               bends: fit.bends.map { BendOut(position: xy($0.position), isCorner: $0.isCorner) },
+               cornerCount: fit.cornerCount, maxDeviationPoints: fit.maxDeviationPoints,
+               bendPositions: fit.bendPositions.map(xy))
+    }
+
+    static func traceOut(id: String, variant: String?, record: String?, zoom: Double, start: TraceVector?, end: TraceVector?, trace: LegTrace) -> TraceOut {
+        let fits = trace.fitted().map { fits in
+            Dictionary(uniqueKeysWithValues: TraceTolerance.allCases.map { ($0.rawValue, fitOut(fits[$0])) })
+        }
+        return TraceOut(id: id, variant: variant, record: record, zoom: zoom, start: start.map(xy), end: end.map(xy), mapPerPoint: trace.mapPerPoint,
+                        pointCount: trace.points.count, firstPoint: xy(trace.points[0]), lastPoint: xy(trace.points[trace.points.count - 1]),
+                        startCircle: CircleOut(center: xy(trace.start.center), radius: trace.start.radius),
+                        endCircle: CircleOut(center: xy(trace.end.center), radius: trace.end.radius), fits: fits)
+    }
+
+    func testExportTheFitsOfEveryTestedTrace() throws {
+        var variants: [String: TraceShape] = [:]
+        var order: [String] = []
+        var traces: [TraceOut] = []
+        func add(_ shape: TraceShape) {
+            if variants[shape.name] == nil { order.append(shape.name) }
+            variants[shape.name] = shape
+        }
+        func trace(_ shape: TraceShape, _ id: String, zoom: Double = 1, start: TraceVector? = nil, end: TraceVector? = nil) {
+            add(shape)
+            traces.append(Self.traceOut(id: id, variant: shape.name, record: nil, zoom: zoom, start: start, end: end,
+                                        trace: shape.trace(zoom: zoom, start: start, end: end)))
+        }
+        func named(_ shape: TraceShape, _ name: String) -> TraceShape {
+            var copy = shape
+            copy.name = name
+            return copy
+        }
+
+        for shape in TraceShape.all {
+            for zoom in TraceShape.zooms { trace(shape, "\(shape.name) 拡大 \(zoom)", zoom: zoom) }
+        }
+        for shape in TraceShape.all {
+            for seed in Self.seeds {
+                let shaky = named(shape.jittered(seed: seed), "\(shape.name) 種 \(seed)")
+                for zoom in TraceShape.zooms { trace(shaky, "\(shaky.name) 拡大 \(zoom)", zoom: zoom) }
+            }
+        }
+        for shape in TraceShape.all {
+            for step in [6, 12] {
+                let thinned = named(shape.thinned(every: step), "\(shape.name) 間引き \(step)")
+                trace(thinned, thinned.name)
+                for seed in Self.seeds {
+                    let shaky = named(shape.thinned(every: step).jittered(seed: seed, spikes: false), "\(shape.name) 間引き \(step) 種 \(seed)")
+                    trace(shaky, shaky.name)
+                }
+            }
+        }
+
+        do {
+            let shape = TraceShape.sCurve
+            var wiggled = named(shape, "S 字 円の中で揺らす")
+            let lastInsideStart = shape.points.lastIndex { $0.norm < TraceShape.circleRadius }!
+            let firstInsideEnd = shape.points.firstIndex { $0.distance(to: shape.points[shape.points.count - 1]) < TraceShape.circleRadius }!
+            let wiggle = (0..<20).map { TraceVector(5 * cos(Double($0)), 5 * sin(Double($0))) }
+            wiggled.points = Array(shape.points[0..<lastInsideStart]) + wiggle + Array(shape.points[lastInsideStart...firstInsideEnd])
+                + wiggle.map { $0 + shape.points[shape.points.count - 1] }
+            trace(wiggled, wiggled.name, end: shape.points[shape.points.count - 1])
+        }
+        do {
+            let shape = TraceShape.oneCorner
+            var returning = named(shape, "角 1 つ 始めの円を二度出る")
+            let excursion = (0...30).map { TraceVector(Double($0), -Double($0)) } + (0...30).reversed().map { TraceVector(Double($0) * 0.5, -Double($0) * 0.5) }
+            returning.points = excursion + shape.points
+            trace(returning, returning.name)
+        }
+        do {
+            let shape = TraceShape.oneCorner
+            var overshooting = named(shape, "角 1 つ 終わりの円を通り過ぎる")
+            let end = shape.points[shape.points.count - 1]
+            overshooting.points = shape.points + (1...40).map { end + TraceVector(Double($0), 0) }
+            trace(overshooting, overshooting.name, end: end)
+        }
+        do {
+            let shape = TraceShape.straight
+            var short = named(shape, "直線 終わりの円の外で離す")
+            short.points = Array(shape.points.prefix(150))
+            short.points = short.points.map { $0 + TraceVector(0, $0.x * 0.1) }
+            trace(short, short.name, end: TraceVector(200, 0))
+        }
+        for shape in [TraceShape.gentleArc, TraceShape.sCurve, TraceShape.oneCorner] {
+            let first = shape.points[0], last = shape.points[shape.points.count - 1]
+            let outward = (shape.points[Int(TraceShape.circleRadius)] - first).unit
+            let inward = (last - shape.points[shape.points.count - 1 - Int(TraceShape.circleRadius)]).unit
+            let rotate = { (v: TraceVector, degrees: Double) in
+                let a = degrees * .pi / 180
+                return TraceVector(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a))
+            }
+            let leaving = shape.points[Int(TraceShape.circleRadius)] - rotate(outward, 45) * TraceShape.circleRadius
+            let entering = shape.points[shape.points.count - 1 - Int(TraceShape.circleRadius)] + rotate(inward, 45) * TraceShape.circleRadius
+            trace(shape, "\(shape.name) 45° で出る", start: leaving, end: last)
+            trace(shape, "\(shape.name) 45° で入る", start: first, end: entering)
+        }
+        for count in [17, 5] {
+            var short = named(TraceShape.straight, "直線 \(count) 点")
+            short.points = Array(TraceShape.straight.points.prefix(count))
+            trace(short, short.name, end: TraceVector(200, 0))
+        }
+        do {
+            let pieces = [TraceShape("直線 300", [.line(300)]).jittered(seed: 7), TraceShape.sCurve, TraceShape.oneCorner, TraceShape.gentleArc]
+            var points: [TraceVector] = [.zero]
+            for _ in 0..<2 {
+                for piece in pieces {
+                    let offset = points[points.count - 1] - piece.points[0]
+                    points += piece.points.dropFirst().map { $0 + offset }
+                }
+            }
+            var shape = named(TraceShape.straight, "長いなぞり")
+            shape.points = points
+            trace(shape, shape.name)
+            XCTAssertEqual(shape.trace().points, LegTraceTests.speedTrace.points)
+        }
+        for degrees in [39.0, 41.0] {
+            var shape = named(TraceShape.straight, "折れ \(Int(degrees))°")
+            let corner = TraceVector(126, 0)
+            let heading = degrees * .pi / 180
+            shape.points = (0...63).map { TraceVector(2 * Double($0), 0) } + (1...63).map { corner + TraceVector(cos(heading), sin(heading)) * (2 * Double($0)) }
+            trace(shape, shape.name)
+        }
+
+        let recordFolder = Bundle.module.resourceURL!.appendingPathComponent("Fixtures/traces")
+        let files = try FileManager.default.contentsOfDirectory(at: recordFolder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }.sorted { $0.path < $1.path }
+        for file in files {
+            let record = try TraceRecord.decode(Data(contentsOf: file))
+            traces.append(Self.traceOut(id: file.lastPathComponent, variant: nil, record: file.lastPathComponent, zoom: 1, start: nil, end: nil, trace: record.trace))
+        }
+
+        let export = Export(seeds: Self.seeds, zooms: TraceShape.zooms,
+                            variants: order.map { VariantOut(name: $0, points: variants[$0]!.points.map(Self.xy)) }, traces: traces)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try encoder.encode(export).write(to: folder.appendingPathComponent("fits.json"))
+
+        let splitMix = (Self.seeds + [7]).map { seed in
+            var generator = SplitMix64(state: seed)
+            return SplitMixOut(seed: seed, values: (0..<64).map { _ in generator.next() })
+        }
+        try encoder.encode(splitMix).write(to: folder.appendingPathComponent("splitmix64.json"))
+
+        let instants = [1_800_000_000.0, 1_800_000_000.25, 1_764_547_200.5]
+        let sample = TraceRecord(points: [MapPoint(x: 0, y: 0), MapPoint(x: 5, y: 1), MapPoint(x: 10, y: 0)], mapPerPoint: 0.35, zoomPercent: 100,
+                                 recordedAt: Date(timeIntervalSince1970: 1_800_000_000),
+                                 start: ControlCircle(center: MapPoint(x: 0, y: 0), radius: 2), end: ControlCircle(center: MapPoint(x: 10, y: 0), radius: 2),
+                                 expectedBends: BendCountRange(min: 1, max: 2), tolerance: .exact)
+        let names = instants.map { instant in
+            var record = sample
+            record.recordedAt = Date(timeIntervalSince1970: instant)
+            return record.fileName
+        }
+        let recordOut = RecordOut(timeZone: TimeZone.current.identifier, recordedAt: instants, fileNames: names,
+                                  encoded: String(decoding: try sample.encoded(), as: UTF8.self))
+        try encoder.encode(recordOut).write(to: folder.appendingPathComponent("record.json"))
+        XCTAssertGreaterThan(traces.count, 0)
+    }
+}

@@ -57,6 +57,7 @@ impl DocumentState {
 
     fn stage_did_change(&mut self) {
         self.kept_trace = None;
+        self.moved_gap_legs.clear();
         self.set_selection(None);
         self.group = SelectionGroup::default();
         self.selected_custom_object = None;

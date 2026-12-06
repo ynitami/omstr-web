@@ -59,6 +59,14 @@ impl LegCourseFixture {
         self.placed[control].clone()
     }
 
+    pub fn circles(&self, zoom: f64) -> Vec<omstr_edit::leg_trace::ControlCircle> {
+        self.view().control_circles(LegCourseFixture::TOLERANCE / zoom).into_iter().map(|shown| shown.circle).collect()
+    }
+
+    pub fn pluses(&self, a: &ControlID, b: &ControlID, zoom: f64) -> Vec<omstr_edit::leg_plus::LegPlus> {
+        omstr_edit::leg_plus::leg_pluses(&self.event, a, b, &self.course_id, LegCourseFixture::MAP_PER_POINT / zoom, &self.circles(zoom))
+    }
+
     pub fn bend(&mut self, a: &ControlID, b: &ControlID, points: &[MapPoint]) {
         for target in points {
             let path = self.event.leg_path(a, b, &self.course_id).unwrap();
@@ -67,6 +75,12 @@ impl LegCourseFixture {
             move_bend(&mut self.event, a, b, &self.course_id, index, *target, &mut ids).unwrap();
         }
     }
+}
+
+pub fn farthest(path: &omstr_path::SegmentedPath, other: &omstr_path::SegmentedPath) -> f64 {
+    let samples = 60;
+    let total = path.length();
+    (0..=samples).map(|k| other.nearest(path.point_at_distance(total * f64::from(k) / f64::from(samples))).distance).fold(0.0, f64::max)
 }
 
 pub struct Forked {

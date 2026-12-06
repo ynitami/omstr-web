@@ -1,4 +1,8 @@
 pub mod card;
+mod code;
+pub mod control_list;
+pub mod custom;
+pub mod descriptions;
 pub mod escape;
 mod gestures;
 mod group;
@@ -7,6 +11,7 @@ mod press;
 mod stage;
 #[cfg(feature = "testing")]
 mod testing;
+pub mod trace;
 
 use std::collections::HashMap;
 
@@ -20,8 +25,12 @@ use omstr_model::variations::Variation;
 
 use crate::event_editing::EditError;
 use crate::insertion_anchor::InsertionAnchor;
-use crate::later_stage::{RegistrationSession, TraceDraft, TracedLeg};
+use crate::later_stage::RegistrationSession;
+use crate::leg_trace::TraceTolerance;
+use crate::trace_target::CourseLeg;
+use trace::{TraceDraft, TracedLeg};
 use crate::map_press::{Gesture, MapCard, PageMessage, PendingPress};
+use crate::recent_description_symbols::RecentDescriptionSymbols;
 use crate::picking::{CourseDisplay, CourseView, Selection};
 use crate::press_rules::Stage;
 use crate::selection_group::SelectionGroup;
@@ -44,10 +53,14 @@ pub struct DocumentState {
     tracing: Option<TraceDraft>,
     kept_trace: Option<TraceDraft>,
     traced: Option<TracedLeg>,
+    moved_gap_legs: Vec<CourseLeg>,
+    trace_tolerance: TraceTolerance,
     just_inserted_bend: Option<Selection>,
     description_field: Option<DescriptionColumn>,
+    recent_description_symbols: RecentDescriptionSymbols,
     selected_mask_section: Option<MaskSectionID>,
     selected_custom_object: Option<CustomObjectID>,
+    custom_text_draft: String,
     press_note: Option<String>,
     message: Option<PageMessage>,
     tool: Tool,
@@ -68,6 +81,10 @@ pub struct DocumentState {
 
 impl DocumentState {
     pub fn new(event: Event, random_bytes: RandomBytes) -> DocumentState {
+        DocumentState::with_trace_tolerance(event, random_bytes, TraceTolerance::Normal)
+    }
+
+    pub fn with_trace_tolerance(event: Event, random_bytes: RandomBytes, trace_tolerance: TraceTolerance) -> DocumentState {
         let course_id = event.courses.first().map(|course| course.id.clone());
         let stage = DocumentState::initial_stage_of(&event);
         DocumentState {
@@ -84,10 +101,14 @@ impl DocumentState {
             tracing: None,
             kept_trace: None,
             traced: None,
+            moved_gap_legs: Vec::new(),
+            trace_tolerance,
             just_inserted_bend: None,
             description_field: None,
+            recent_description_symbols: RecentDescriptionSymbols::new(),
             selected_mask_section: None,
             selected_custom_object: None,
+            custom_text_draft: String::new(),
             press_note: None,
             message: None,
             tool: Tool::Select,
@@ -141,6 +162,7 @@ impl DocumentState {
         }
         self.course_id = course_id;
         self.kept_trace = None;
+        self.moved_gap_legs.clear();
         self.set_selection(None);
         self.group = SelectionGroup::default();
         self.set_card(None);
@@ -186,6 +208,10 @@ impl DocumentState {
         }
         if self.card == Some(MapCard::Trace) && changed {
             self.set_card(None);
+        }
+        if let (true, Some((from, to))) = (changed, self.selection.as_ref().and_then(Selection::leg)) {
+            let leg = CourseLeg::new(from.clone(), to.clone());
+            self.moved_gap_legs.retain(|moved| moved != &leg);
         }
     }
 

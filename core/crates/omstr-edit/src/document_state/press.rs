@@ -123,7 +123,7 @@ impl DocumentState {
         let print_area_hit = hits.print_area;
         let on_description_table = print_area_hit.is_none() && hits.description_table;
         let topmost = print_area_hit.is_some() || on_description_table;
-        let custom_vertex = if !topmost && self.tool == Tool::Select { hits.custom_vertex } else { None };
+        let custom_vertex = if !topmost && self.tool == Tool::Select { self.custom_object_vertex(input.point, input.tolerance) } else { None };
         let map_pick = if !topmost && custom_vertex.is_none() { self.pick_in_order(input.point, input.tolerance) } else { None };
         let plus = match &map_pick {
             Some(MapPick::Plus(plus)) => Some(*plus),
@@ -332,7 +332,7 @@ impl DocumentState {
                 self.pending_points = vec![point];
                 self.finish_pending_symbol(LaterTrigger::Click(action));
             }
-            Tool::Custom(_, _) => return Outcome::Later(LaterCall::new(LaterTrigger::Click(action), LaterWork::PlaceCustomObject)),
+            Tool::Custom(symbol, _) => self.place_custom_object(&symbol, &[point]),
             Tool::Register => return Outcome::Later(LaterCall::new(LaterTrigger::Click(action), LaterWork::RegistrationClick)),
             Tool::GeoreferencePoint => self.pending_georeference_point = Some(point),
             Tool::Select
@@ -356,11 +356,13 @@ impl DocumentState {
                 }
                 Outcome::Later(LaterCall::new(trigger, LaterWork::AddDrawnMaskEdit))
             }
-            Tool::Custom(_, shape) => {
+            Tool::Custom(symbol, shape) => {
                 if self.pending_points.len() < shape.minimum_points() {
                     return Outcome::Done;
                 }
-                Outcome::Later(LaterCall::new(trigger, LaterWork::PlaceCustomObject))
+                let points = std::mem::take(&mut self.pending_points);
+                self.place_custom_object(&symbol, &points);
+                Outcome::Done
             }
             Tool::Special(symbol) => {
                 if self.pending_points.len() < SpecialSymbols::minimum_points(symbol) {

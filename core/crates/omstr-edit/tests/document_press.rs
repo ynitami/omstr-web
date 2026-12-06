@@ -10,7 +10,10 @@ use omstr_edit::press_rules::{PressAction, PressRefusal, PressTarget, SectionCar
 use omstr_edit::selection_group::SelectionGroup;
 use omstr_edit::tool::{CustomSymbolShape, MaskShapeKind, SpecialSymbols, Tool, MASK_EDIT_OPERATIONS};
 use omstr_model::course_mask::MaskEditOperation;
-use omstr_model::custom_objects::{CustomObjectID, CustomSymbolID};
+use omstr_model::custom_objects::{
+    CustomColor, CustomColorID, CustomGeometry, CustomObjectID, CustomSymbol, CustomSymbolID, CustomSymbolKind, LayerOrder, LayerTier, LineDash,
+};
+use omstr_model::north_lines::RGBColor;
 use omstr_model::event::{ControlKind, CourseControlID, Event};
 use omstr_model::primitives::MapPoint;
 use omstr_model::sheet::{SheetID, SheetWindowID};
@@ -338,8 +341,32 @@ fn every_tool() -> Vec<Tool> {
 
 fn with_tool(tool: &Tool) -> App {
     let mut app = built();
+    if let Tool::Custom(id, shape) = tool {
+        add_symbol(&mut app, id, *shape);
+    }
     app.model.set_tool(tool.clone());
     app
+}
+
+fn add_symbol(app: &mut App, id: &CustomSymbolID, shape: CustomSymbolShape) {
+    let color = CustomColorID::new("red");
+    let kind = match shape {
+        CustomSymbolShape::Point => CustomSymbolKind::Point { color: color.clone(), diameter: 1.5 },
+        CustomSymbolShape::Line => CustomSymbolKind::Line { color: color.clone(), width: 0.35, dash: LineDash::Solid },
+        CustomSymbolShape::Area => CustomSymbolKind::Area { fill: Some(color.clone()), border: None, border_width: 0.25 },
+        CustomSymbolShape::Text => {
+            CustomSymbolKind::Text { color: color.clone(), font_name: "Hiragino Sans".to_string(), size: 4.0, bold: false, italic: false }
+        }
+    };
+    let mut event = app.model.event().clone();
+    event.custom.colors.push(CustomColor {
+        id: color,
+        name: "赤".to_string(),
+        rgb: RGBColor { red: 1.0, green: 0.0, blue: 0.0 },
+        layer: LayerOrder { tier: LayerTier::Top, position: 0 },
+    });
+    event.custom.symbols.push(CustomSymbol { id: id.clone(), name: "記号".to_string(), kind });
+    app.model.replace_without_undo(event);
 }
 
 #[test]
@@ -357,9 +384,13 @@ fn place_with_each_tool_places_waits_or_is_left_to_a_later_stage() {
                     assert_eq!(app.model.pending_points(), &[point(20.0, -50.0)], "{tool:?}");
                 }
             }
-            Tool::Custom(_, _) => {
-                assert_eq!(later_stage(&outcome), Some(LaterStage::W3b), "{tool:?}");
-                assert_eq!(app.model.event(), &before);
+            Tool::Custom(_, shape) => {
+                assert_eq!(outcome, Outcome::Done, "{tool:?}");
+                let expected = match shape {
+                    CustomSymbolShape::Point | CustomSymbolShape::Text => vec![CustomGeometry::Point(point(20.0, -50.0))],
+                    CustomSymbolShape::Line | CustomSymbolShape::Area => Vec::new(),
+                };
+                assert_eq!(app.model.event().custom.objects.iter().map(|object| object.geometry.clone()).collect::<Vec<_>>(), expected, "{tool:?}");
             }
             Tool::Register => {
                 assert_eq!(later_stage(&outcome), Some(LaterStage::W4a), "{tool:?}");
@@ -384,7 +415,16 @@ fn finishing_pending_points_with_each_tool() {
         let outcome = app.model.return_key();
         match &tool {
             Tool::MaskEdit(_, MaskShapeKind::Polygon) => assert_eq!(later_stage(&outcome), Some(LaterStage::W3d), "{tool:?}"),
-            Tool::Custom(_, _) => assert_eq!(later_stage(&outcome), Some(LaterStage::W3b), "{tool:?}"),
+            Tool::Custom(_, shape) => {
+                assert_eq!(outcome, Outcome::Done, "{tool:?}");
+                let expected = match shape {
+                    CustomSymbolShape::Point | CustomSymbolShape::Text => CustomGeometry::Point(three[0]),
+                    CustomSymbolShape::Line => CustomGeometry::Path { points: three.clone(), closed: false },
+                    CustomSymbolShape::Area => CustomGeometry::Path { points: three.clone(), closed: true },
+                };
+                assert_eq!(app.model.event().custom.objects.iter().map(|object| object.geometry.clone()).collect::<Vec<_>>(), vec![expected], "{tool:?}");
+                assert!(app.model.pending_points().is_empty(), "{tool:?}");
+            }
             Tool::Special(symbol) => {
                 assert_eq!(app.model.event().special_symbols.len(), 1, "{tool:?}");
                 assert_eq!(app.model.event().special_symbols[0].symbol, *symbol);
@@ -447,7 +487,6 @@ fn starting_a_move_on_later_stage_objects_is_left_to_a_later_stage() {
         (PressTarget::WindowCenter, LaterWork::StartMapWindowDrag),
         (PressTarget::PrintFrame, LaterWork::StartPrintAreaEdit),
         (PressTarget::DescriptionTable, LaterWork::StartDescriptionMove),
-        (PressTarget::CustomObject, LaterWork::MoveCustomObject),
     ];
     for (target, work) in cases {
         let mut app = built();
@@ -470,7 +509,6 @@ fn starting_a_reshape_on_later_stage_objects_is_left_to_a_later_stage() {
     let cases = [
         (PressTarget::WindowEdge, LaterWork::StartMapWindowDrag),
         (PressTarget::PrintHandle, LaterWork::StartPrintAreaEdit),
-        (PressTarget::CustomVertex, LaterWork::MoveCustomObjectVertex),
     ];
     for (target, work) in cases {
         let mut app = built();
@@ -487,18 +525,16 @@ fn starting_a_reshape_on_later_stage_objects_is_left_to_a_later_stage() {
 }
 
 #[test]
-fn trace_drags_are_left_to_w3b() {
-    for (action, work) in [(PressAction::Trace, LaterWork::StartTrace), (PressAction::ContinueTrace, LaterWork::ContinueTrace)] {
-        let mut app = built();
-        app.model.set_tool(Tool::Curve);
-        let before = app.model.event().clone();
-        let Gesture::Later(call) = app.model.start_gesture_for(action, &pending(point(40.0, -20.0), PressTarget::Control, Some(Selection::Control(placed(&app, 1))))) else {
-            panic!("{action:?}")
-        };
-        assert_eq!(call.work, work);
-        assert_eq!(call.stage(), LaterStage::W3b);
-        assert_eq!(app.model.event(), &before);
-    }
+fn trace_drags_start_a_trace_and_continue_only_a_kept_one() {
+    let mut app = built();
+    app.model.set_tool(Tool::Curve);
+    let before = app.model.event().clone();
+    let press = pending(point(40.0, -20.0), PressTarget::Control, Some(Selection::Control(placed(&app, 1))));
+    assert_eq!(app.model.start_gesture_for(PressAction::ContinueTrace, &press), Gesture::Pan);
+    assert_eq!(app.model.tracing(), None);
+    assert_eq!(app.model.start_gesture_for(PressAction::Trace, &press), Gesture::Trace);
+    assert_eq!(app.model.tracing().map(|draft| draft.points.clone()), Some(vec![point(40.0, -20.0)]));
+    assert_eq!(app.model.event(), &before);
 }
 
 #[test]

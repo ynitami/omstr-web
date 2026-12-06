@@ -9,12 +9,14 @@ use omstr_model::primitives::{AffineTransform2D, EntityID, MapPoint, MapRect};
 use omstr_model::symbology::{CourseSymbolCatalog, CourseSymbolID};
 use omstr_path::registration::{similarity, PointCorrespondence, RegistrationFit};
 
+use crate::control_code::CodeRefusal;
+use crate::custom_editing::CustomEditError;
 use crate::fork_editing::ForkEditError;
 use crate::leg_handles::carry_handles;
 use crate::mask_editing::keep_mask_sections_on_course;
 use crate::split_editing::{keep_splits, SplitRefusal};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EditError {
     NoSuchCourse,
     NoSuchControl,
@@ -26,6 +28,15 @@ pub enum EditError {
     Fork(ForkEditError),
     Split(SplitRefusal),
     Forking(ForkingError),
+    InvalidCellSize(f64),
+    RefusedCode(CodeRefusal),
+    Custom(CustomEditError),
+}
+
+impl From<CustomEditError> for EditError {
+    fn from(error: CustomEditError) -> Self {
+        EditError::Custom(error)
+    }
 }
 
 impl From<ForkEditError> for EditError {
@@ -264,6 +275,9 @@ impl EditError {
             EditError::Fork(error) => error.message().to_string(),
             EditError::Split(refusal) => refusal.reason().to_string(),
             EditError::Forking(error) => error.message(),
+            EditError::InvalidCellSize(size) => format!("invalidCellSize({size:?})"),
+            EditError::RefusedCode(refusal) => refusal.reason(),
+            EditError::Custom(error) => error.error_description().to_string(),
         }
     }
 }

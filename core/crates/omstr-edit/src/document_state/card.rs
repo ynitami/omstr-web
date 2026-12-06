@@ -1,7 +1,6 @@
 use omstr_model::event::{ControlID, ControlKind, CourseControlID, CourseElement};
 use omstr_model::forking::BranchID;
 use omstr_model::primitives::MapPoint;
-use omstr_model::symbology::DescriptionColumn;
 use omstr_model::variations::BranchLetters;
 
 use super::DocumentState;
@@ -31,7 +30,7 @@ impl DocumentState {
             MapCard::Group => self.group.is_group().then(|| CardSubject::Group(self.group.clone())),
             MapCard::OtherStage(_, subject) => Some(subject.clone()),
             MapCard::Section { from, to, .. } => Some(CardSubject::Selection(Selection::Leg { from: from.clone(), to: to.clone() })),
-            MapCard::Trace => self.traced.as_ref().map(|traced| CardSubject::Selection(Selection::Leg { from: traced.from.clone(), to: traced.to.clone() })),
+            MapCard::Trace => self.traced.as_ref().map(|traced| CardSubject::Selection(Selection::Leg { from: traced.leg.from.clone(), to: traced.leg.to.clone() })),
         }
     }
 
@@ -210,16 +209,10 @@ impl DocumentState {
         }
     }
 
-    pub fn selected_description_field(&self) -> Option<DescriptionColumn> {
-        if self.card != Some(MapCard::Selection) || self.selected_course_control().is_none() {
-            return None;
-        }
-        self.description_field
-    }
-
     pub fn delete_selection(&mut self) -> Outcome {
-        if self.selection.is_none() && self.selected_custom_object.is_some() {
-            return Outcome::Later(LaterCall::new(LaterTrigger::DeleteKey, LaterWork::RemoveCustomObject));
+        if let (None, Some(id)) = (&self.selection, self.selected_custom_object.clone()) {
+            self.remove_custom_object(&id);
+            return Outcome::Done;
         }
         let Some(selection) = self.selection.clone() else { return Outcome::Done };
         if self.stage == Stage::WhiteAndSpecial && matches!(selection, Selection::Leg { .. }) {
@@ -292,8 +285,9 @@ impl DocumentState {
             if state.group.is_group() {
                 state.delete_group();
                 Outcome::Done
-            } else if state.selected_description_field().is_some() {
-                Outcome::Later(LaterCall::new(LaterTrigger::DeleteKey, LaterWork::ClearDescriptionField))
+            } else if let Some(field) = state.selected_description_field() {
+                state.clear_description_field(field);
+                Outcome::Done
             } else {
                 state.remove_selection_from_course()
             }

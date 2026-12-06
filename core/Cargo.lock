@@ -147,6 +147,9 @@ dependencies = [
  "omstr-edit",
  "omstr-model",
  "omstr-path",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]
