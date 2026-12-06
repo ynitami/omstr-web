@@ -36,6 +36,7 @@ pub enum EditError {
     InvalidCellSize(f64),
     RefusedCode(CodeRefusal),
     Custom(CustomEditError),
+    Assignment(Vec<String>),
 }
 
 impl From<CustomEditError> for EditError {
@@ -288,6 +289,7 @@ impl EditError {
             EditError::InvalidCellSize(size) => format!("invalidCellSize({size:?})"),
             EditError::RefusedCode(refusal) => refusal.reason(),
             EditError::Custom(error) => error.error_description().to_string(),
+            EditError::Assignment(reasons) => reasons.join("\n"),
         }
     }
 }

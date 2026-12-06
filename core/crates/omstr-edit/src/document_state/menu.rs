@@ -4,7 +4,7 @@ use super::DocumentState;
 use crate::later_stage::{LaterCall, LaterTrigger, LaterWork, Outcome};
 use crate::leg_editing::{clear_gaps, set_length_measure, set_marked_route, straighten_leg};
 use crate::leg_handles::{is_smooth_bend, toggle_smooth_bend};
-use crate::fork_editing::location_of;
+use crate::fork_editing::{location_of, BranchOwner};
 use crate::map_menu::{map_menu, MapMenuCommand, MapMenuEntry, MapMenuState, MapMenuSubject};
 use crate::map_press::PressInput;
 use crate::picking::Selection;
@@ -115,10 +115,8 @@ impl DocumentState {
         let leg = picked.leg().and_then(|(from, to)| self.view().leg_controls(from, to));
         let course = self.course_id.clone();
         match command {
-            MapMenuCommand::AddBranch(_) | MapMenuCommand::ToggleSplit => {
-                let work = if matches!(command, MapMenuCommand::ToggleSplit) { LaterWork::ToggleSplit } else { LaterWork::AddBranch };
-                return Outcome::Later(LaterCall::new(LaterTrigger::Menu(command), work));
-            }
+            MapMenuCommand::AddBranch(fork) => self.add_branch(BranchOwner::Fork(fork)),
+            MapMenuCommand::ToggleSplit => return Outcome::Later(LaterCall::new(LaterTrigger::Menu(command), LaterWork::ToggleSplit)),
             MapMenuCommand::ForkAfter => self.insert_fork_after_selection(),
             MapMenuCommand::MakeLoop => {
                 let (Some(id), Some(course)) = (self.selected_course_control(), course) else { return Outcome::Done };

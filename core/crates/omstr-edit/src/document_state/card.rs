@@ -142,12 +142,18 @@ impl DocumentState {
         self.edit_forks("周回にする", |event, random_bytes| make_loop(event, &location, 2, random_bytes).map(|_| ()));
     }
 
-    fn edit_forks(
+    pub(super) fn edit_forks(
         &mut self,
         name: &str,
         change: impl FnOnce(&mut omstr_model::event::Event, &mut super::RandomBytes) -> Result<(), crate::event_editing::EditError>,
     ) {
+        let before = self.event.clone();
         self.perform(name, change);
+        if self.event == before {
+            return;
+        }
+        let notices = crate::fork_editing::fork_edit_notices(&self.event);
+        self.message = if notices.is_empty() { None } else { Some(crate::map_press::PageMessage::Info(notices.join("\n"))) };
     }
 
     pub fn place_into(&mut self, branch: &BranchID) {

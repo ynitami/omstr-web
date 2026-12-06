@@ -6,7 +6,6 @@ use crate::press_rules::{PressAction, SectionCardButton};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LaterStage {
-    W3c,
     W3d,
     W4a,
 }
@@ -14,7 +13,6 @@ pub enum LaterStage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LaterWork {
     RegistrationClick,
-    AddBranch,
     AddDrawnMaskEdit,
     ApplySectionCard,
     SelectWindowOnMap,
@@ -28,7 +26,6 @@ impl LaterWork {
     pub fn stage(self) -> LaterStage {
         match self {
             LaterWork::RegistrationClick => LaterStage::W4a,
-            LaterWork::AddBranch => LaterStage::W3c,
             LaterWork::AddDrawnMaskEdit
             | LaterWork::ApplySectionCard
             | LaterWork::SelectWindowOnMap
