@@ -1,7 +1,9 @@
 use std::collections::HashSet;
 
 use omstr_model::event::{ControlID, CourseControl, CourseControlID, CourseElement, CourseID, Event};
-use omstr_model::forking::{loops, referenced_forks, Branch, BranchID, Fork, ForkID, ForkingError, Loop, LoopID};
+use omstr_model::project_format::ProjectFormat;
+use omstr_model::variations::BranchLetters;
+use omstr_model::forking::{loops, referenced_forks, Branch, BranchID, Fork, ForkID, ForkingError, ForkingProblem, Loop, LoopID};
 
 use crate::event_editing::{new_id, EditError};
 use crate::mask_editing::keep_mask_sections_on_course;
@@ -36,9 +38,12 @@ pub enum ForkEditError {
     NoSuchContainer,
     NoSuchElement,
     NoSuchFork,
+    NoSuchLoop,
     NoSuchBranch,
     NotAControl,
+    LastBranch,
     WouldContainItself(ForkID),
+    NestedTooDeep,
 }
 
 impl ForkEditError {
@@ -47,9 +52,12 @@ impl ForkEditError {
             ForkEditError::NoSuchContainer => "置き場所のコースか枝が見つかりません",
             ForkEditError::NoSuchElement => "その位置に要素がありません",
             ForkEditError::NoSuchFork => "分岐が見つかりません",
+            ForkEditError::NoSuchLoop => "周回が見つかりません",
             ForkEditError::NoSuchBranch => "枝が見つかりません",
             ForkEditError::NotAControl => "周回の中心にできるのはコントロールだけです",
+            ForkEditError::LastBranch => "最後の枝は消せません。分岐か周回ごと外してください",
             ForkEditError::WouldContainItself(_) => "分岐が自分自身を含むことになるので、この操作はできません",
+            ForkEditError::NestedTooDeep => "分岐の入れ子が 100 段を超えるので、この操作はできません",
         }
     }
 }
@@ -228,6 +236,13 @@ pub fn insert_at(
     Ok(id)
 }
 
+fn refuse_too_deep(event: &Event) -> Result<(), EditError> {
+    match event.fork_catalog() {
+        Ok(catalog) if catalog.nesting_depth() > ProjectFormat::DEEPEST_FORK_NESTING => Err(ForkEditError::NestedTooDeep.into()),
+        _ => Ok(()),
+    }
+}
+
 pub fn insert_fork(
     event: &mut Event,
     location: &ElementLocation,
@@ -242,12 +257,15 @@ pub fn insert_fork(
         branches: (0..branches.max(1)).map(|_| Branch { id: new_id(random_bytes), elements: Vec::new() }).collect(),
     };
     let id = fork.id.clone();
-    store_fork(event, fork)?;
-    update_elements(event, &location.container, |elements| {
+    let mut candidate = event.clone();
+    store_fork(&mut candidate, fork)?;
+    update_elements(&mut candidate, &location.container, |elements| {
         let at = location.index.min(elements.len());
         elements.insert(at, CourseElement::Fork(id.clone()));
         Ok(())
     })?;
+    refuse_too_deep(&candidate)?;
+    *event = candidate;
     Ok(id)
 }
 
@@ -258,11 +276,15 @@ pub fn insert_existing_fork(event: &mut Event, id: &ForkID, location: &ElementLo
     if let Some(refusal) = fork_refusal(event, &location.container) {
         return Err(refusal.into());
     }
-    update_elements(event, &location.container, |elements| {
+    let mut candidate = event.clone();
+    update_elements(&mut candidate, &location.container, |elements| {
         let at = location.index.min(elements.len());
         elements.insert(at, CourseElement::Fork(id.clone()));
         Ok(())
-    })
+    })?;
+    refuse_too_deep(&candidate)?;
+    *event = candidate;
+    Ok(())
 }
 
 pub fn make_loop(
@@ -315,4 +337,154 @@ fn remove_unreferenced_forks(event: &mut Event) {
             return;
         }
     }
+}
+
+pub fn loop_of<'e>(event: &'e Event, id: &LoopID) -> Option<&'e Loop> {
+    loops_everywhere(event).into_iter().find(|found| &found.id == id)
+}
+
+fn update_loop_in(elements: &mut [CourseElement], id: &LoopID, body: &mut dyn FnMut(&mut Loop) -> Result<(), EditError>) -> Result<bool, EditError> {
+    for element in elements.iter_mut() {
+        let CourseElement::Loop(found) = element else { continue };
+        if &found.id == id {
+            body(found)?;
+            return Ok(true);
+        }
+        for branch in &mut found.branches {
+            if update_loop_in(&mut branch.elements, id, body)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+pub(crate) fn update_loop(event: &mut Event, id: &LoopID, mut body: impl FnMut(&mut Loop) -> Result<(), EditError>) -> Result<(), EditError> {
+    for course in &mut event.courses {
+        if update_loop_in(&mut course.elements, id, &mut body)? {
+            return Ok(());
+        }
+    }
+    for fork in event.forks().to_vec() {
+        let mut edited = fork;
+        for index in 0..edited.branches.len() {
+            if update_loop_in(&mut edited.branches[index].elements, id, &mut body)? {
+                return store_fork(event, edited);
+            }
+        }
+    }
+    Err(ForkEditError::NoSuchLoop.into())
+}
+
+pub(crate) fn update_fork(event: &mut Event, id: &ForkID, body: impl FnOnce(&mut Fork) -> Result<(), EditError>) -> Result<(), EditError> {
+    let mut edited = event.fork(id).cloned().ok_or(ForkEditError::NoSuchFork)?;
+    body(&mut edited)?;
+    store_fork(event, edited)
+}
+
+pub fn add_branch(event: &mut Event, owner: &BranchOwner, random_bytes: &mut impl FnMut() -> [u8; 16]) -> Result<BranchID, EditError> {
+    let added = Branch { id: new_id(random_bytes), elements: Vec::new() };
+    let id = added.id.clone();
+    match owner {
+        BranchOwner::Fork(fork) => update_fork(event, fork, |fork| {
+            fork.branches.push(added);
+            Ok(())
+        })?,
+        BranchOwner::Loop(found) => update_loop(event, found, |found| {
+            found.branches.push(added.clone());
+            Ok(())
+        })?,
+    }
+    Ok(id)
+}
+
+fn removing(branches: &mut Vec<Branch>, id: &BranchID) -> Result<(), EditError> {
+    if branches.len() <= 1 {
+        return Err(ForkEditError::LastBranch.into());
+    }
+    branches.retain(|branch| &branch.id != id);
+    Ok(())
+}
+
+pub fn remove_branch(event: &mut Event, id: &BranchID) -> Result<(), EditError> {
+    let owner = owner_of_branch(event, id).ok_or(ForkEditError::NoSuchBranch)?;
+    match owner {
+        BranchOwner::Fork(fork) => update_fork(event, &fork, |fork| removing(&mut fork.branches, id))?,
+        BranchOwner::Loop(found) => update_loop(event, &found, |found| removing(&mut found.branches, id))?,
+    }
+    remove_unreferenced_forks(event);
+    Ok(())
+}
+
+fn moving(branches: &mut Vec<Branch>, id: &BranchID, offset: i64) {
+    let Some(from) = branches.iter().position(|branch| &branch.id == id) else { return };
+    let last = branches.len() as i64 - 1;
+    let to = (from as i64 + offset).clamp(0, last) as usize;
+    let moved = branches.remove(from);
+    branches.insert(to, moved);
+}
+
+pub fn move_branch(event: &mut Event, id: &BranchID, offset: i64) -> Result<(), EditError> {
+    let owner = owner_of_branch(event, id).ok_or(ForkEditError::NoSuchBranch)?;
+    match owner {
+        BranchOwner::Fork(fork) => update_fork(event, &fork, |fork| {
+            moving(&mut fork.branches, id, offset);
+            Ok(())
+        }),
+        BranchOwner::Loop(found) => update_loop(event, &found, |found| {
+            moving(&mut found.branches, id, offset);
+            Ok(())
+        }),
+    }
+}
+
+pub fn unmake_loop(event: &mut Event, id: &LoopID) -> Result<(), EditError> {
+    let mut users: Vec<ElementContainer> = event.courses.iter().map(|course| ElementContainer::Course(course.id.clone())).collect();
+    users.extend(event.forks().iter().flat_map(|fork| fork.branches.iter().map(|branch| ElementContainer::Branch(branch.id.clone()))));
+    users.extend(loops_everywhere(event).into_iter().flat_map(|found| found.branches.iter().map(|branch| ElementContainer::Branch(branch.id.clone()))));
+    for container in users {
+        let Some(index) = elements_in(event, &container).and_then(|elements| {
+            elements.iter().position(|element| matches!(element, CourseElement::Loop(found) if &found.id == id))
+        }) else {
+            continue;
+        };
+        return update_elements(event, &container, |elements| {
+            if let CourseElement::Loop(found) = &elements[index] {
+                elements[index] = CourseElement::Control(found.center.clone());
+            }
+            Ok(())
+        });
+    }
+    Err(ForkEditError::NoSuchLoop.into())
+}
+
+pub fn loop_label(event: &Event, id: &LoopID) -> String {
+    let Some(found) = loop_of(event, id) else { return id.raw_value().to_string() };
+    let letters = BranchLetters::new(event).letters;
+    let centre = event.control(&found.center.control_id).map_or_else(|| found.center.control_id.raw_value().to_string(), |control| control.code.clone());
+    let branches = found.branches.iter().filter_map(|branch| letters.get(&branch.id).cloned()).collect::<Vec<_>>().join("/");
+    format!("中心 {centre}（{branches}）")
+}
+
+pub fn forking_problem_message(event: &Event, problem: &ForkingProblem) -> String {
+    match problem {
+        ForkingProblem::ForkWithoutBranches(id) => format!("分岐 {} に枝がありません", event.fork_label(id)),
+        ForkingProblem::LoopWithoutBranches(id) => format!("周回 {} に枝がありません", loop_label(event, id)),
+        ForkingProblem::EmptyLoopBranch(id) => format!("周回 {} に空の枝があります。枝にコントロールを入れてください", loop_label(event, id)),
+        ForkingProblem::UnknownFork { fork, .. } => format!("コースが定義されていない分岐 {} を参照しています", fork.raw_value()),
+        ForkingProblem::InvalidForks(_) | ForkingProblem::TooDeep { .. } => problem.message(),
+    }
+}
+
+pub fn fork_edit_notices(event: &Event) -> Vec<String> {
+    let relay_courses: Vec<CourseID> = event
+        .classes
+        .iter()
+        .filter_map(|class| class.relay_legs.as_ref())
+        .flat_map(|legs| legs.iter().filter_map(|leg| leg.course_id.clone()))
+        .collect();
+    let model = event.forking_problems().iter().map(|problem| forking_problem_message(event, problem)).collect::<Vec<_>>();
+    let shape = event.shape_violations(&relay_courses).iter().map(|violation| violation.message(event)).collect::<Vec<_>>();
+    let mut seen: HashSet<String> = HashSet::new();
+    model.into_iter().chain(shape).filter(|message| seen.insert(message.clone())).collect()
 }
