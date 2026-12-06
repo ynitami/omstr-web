@@ -194,3 +194,29 @@ fn a_preferred_variation_is_picked_from_its_own_flattened_layout() {
     assert_eq!(view.control_id_of(id), Some(forked.down.clone()));
     assert_eq!(view.pick(at(&forked.up), 0.5, None, anything), None);
 }
+
+#[test]
+fn the_editing_grips_skip_a_refused_handle_or_bend_for_the_accepted_one_behind_it() {
+    let mut f = support::LegCourseFixture::new();
+    omstr_edit::leg_handles::move_handle(&mut f.event, &f.one, &f.two, &f.course_id, 0, omstr_edit::leg_handles::HandleEnd::Start, point(150.0, 10.0), true, &mut ids).unwrap();
+    omstr_edit::leg_handles::move_handle(&mut f.event, &f.one, &f.two, &f.course_id, 0, omstr_edit::leg_handles::HandleEnd::End, point(150.8, 10.0), true, &mut ids).unwrap();
+    let (from, to) = (f.placed(&f.one), f.placed(&f.two));
+    let start = Selection::Handle { from: from.clone(), to: to.clone(), segment: 0, end: omstr_edit::leg_handles::HandleEnd::Start };
+    let end = Selection::Handle { from: from.clone(), to: to.clone(), segment: 0, end: omstr_edit::leg_handles::HandleEnd::End };
+    let tolerance = support::LegCourseFixture::TOLERANCE;
+    assert_eq!(f.view().pick(point(150.0, 10.0), tolerance, Some((&from, &to)), |_| true), Some(start.clone()));
+    assert_eq!(f.view().pick(point(150.0, 10.0), tolerance, Some((&from, &to)), |selection| selection != &start), Some(end));
+
+    let mut g = support::LegCourseFixture::new();
+    let (one, two) = (g.one.clone(), g.two.clone());
+    g.bend(&one, &two, &[point(150.0, 20.0), point(150.8, 20.0)]);
+    let found = bends(&g.event, &one, &two, &g.course_id);
+    let nearer = found.iter().position(|bend| bend.distance(&point(150.0, 20.0)) < 1e-6).unwrap();
+    let (from, to) = (g.placed(&one), g.placed(&two));
+    let refused = Selection::Bend { from: from.clone(), to: to.clone(), index: nearer };
+    assert_eq!(g.view().pick(point(150.0, 20.0), tolerance, Some((&from, &to)), |_| true), Some(refused.clone()));
+    assert_eq!(
+        g.view().pick(point(150.0, 20.0), tolerance, Some((&from, &to)), |selection| selection != &refused),
+        Some(Selection::Bend { from, to, index: 1 - nearer })
+    );
+}

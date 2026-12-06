@@ -197,3 +197,35 @@ fn the_overview_of_a_forked_course_picks_nothing_in_order() {
     assert_eq!(overview.pick_in_order(at, &everything, |_| true), None);
     assert_eq!(overview.pick_in_order(forked.event.control(&forked.down).unwrap().position, &everything, |_| true), None);
 }
+
+#[test]
+fn a_refused_grip_in_front_gives_way_to_the_accepted_one_behind_it() {
+    let mut f = LegCourseFixture::new();
+    move_handle(&mut f.event, &f.one, &f.two, &f.course_id, 0, HandleEnd::Start, point(150.0, 10.0), true, &mut ids).unwrap();
+    move_handle(&mut f.event, &f.one, &f.two, &f.course_id, 0, HandleEnd::End, point(150.8, 10.0), true, &mut ids).unwrap();
+    let start = Selection::Handle { from: f.placed(&f.one), to: f.placed(&f.two), segment: 0, end: HandleEnd::Start };
+    let end = Selection::Handle { from: f.placed(&f.one), to: f.placed(&f.two), segment: 0, end: HandleEnd::End };
+    let selected = context(Some(leg(&f, &f.one, &f.two)), Vec::new(), None, false);
+    assert_eq!(f.view().pick_in_order(point(150.0, 10.0), &selected, |_| true), Some(MapPick::Picked(start.clone())));
+    assert_eq!(f.view().pick_in_order(point(150.0, 10.0), &selected, |selection| selection != &start), Some(MapPick::Picked(end)));
+}
+
+#[test]
+fn a_refused_bend_in_front_gives_way_to_the_accepted_bend_behind_it() {
+    let mut f = LegCourseFixture::new();
+    let (one, two) = (f.one.clone(), f.two.clone());
+    f.bend(&one, &two, &[point(150.0, 20.0), point(150.8, 20.0)]);
+    let found = bends_of(&f, &one, &two);
+    let nearer = found.iter().position(|bend| bend.distance(&point(150.0, 20.0)) < 1e-6).unwrap();
+    let selected = context(Some(leg(&f, &one, &two)), Vec::new(), None, false);
+    let refused = Selection::Bend { from: f.placed(&one), to: f.placed(&two), index: nearer };
+    assert_eq!(f.view().pick_in_order(point(150.0, 20.0), &selected, |_| true), Some(MapPick::Picked(refused.clone())));
+    assert_eq!(
+        f.view().pick_in_order(point(150.0, 20.0), &selected, |selection| selection != &refused),
+        Some(MapPick::Picked(Selection::Bend { from: f.placed(&one), to: f.placed(&two), index: 1 - nearer }))
+    );
+}
+
+fn bends_of(f: &LegCourseFixture, a: &omstr_model::event::ControlID, b: &omstr_model::event::ControlID) -> Vec<MapPoint> {
+    omstr_edit::leg_editing::bends(&f.event, a, b, &f.course_id)
+}

@@ -1,5 +1,5 @@
-mod card;
-mod escape;
+pub mod card;
+pub mod escape;
 mod gestures;
 mod group;
 mod menu;

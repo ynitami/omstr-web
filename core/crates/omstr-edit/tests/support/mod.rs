@@ -122,3 +122,88 @@ pub fn two_courses() -> Event {
 pub fn state(event: Event) -> omstr_edit::document_state::DocumentState {
     omstr_edit::document_state::DocumentState::new(event, Box::new(ids))
 }
+
+pub const HARNESS_TOLERANCE: f64 = 4.0 / 6.0;
+
+pub struct App {
+    pub model: omstr_edit::document_state::DocumentState,
+}
+
+impl App {
+    pub fn new() -> App {
+        let mut model = state(Event::new("新しい大会", 10000));
+        model.add_course();
+        App { model }
+    }
+
+    pub fn with(event: Event) -> App {
+        App { model: state(event) }
+    }
+
+    pub fn input(&self, at: MapPoint) -> omstr_edit::map_press::PressInput {
+        omstr_edit::map_press::PressInput::new(at, HARNESS_TOLERANCE)
+    }
+
+    pub fn click_at(&mut self, at: MapPoint) -> omstr_edit::later_stage::Outcome {
+        self.click_with(self.input(at))
+    }
+
+    pub fn click(&mut self, x: f64, y: f64) -> omstr_edit::later_stage::Outcome {
+        self.click_at(point(x, y))
+    }
+
+    pub fn click_with(&mut self, input: omstr_edit::map_press::PressInput) -> omstr_edit::later_stage::Outcome {
+        self.model.press_down(&input);
+        self.model.press_up()
+    }
+
+    pub fn drag(&mut self, from: MapPoint, to: MapPoint) -> omstr_edit::later_stage::Outcome {
+        self.drag_with(self.input(from), to)
+    }
+
+    pub fn drag_with(&mut self, input: omstr_edit::map_press::PressInput, to: MapPoint) -> omstr_edit::later_stage::Outcome {
+        let from = input.point;
+        self.model.press_down(&input);
+        for step in 1..=6 {
+            let t = step as f64 / 6.0;
+            self.model.press_moved(point(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t));
+        }
+        self.model.press_up()
+    }
+
+    pub fn drag_through(&mut self, points: &[MapPoint], release: bool) -> Option<omstr_edit::later_stage::Outcome> {
+        self.model.press_down(&self.input(points[0]));
+        for at in &points[1..] {
+            self.model.press_moved(*at);
+        }
+        release.then(|| self.model.press_up())
+    }
+
+    pub fn pluses(&self) -> Vec<omstr_edit::leg_plus::LegPlus> {
+        self.model.leg_pluses(omstr_edit::map_press::map_per_point(HARNESS_TOLERANCE))
+    }
+
+    pub fn course(&self) -> omstr_model::event::Course {
+        self.model.course().unwrap().clone()
+    }
+
+    pub fn controls(&self) -> Vec<omstr_model::event::Control> {
+        let course = self.course();
+        course.course_controls().iter().filter_map(|placed| self.model.event().control(&placed.control_id).cloned()).collect()
+    }
+
+    pub fn codes(&self) -> Vec<String> {
+        self.controls().into_iter().map(|control| control.code).collect()
+    }
+
+    pub fn build_course(&mut self) {
+        use omstr_edit::tool::Tool;
+        self.model.set_tool(Tool::Add(ControlKind::Start));
+        self.click(10.0, -10.0);
+        self.model.set_tool(Tool::Add(ControlKind::Control));
+        self.click(40.0, -20.0);
+        self.click(70.0, -15.0);
+        self.model.set_tool(Tool::Add(ControlKind::Finish));
+        self.click(90.0, -60.0);
+    }
+}

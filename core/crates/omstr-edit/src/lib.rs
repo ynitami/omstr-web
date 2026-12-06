@@ -12,6 +12,7 @@ pub mod leg_trace;
 pub mod map_menu;
 pub mod map_press;
 pub mod mask_editing;
+pub mod mask_ranges;
 pub mod other_branches;
 pub mod pick_order;
 pub mod picking;
