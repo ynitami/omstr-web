@@ -2,7 +2,7 @@
 
 ## 引き継ぎ
 
-終わった。
+完了条件 5 の壊し方のうち「`cancelOnEscape` の定義の欄の段となぞりのカードの段の順を入れ替える」を除いて終わった。この壊し方は振る舞いを変えないので落ちるテストを作れず、壊し方を替えるかどうかの判断を待っている（「未検証」）。
 
 ## 持ち込み
 
@@ -22,7 +22,7 @@
 | 5. わざと壊すと落ちる | 10 のうち 9 が落ちた | 下の表。「`cancelOnEscape` の定義の欄の段となぞりのカードの段の順を入れ替える」は、二つの段が同時に成り立たないので、入れ替えても振る舞いが変わらず、落ちるテストを作れない（「未検証」に書いた）。壊した変更はコミットしていない |
 | 6. 上流を変えていない | 通った | 一つ目の `git diff --quiet` が 0。`omstr-model/src` の消した行は 0（`omstr-model/src` は変えていない）。W3a-2 のテストの `-` 行は下の「消した行と W3a-2 のテストの呼び方」に全部挙げた |
 | 7. 変えたファイルが許した範囲 | 通った | grep が何も出さない。`core/Cargo.lock` の差は `omstr-edit` の依存の 3 行（`serde`・`serde_json`・`unicode-normalization`。どれも始めの時点の `Cargo.lock` に同じ版である） |
-| 8. 全テストのスクリプト | COND8 | `OMSTR_TEST_OUT="$PWD/tmp/W3b" scripts/test.sh` |
+| 8. 全テストのスクリプト | 通った | `OMSTR_TEST_OUT="$PWD/tmp/W3b" scripts/test.sh` が 0（Playwright は 71 と 79 が通った。`tmp/W3b/cond8-test.txt`）、そのあと `git status --short` が空 |
 | 9. 告知の一覧 | 通った | `node scripts/third-party-list.mjs --check` が 0 |
 | 10. 参照用のコピー | 通った | 二つとも `status --short` が空で、HEAD が c066669 と ddcd252 |
 | 11. 報告の見出し | 通った | 見出しの grep が何も出さない |
@@ -220,4 +220,74 @@ W3a-2 の `LaterWork` の W3b の七つの腕（`PlaceCustomObject`・`RemoveCus
 
 ## コミット
 
-TODO
+- b200bb1 Port W3b's editing and trace fitting into omstr-edit
+- 386adce Add W3b's wiring, trace card and text tests and the test-port list
+- Finish W3b's report（この報告の完了条件 8 とコミットの節）
+
+変更ファイル:
+
+```text
+core/Cargo.lock
+core/crates/omstr-edit/Cargo.toml
+core/crates/omstr-edit/src/control_code.rs
+core/crates/omstr-edit/src/control_list.rs
+core/crates/omstr-edit/src/custom_editing.rs
+core/crates/omstr-edit/src/description_cell.rs
+core/crates/omstr-edit/src/description_editing.rs
+core/crates/omstr-edit/src/description_lines.rs
+core/crates/omstr-edit/src/document_state/card.rs
+core/crates/omstr-edit/src/document_state/code.rs
+core/crates/omstr-edit/src/document_state/control_list.rs
+core/crates/omstr-edit/src/document_state/custom.rs
+core/crates/omstr-edit/src/document_state/descriptions.rs
+core/crates/omstr-edit/src/document_state/gestures.rs
+core/crates/omstr-edit/src/document_state/mod.rs
+core/crates/omstr-edit/src/document_state/press.rs
+core/crates/omstr-edit/src/document_state/stage.rs
+core/crates/omstr-edit/src/document_state/testing.rs
+core/crates/omstr-edit/src/document_state/trace.rs
+core/crates/omstr-edit/src/event_editing.rs
+core/crates/omstr-edit/src/later_stage.rs
+core/crates/omstr-edit/src/leg_replacement.rs
+core/crates/omstr-edit/src/leg_trace.rs
+core/crates/omstr-edit/src/lib.rs
+core/crates/omstr-edit/src/map_press.rs
+core/crates/omstr-edit/src/recent_description_symbols.rs
+core/crates/omstr-edit/src/trace_curve_fit.rs
+core/crates/omstr-edit/src/trace_preparation.rs
+core/crates/omstr-edit/src/trace_record.rs
+core/crates/omstr-edit/src/trace_target.rs
+core/crates/omstr-edit/tests/control_code_editing.rs
+core/crates/omstr-edit/tests/control_list.rs
+core/crates/omstr-edit/tests/course_leg_ownership.rs
+core/crates/omstr-edit/tests/custom_editing.rs
+core/crates/omstr-edit/tests/description_cell.rs
+core/crates/omstr-edit/tests/description_editing.rs
+core/crates/omstr-edit/tests/description_lines.rs
+core/crates/omstr-edit/tests/document_code.rs
+core/crates/omstr-edit/tests/document_control_list.rs
+core/crates/omstr-edit/tests/document_custom.rs
+core/crates/omstr-edit/tests/document_descriptions.rs
+core/crates/omstr-edit/tests/document_escape.rs
+core/crates/omstr-edit/tests/document_press.rs
+core/crates/omstr-edit/tests/document_trace.rs
+core/crates/omstr-edit/tests/document_undo.rs
+core/crates/omstr-edit/tests/document_w3b_texts.rs
+core/crates/omstr-edit/tests/document_w3b_wiring.rs
+core/crates/omstr-edit/tests/fixtures/trace-fits/TraceFitExportTests.swift.txt
+core/crates/omstr-edit/tests/fixtures/trace-fits/fits.json
+core/crates/omstr-edit/tests/fixtures/trace-fits/record.json
+core/crates/omstr-edit/tests/fixtures/trace-fits/splitmix64.json
+core/crates/omstr-edit/tests/fixtures/traces/synthetic-s-curve.json
+core/crates/omstr-edit/tests/leg_plus.rs
+core/crates/omstr-edit/tests/leg_replacement.rs
+core/crates/omstr-edit/tests/leg_trace.rs
+core/crates/omstr-edit/tests/recent_description_symbols.rs
+core/crates/omstr-edit/tests/recorded_trace.rs
+core/crates/omstr-edit/tests/support/mod.rs
+core/crates/omstr-edit/tests/trace_fits_swift.rs
+core/crates/omstr-edit/tests/trace_support/mod.rs
+core/crates/omstr-edit/tests/trace_target.rs
+docs/reports/W3b.md
+docs/test-port/W3b.md
+```
