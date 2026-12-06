@@ -320,6 +320,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | WU（下絵） | ddcd252（持ち込んだコミットは無い） | ddcd252（`fixtures/underlay/` を作り、0ca3e93 のあとの作り直しが一致した。ux4 を戻す物は無かった） |
 | W2d（端末内の保存） | cda3f2c（持ち込んだコミットは無い。保存まわりのファイルは ddcd252 まで変わっていない） | ―（Swift 版を動かす正解は無い。版 1 の置き方の見本 `web/tests/fixtures/device-layout-v1/` を作った） |
 | W3a（押した物の規則は W3a-1、文書の状態と取り消しは W3a-2） | ddcd252（W3a-1。c066669 の形に c801c8b・4269adc のコースを取る形・5c0f792・56e79a9 と da7f754 のマスク区間の 1 行を手で足した。e2fc20d は入れていない。W3a-2。c066669 の形に aa482bc の `perform`/`attempt`・c801c8b の二つの旗・4269adc のコースを取る形を手で足した。0d6c284・7206ee1・0badc35 は W3d、652292d は WX、465f7ad・7d2b7da・79cdb4a は W3c・W5a） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 のテストのソースから写した） |
+| W3b（コース・レッグ・曲線） | ddcd252（c066669 の形に 4269adc のコースを取る形と 5c0f792 を手で足した。0badc35 は W3d、e2fc20d は ux6 で入れていない） | c066669 の使い捨てのコピー（`core/crates/omstr-edit/tests/fixtures/trace-fits/` の書き出し。なぞりの当てはめの結果と SplitMix64 の u64 の列） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -406,6 +407,9 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W2b-1: CourseLayout の `hit` は c066669 の形（ux4 の `wholeCutLegs` と `rimDistance` を入れない）
 - W3a-2: 取り消しの履歴は 100 段まで（やり直しも同じ）。超えたら古い方から捨てる。Swift の UndoManager は既定で上限が無い（`levelsOfUndo = 0`）が、Decisions の「メモリ」に合わせた
 - W3a-2: Swift の UndoManager の一つのイベントのまとめ（`groupsByEvent`）の代わりに、一つの公開の操作の中の `perform` を `in_one_operation` で一つの段にまとめ、名前は最後の物にした
+- W3b: 選んだなぞりの許容を、Swift の型の static（全文書で共有）でなく文書の状態ごとに持つ（既定 normal）。wasm の中核に大域の可変状態を置かないため
+- W3b: なぞりの跡の書き出し（`record(_:)`、`OMSTR_TRACE_RECORD_DIR`）は移さない。開発者の道具で利用者の操作ではない。`TraceRecord` のファイル名の時刻は UTC（Swift は端末の時刻の帯）
+- W3b: なぞりの見本は `goldens/swift/`・`fixtures/` でなく `core/crates/omstr-edit/tests/fixtures/trace-fits/`・`traces/` に置いた。読むのが `omstr-edit` のテストだけなので
 - W2b-1: 番号の字形の表に無い字は、送り幅 0・墨の矩形無し。Swift は CoreText が字形を出す。WT-1 で Arimo の字形と送り幅に差し替え、この違いは無くなった
 - W2b-1: 正解は cda3f2c の使い捨てのコピーから取り、ux4 の出力（`disc`・`wholeCutLegs`・`drawnRange`）を書かず比べなかった。ux4 を戻したコピーから取るという持ち込みの決まりの読み替え。ux4 は描く形を変えないので、外した出力だけで比べれば ux4 の振る舞いは入らない
 - W2c: 道のりのサンプルの数に上限 1,000,000 を足した。超えたレッグは交差と直角の判定を飛ばす。Swift 版は上限が無く、とても長いレッグでメモリを食う
