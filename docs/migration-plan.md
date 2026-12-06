@@ -319,6 +319,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W2c（Rules） | ddcd252（5c0f792 と 4269adc の Rules・RulesTests の部分を入れた。`Sources/omstr-course-check/` と CourseEditor の `CourseChecks*`・`Finding*` は入れていない） | ddcd252（`fixtures/rules/` を作った。ux4 を戻す物は無かった） |
 | WU（下絵） | ddcd252（持ち込んだコミットは無い） | ddcd252（`fixtures/underlay/` を作り、0ca3e93 のあとの作り直しが一致した。ux4 を戻す物は無かった） |
 | W2d（端末内の保存） | cda3f2c（持ち込んだコミットは無い。保存まわりのファイルは ddcd252 まで変わっていない） | ―（Swift 版を動かす正解は無い。版 1 の置き方の見本 `web/tests/fixtures/device-layout-v1/` を作った） |
+| W3a（押した物の規則は W3a-1） | ddcd252（W3a-1。c066669 の形に c801c8b・4269adc のコースを取る形・5c0f792・56e79a9 と da7f754 のマスク区間の 1 行を手で足した。e2fc20d は入れていない） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 のテストのソースから写した） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
