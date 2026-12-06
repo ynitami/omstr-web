@@ -250,3 +250,20 @@ pub fn register(event: &mut Event, id: &UnderlayID, correspondences: Vec<Corresp
     })?;
     Ok(fit)
 }
+
+impl EditError {
+    pub fn description(&self) -> String {
+        match self {
+            EditError::NoSuchCourse => "noSuchCourse".to_string(),
+            EditError::NoSuchControl => "noSuchControl".to_string(),
+            EditError::NoSuchUnderlay => "noSuchUnderlay".to_string(),
+            EditError::NoSuchBend => "noSuchBend".to_string(),
+            EditError::UnsupportedPrintScale(scale) => format!("unsupportedPrintScale({scale})"),
+            EditError::NotEnoughCorrespondences => "notEnoughCorrespondences".to_string(),
+            EditError::NoSuchCourseControl => "noSuchCourseControl".to_string(),
+            EditError::Fork(error) => error.message().to_string(),
+            EditError::Split(refusal) => refusal.reason().to_string(),
+            EditError::Forking(error) => error.message(),
+        }
+    }
+}

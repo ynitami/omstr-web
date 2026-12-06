@@ -9,3 +9,9 @@ publish.workspace = true
 [dependencies]
 omstr-model = { workspace = true }
 omstr-path = { workspace = true }
+
+[features]
+testing = []
+
+[dev-dependencies]
+omstr-edit = { path = ".", features = ["testing"] }

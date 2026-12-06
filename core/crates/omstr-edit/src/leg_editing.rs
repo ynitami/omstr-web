@@ -253,3 +253,32 @@ pub fn set_length_measure(
         Ok(())
     })
 }
+
+pub fn bend_leg(
+    event: &mut Event,
+    from: &ControlID,
+    to: &ControlID,
+    course: &CourseID,
+    grabbed: MapPoint,
+    current: MapPoint,
+    random_bytes: &mut impl FnMut() -> [u8; 16],
+) -> Result<(), EditError> {
+    if bends(event, from, to, course).is_empty() {
+        return curve_leg(event, from, to, course, current, random_bytes);
+    }
+    pull_bend(event, from, to, course, grabbed, current, random_bytes)
+}
+
+pub fn pull_bend(
+    event: &mut Event,
+    from: &ControlID,
+    to: &ControlID,
+    course: &CourseID,
+    grabbed: MapPoint,
+    current: MapPoint,
+    random_bytes: &mut impl FnMut() -> [u8; 16],
+) -> Result<(), EditError> {
+    let index = add_bend(event, from, to, course, grabbed, random_bytes)?;
+    let bend = bends(event, from, to, course).get(index).copied().ok_or(EditError::NoSuchBend)?;
+    move_bend(event, from, to, course, index, bend + (current - grabbed), random_bytes)
+}

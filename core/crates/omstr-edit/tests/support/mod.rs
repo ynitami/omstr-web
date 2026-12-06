@@ -97,3 +97,28 @@ impl Forked {
         CourseView::with(&self.event, Some(&self.course_id), display, None, true)
     }
 }
+
+pub fn print_area() -> omstr_model::primitives::MapRect {
+    omstr_model::primitives::MapRect::new(-10.0, -40.0, 110.0, 20.0)
+}
+
+pub fn two_courses() -> Event {
+    let mut event = Event::new("Two", 10000);
+    let mut random_bytes = ids;
+    let course = add_course(&mut event, "A", 10000, &mut random_bytes);
+    for (kind, x, y) in [(ControlKind::Start, 0.0, 0.0), (ControlKind::Control, 40.0, -10.0), (ControlKind::Control, 80.0, 0.0), (ControlKind::Finish, 100.0, -30.0)] {
+        let control = add_control(&mut event, kind, point(x, y), None, &mut random_bytes);
+        insert_into(&mut event, &control, &course, None, &mut random_bytes).unwrap();
+    }
+    event.courses[0].print_area = Some(print_area());
+    let mut second = event.courses[0].clone();
+    second.id = CourseID::new("course-b");
+    second.name = "B".to_string();
+    second.print_area = None;
+    event.courses.push(second);
+    event
+}
+
+pub fn state(event: Event) -> omstr_edit::document_state::DocumentState {
+    omstr_edit::document_state::DocumentState::new(event, Box::new(ids))
+}
