@@ -14,6 +14,9 @@ mod mask_oracle;
 mod number_expectations;
 #[path = "support/course_paint_tolerances.rs"]
 mod tolerances;
+#[path = "support/canvas_harness.rs"]
+#[allow(dead_code)]
+mod canvas_harness;
 
 #[path = "../../omstr-path/tests/support"]
 #[allow(dead_code)]
@@ -32,7 +35,9 @@ use omstr_edit::picking::{CourseDisplay, CourseView};
 use omstr_edit::press_rules::Stage;
 use omstr_edit::symbol_hiding_editing::{plan as stage_plan, StagePlanInput};
 use omstr_export::class_label::{make_measured, measure, LabelPage, LabelSize};
+use omstr_export::canvas_scene::{LayerContent, TileBlend, TileLayer, TileWhitening, UnderlayScene};
 use omstr_export::composer::{purple_mode, PurpleMode};
+use omstr_export::hidden_scenes::HiddenSceneKind;
 use omstr_export::course_painter::{course_marks, purple};
 use omstr_export::custom_painting::{CustomObjectPainting, PieceShape, LAYER_TIERS};
 use omstr_export::drawn_north_lines::DrawnNorthLinePainting;
@@ -42,6 +47,7 @@ use omstr_export::mask_painting::MaskPainting;
 use omstr_export::north_line_choice::{north_line_codes, north_line_options, north_line_symbols};
 use omstr_export::north_line_detector::NorthLineDetector;
 use omstr_export::symbol_hiding::HiddenSymbolPlans;
+use omstr_model::course_layout::LayoutItem;
 use omstr_model::custom_objects::LayerTier;
 use omstr_model::event::{Course, CourseID, Event, UnderlayKind};
 use omstr_model::course_mask::MaskStyle;
@@ -243,7 +249,7 @@ struct Exclusion {
     item: String,
 }
 
-const COMPARISONS_THAT_ALLOW_NO_EXCLUSION: [&str; 1] = ["course items"];
+const COMPARISONS_THAT_ALLOW_NO_EXCLUSION: [&str; 2] = ["course items", "canvas layers"];
 
 fn read_exclusions() -> Vec<Exclusion> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/course_paint_exclusions.json");
@@ -682,4 +688,187 @@ fn the_detector_and_the_north_line_options_match_swift() {
     let options: Vec<Value> = north_line_options(underlay).into_iter().map(|option| serde_json::json!({ "code": option.code, "description": option.description, "detected": option.detected })).collect();
     assert!(!options.is_empty());
     assert_eq!(Value::Array(options), swift["options"]);
+}
+
+fn swift_codes(content: &str) -> Vec<String> {
+    let start = content.rfind('[').expect("a list of codes");
+    serde_json::from_str(&content[start..]).expect("codes")
+}
+
+fn swift_choice(choice: &omstr_model::north_lines::NorthLineSymbols) -> String {
+    match choice {
+        omstr_model::north_lines::NorthLineSymbols::Automatic => "automatic".to_owned(),
+        omstr_model::north_lines::NorthLineSymbols::None => "none".to_owned(),
+        omstr_model::north_lines::NorthLineSymbols::Chosen(codes) => format!("chosen({codes:?})"),
+    }
+}
+
+fn kind_name(kind: HiddenSceneKind) -> &'static str {
+    match kind {
+        HiddenSceneKind::Outside => "outside",
+        HiddenSceneKind::Reduced => "reduced",
+        HiddenSceneKind::NorthLines => "northLines",
+    }
+}
+
+fn swift_course_extent(scene: &Value, rust_items: Option<&[LayoutItem]>) -> Option<Rect> {
+    scene["courseItems"]
+        .as_array()
+        .expect("course items")
+        .iter()
+        .enumerate()
+        .filter_map(|(index, item)| match rust_items {
+            Some(rust) if item["symbol"] == "controlNumber" => rust[index].bounding_box(),
+            _ => rect(&item["boundingBox"]),
+        })
+        .reduce(|a, b| a.union(&b))
+        .map(|union| union.inset_by(-2.0, -2.0))
+}
+
+fn course_extent_with_rust_numbers(scene: &Value, canvas: &canvas_harness::Canvas) -> Option<Rect> {
+    let view = canvas.state.view();
+    let layout = view.layout.as_ref()?;
+    assert_eq!(layout.items.len(), scene["courseItems"].as_array().expect("course items").len());
+    swift_course_extent(scene, Some(&layout.items))
+}
+
+fn layer_differences(scene: &Value, swift: &Value, rust: &TileLayer, canvas: &canvas_harness::Canvas) -> Vec<String> {
+    let mut differences = Vec::new();
+    let blend = match rust.blend {
+        TileBlend::Normal => "normal",
+        TileBlend::Multiply => "multiply",
+    };
+    let whitening = match rust.whitening {
+        TileWhitening::None => "none",
+        TileWhitening::DimmedInWhite => "dimmedInWhite",
+        TileWhitening::OnlyInWhite => "onlyInWhite",
+    };
+    if swift["opacity"].as_f64().expect("an opacity") as f32 != rust.opacity {
+        differences.push(format!("opacity {} / {}", swift["opacity"], rust.opacity));
+    }
+    if swift["blend"] != blend || swift["whitening"] != whitening {
+        differences.push(format!("blend {} {} / {blend} {whitening}", swift["blend"], swift["whitening"]));
+    }
+    let expected_extent = if rust.id.starts_with("course") { course_extent_with_rust_numbers(scene, canvas) } else { rect(&swift["extent"]) };
+    if !rect_close(expected_extent, rust.extent, EXTENT) {
+        differences.push(format!("extent {} ({expected_extent:?}) / {:?}", swift["extent"], rust.extent));
+    }
+    if rust.id.starts_with("course") && !rect_close(rect(&swift["extent"]), swift_course_extent(scene, None), EXTENT) {
+        differences.push(format!("Swift extent {} is not its items' union widened by 2", swift["extent"]));
+    }
+    let generation = swift["generation"].as_u64().expect("a generation");
+    if rust.id.starts_with("course") {
+        if rust.generation != canvas.cache.course_generation() {
+            differences.push(format!("course generation {} / {}", rust.generation, canvas.cache.course_generation()));
+        }
+    } else if generation != rust.generation {
+        differences.push(format!("generation {generation} / {}", rust.generation));
+    }
+    let content = swift["content"].as_str();
+    match &rust.content {
+        LayerContent::Underlay { scene, underlay, .. } => {
+            let content = content.expect("an underlay content");
+            let (rust_codes, choice) = match scene {
+                UnderlayScene::Whole => (Vec::new(), None),
+                UnderlayScene::Hidden(key) => (key.codes.clone(), None),
+                UnderlayScene::NorthLines { choice, .. } => (Vec::new(), Some(choice.clone())),
+            };
+            if swift_codes(content) != rust_codes {
+                differences.push(format!("codes {content} / {rust_codes:?}"));
+            }
+            if rust.id.ends_with("-north") {
+                let chosen = canvas.state.event().underlays.iter().find(|candidate| &candidate.id == underlay).expect("the underlay").north_line_symbols.clone();
+                if !content.contains(&format!(" {} ", swift_choice(&chosen))) {
+                    differences.push(format!("north line choice {content} / {}", swift_choice(&chosen)));
+                }
+                if choice.is_some() != swift_codes(content).is_empty() {
+                    differences.push(format!("north line scene {content} / {scene:?}"));
+                }
+            }
+        }
+        LayerContent::Marks(marks) => {
+            if marks.is_empty() {
+                differences.push("no marks".to_owned());
+            }
+            if rust.id.starts_with("custom-") {
+                let ours = canvas.cache.layer_content(&rust.id).expect("a custom content");
+                let scales: Vec<&str> = ours.split(' ').take(3).collect();
+                let theirs: Vec<&str> = content.expect("a custom content").split(' ').take(3).collect();
+                if scales != theirs {
+                    differences.push(format!("custom scales {theirs:?} / {scales:?}"));
+                }
+            }
+        }
+    }
+    differences
+}
+
+#[test]
+fn the_canvas_layers_match_the_swift_layers_once_the_hidden_scenes_are_built() {
+    let names: Vec<String> = read("scenes.json")["scenes"].as_array().expect("scenes").iter().map(|name| name.as_str().expect("a name").to_owned()).collect();
+    let mut failures = Vec::new();
+    let mut compared = 0;
+    let mut hidden_layers = 0;
+    let fonts: &'static FontLibrary = Box::leak(Box::new(japanese_library()));
+    for name in &names {
+        let json = read(&format!("{name}.json"));
+        let mut canvas = canvas_harness::Canvas::open_scene(name);
+        canvas.fonts = fonts;
+        let display = if json["courseDisplay"] == "overview" { CourseDisplay::Overview } else { CourseDisplay::Variation };
+        let shown = match json["view"].as_str().expect("a view") {
+            "course-A" => "A",
+            _ => "RA",
+        };
+        canvas.show(Some(shown), display);
+        canvas.layers_now();
+        canvas.show(json["course"].as_str(), display);
+        canvas.state.set_stage(match json["stage"].as_i64().expect("a stage") {
+            1 => Stage::Map,
+            2 => Stage::Course,
+            3 => Stage::WhiteAndSpecial,
+            _ => Stage::Output,
+        });
+        canvas.refresh();
+        let layers = canvas.layers();
+        let swift = json["layers"].as_array().expect("layers");
+        let swift_ids: Vec<&str> = swift.iter().map(|layer| layer["id"].as_str().expect("an id")).collect();
+        let rust_ids: Vec<&str> = layers.iter().map(|layer| layer.id.as_str()).collect();
+        if swift_ids != rust_ids {
+            failures.push((name.clone(), "order".to_owned(), format!("{swift_ids:?} / {rust_ids:?}")));
+            continue;
+        }
+        for (swift, rust) in swift.iter().zip(&layers) {
+            compared += 1;
+            let differences = layer_differences(&json, swift, rust, &canvas);
+            if !differences.is_empty() {
+                failures.push((name.clone(), rust.id.clone(), differences.join("; ")));
+            }
+        }
+        if name.starts_with("hide-") {
+            let extra = layers.iter().filter(|layer| layer.id.ends_with("-reduced") || layer.id.ends_with("-north")).count();
+            assert!(extra > 0, "{name} has no layer inside the white");
+            hidden_layers += extra;
+        }
+        let shown: BTreeSet<(String, String, Vec<String>)> = canvas
+            .cache
+            .hidden_scenes()
+            .shown_keys()
+            .into_iter()
+            .map(|key| (key.underlay.raw_value().to_owned(), kind_name(key.kind).to_owned(), key.codes.clone()))
+            .collect();
+        let expected: BTreeSet<(String, String, Vec<String>)> = json["hiddenScenesShown"]
+            .as_array()
+            .expect("shown scenes")
+            .iter()
+            .map(|key| {
+                let codes = key["codes"].as_array().expect("codes").iter().map(|code| code.as_str().expect("a code").to_owned()).collect();
+                (key["underlay"].as_str().expect("an underlay").to_owned(), key["kind"].as_str().expect("a kind").to_owned(), codes)
+            })
+            .collect();
+        if shown != expected {
+            failures.push((name.clone(), "hidden scenes shown".to_owned(), format!("{expected:?} / {shown:?}")));
+        }
+    }
+    assert!(hidden_layers > 0);
+    report("canvas layers", failures, compared);
 }

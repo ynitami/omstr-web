@@ -1,3 +1,4 @@
+pub mod canvas_reading;
 pub mod card;
 mod code;
 pub mod control_list;
@@ -107,6 +108,7 @@ pub struct DocumentState {
     mask_return_row: Option<usize>,
     selected_mask_edit: Option<MaskEditID>,
     draws_hidden_symbols: bool,
+    lightens_white: bool,
 }
 
 impl DocumentState {
@@ -168,6 +170,7 @@ impl DocumentState {
             mask_return_row: None,
             selected_mask_edit: None,
             draws_hidden_symbols: false,
+            lightens_white: false,
         }
     }
 

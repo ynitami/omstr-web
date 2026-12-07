@@ -1,10 +1,13 @@
+pub mod canvas_scene;
 pub mod class_label;
 pub mod composer;
 pub mod course_painter;
 pub mod custom_painting;
 pub mod dashing;
 pub mod drawn_north_lines;
+pub mod hidden_scenes;
 pub mod japanese_text;
+pub mod label_background;
 pub mod loaded_underlay;
 pub mod mark;
 pub mod mask_painting;

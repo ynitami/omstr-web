@@ -47,7 +47,9 @@ impl DocumentState {
     }
 
     pub fn start_drag(&mut self, pending: &PendingPress) -> Gesture {
-        self.in_one_operation(|state| state.start_gesture(pending))
+        let gesture = self.in_one_operation(|state| state.start_gesture(pending));
+        self.lightens_white = self.stage == crate::press_rules::Stage::WhiteAndSpecial && gesture.bends_leg();
+        gesture
     }
 
     fn start_gesture(&mut self, pending: &PendingPress) -> Gesture {
@@ -265,6 +267,7 @@ impl DocumentState {
     }
 
     pub fn released(&mut self, gesture: Gesture) -> Outcome {
+        self.lightens_white = false;
         self.in_one_operation(|state| state.release_gesture(gesture))
     }
 
