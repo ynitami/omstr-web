@@ -1,1 +1,14 @@
+pub mod class_label;
+pub mod composer;
+pub mod course_painter;
+pub mod custom_painting;
+pub mod dashing;
+pub mod drawn_north_lines;
+pub mod japanese_text;
+pub mod loaded_underlay;
+pub mod mark;
+pub mod mask_painting;
+pub mod north_line_choice;
+pub mod north_line_detector;
 pub mod ocad_fonts;
+pub mod text_lines;

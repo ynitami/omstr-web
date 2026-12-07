@@ -1,7 +1,7 @@
 use omstr_export::ocad_fonts::{contains_cjk, mac_to_windows, windows_name, Choice, JAPANESE_WINDOWS_FONTS};
 
 const NUMBER_FONT_NAME: &str = "ArialMT";
-const CLASS_LABEL_FONT_NAME: &str = "Helvetica-Bold";
+use omstr_export::class_label::CLASS_LABEL_FONT_NAME;
 
 fn choice(name: &str, notice: Option<&str>) -> Choice {
     Choice { name: name.to_owned(), notice: notice.map(str::to_owned) }

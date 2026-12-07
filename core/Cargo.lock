@@ -157,6 +157,17 @@ dependencies = [
 [[package]]
 name = "omstr-export"
 version = "0.1.0"
+dependencies = [
+ "omstr-edit",
+ "omstr-model",
+ "omstr-ocad",
+ "omstr-path",
+ "omstr-symbolize",
+ "omstr-text",
+ "omstr-underlay",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "omstr-model"
