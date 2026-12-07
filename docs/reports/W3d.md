@@ -17,7 +17,7 @@
 | da7f754 | 区間の境のコントロールを外したときの形（`MaskEditing` の 2 行は W3a-1 が移し済み）と MaskEditingTests の 2 と期待の変更 1 |
 | 4269adc | コースを取る形だけ（`MaskLines` の 5 行と呼び方） |
 | 5c0f792 | `MaskLines` の 9 行（レッグはコースが持つ） |
-| 79cdb4a | `emptyWindowCenter`（決めた紙の印刷範囲の中心）・PaperNoticeTests の 1 |
+| 79cdb4a | `emptyWindowCenter`（決めた紙の印刷範囲の中心）・`totalNotices` の 1 行（紙の知らせを数に足す。`total_notices` は紙の知らせを引数で受ける）・PaperNoticeTests の 1 |
 | 7206ee1 | ⇧ クリックで近い端を動かす、取り消しのあとの選び直し（`maskSelectionAfterRevert`）、Esc の `maskRows` の段、`releaseClick` の `clearMaskList` |
 | c801c8b | 残りの `sectionCardRefusal` と `applySectionCard` の形（`addMaskSectionOverLeg`・`moveMaskSectionEnd`、伸ばしたら白のページを開く） |
 | 0badc35 | `+MaskKeys` のキーの規則、`deleteKeyPressed` の 2 行（Delete の行き先）、`+MaskList` の 4 行 |
@@ -89,7 +89,7 @@ section 保留 | awk -F' \\| ' '$4=="" {print "条件 3: 引き取る段が空 "
 | 4 期待の元 | `tmp/W3d/changed-methods.tsv` の 6 メソッドは全部 `docs/test-port/W3d.md` にあり、期待の元の列は空でない。652292d・4bd81a0 の行を入れていないのは `edits_survive_every_kind_of_course_edit_and_saving`・`invalid_sections_and_values_are_refused_without_changing_the_event`・`removing_a_boundary_control_moves_the_boundary_inward_and_drops_an_emptied_section`・`statements_build_a_course_with_sections_edits_and_course_changes`・`mistakes_name_their_line`・`the_split_item_sits_just_above_make_finish_and_fork_items_are_greyed_on_a_split_course` |
 | 5 つながり | `DocumentState` の構造体に `pub` の欄は無い。`grep -nE 'findings\|notices' …/document_state/mod.rs` と、ページの欄の `awk … \| grep` は何も出さない。状態の型のファイルの `pub` の欄は、戻り値と引数の値の型（`ToolMemoryKey`・`OutputPlace`・`MaskRowSelection`・`MaskNote`・`MaskListRow`・`DescriptionPage`・`SplitPrintTarget`・`PaperPress`・`PaperMenuItem` など）だけ |
 | 6 取り消し | `document_undo_w3d.rs` の `every_white_edit_undoes_in_one_step_under_the_swift_name`・`every_sheet_and_window_edit_undoes_in_one_step_under_the_swift_name`・`every_split_edit_undoes_in_one_step_under_the_swift_name`・`every_symbol_hiding_and_north_line_edit_undoes_in_one_step_under_the_swift_name`・`the_description_table_and_the_print_area_undo_in_one_step_under_the_swift_name`・`map_drags_preview_without_history_and_commit_one_step_on_release`・`paper_drags_preview_without_history_and_commit_one_step_on_release` |
-| 7 取り消しのあとの選び直し | `undoing_a_sheet_edit_reopens_the_sheet_and_follows_the_selected_windows_course`・`undoing_on_the_white_page_selects_the_section_the_undo_brought_back`（`document_undo_w3d.rs`） |
+| 7 取り消しのあとの選び直し | `undoing_a_sheet_edit_reopens_the_sheet_and_follows_the_selected_windows_course`・`undoing_on_the_white_page_selects_the_section_the_undo_brought_back`・`undoing_on_another_page_lets_go_of_a_section_the_undo_took_away`・`undoing_on_the_white_page_keeps_a_selected_section_the_undo_changed`・`undoing_on_the_white_page_selects_the_first_changed_section_in_course_order`（`document_undo_w3d.rs`） |
 | 8 腕の置き換え | `later_stage.rs` への grep は何も出さない。腕ごとのテスト: `click_select_window_opens_the_sheets_page_and_selects_the_window`・`finishing_pending_points_with_each_tool`（手修正の多角形）・`releasing_each_gesture`（円）・`starting_a_move_on_a_window_a_print_area_or_the_description_table`・`starting_a_reshape_on_a_window_edge_or_a_print_handle`（`document_press.rs`）、`in_the_white_stage_a_leg_click_adds_a_section_and_then_offers_to_extend_it`（`document_card.rs`）、`the_toggle_split_menu_item_puts_in_and_takes_out_a_split`（`document_wiring_w3d.rs`）。W3a-2 の残りの 5 項目は `releasing_a_press_on_the_map_clears_the_mask_rows_and_the_mask_note`・`changing_the_stage_clears_the_mask_rows_and_the_mask_note`・`an_empty_press_in_the_output_stage_lets_go_of_the_selected_window`・`starting_a_reshape_on_a_window_edge_or_a_print_handle`（横か縦か）・`a_print_area_handle_reaches_two_and_a_half_times_the_pick_tolerance`・`a_map_window_handle_reaches_three_and_a_half_times_the_pick_tolerance` |
 | 9 紙とつまみの当たり | `print_area_handles.rs` の全部、`sheet_paper_press.rs` の `the_dial_wins_over_the_window_only_when_the_window_is_selected`・`the_dial_comes_before_the_title_and_the_badge_belongs_to_its_window`・`the_title_counts_from_its_low_edges_but_not_its_high_edges_and_only_when_drawn`・`the_later_window_wins_where_windows_overlap`・`dragging_the_dial_turns_clockwise_and_snaps_to_the_step`・`the_dial_reads_straight_down_as_half_a_turn_and_rounds_halves_away_from_zero` |
 | 10 文の書式 | `mask_lines.rs` の全部、`specifications.rs` の `split_specifications_go_through_the_course_names_in_canonical_order`・`split_specifications_find_courses_under_canonical_equivalence_and_count_elements_with_forks`・`sheet_specifications_skip_unknown_keys_find_courses_under_canonical_equivalence_and_refuse_fractional_ranges` |
@@ -121,7 +121,7 @@ section 保留 | awk -F' \\| ' '$4=="" {print "条件 3: 引き取る段が空 "
 | 3 | `movingEnd` で一行ずつ戻らずすぐ断る（後退の繰り返しを 0 回） | `ranges_count_forks_and_loops_as_elements_and_never_stop_on_them`・`moving_an_end_stops_at_the_nearest_neighbour_and_reports_it`・`the_list_moves_one_end_and_carries_the_other_when_it_overtakes_it`・`the_start_to_one_and_two_to_three_case_moves_in_two_steps_and_shift_click_stops` | 通った |
 | 4 | `freePosition` の外接の矩形を原点の大きさ 0 の矩形から `union` で始める | `a_second_window_steps_right_by_two_millimetres_until_it_no_longer_overlaps` | 通った |
 | 5 | `freePosition` で見出しとの重なりを見ない | `a_title_on_the_clearance_corner_pushes_the_first_free_place_off_it` | 通った |
-| 6 | `emptyWindowCenter` を c066669 の形（印刷範囲か基準の地図の範囲の中心）に戻す | `an_empty_window_of_a_course_without_a_print_area_centres_on_the_course_symbols_not_on_the_map` | 通った |
+| 6 | `emptyWindowCenter` を c066669 の形（印刷範囲か基準の地図の範囲の中心）に戻す | `an_empty_window_of_a_course_without_a_print_area_centres_on_its_finish_circles_not_on_the_map` | 通った |
 | 7 | `PrintAreaHit.hit` で左の辺より先に右の辺を見る | `each_side_is_hit_within_the_tolerance_and_the_left_is_looked_at_before_the_right` | 通った |
 | 8 | `SheetDial.degrees` の `atan2` の二つの引数を入れ替える | `dragging_the_dial_turns_clockwise_and_snaps_to_the_step`・`the_dial_reads_straight_down_as_half_a_turn_and_rounds_halves_away_from_zero` | 通った |
 | 9 | `MaskLines` の `option.split("=")` で空の部分を捨てない | `a_point_swift_would_read_past_its_parts_is_a_mistake_on_its_line`・`splitting_drops_empty_parts_and_non_numbers_like_swift` | 通った |
@@ -135,7 +135,7 @@ section 保留 | awk -F' \\| ' '$4=="" {print "条件 3: 引き取る段が空 "
 | 17 | `cancelOnEscape` から `maskRows` の段を抜く | `escape_closes_the_card_first_then_the_mask_rows` | 通った |
 | 18 | コース名の比べをバイト列で比べる（`swift_text.rs` の正準等価の比べ） | `course_names_and_control_codes_match_under_canonical_equivalence` | 通った |
 
-区切り 4 で足した場面: 1・5・6 は区切り 3 までのテストでは落ちなかった。1 は壊し方を「値で比べて新しい物があれば断る」に直すと 3 件が落ちた。5 は見出しを描かないシートでしか置き場を確かめていなかったので、見出しを置き場の角へ動かす `a_title_on_the_clearance_corner_pushes_the_first_free_place_off_it` を足した。6 は c066669 の形と 79cdb4a の形が、印刷範囲のあるコースでも空のコースでも同じ中心になるので、印刷範囲の無い記号のあるコース（自動の紙はコースの記号の範囲の中心）を確かめる `an_empty_window_of_a_course_without_a_print_area_centres_on_the_course_symbols_not_on_the_map` を足した。
+区切り 4 で足した場面: 1・5・6 は区切り 3 までのテストでは落ちなかった。1 は壊し方を「値で比べて新しい物があれば断る」に直すと 3 件が落ちた。5 は見出しを描かないシートでしか置き場を確かめていなかったので、見出しを置き場の角へ動かす `a_title_on_the_clearance_corner_pushes_the_first_free_place_off_it` を足した。6 は c066669 の形と 79cdb4a の形が、印刷範囲のあるコースでも空のコースでも同じ中心になるので、印刷範囲が無くゴールだけがあるコース（自動の紙はゴールの円の中心。手で計算した値と 1e-9 の許しで比べる）を確かめる `an_empty_window_of_a_course_without_a_print_area_centres_on_its_finish_circles_not_on_the_map` を足した。
 
 ### 始めの時点のテストを変えた所
 
@@ -336,7 +336,7 @@ in_the_white_stage_a_leg_click_offers_to_add_a_section_and_then_to_extend_it	in_
 ## 次の段へ
 
 - W4d: wasm の口に出す関数（白のページの一覧と行の選び、シートと窓、紙の上の押し方、分割、記号を隠す一覧、シートの行の文）。ページを返す戻り値（`PageRequest`）を受けてページを開くこと。行へのスクロール（`revealMaskRow`）、窓の札の並べ方と当たり（`mapWindowTags`・`mapWindowTagHit`）、`northLineOptions`、`rangeChoices`・`symbolHidingActions`。割り当ての外の OmstrAppTests のうち W4d と書いた物（`docs/test-port/W3d.md`）。
-- W4a: 全コースの検査の結果を `total_notices`・`shown_sheet_notices` に渡すこと（`waitForChecks`・`isCheckingEveryCourse`）。情報の窓の Esc の段。
+- W4a: 全コースの検査の結果（マスク・シート・分割・紙の知らせ）を `total_notices`・`shown_sheet_notices` に渡すこと（`waitForChecks`・`isCheckingEveryCourse`）。情報の窓の Esc の段。
 - WC: 区間の輪郭と行の印（`selectedMaskOutline`・`maskRowPoints`・`CanvasOverlay+MaskList`）、隠した記号の場面、白の描き分け。SymbolHidingCanvasTests と北の線の層の試験。
 - W5a: `printedPage`・`DescriptionSheet` から印刷範囲と定義表の矩形と紙の寸法を作り、この段の関数（`editable_print_area`・`place_description_table` の `DescriptionPage`）に渡すこと。7d2b7da の形。紙の絵。PrintPaperTests。
 - W5b: `+NorthLines` の文と行。`set_omits_north_lines` の `perform` はこの段で `paper_press.rs` に置いた。
@@ -354,7 +354,7 @@ in_the_white_stage_a_leg_click_offers_to_add_a_section_and_then_to_extend_it	in_
 
 ## テストの書き写し
 
-`docs/test-port/W3d.md`。116 メソッドのうち、書き写した 112、上流が書き写した 4、保留 0、不要 0。不要（ux4）は空。割り当ての外の OmstrAppTests は 124 メソッドを読み、上流が回した 5 を書き写した（`document_w3d_upstream.rs`）。ほかの 119 は引き取る段を書いた（W4d 103・W5a 9・WC 4・W4a 1・W3a-2 が書き写し済み 2）。Swift に無い確かめは 77。
+`docs/test-port/W3d.md`。116 メソッドのうち、書き写した 112、上流が書き写した 4、保留 0、不要 0。不要（ux4）は空。割り当ての外の OmstrAppTests は 124 メソッドを読み、上流が回した 5 を書き写した（`document_w3d_upstream.rs`）。ほかの 119 は引き取る段を書いた（W4d 103・W5a 9・WC 4・W4a 1・W3a-2 が書き写し済み 2）。Swift に無い確かめは 81。
 
 ## コミット
 
@@ -365,3 +365,4 @@ in_the_white_stage_a_leg_click_offers_to_add_a_section_and_then_to_extend_it	in_
 | W3d: report after part 2 | `docs/reports/W3d.md` |
 | W3d part 3: document state wiring, LaterWork replaced, sheet state | `core/crates/omstr-edit/src/` の `later_stage.rs`・`map_press.rs`・`sheet_editing.rs`・`document_state/` の `card.rs`・`escape.rs`・`finding_rows.rs`・`gestures.rs`・`map_windows.rs`・`mask_list.rs`・`menu.rs`・`mod.rs`・`pages.rs`・`paper_press.rs`・`press.rs`・`sheets.rs`・`splits.rs`・`stage.rs`・`symbol_hiding.rs`、`tests/` の `document_card.rs`・`document_press.rs`・`document_undo_w3d.rs`・`document_w3d_upstream.rs`・`document_wiring_w3d.rs`・`sheet_state.rs`・`support/mod.rs`、`docs/reports/W3d.md` |
 | W3d part 4: sheet row texts, upstream tests, value texts, test port and report | `core/crates/omstr-edit/src/document_state/` の `mod.rs`・`sheet_rows.rs`、`tests/` の `document_w3d_upstream.rs`・`document_wiring_w3d.rs`・`sheet_editing.rs`・`sheet_state.rs`・`value_texts_w3d.rs`、`docs/test-port/W3d.md`、`docs/reports/W3d.md` |
+| W3d: count paper notices, widen the mask reselect tests | `core/crates/omstr-edit/src/document_state/sheets.rs`、`tests/` の `document_w3d_upstream.rs`・`document_wiring_w3d.rs`・`document_undo_w3d.rs`・`sheet_editing.rs`、`docs/test-port/W3d.md`、`docs/reports/W3d.md` |

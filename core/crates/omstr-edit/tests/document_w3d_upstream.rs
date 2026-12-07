@@ -235,7 +235,7 @@ fn the_notice_leaves_every_list_at_once_and_comes_back_after_the_check() {
     let counts = |model: &DocumentState| {
         let shown = lists_of(model);
         let north = model.sheet_notices_of(&sheet, &shown).into_iter().filter(|notice| notice.kind == SheetNoticeKind::NorthLines).count();
-        let total = model.total_notices(&[], &shown, &[]);
+        let total = model.total_notices(&[], &shown, &[], &[]);
         let lists = FindingLists { every_course: &[], mask_notices: &[], sheet_notices: &shown, split_notices: &[], paper_notices: &[] };
         let findings = model.finding_rows(&lists).into_iter().filter(|row| row.courses == "磁北線あり").count();
         (north, total, findings)

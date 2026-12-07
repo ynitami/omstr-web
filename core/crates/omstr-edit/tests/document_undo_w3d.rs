@@ -3,6 +3,7 @@ mod support;
 use std::collections::HashSet;
 
 use omstr_edit::document_state::map_windows::{DescriptionCorner, DescriptionPage};
+use omstr_edit::event_editing::remove_from_course;
 use omstr_edit::document_state::mask_list::MaskRowHalf;
 use omstr_edit::document_state::pages::{PageArrival, PageRequest, SidebarPage};
 use omstr_edit::document_state::sheets::{CanvasMode, OutputPlace};
@@ -16,7 +17,7 @@ use omstr_edit::symbol_hiding_list::HidingColumn;
 use omstr_edit::tool::Tool;
 use omstr_model::course_mask::{MapLength, MaskEdit, MaskEditID, MaskEditOperation, MaskSection, MaskSectionID, MaskShape, MaskStyle};
 use omstr_model::course_splits::{SplitNumbering, SplitStartMark};
-use omstr_model::event::{CourseControlID, CourseID, Event, Underlay, UnderlayID, UnderlayKind};
+use omstr_model::event::{ControlKind, CourseControlID, CourseID, Underlay, UnderlayID, UnderlayKind};
 use omstr_model::north_lines::{DrawnNorthLines, NorthLineSymbols};
 use omstr_model::primitives::{MapPoint, MapRect};
 use omstr_model::sheet::{PaperOrientation, PaperPoint, PaperSize, SheetPaper, WindowShape};
@@ -335,7 +336,62 @@ fn undoing_on_the_white_page_selects_the_section_the_undo_brought_back() {
 
     app.model.remove_mask_section(&section, &id);
     app.model.click_mask_row(1, MaskRowHalf::Upper, false);
+    assert!(app.model.mask_rows().is_some());
     app.model.undo_on(SidebarPage::Controls);
     assert_eq!(app.model.selected_mask_section(), None);
-    let _: &Event = app.model.event();
+    assert_eq!(app.model.mask_rows(), None);
+}
+
+#[test]
+fn undoing_on_another_page_lets_go_of_a_section_the_undo_took_away() {
+    let mut app = built();
+    app.model.enter(Stage::WhiteAndSpecial);
+    let id = course(&app);
+    let (one, two) = (placed(&app, 1), placed(&app, 2));
+    let section = app.model.add_mask_section(MaskSection::new(MaskSectionID::new("w"), one, two, MaskStyle::Window), &id).unwrap();
+    app.model.select_mask_section(Some(section.clone()));
+    assert_eq!(app.model.selected_mask_section(), Some(&section));
+    app.model.undo_on(SidebarPage::Controls);
+    assert_eq!(app.course().mask.as_ref().map_or(0, |mask| mask.sections.len()), 0);
+    assert_eq!(app.model.selected_mask_section(), None);
+}
+
+fn two_sections_meeting_at_one_control() -> (App, MaskSectionID, MaskSectionID) {
+    let mut app = App::new();
+    app.model.set_tool(Tool::Add(ControlKind::Start));
+    app.click(10.0, -10.0);
+    app.model.set_tool(Tool::Add(ControlKind::Control));
+    for (x, y) in [(40.0, -20.0), (70.0, -15.0), (80.0, -40.0), (55.0, -50.0)] {
+        app.click(x, y);
+    }
+    app.model.set_tool(Tool::Add(ControlKind::Finish));
+    app.click(90.0, -70.0);
+    assert_eq!(app.course().course_controls().len(), 6);
+    app.model.enter(Stage::WhiteAndSpecial);
+    let id = course(&app);
+    let first = app.model.add_mask_section(MaskSection::new(MaskSectionID::new("a"), placed(&app, 1), placed(&app, 3), MaskStyle::Window), &id).unwrap();
+    let second = app.model.add_mask_section(MaskSection::new(MaskSectionID::new("b"), placed(&app, 3), placed(&app, 5), MaskStyle::Corridor), &id).unwrap();
+    let shared = placed(&app, 3);
+    app.model.perform("コースから外す", |event, _| remove_from_course(event, &shared, &id));
+    let sections = app.course().mask.as_ref().unwrap().sections.clone();
+    assert_eq!(sections.iter().map(|section| (section.first.clone(), section.last.clone())).collect::<Vec<_>>(), vec![(placed(&app, 1), placed(&app, 2)), (placed(&app, 3), placed(&app, 4))]);
+    (app, first, second)
+}
+
+#[test]
+fn undoing_on_the_white_page_keeps_a_selected_section_the_undo_changed() {
+    let (mut app, _, second) = two_sections_meeting_at_one_control();
+    app.model.select_mask_section(Some(second.clone()));
+    app.model.undo_on(SidebarPage::White);
+    assert_eq!(app.course().mask.as_ref().unwrap().sections.len(), 2);
+    assert_eq!(app.model.selected_mask_section(), Some(&second));
+}
+
+#[test]
+fn undoing_on_the_white_page_selects_the_first_changed_section_in_course_order() {
+    let (mut app, first, _) = two_sections_meeting_at_one_control();
+    app.model.select_mask_section(None);
+    app.model.undo_on(SidebarPage::White);
+    assert_eq!(app.course().mask.as_ref().unwrap().sections.len(), 2);
+    assert_eq!(app.model.selected_mask_section(), Some(&first));
 }

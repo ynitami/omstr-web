@@ -285,7 +285,7 @@ ddcd252 の `Tests/OmstrAppTests/` の割り当ての外の 16 ファイル（11
 | PrintPaperTests.swift | testAManualAreaLargerThanA3KeepsItsFrameAndHandlesAndDarkensWhatIsNotPrinted | 地図を押す形の文書の状態の検査 | 書き写していない（優先 B は削った） | W5a |
 | PrintPaperTests.swift | testTheScreenTheWhiteThePdfAndTheOcadSettingPrintTheSameArea | PDF の書き出しが中心 | 書き写していない | W5a |
 | PrintPaperTests.swift | testDraggingAControlKeepsTheAutomaticPaperUntilItIsReleased | 地図を押す形の文書の状態の検査 | 書き写していない（優先 B は削った） | W5a |
-| PrintPaperTests.swift | testACourseThatDoesNotFitA3IsANoticeThatOpensThePrintAreaPage | 文書の状態の検査 | 書き写していない（優先 B は削った） | W5a |
+| PrintPaperTests.swift | testACourseThatDoesNotFitA3IsANoticeThatOpensThePrintAreaPage | 文書の状態の検査 | 書き写していない（優先 B は削った）。近い確かめ: `a_course_that_does_not_fit_a3_adds_one_to_the_total_notices`（`document_wiring_w3d.rs`。79cdb4a の `totalNotices` の 1 行） | W5a |
 
 ## Swift に無い確かめ
 
@@ -302,6 +302,9 @@ ddcd252 の `Tests/OmstrAppTests/` の割り当ての外の 16 ファイル（11
 | document_undo_w3d.rs | paper_drags_preview_without_history_and_commit_one_step_on_release |
 | document_undo_w3d.rs | undoing_a_sheet_edit_reopens_the_sheet_and_follows_the_selected_windows_course |
 | document_undo_w3d.rs | undoing_on_the_white_page_selects_the_section_the_undo_brought_back |
+| document_undo_w3d.rs | undoing_on_another_page_lets_go_of_a_section_the_undo_took_away |
+| document_undo_w3d.rs | undoing_on_the_white_page_keeps_a_selected_section_the_undo_changed |
+| document_undo_w3d.rs | undoing_on_the_white_page_selects_the_first_changed_section_in_course_order |
 | document_wiring_w3d.rs | releasing_a_press_on_the_map_clears_the_mask_rows_and_the_mask_note |
 | document_wiring_w3d.rs | changing_the_stage_clears_the_mask_rows_and_the_mask_note |
 | document_wiring_w3d.rs | changing_the_course_clears_the_mask_rows_the_mask_note_and_the_selected_window |
@@ -315,6 +318,7 @@ ddcd252 の `Tests/OmstrAppTests/` の割り当ての外の 16 ファイル（11
 | document_wiring_w3d.rs | escape_closes_the_card_first_then_the_mask_rows |
 | document_wiring_w3d.rs | the_white_list_sentences_read_as_the_swift_source |
 | document_wiring_w3d.rs | the_paper_menu_and_the_arrange_title_read_as_the_swift_source |
+| document_wiring_w3d.rs | a_course_that_does_not_fit_a3_adds_one_to_the_total_notices |
 | mask_lines.rs | errors_from_editing_read_like_swifts_interpolation_and_the_operations_are_sorted |
 | mask_lines.rs | a_crlf_ending_counts_as_two_lines_and_other_unicode_newlines_split_lines_too |
 | mask_lines.rs | a_tab_does_not_separate_words_and_full_width_spaces_around_a_line_are_trimmed |
@@ -342,7 +346,7 @@ ddcd252 の `Tests/OmstrAppTests/` の割り当ての外の 16 ファイル（11
 | sheet_editing.rs | a_sheet_with_cut_lines_places_by_the_cut_line_outline |
 | sheet_editing.rs | every_sheet_edit_error_has_its_swift_message |
 | sheet_editing.rs | edits_name_a_missing_sheet_or_window |
-| sheet_editing.rs | an_empty_window_of_a_course_without_a_print_area_centres_on_the_course_symbols_not_on_the_map |
+| sheet_editing.rs | an_empty_window_of_a_course_without_a_print_area_centres_on_its_finish_circles_not_on_the_map |
 | sheet_editing.rs | a_title_on_the_clearance_corner_pushes_the_first_free_place_off_it |
 | sheet_paper_press.rs | the_dial_reads_straight_down_as_half_a_turn_and_rounds_halves_away_from_zero |
 | sheet_paper_press.rs | a_rectangle_dial_reaches_by_the_nearer_side |

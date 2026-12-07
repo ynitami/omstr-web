@@ -10,6 +10,7 @@ use super::pages::{PageRequest, SidebarPage};
 use super::DocumentState;
 use crate::map_press::PageMessage;
 use crate::mask_notices::MaskNotice;
+use crate::paper_notices::PaperNotice;
 use crate::press_rules::Stage;
 use crate::sheet_editing::{self, NewWindow, SheetContext, SheetEditError, WindowChange};
 use crate::sheet_notices::{SheetNotice, SheetNoticeKind};
@@ -125,8 +126,8 @@ impl DocumentState {
         self.sheet_notices_of(sheet, shown).into_iter().filter_map(|notice| notice.window().cloned()).collect()
     }
 
-    pub fn total_notices(&self, mask_notices: &[MaskNotice], shown: &[SheetNotice], split_notices: &[SplitNotice]) -> usize {
-        mask_notices.len() + shown.len() + split_notices.len()
+    pub fn total_notices(&self, mask_notices: &[MaskNotice], shown: &[SheetNotice], split_notices: &[SplitNotice], paper_notices: &[PaperNotice]) -> usize {
+        mask_notices.len() + shown.len() + split_notices.len() + paper_notices.len()
     }
 
     pub fn open_sheet_page(&mut self, id: &SheetID, mode: CanvasMode) -> Option<PageRequest> {

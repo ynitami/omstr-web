@@ -619,15 +619,16 @@ fn edits_name_a_missing_sheet_or_window() {
 }
 
 #[test]
-fn an_empty_window_of_a_course_without_a_print_area_centres_on_the_course_symbols_not_on_the_map() {
+fn an_empty_window_of_a_course_without_a_print_area_centres_on_its_finish_circles_not_on_the_map() {
     let mut event = event();
     let mut map = Underlay::new(UnderlayID::new("map"), UnderlayKind::Ocad, "map.ocd");
     map.extent = Some(rect(200.0, -400.0, 600.0, -200.0));
     event.underlays = vec![map];
     event.reference_underlay_id = Some(UnderlayID::new("map"));
     event.courses[0].print_area = None;
+    event.courses[0].elements = vec![CourseElement::Control(CourseControl::new(CourseControlID::new("a-f"), ControlID::new("f")))];
     let center = empty_window_center(&event, &event.courses[0]);
-    assert!((center.x - 26.5).abs() < 10.0 && (center.y + 32.0).abs() < 10.0, "{center:?}");
+    assert!((center.x - 6.0).abs() < 1e-9 && (center.y + 55.0).abs() < 1e-9, "{center:?}");
     assert_eq!(event.reference_map_extent().map(|extent| (extent.mid_x(), extent.mid_y())), Some((400.0, -300.0)));
 }
 

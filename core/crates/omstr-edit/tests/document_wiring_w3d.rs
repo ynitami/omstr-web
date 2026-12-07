@@ -4,6 +4,7 @@ use omstr_edit::document_state::mask_list::{MaskRowHalf, MaskRowSelection};
 use omstr_edit::document_state::pages::{PageRequest, SidebarPage};
 use omstr_edit::document_state::sheets::CanvasMode;
 use omstr_edit::mask_editing::MaskEditError;
+use omstr_edit::paper_notices::paper_notices;
 use omstr_edit::later_stage::Outcome;
 use omstr_edit::map_menu::MapMenuCommand;
 use omstr_edit::map_press::{MapWindowHit, PendingPress, PressInput, PrintAreaHit};
@@ -348,4 +349,25 @@ fn the_paper_menu_and_the_arrange_title_read_as_the_swift_source() {
         items.iter().map(|item| (item.title.as_str(), item.is_enabled)).collect::<Vec<_>>(),
         vec![("窓を消す", true), ("北を上に", false), ("記号に合わせる", true), ("このコースの磁北線を描かない", true)]
     );
+}
+
+#[test]
+fn a_course_that_does_not_fit_a3_adds_one_to_the_total_notices() {
+    let mut app = built();
+    let course = app.course().id.clone();
+    let with_area = |app: &App, area: MapRect| {
+        let mut event = app.model.event().clone();
+        event.courses.iter_mut().find(|found| found.id == course).unwrap().print_area = Some(area);
+        event
+    };
+    let narrow = with_area(&app, MapRect::new(0.0, -100.0, 150.0, 0.0));
+    app.model.replace_without_undo(narrow);
+    let quiet_papers = paper_notices(app.model.event());
+    assert_eq!(quiet_papers, Vec::new());
+    let quiet = app.model.total_notices(&[], &[], &[], &quiet_papers);
+    let wide = with_area(&app, MapRect::new(0.0, -100.0, 4500.0, 0.0));
+    app.model.replace_without_undo(wide);
+    let papers = paper_notices(app.model.event());
+    assert_eq!(papers.len(), 1);
+    assert_eq!(app.model.total_notices(&[], &[], &[], &papers), quiet + 1);
 }
