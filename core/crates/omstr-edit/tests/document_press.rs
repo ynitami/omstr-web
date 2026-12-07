@@ -5,6 +5,7 @@ use omstr_edit::later_stage::{LaterStage, LaterWork, Outcome};
 use omstr_edit::leg_editing::bends;
 use omstr_edit::leg_plus::LegPlus;
 use omstr_edit::map_press::{CardSubject, Gesture, LaterStageHits, MapCard, MapWindowHit, PendingPress, PressInput, PrintAreaHit};
+use omstr_edit::print_area_handles::{PrintAreaHandle, Side};
 use omstr_edit::picking::{CourseDisplay, Selection};
 use omstr_edit::press_rules::{PressAction, PressRefusal, PressTarget, SectionCardButton, Stage};
 use omstr_edit::selection_group::SelectionGroup;
@@ -515,7 +516,7 @@ fn starting_a_reshape_on_later_stage_objects_is_left_to_a_later_stage() {
         app.model.set_tool(Tool::Select);
         let mut press = pending(point(20.0, -50.0), target, None);
         press.window = Some(MapWindowHit { sheet: SheetID::new("s"), window: SheetWindowID::new("w") });
-        press.print_area_hit = Some(PrintAreaHit::Handle(0));
+        press.print_area_hit = Some(PrintAreaHit::Handle(PrintAreaHandle::new(Side::Low, Side::Low)));
         press.custom_object = Some(CustomObjectID::new("o"));
         press.custom_vertex = Some(1);
         let Gesture::Later(call) = app.model.start_gesture_for(PressAction::Reshape, &press) else { panic!("{target:?}") };

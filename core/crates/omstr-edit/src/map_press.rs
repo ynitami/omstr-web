@@ -7,6 +7,7 @@ use omstr_model::sheet::{SheetID, SheetWindowID};
 use crate::later_stage::LaterCall;
 use crate::leg_plus::LegPlus;
 use crate::picking::Selection;
+pub use crate::print_area_handles::PrintAreaHit;
 use crate::press_rules::{PressAction, PressModifiers, PressTarget, SectionCardButton, Stage};
 use crate::selection_group::{DuplicateDraft, SelectionGroup};
 use crate::tool::MaskShapeKind;
@@ -33,12 +34,6 @@ pub enum MapCard {
     OtherStage(Stage, CardSubject),
     Section { from: CourseControlID, to: CourseControlID, button: SectionCardButton },
     Trace,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum PrintAreaHit {
-    Inside,
-    Handle(usize),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
