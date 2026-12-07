@@ -220,7 +220,7 @@ fn adding_a_window_needs_a_plain_course_and_selects_the_new_window() {
     let refused = with_sheet_context(|context| model.add_window(&sheet.id, None, SidebarPage::Sheets, context));
     assert_eq!(refused, (None, None));
     model.set_course_id(Some(b()));
-    assert_eq!(model.add_window_refusal(), None);
+    assert_eq!(model.add_window_title(), "＋ 窓（回す B）");
     let (added, _) = with_sheet_context(|context| model.add_window(&sheet.id, None, SidebarPage::Sheets, context));
     let window = added.unwrap();
     assert_eq!(model.selected_window(), Some(&window));
@@ -253,11 +253,11 @@ fn the_tool_is_remembered_per_view_and_falls_back_to_select_where_its_dock_lacks
 fn rows_and_the_course_windows_line_name_the_paper_windows_and_this_course() {
     let mut model = model(1);
     let sheet = sheet(&model, 0);
-    let course = model.course_id().cloned();
-    assert_eq!(sheet.windows.iter().filter(|window| Some(&window.course) == course.as_ref()).count(), 1);
-    assert_eq!(sheet.windows.len(), 2);
+    assert_eq!(model.sheet_row_summary(&sheet), "A4 横・窓 2・このコース");
+    assert_eq!(model.course_windows_line().as_deref(), Some("このコースの窓: 「シート 1」の窓 1（0°）"));
     model.set_course_id(None);
-    assert_eq!(model.course_id(), None);
+    assert_eq!(model.sheet_row_summary(&sheet), "A4 横・窓 2");
+    assert_eq!(model.course_windows_line(), None);
 }
 
 #[test]

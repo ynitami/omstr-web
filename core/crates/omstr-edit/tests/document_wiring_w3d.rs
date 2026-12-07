@@ -3,14 +3,17 @@ mod support;
 use omstr_edit::document_state::mask_list::{MaskRowHalf, MaskRowSelection};
 use omstr_edit::document_state::pages::{PageRequest, SidebarPage};
 use omstr_edit::document_state::sheets::CanvasMode;
+use omstr_edit::mask_editing::MaskEditError;
 use omstr_edit::later_stage::Outcome;
 use omstr_edit::map_menu::MapMenuCommand;
 use omstr_edit::map_press::{MapWindowHit, PendingPress, PressInput, PrintAreaHit};
 use omstr_edit::picking::Selection;
 use omstr_edit::print_area_handles::{PrintAreaHandle, Side};
-use omstr_edit::press_rules::{PressAction, PressTarget, Stage};
+use omstr_edit::press_rules::{PressAction, PressTarget, SectionCardAction, SectionCardButton, SectionCardRefusal, Stage};
 use omstr_edit::tool::Tool;
+use omstr_model::course_mask::MaskSectionID;
 use omstr_model::event::{ControlKind, CourseControlID};
+use omstr_model::mask_sections::MaskSectionProblem;
 use omstr_model::primitives::MapRect;
 use omstr_model::sheet::WindowShape;
 use support::{map_center, point, window_layout, with_sheet_context, with_window, App, HARNESS_TOLERANCE};
@@ -284,4 +287,65 @@ fn escape_closes_the_card_first_then_the_mask_rows() {
     app.model.cancel_on_escape();
     assert_eq!(app.model.mask_rows(), None);
     assert_eq!(app.model.stage(), Stage::WhiteAndSpecial);
+}
+
+
+#[test]
+fn the_white_list_sentences_read_as_the_swift_source() {
+    let mut app = built();
+    app.model.enter(Stage::WhiteAndSpecial);
+    let ids: Vec<CourseControlID> = (0..4).map(|index| placed(&app, index)).collect();
+    assert_eq!(ids.iter().map(|id| app.model.mask_row_name(id)).collect::<Vec<_>>(), vec!["スタート", "1", "2", "ゴール"]);
+    assert_eq!(app.model.mask_guide_text(), "行をクリックして選び、⇧ を押して別の行をクリックすると、間も続けて選べます。選んだ範囲だけ地図を見せ、ほかを白にできます");
+    app.model.add_mask_section_over_leg(&ids[1], &ids[2]);
+    assert_eq!(app.model.mask_guide_text(), "区間の行を押すと、その区間の形と大きさがここに出ます");
+    let section = app.course().mask.as_ref().unwrap().sections[0].clone();
+    let course = app.course().clone();
+    let sentences = [
+        ((&ids[0], &ids[2]), "1→2 を スタート→2 に広げました"),
+        ((&ids[1], &ids[1]), "1→2 を 1 に縮めました"),
+        ((&ids[3], &ids[3]), "1→2 の始めと終わりを ゴール に移しました"),
+        ((&ids[2], &ids[3]), "1→2 を 2→ゴール に移しました"),
+    ];
+    assert_eq!(sentences.len(), 4);
+    for ((first, last), sentence) in sentences {
+        assert_eq!(app.model.change_sentence(&section, first, last, &course), sentence);
+    }
+    let inside = SectionCardButton::Unavailable(SectionCardAction::Add, SectionCardRefusal::InsideSection);
+    assert_eq!(app.model.section_card_refusal(&ids[1], &ids[2], inside).as_deref(), Some("1→2 の中にあります"));
+    let off = SectionCardButton::Unavailable(SectionCardAction::Extend, SectionCardRefusal::OffMainLine);
+    assert_eq!(app.model.section_card_refusal(&ids[1], &ids[2], off).as_deref(), Some("分岐と周回の中のレッグは区間の端にできません"));
+    assert_eq!(app.model.section_card_refusal(&ids[1], &ids[2], SectionCardButton::AddSection), None);
+    let reversed = MaskEditError::InvalidSection(MaskSectionProblem::Reversed { course: course.id.clone(), section: section.id.clone() });
+    assert_eq!(app.model.mask_refusal(&reversed, None).as_deref(), Some("1→2 の終わりが始めより前にあります"));
+    let outside = MaskEditError::InvalidSection(MaskSectionProblem::BoundaryNotOnCourse { course: course.id.clone(), section: section.id.clone() });
+    assert_eq!(app.model.mask_refusal(&outside, None).as_deref(), Some("マスク区間 1 番目の始めか終わりが、コースのコントロールではありません"));
+    assert_eq!(app.model.mask_refusal(&MaskEditError::NoSuchSection, None), None);
+    app.model.add_mask_section_over_leg(&ids[1], &ids[2]);
+    assert_eq!(app.model.mask_note().map(|note| note.text.as_str()), Some("1→2 が 1→2 と重なります"));
+    assert_eq!(app.model.mask_trouble_notices(), Vec::<String>::new());
+    let mut troubled = app.model.event().clone();
+    let mut twin = section.clone();
+    twin.id = MaskSectionID::new("twin");
+    troubled.courses.iter_mut().find(|found| found.id == course.id).unwrap().mask.as_mut().unwrap().sections.push(twin);
+    app.model.replace_without_undo(troubled);
+    assert_eq!(app.model.mask_trouble_notices(), vec!["1→2 の区間が 2 つあるので、このコースは白を出せません。片方を消してください".to_string()]);
+}
+
+#[test]
+fn the_paper_menu_and_the_arrange_title_read_as_the_swift_source() {
+    let mut app = built();
+    assert_eq!(app.model.arrange_splits_title(), "新しいシートに並べる");
+    let split = placed(&app, 1);
+    app.model.toggle_split(&split);
+    let (sheet, window) = with_window(&mut app, WindowShape::Circle);
+    assert!(app.course().split_ranges().len() > 1);
+    assert_eq!(app.model.arrange_splits_title(), "残りを新しいシートに並べる");
+    app.model.open_sheet_page(&sheet, CanvasMode::Paper);
+    let center = window_layout(&app, &sheet, &window).paper_center();
+    let items = with_sheet_context(|context| app.model.paper_menu(omstr_model::sheet::PaperPoint::new(center.x, center.y), 2.0, SidebarPage::Sheets, context)).unwrap();
+    assert_eq!(
+        items.iter().map(|item| (item.title.as_str(), item.is_enabled)).collect::<Vec<_>>(),
+        vec![("窓を消す", true), ("北を上に", false), ("記号に合わせる", true), ("このコースの磁北線を描かない", true)]
+    );
 }

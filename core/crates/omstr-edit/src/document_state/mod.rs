@@ -11,6 +11,7 @@ pub mod map_windows;
 pub mod mask_list;
 pub mod pages;
 pub mod paper_press;
+pub mod sheet_rows;
 pub mod sheets;
 pub mod splits;
 pub mod symbol_hiding;

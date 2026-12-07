@@ -617,3 +617,39 @@ fn edits_name_a_missing_sheet_or_window() {
     assert_eq!(rename_sheet(&mut s.event, &gone, "x"), Err(SheetEditError::UnknownSheet));
     assert_eq!(move_title(&mut s.event, &gone, PaperPoint::new(0.0, 0.0)), Err(SheetEditError::UnknownSheet));
 }
+
+#[test]
+fn an_empty_window_of_a_course_without_a_print_area_centres_on_the_course_symbols_not_on_the_map() {
+    let mut event = event();
+    let mut map = Underlay::new(UnderlayID::new("map"), UnderlayKind::Ocad, "map.ocd");
+    map.extent = Some(rect(200.0, -400.0, 600.0, -200.0));
+    event.underlays = vec![map];
+    event.reference_underlay_id = Some(UnderlayID::new("map"));
+    event.courses[0].print_area = None;
+    let center = empty_window_center(&event, &event.courses[0]);
+    assert!((center.x - 26.5).abs() < 10.0 && (center.y + 32.0).abs() < 10.0, "{center:?}");
+    assert_eq!(event.reference_map_extent().map(|extent| (extent.mid_x(), extent.mid_y())), Some((400.0, -300.0)));
+}
+
+#[test]
+fn a_title_on_the_clearance_corner_pushes_the_first_free_place_off_it() {
+    let mut s = Sheet::new();
+    let sheet = s.sheet.clone();
+    let window = s.add_course(empty(), Some(PaperPoint::new(0.0, 0.0)));
+    move_title(&mut s.event, &sheet, PaperPoint::new(20.0, 20.0)).unwrap();
+    let overlaps_title_at = |s: &mut Sheet, position: PaperPoint| {
+        move_window(&mut s.event, &window, &sheet, position).unwrap();
+        s.run(|event, sheet, context| {
+            let found = event.sheet(sheet).unwrap().clone();
+            let title = SheetTitle::layout(event, &found, context.library, context.measures).bounds;
+            layout_of(event, &window, sheet, context).unwrap().occupied_outlines(found.draws_title, found.draws_cut_lines).iter().any(|outline| outline.overlaps_rect(title))
+        })
+    };
+    assert!(overlaps_title_at(&mut s, PaperPoint::new(35.0, 35.0)));
+    let placed = s.window(&window);
+    let mut alone = s.event.sheet(&sheet).unwrap().clone();
+    alone.windows.clear();
+    let position = s.run(|event, _, context| free_position(event, &placed, &alone, context));
+    assert_ne!(position, PaperPoint::new(35.0, 35.0));
+    assert!(!overlaps_title_at(&mut s, position), "{position:?}");
+}
