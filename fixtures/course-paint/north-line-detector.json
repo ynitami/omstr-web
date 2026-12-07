@@ -1,0 +1,38 @@
+{
+  "northLineSymbols" : [
+    601000,
+    601001
+  ],
+  "options" : [
+    {
+      "code" : "505.0",
+      "description" : "Line",
+      "detected" : false
+    },
+    {
+      "code" : "601.0",
+      "description" : "Line",
+      "detected" : true
+    },
+    {
+      "code" : "601.1",
+      "description" : "Line",
+      "detected" : true
+    },
+    {
+      "code" : "601.2",
+      "description" : "Line",
+      "detected" : false
+    },
+    {
+      "code" : "609.0",
+      "description" : "Line",
+      "detected" : false
+    },
+    {
+      "code" : "610.0",
+      "description" : "Line",
+      "detected" : false
+    }
+  ]
+}

@@ -1,0 +1,992 @@
+{
+  "event" : {
+    "assignments" : {
+      "competitors" : [
+
+      ],
+      "teamLegs" : [
+        {
+          "course" : "RA",
+          "leg" : 1,
+          "team" : "id-1",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "x1",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+              {
+                "branches" : [
+                  "y1",
+                  "y2"
+                ],
+                "loop" : "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course" : "RA",
+          "leg" : 2,
+          "team" : "id-1",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "x2",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+              {
+                "branches" : [
+                  "y2",
+                  "y1"
+                ],
+                "loop" : "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course" : "RB",
+          "leg" : 3,
+          "team" : "id-1",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "x3",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+
+            ]
+          }
+        },
+        {
+          "course" : "RA",
+          "leg" : 1,
+          "team" : "id-2",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "x2",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+              {
+                "branches" : [
+                  "y2",
+                  "y1"
+                ],
+                "loop" : "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course" : "RA",
+          "leg" : 2,
+          "team" : "id-2",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "x3",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+              {
+                "branches" : [
+                  "y1",
+                  "y2"
+                ],
+                "loop" : "loop-y"
+              }
+            ]
+          }
+        },
+        {
+          "course" : "RB",
+          "leg" : 3,
+          "team" : "id-2",
+          "variation" : {
+            "choices" : [
+              {
+                "branch" : "x1",
+                "fork" : "fork-x"
+              }
+            ],
+            "loopOrders" : [
+
+            ]
+          }
+        }
+      ]
+    },
+    "classes" : [
+      {
+        "courseID" : "A",
+        "id" : "id-3",
+        "name" : "M21"
+      },
+      {
+        "id" : "relay",
+        "name" : "Relay",
+        "relayLegs" : [
+          {
+            "courseID" : "RA"
+          },
+          {
+            "courseID" : "RA"
+          },
+          {
+            "courseID" : "RB"
+          }
+        ]
+      }
+    ],
+    "competitors" : [
+
+    ],
+    "controls" : [
+      {
+        "code" : "S1",
+        "description" : {
+
+        },
+        "id" : "s1",
+        "kind" : "start",
+        "position" : {
+          "x" : 15,
+          "y" : -15
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "31",
+        "description" : {
+
+        },
+        "id" : "31",
+        "kind" : "control",
+        "position" : {
+          "x" : 40,
+          "y" : -20
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "33",
+        "description" : {
+
+        },
+        "id" : "33",
+        "kind" : "control",
+        "position" : {
+          "x" : 60,
+          "y" : -35
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "34",
+        "description" : {
+
+        },
+        "id" : "34",
+        "kind" : "control",
+        "position" : {
+          "x" : 75,
+          "y" : -45
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "35",
+        "description" : {
+
+        },
+        "id" : "35",
+        "kind" : "control",
+        "position" : {
+          "x" : 92,
+          "y" : -28
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "36",
+        "description" : {
+
+        },
+        "id" : "36",
+        "kind" : "control",
+        "position" : {
+          "x" : 80,
+          "y" : -70
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "37",
+        "description" : {
+
+        },
+        "id" : "37",
+        "kind" : "control",
+        "position" : {
+          "x" : 55,
+          "y" : -80
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "38",
+        "description" : {
+
+        },
+        "id" : "38",
+        "kind" : "control",
+        "position" : {
+          "x" : 35,
+          "y" : -95
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "39",
+        "description" : {
+
+        },
+        "id" : "39",
+        "kind" : "control",
+        "position" : {
+          "x" : 70,
+          "y" : -100
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "32",
+        "description" : {
+
+        },
+        "id" : "32",
+        "kind" : "control",
+        "position" : {
+          "x" : 100,
+          "y" : -88
+        },
+        "similarFeature" : false
+      },
+      {
+        "code" : "F1",
+        "description" : {
+
+        },
+        "id" : "f1",
+        "kind" : "finish",
+        "position" : {
+          "x" : 105,
+          "y" : -110
+        },
+        "similarFeature" : false
+      }
+    ],
+    "courses" : [
+      {
+        "elements" : [
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "s1",
+              "id" : "s1@7"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "31",
+              "id" : "31@8"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "33",
+              "id" : "33@9"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "36",
+              "id" : "36@10"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "32",
+              "id" : "32@11"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "f1",
+              "id" : "f1@12"
+            }
+          }
+        ],
+        "id" : "A",
+        "kind" : "individual",
+        "legs" : [
+
+        ],
+        "name" : "A",
+        "omitsNorthLines" : false,
+        "printArea" : {
+          "maxX" : 120,
+          "maxY" : 0,
+          "minX" : 0,
+          "minY" : -120
+        },
+        "printScale" : 10000,
+        "symbolHiding" : [
+
+        ]
+      },
+      {
+        "elements" : [
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "s1",
+              "id" : "s1@13"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "31",
+              "id" : "31@14"
+            }
+          },
+          {
+            "fork" : "fork-x"
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "36",
+              "id" : "36@15"
+            }
+          },
+          {
+            "loop" : {
+              "branches" : [
+                {
+                  "elements" : [
+                    {
+                      "control" : {
+                        "circleGaps" : [
+
+                        ],
+                        "controlID" : "38",
+                        "id" : "38@5"
+                      }
+                    }
+                  ],
+                  "id" : "y1"
+                },
+                {
+                  "elements" : [
+                    {
+                      "control" : {
+                        "circleGaps" : [
+
+                        ],
+                        "controlID" : "39",
+                        "id" : "39@6"
+                      }
+                    }
+                  ],
+                  "id" : "y2"
+                }
+              ],
+              "center" : {
+                "circleGaps" : [
+
+                ],
+                "controlID" : "37",
+                "id" : "37@4"
+              },
+              "id" : "loop-y"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "f1",
+              "id" : "f1@16"
+            }
+          }
+        ],
+        "id" : "RA",
+        "kind" : "relayLeg",
+        "legs" : [
+
+        ],
+        "name" : "RA",
+        "omitsNorthLines" : false,
+        "printArea" : {
+          "maxX" : 120,
+          "maxY" : 0,
+          "minX" : 0,
+          "minY" : -120
+        },
+        "printScale" : 10000,
+        "symbolHiding" : [
+
+        ]
+      },
+      {
+        "elements" : [
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "s1",
+              "id" : "s1@17"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "31",
+              "id" : "31@18"
+            }
+          },
+          {
+            "fork" : "fork-x"
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "36",
+              "id" : "36@19"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "32",
+              "id" : "32@20"
+            }
+          },
+          {
+            "control" : {
+              "circleGaps" : [
+
+              ],
+              "controlID" : "f1",
+              "id" : "f1@21"
+            }
+          }
+        ],
+        "id" : "RB",
+        "kind" : "relayLeg",
+        "legs" : [
+
+        ],
+        "name" : "RB",
+        "omitsNorthLines" : false,
+        "printArea" : {
+          "maxX" : 120,
+          "maxY" : 0,
+          "minX" : 0,
+          "minY" : -120
+        },
+        "printScale" : 10000,
+        "symbolHiding" : [
+
+        ]
+      }
+    ],
+    "custom" : {
+      "colors" : [
+        {
+          "id" : "below",
+          "layer" : {
+            "position" : 0,
+            "tier" : "belowUnderlay"
+          },
+          "name" : "下の青",
+          "rgb" : {
+            "blue" : 1,
+            "green" : 0,
+            "red" : 0
+          }
+        },
+        {
+          "id" : "between",
+          "layer" : {
+            "position" : 0,
+            "tier" : "betweenUnderlayBands"
+          },
+          "name" : "帯の間の水色",
+          "rgb" : {
+            "blue" : 0.9,
+            "green" : 0.9,
+            "red" : 0
+          }
+        },
+        {
+          "id" : "above",
+          "layer" : {
+            "position" : 0,
+            "tier" : "aboveUnderlayBelowUpperPurple"
+          },
+          "name" : "上の赤",
+          "rgb" : {
+            "blue" : 0,
+            "green" : 0,
+            "red" : 1
+          }
+        },
+        {
+          "id" : "top-second",
+          "layer" : {
+            "position" : 1,
+            "tier" : "top"
+          },
+          "name" : "上の二番",
+          "rgb" : {
+            "blue" : 0.125,
+            "green" : 0.25,
+            "red" : 0.5
+          }
+        },
+        {
+          "id" : "top",
+          "layer" : {
+            "position" : 0,
+            "tier" : "top"
+          },
+          "name" : "文字の緑",
+          "rgb" : {
+            "blue" : 0,
+            "green" : 0.4,
+            "red" : 0
+          }
+        }
+      ],
+      "objects" : [
+        {
+          "geometry" : {
+            "path" : {
+              "_0" : [
+                {
+                  "x" : 5,
+                  "y" : -50
+                },
+                {
+                  "x" : 28,
+                  "y" : -50
+                },
+                {
+                  "x" : 28,
+                  "y" : -40
+                },
+                {
+                  "x" : 5,
+                  "y" : -40
+                }
+              ],
+              "closed" : true
+            }
+          },
+          "id" : "area",
+          "rotationDegrees" : 0,
+          "symbol" : "area"
+        },
+        {
+          "geometry" : {
+            "path" : {
+              "_0" : [
+                {
+                  "x" : 5,
+                  "y" : -90
+                },
+                {
+                  "x" : 30,
+                  "y" : -90
+                },
+                {
+                  "x" : 55,
+                  "y" : -80
+                }
+              ],
+              "closed" : false
+            }
+          },
+          "id" : "band",
+          "rotationDegrees" : 0,
+          "symbol" : "band"
+        },
+        {
+          "geometry" : {
+            "path" : {
+              "_0" : [
+                {
+                  "x" : 5,
+                  "y" : -60
+                },
+                {
+                  "x" : 55,
+                  "y" : -60
+                },
+                {
+                  "x" : 55,
+                  "y" : -70
+                }
+              ],
+              "closed" : false
+            }
+          },
+          "id" : "line",
+          "rotationDegrees" : 0,
+          "symbol" : "line"
+        },
+        {
+          "geometry" : {
+            "path" : {
+              "_0" : [
+                {
+                  "x" : 70,
+                  "y" : -20
+                },
+                {
+                  "x" : 80,
+                  "y" : -25
+                }
+              ],
+              "closed" : false
+            }
+          },
+          "id" : "dots",
+          "rotationDegrees" : 0,
+          "symbol" : "dot"
+        },
+        {
+          "geometry" : {
+            "point" : {
+              "_0" : {
+                "x" : 8,
+                "y" : -78
+              }
+            }
+          },
+          "id" : "japanese",
+          "rotationDegrees" : 15,
+          "symbol" : "japanese",
+          "text" : {
+            "alignment" : "left",
+            "string" : "給水所はこちら"
+          }
+        },
+        {
+          "geometry" : {
+            "point" : {
+              "_0" : {
+                "x" : 90,
+                "y" : -50
+              }
+            }
+          },
+          "id" : "arial",
+          "rotationDegrees" : 0,
+          "symbol" : "arial",
+          "text" : {
+            "alignment" : "centre",
+            "string" : "Water\r\nPoint"
+          }
+        },
+        {
+          "courses" : [
+            "RA"
+          ],
+          "geometry" : {
+            "path" : {
+              "_0" : [
+                {
+                  "x" : 5,
+                  "y" : -105
+                },
+                {
+                  "x" : 55,
+                  "y" : -105
+                }
+              ],
+              "closed" : false
+            }
+          },
+          "id" : "other-course",
+          "rotationDegrees" : 0,
+          "symbol" : "line"
+        }
+      ],
+      "symbols" : [
+        {
+          "id" : "area",
+          "kind" : {
+            "area" : {
+              "border" : "above",
+              "borderWidth" : 0.3,
+              "fill" : "below"
+            }
+          },
+          "name" : "面"
+        },
+        {
+          "id" : "band",
+          "kind" : {
+            "line" : {
+              "color" : "between",
+              "dash" : {
+                "dashed" : {
+                  "dash" : 2,
+                  "gap" : 1
+                }
+              },
+              "width" : 1
+            }
+          },
+          "name" : "帯の間の線"
+        },
+        {
+          "id" : "line",
+          "kind" : {
+            "line" : {
+              "color" : "above",
+              "dash" : {
+                "solid" : {
+
+                }
+              },
+              "width" : 0.5
+            }
+          },
+          "name" : "線"
+        },
+        {
+          "id" : "dot",
+          "kind" : {
+            "point" : {
+              "color" : "top-second",
+              "diameter" : 1.5
+            }
+          },
+          "name" : "点"
+        },
+        {
+          "id" : "japanese",
+          "kind" : {
+            "text" : {
+              "bold" : false,
+              "color" : "top",
+              "fontName" : "OmstrNoSuchFont",
+              "italic" : false,
+              "size" : 4
+            }
+          },
+          "name" : "日本語"
+        },
+        {
+          "id" : "arial",
+          "kind" : {
+            "text" : {
+              "bold" : true,
+              "color" : "top",
+              "fontName" : "Arial",
+              "italic" : false,
+              "size" : 3
+            }
+          },
+          "name" : "欧文"
+        }
+      ]
+    },
+    "drawnNorthLines" : {
+      "angleDegrees" : 0,
+      "angleReference" : "mapUp",
+      "color" : {
+        "blue" : 0,
+        "green" : 0,
+        "red" : 0
+      },
+      "extent" : "whiteAreaWhenUnderlayHasNone",
+      "lineWidth" : {
+        "unit" : "printMillimetres",
+        "value" : 0.25
+      },
+      "purpleSide" : "belowPurple",
+      "spacing" : {
+        "unit" : "mapMillimetres",
+        "value" : 30
+      }
+    },
+    "forks" : [
+      {
+        "branches" : [
+          {
+            "elements" : [
+              {
+                "control" : {
+                  "circleGaps" : [
+
+                  ],
+                  "controlID" : "33",
+                  "id" : "33@1"
+                }
+              }
+            ],
+            "id" : "x1"
+          },
+          {
+            "elements" : [
+              {
+                "control" : {
+                  "circleGaps" : [
+
+                  ],
+                  "controlID" : "34",
+                  "id" : "34@2"
+                }
+              }
+            ],
+            "id" : "x2"
+          },
+          {
+            "elements" : [
+              {
+                "control" : {
+                  "circleGaps" : [
+
+                  ],
+                  "controlID" : "35",
+                  "id" : "35@3"
+                }
+              }
+            ],
+            "id" : "x3"
+          }
+        ],
+        "id" : "fork-x"
+      }
+    ],
+    "georeferencing" : {
+      "manualPoints" : [
+
+      ],
+      "mode" : "automatic"
+    },
+    "mapScale" : 10000,
+    "name" : "Synthetic",
+    "referenceUnderlayID" : "synthetic-ocad",
+    "ruleSet" : {
+      "id" : "omstr.course-checks",
+      "version" : 2
+    },
+    "sheets" : [
+
+    ],
+    "specialSymbols" : [
+
+    ],
+    "teams" : [
+      {
+        "classID" : "relay",
+        "id" : "id-1",
+        "name" : "チーム 1",
+        "number" : 1
+      },
+      {
+        "classID" : "relay",
+        "id" : "id-2",
+        "name" : "チーム 2",
+        "number" : 2
+      }
+    ],
+    "underlays" : [
+      {
+        "contentHash" : "sha256:8237c6345deacfc76de060a0ed963f47d358bfb382d7dc60cd81da114a775f92",
+        "correspondences" : [
+
+        ],
+        "display" : {
+          "dimPercent" : 0,
+          "grayscale" : false
+        },
+        "extent" : {
+          "maxX" : 120,
+          "maxY" : 0,
+          "minX" : 0,
+          "minY" : -120
+        },
+        "id" : "synthetic-ocad",
+        "kind" : "ocad",
+        "lowerPurplePosition" : 3,
+        "northLineSymbols" : {
+          "automatic" : {
+
+          }
+        },
+        "purpleBlend" : "insert",
+        "relativePath" : "synthetic.ocd",
+        "toReference" : {
+          "a" : 1,
+          "b" : 0,
+          "c" : 0,
+          "d" : 1,
+          "tx" : 0,
+          "ty" : 0
+        }
+      }
+    ]
+  },
+  "formatVersion" : 9
+}
+
