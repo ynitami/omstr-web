@@ -150,6 +150,22 @@ W3d のファイル（`MaskEditingUITests`・`MaskUndoTests`・`SheetStateTests`
 
 `ForkEditingTests` の `testNestingBeyondTheLimitIsReportedAtEditTime` ほか知らせの期待に加え、W3d のテストファイルの知らせの期待（`SheetEditingTests` の `testAWindowReachingPastTheReferenceMapIsNoticed`・`testOverlappingWindowsNameTheEarlierWindow`、`MaskEditingTests` の知らせ、`SplitEditingTests` の `testANoticeForEachRangeNotOnAnySheet…`）は、この段では次のものだけを確かめた: 地図の外（`a_window_that_leaves_the_reference_map_is_noticed_as_outside`、`a_circle_wider_than_the_map_is_outside_even_when_its_centre_is_inside`）、窓の重なり（`two_windows_on_the_same_spot_overlap_and_name_each_other`）、紙の縁。残りは W3d が確かめる。
 
+### W3d のファイルの CourseEditorTests（`c066669/Tests/CourseEditorTests/`）のうち知らせを確かめる物
+
+受け持ちは W3d のまま。この段で期待を確かめた物と、W3d に残る物を名前で分ける。
+
+| ファイル | メソッド | この段で確かめた期待（Rust のテスト） | W3d に残る物 |
+|---|---|---|---|
+| SheetEditingTests | testAWindowReachingPastTheReferenceMapIsNoticed | 範囲 250 の地図に直径 300 の円の窓で「地図の外」が出る、片方だけはみ出す場合、中心だけが中の場合（notice_kinds.rs の a_circle_window_is_outside_the_map_when_only_its_width_or_only_its_height_sticks_out、sheet_notices.rs の a_circle_wider_than_the_map_is_outside_even_when_its_centre_is_inside） | `addWindow`・`resizeWindow` を通す部分 |
+| SheetEditingTests | testOverlappingWindowsNameTheEarlierWindow | 重なる二つで後の窓が先の窓の番号を名指しする、離れた窓は出ない（sheet_notices.rs の two_windows_on_the_same_spot_overlap_and_name_each_other、notice_kinds.rs の two_windows_that_do_not_touch_give_no_overlap_notice_and_touching_ones_do） | 窓を足す・動かす編集 |
+| SheetEditingTests | testTheTitleAndTheWindowBadgeCountForTheEdgeAndForOverlaps | 窓の紙の縁の知らせ（sheet_notices.rs の a_window_near_the_paper_edge_is_noticed_and_one_in_the_middle_is_not） | 見出しの縁・見出しとの重なり（`SheetNoticeSubject::Title`）の期待と、窓のバッジの数え方 |
+| SheetEditingTests | testTurningAHandSetWindowOrForkingItsCourseLaterIsNoticedWithoutChangingTheWindow | 分岐のあるコースの窓の知らせ（notice_kinds.rs の a_window_on_a_forked_course_is_noticed_as_forked_and_one_on_a_plain_course_is_not）、記号が入らない窓（a_window_too_small_for_the_course_symbols_is_noticed_and_a_large_enough_one_is_not） | 手で置いた窓を回す・後でコースを分岐させる編集の流れ |
+| SheetEditingTests | testANewWindowFitsTheSymbolsAsAnUnturnedCircleInTheFirstFreePlace | なし | 全部（`addWindow` の配置が中心） |
+| SheetEditingTests | testDeletingACourseRemovesItsWindowsFromEverySheetButKeepsTheSheets | なし | 全部（`deleteCourse` の編集が中心） |
+| SheetSpecificationTests | testWindowsWithoutAPositionAreLaidOutWithoutOverlapping | なし | 全部（窓の配置の生成） |
+| SplitEditingTests | testANoticeForEachRangeNotOnAnySheetEvenWithAWholeCourseWindow | 範囲ごとの知らせ、コース全体の窓だけでは足りないこと（notice_kinds.rs の a_split_range_without_a_window_of_its_own_is_noticed_even_beside_a_whole_course_window） | 窓を足して知らせが消える編集の流れ |
+| MaskEditingTests | testNoticesNameAddWhiteEditsThatCoverSectionsOrKeptAreasInEveryCourseSharingTheControl | 三つの `Kind` が一つずつ出る・出ない（notice_kinds.rs の each_mask_notice_kind_comes_from_a_white_edit_that_reaches_only_its_own_place、a_white_edit_away_from_the_course_a_disabled_one_and_other_operations_give_no_mask_notice） | コントロールを共有する複数のコースそれぞれに知らせが出ること、手修正を足す編集 |
+
 ## Swift に無い確かめ
 
 | Rust のテスト | Rust のファイル | 確かめること |
@@ -175,6 +191,12 @@ W3d のファイル（`MaskEditingUITests`・`MaskUndoTests`・`SheetStateTests`
 | a_window_too_small_for_the_course_symbols_is_noticed_and_a_large_enough_one_is_not | notice_kinds.rs | `symbolsDoNotFit` が出る文書（手動の枠が小さい窓）と出ない文書。Swift は確かめない `Kind` |
 | each_mask_notice_kind_comes_from_a_white_edit_that_reaches_only_its_own_place | notice_kinds.rs | マスクの知らせ三つが、それぞれ自分の場所だけに届く白の手修正で一つずつ出ること（コントロールの位置・見える領域・守る距離の内側） |
 | a_white_edit_away_from_the_course_a_disabled_one_and_other_operations_give_no_mask_notice | notice_kinds.rs | マスクの知らせが出ない文書（離れた白・無効の手修正・白を足す以外の操作・手修正の無いマスク・マスクの無いコース） |
+| a_circle_window_is_outside_the_map_when_only_its_width_or_only_its_height_sticks_out | notice_kinds.rs | 円の窓で縦か横の片方だけがはみ出す場合と、はみ出さない場合（範囲 250 の地図・直径 300 ほか） |
+| two_windows_that_do_not_touch_give_no_overlap_notice_and_touching_ones_do | notice_kinds.rs | `overlap` が出ない側（離した二つの窓） |
+| a_notice_two_relay_legs_both_raise_is_in_the_message_once | document_forks.rs | 同じ名前の二つの走が共有する分岐の知らせが `message` に一度だけ入ること（字句そのまま） |
+| loops_nest_five_deep_and_the_sixth_level_is_refused_with_its_line | relay_specification.rs | 周回は 5 段まで組め、6 段目で行番号つきの `loops nest too deeply` |
+| class_and_rule_set_edits_are_named_exactly_as_swift_names_them | document_fork_panels.rs | 「クラスを足す」「競技者のクラスを変える」「チームのクラスを変える」「規則セットを v2 に切り替える」の字句 |
+| a_leg_finding_goes_to_stage_two_opens_the_leg_card_and_returns_its_point | document_fork_panels.rs | `go_to` の `Leg` の腕（段階 2・選択・カード・`focus`） |
 | a_split_range_without_a_window_of_its_own_is_noticed_even_beside_a_whole_course_window | notice_kinds.rs | `notOnAnySheet` の出る・出ない（窓の無い範囲、コース全体の窓だけ、範囲ごとの窓） |
 | every_target_reads_as_swift_wrote_it_in_the_current_course_in_another_course_and_with_no_course | destination_labels.rs | `FindingDestination::label` の八つの `Target` × 今のコース・別のコース・コース無しの全部の文を字句と比べる |
 | the_stage_number_and_an_unknown_course_name_come_into_the_label | destination_labels.rs | 段階の番号 1〜4 と、見つからないコースの `?` |

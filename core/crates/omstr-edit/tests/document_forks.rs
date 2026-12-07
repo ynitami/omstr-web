@@ -151,3 +151,56 @@ fn a_forked_course_lists_its_variations_and_its_structure_and_an_unforked_one_li
     assert!(plain.variation_rows().is_empty());
     assert!(plain.structure_rows().is_empty());
 }
+
+fn two_same_named_relay_legs_sharing_a_fork_that_each_runs_twice() -> DocumentState {
+    use omstr_edit::class_editing::{add_class, set_relay_leg, set_relay_leg_count};
+    use omstr_edit::event_editing::{add_control, add_course, insert_into};
+    use omstr_edit::fork_editing::{insert_at, insert_existing_fork, insert_fork};
+    let mut ids = support::ids;
+    let mut event = Event::new("Twice", 10000);
+    let start = add_control(&mut event, omstr_model::event::ControlKind::Start, support::point(0.0, 0.0), None, &mut ids);
+    let one = add_control(&mut event, omstr_model::event::ControlKind::Control, support::point(50.0, 0.0), None, &mut ids);
+    let finish = add_control(&mut event, omstr_model::event::ControlKind::Finish, support::point(100.0, 0.0), None, &mut ids);
+    let mut legs = Vec::new();
+    let mut shared: Option<ForkID> = None;
+    for _ in 0..2 {
+        let course = add_course(&mut event, "R", 10000, &mut ids);
+        insert_into(&mut event, &start, &course, None, &mut ids).unwrap();
+        insert_into(&mut event, &finish, &course, None, &mut ids).unwrap();
+        let at = |index| ElementLocation::new(ElementContainer::Course(course.clone()), index);
+        match &shared {
+            None => {
+                let fork = insert_fork(&mut event, &at(1), 2, &mut ids).unwrap();
+                for branch in branch_ids(&event, &fork) {
+                    insert_at(&mut event, &one, &ElementLocation::new(ElementContainer::Branch(branch), 0), &mut ids).unwrap();
+                }
+                shared = Some(fork);
+            }
+            Some(fork) => insert_existing_fork(&mut event, fork, &at(1)).unwrap(),
+        }
+        insert_existing_fork(&mut event, shared.as_ref().unwrap(), &at(2)).unwrap();
+        legs.push(course);
+    }
+    let relay = add_class(&mut event, "Relay", None, &mut ids).unwrap();
+    set_relay_leg_count(&mut event, 2, &relay).unwrap();
+    set_relay_leg(&mut event, 1, &relay, Some(&legs[0])).unwrap();
+    set_relay_leg(&mut event, 2, &relay, Some(&legs[1])).unwrap();
+    state(event)
+}
+
+#[test]
+fn a_notice_two_relay_legs_both_raise_is_in_the_message_once() {
+    let mut s = two_same_named_relay_legs_sharing_a_fork_that_each_runs_twice();
+    let fork = s.event().forks()[0].id.clone();
+    let relay: Vec<_> = s.event().courses.iter().map(|course| course.id.clone()).collect();
+    s.add_branch(BranchOwner::Fork(fork));
+    let raised: Vec<String> = s.event().shape_violations(&relay).iter().map(|violation| violation.message(s.event())).collect();
+    assert_eq!(raised.iter().filter(|line| line.as_str() == "コース R では、一人の走者が分岐 A/B/C を 2 回通ります").count(), 2);
+    assert_eq!(
+        s.message(),
+        Some(&PageMessage::Info(
+            "コース R では、一人の走者が分岐 A/B/C を 2 回通ります\nコース R の分岐 A/B/C は、直前（S1）か直後（31・F1）のコントロールが一つに決まりません\n分岐 A/B/C は現れる場所によって直前・直後のコントロールが違います（直前 S1／直後 31・F1、直前 S1・31／直後 F1）"
+                .to_string()
+        ))
+    );
+}

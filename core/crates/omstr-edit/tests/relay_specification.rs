@@ -151,3 +151,30 @@ fn ids_come_from_the_names_exactly_as_swift_builds_them() {
         .collect();
     assert_eq!(in_fork, vec![vec!["F-3".to_string(), "F-4".to_string()], vec!["F-5".to_string()]]);
 }
+
+fn chain_of_loops(levels: usize) -> String {
+    let mut text = String::new();
+    for level in 1..=levels {
+        if level < levels {
+            text.push_str(&format!("loop L{level} at {} = %L{} | 40\n", 30 + level, level + 1));
+        } else {
+            text.push_str(&format!("loop L{level} at {} = 39 | 40\n", 30 + level));
+        }
+    }
+    text.push_str("course A = S1 %L1 F1\n");
+    text
+}
+
+#[test]
+fn loops_nest_five_deep_and_the_sixth_level_is_refused_with_its_line() {
+    let five = build(&chain_of_loops(5)).unwrap();
+    let mut depth = 0;
+    let mut elements = five.courses[0].elements.clone();
+    while let Some(CourseElement::Loop(found)) = elements.iter().find(|element| matches!(element, CourseElement::Loop(_))).cloned() {
+        depth += 1;
+        elements = found.branches[0].elements.clone();
+    }
+    assert_eq!(depth, 5);
+    assert_eq!(build(&chain_of_loops(6)).unwrap_err(), RelaySpecificationError { line: 6, message: "loops nest too deeply".to_string() });
+    assert_eq!(build(&chain_of_loops(7)).unwrap_err(), RelaySpecificationError { line: 6, message: "loops nest too deeply".to_string() });
+}

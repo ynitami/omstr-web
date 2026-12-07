@@ -344,3 +344,55 @@ fn a_relay_class_finding_without_a_course_picks_the_class_and_leaves_the_current
     assert_eq!(app.model.stage(), Stage::Output);
     assert_eq!(arrival.assignment_class, Some(class));
 }
+
+#[test]
+fn class_and_rule_set_edits_are_named_exactly_as_swift_names_them() {
+    use omstr_model::event::RuleSetReference;
+    let (mut s, relay) = forked_relay_state();
+    let course = s.event().competition_class(&relay).unwrap().relay_legs.as_ref().unwrap()[0].course_id.clone().unwrap();
+    s.set_course_id(Some(course.clone()));
+    let added = s.add_class_named("M21E").unwrap();
+    assert_eq!(s.undo_action_name(), Some("クラスを足す"));
+    s.assign_class(&added, Some(&course));
+    s.build_assignments(&added, 2);
+    let other = s.add_class_named("M35").unwrap();
+    s.assign_class(&other, Some(&course));
+    let competitor = s.assignment_rows(&added)[0].entrant.clone();
+    s.move_entrant(&competitor, &other);
+    assert_eq!(s.undo_action_name(), Some("競技者のクラスを変える"));
+
+    let (mut teams, relay) = forked_relay_state();
+    teams.build_assignments(&relay, 2);
+    let other_relay = teams.add_class_named("R2").unwrap();
+    teams.set_relay_leg_count(2, &other_relay);
+    let team = teams.assignment_rows(&relay)[0].entrant.clone();
+    teams.move_entrant(&team, &other_relay);
+    assert_eq!(teams.undo_action_name(), Some("チームのクラスを変える"));
+
+    let mut event = forked_relay_event();
+    event.rule_set = RuleSetReference::course_checks_version_one();
+    let mut versions = state(event);
+    versions.switch_rule_set(RuleSetReference::current());
+    assert_eq!(versions.undo_action_name(), Some("規則セットを v2 に切り替える"));
+}
+
+#[test]
+fn a_leg_finding_goes_to_stage_two_opens_the_leg_card_and_returns_its_point() {
+    use omstr_edit::finding_destinations::{FindingDestination, FindingTarget};
+    use omstr_edit::press_rules::Stage;
+    let (mut app, relay, _) = open_relay();
+    let from = placed(&app, &relay, "S1");
+    let to = placed(&app, &relay, "31");
+    app.model.set_stage(Stage::Output);
+    let arrival = app.model.go_to(&FindingDestination {
+        stage: Stage::Course,
+        course: Some(relay.clone()),
+        target: FindingTarget::Leg { from: from.clone(), to: to.clone() },
+        location: Some(point(20.0, -15.0)),
+    });
+    assert_eq!(app.model.stage(), Stage::Course);
+    assert_eq!(app.model.course_id(), Some(&relay));
+    assert_eq!(app.model.selection(), Some(&Selection::Leg { from, to }));
+    assert!(app.model.card().is_some());
+    assert_eq!(arrival.focus, Some(point(20.0, -15.0)));
+}

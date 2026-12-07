@@ -27,7 +27,7 @@ W3c が `DocumentState` に足した物（どれも `core/crates/omstr-edit/src/
 
 | 条件 | 結果 | 根拠 |
 |---|---|---|
-| 1 テストが通り、上流を消していない | 全 crate のテストは通った（1166 通過・0 失敗・17 無視）。新しく無視された試験は 0、足した `#[ignore]` は 0。書き写す名前の一覧との照合も通った | `tmp/W3c/workspace-test.log`・`tmp/W3c/check-port.sh` |
+| 1 テストが通り、上流を消していない | 全 crate のテストは通った（1172 通過・0 失敗・17 無視）。新しく無視された試験は 0、足した `#[ignore]` は 0。書き写す名前の一覧との照合も通った | `tmp/W3c/workspace-test.log`・`tmp/W3c/check-port.sh` |
 | 2 書き写したテストが全部ある | 名前の照合で、一覧に無い名前は 0 | `tmp/W3c/check-port.sh` |
 | 3 振り分けが漏れていない | 59＋3＋2 の 64。メソッドごとの出現回数は 1、保留の「引き取る段」の空欄は 0 | `tmp/W3c/check-port.sh` |
 | 4 確かめの 1〜16 | 下の表 | 下の表 |
@@ -95,9 +95,19 @@ W3c が `DocumentState` に足した物（どれも `core/crates/omstr-edit/src/
 | `insert_existing_fork_at_placement` が置き場所を無視してコース末尾に入れる | 落ちた | `a_fork_only_another_course_has_goes_after_the_placement_or_before_the_end` |
 | `move_entrant` を何もしない形にする | 落ちた | `a_mass_start_class_spreads_competitors_over_the_variations_and_one_can_move_to_a_class_of_its_kind` |
 
+確かめ役の指摘のあとに足した試験に対して壊した項目:
+
+| 壊した所 | 結果 | 落ちた試験 |
+|---|---|---|
+| 重なりの判定を「相手の占める形が空でない」にする | 落ちた | `two_windows_that_do_not_touch_give_no_overlap_notice_and_touching_ones_do` |
+| `fork_edit_notices` の重なり除きを常に真にする | 落ちた | `a_notice_two_relay_legs_both_raise_is_in_the_message_once` |
+| 周回の入れ子の上限を `NESTING_DEPTH + 2` に緩める | 落ちた | `loops_nest_five_deep_and_the_sixth_level_is_refused_with_its_line` |
+| 円の窓の判定が高さを見ない（`if width < 0.0` だけ） | 落ちた | `a_circle_window_is_outside_the_map_when_only_its_width_or_only_its_height_sticks_out` |
+| 「競技者のクラスを変える」を別の字句にする | 落ちた | `class_and_rule_set_edits_are_named_exactly_as_swift_names_them` |
+
 ### 全テスト
 
-`cargo test --manifest-path core/Cargo.toml --workspace --locked -j 5 -- --test-threads=5` は 0 で終わった（1166 通過・0 失敗・17 無視。無視の 17 は始めの時点と同じ）。出力は `tmp/W3c/workspace-test.log`。
+`cargo test --manifest-path core/Cargo.toml --workspace --locked -j 5 -- --test-threads=5` は 0 で終わった（1172 通過・0 失敗・17 無視。無視の 17 は始めの時点と同じ）。出力は `tmp/W3c/workspace-test.log`。
 
 ## Swift 版と Web 版の対応
 
@@ -154,9 +164,21 @@ Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表�
 ## 次の段へ
 
 - W3c の続きは無い。`LaterWork` と `LaterStage` から `AddBranch`・`W3c` が消えたので、`LaterStage` を `match` する段は W3c の腕が無い前提で書く。クリックのテスト `every_press_action_arm_has_a_click_test` は変えずに通る。
-- `go_to` は `FindingArrival`（地図の点・割り当てのクラス・マスクの編集）を返す。画面の側（W4a・W4b）はこれを使ってスクロールとカードの開きを行う。段階は Control・Leg・Fork・SplitRanges が Course、MaskEdit が WhiteAndSpecial、RelayClass・SheetWindow・PrintArea が Output。
-- W4b: `variation_rows`・`shown_variation_name`・`structure_rows`・`tree_control_menu` は表示用に移した。画面の状態（開閉・選び）は持たせていない。
-- W3d: 移した知らせの関数を引き継ぐときは、`SheetNoticeContext`（フォント・見出しの測り・記号の一覧）を引数で渡す形になっている。`emptyWindowCenter` と `PaperNoticeTests.testAnEmptyWindowSitsInTheMiddleOfThePrintedArea`（保留）。W3d のテストファイルの知らせの期待は W3d のまま。
+- `go_to` は `FindingArrival`（地図の点・割り当てのクラス・マスクの編集）を返す。画面の側（W4a・W4c）はこれを使ってスクロールとカードの開きを行う。段階は Control・Leg・Fork・SplitRanges が Course、MaskEdit が WhiteAndSpecial、RelayClass・SheetWindow・PrintArea が Output。
+- W4c（分岐・リレー・クラス・検査の結果の案内）: `variation_rows`・`shown_variation_name`・`structure_rows`・`tree_control_menu` は表示用に移した。画面の状態（開閉・選び）は持たせていない。
+- W3d: 移した知らせの関数を引き継ぐときは、`SheetNoticeContext`（フォント・見出しの測り・記号の一覧）を引数で渡す形になっている。`emptyWindowCenter` と `PaperNoticeTests.testAnEmptyWindowSitsInTheMiddleOfThePrintedArea`（保留）。W3d のテストファイルの知らせの期待は受け持ちを W3d のままにし、この段で確かめた物と残りを名前で分ける（`docs/test-port/W3c.md` の同名の節にも同じ表がある）。
+
+  | メソッド | この段で確かめた期待 | W3d に残る物 |
+  |---|---|---|
+  | `SheetEditingTests.testAWindowReachingPastTheReferenceMapIsNoticed` | 円の窓の「地図の外」（範囲 250・直径 300、縦か横の片方だけ、中心だけが中） | `addWindow`・`resizeWindow` を通す部分 |
+  | `SheetEditingTests.testOverlappingWindowsNameTheEarlierWindow` | 後の窓が先の窓の番号を名指す、離れた窓は出ない | 窓を足す・動かす編集 |
+  | `SheetEditingTests.testTheTitleAndTheWindowBadgeCountForTheEdgeAndForOverlaps` | 窓の紙の縁 | 見出しの縁・見出しとの重なり、バッジの数え方 |
+  | `SheetEditingTests.testTurningAHandSetWindowOrForkingItsCourseLaterIsNoticedWithoutChangingTheWindow` | 分岐のあるコースの窓の知らせ、記号が入らない窓 | 手で置いた窓を回す・後で分岐させる編集の流れ |
+  | `SheetEditingTests.testANewWindowFitsTheSymbolsAsAnUnturnedCircleInTheFirstFreePlace` | なし | 全部 |
+  | `SheetEditingTests.testDeletingACourseRemovesItsWindowsFromEverySheetButKeepsTheSheets` | なし | 全部 |
+  | `SheetSpecificationTests.testWindowsWithoutAPositionAreLaidOutWithoutOverlapping` | なし | 全部 |
+  | `SplitEditingTests.testANoticeForEachRangeNotOnAnySheetEvenWithAWholeCourseWindow` | 範囲ごとの知らせ、コース全体の窓だけでは足りないこと | 窓を足して知らせが消える編集の流れ |
+  | `MaskEditingTests.testNoticesNameAddWhiteEditsThatCoverSectionsOrKeptAreasInEveryCourseSharingTheControl` | 三つの `Kind` が出る・出ない | コントロールを共有する複数のコースそれぞれの知らせ、手修正を足す編集 |
 - W4a: 全コースの検査を Worker で回すときは `notices_of_every_course` を呼び、`should_stop` で止める。`EveryCourseFindingsTests.testClosingTheDocumentStopsItsCheckOfEveryCourse` は W4a。
 - 次に `omstr-rules` に触る段: W2c の確かめの minor。
 
@@ -164,8 +186,8 @@ Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表�
 
 | 項目 | 理由・埋めるのに要る物 |
 |---|---|
-| 画面での確かめ | W3c は画面を持たない（Rust のみ）。画面からの呼び出しは W4a・W4b |
-| 知らせの `Kind` のうち `outsideMap`・`paperEdge`・`overlap`・`northLines` の出る・出ない | 既に `sheet_notices.rs` が出る側と出ない側を確かめている。`forked`・`symbolsDoNotFit`・マスクの三つ・`notOnAnySheet` は `notice_kinds.rs` で埋めた |
+| 画面での確かめ | W3c は画面を持たない（Rust のみ）。画面からの呼び出しは W4a・W4c |
+| 知らせの `Kind` のうち `outsideMap`・`paperEdge`・`overlap`・`northLines` の出る・出ない | `outsideMap`・`paperEdge`・`northLines` は `sheet_notices.rs`、`overlap` の出ない側は `notice_kinds.rs` が確かめている。見出しに付く知らせ（見出しの縁・見出しとの重なり）は W3d に残る。`forked`・`symbolsDoNotFit`・マスクの三つ・`notOnAnySheet` は `notice_kinds.rs` で埋めた |
 | 割り当ての断りの `notAnIndividualClass`・`notARelayClass` の文 | クラスの種類で計画を選ぶので `DocumentState` からは起こせない。文そのものは omstr-model が持つ |
 | `fork_add_actions`・`findingMarkers`・`removeUnderlay` の取り消し・`DocumentModel+NorthLines` の文 | W3c の関数ではないので移していない。行き先は `docs/test-port/W3c.md` の「移さなかった関数と行き先」 |
 
@@ -177,10 +199,12 @@ Rust に移さなかった関数と行き先は `docs/test-port/W3c.md` の表�
 
 ## コミット
 
-| コミット | 内容 |
-|---|---|
-| 7e32400 | 分岐の木・クラス・リレー指定の編集（区切り 1） |
-| 8758e9a | 全コースの検査・所見の段階と行き先・知らせ（区切り 2） |
-| 03d1e3b | 分岐・クラス・設定・規則セット・所見の行を `DocumentState` に配線（区切り 3） |
-| 90fb537 | 区切り 2 までの進み具合の記録 |
-| （この報告のコミット） | 残りの 4 関数、強めた試験、知らせの `Kind`・行き先の文・割り当ての断り・全部の値の名指し・枝の置き場や割り当ての行の試験、振り分けの見直し、`docs/test-port/W3c.md`・`docs/reports/W3c.md` |
+| コミット | 内容 | 変えたファイル（`core/crates/omstr-edit/` の下） |
+|---|---|---|
+| 7e32400 | 分岐の木・クラス・リレー指定の編集（区切り 1） | 区切り 1 の `src/` と `tests/` |
+| 8758e9a | 全コースの検査・所見の段階と行き先・知らせ（区切り 2） | 区切り 2 の `src/` と `tests/`、`core/Cargo.lock` |
+| 90fb537 | 区切り 2 までの進み具合の記録 | `docs/reports/W3c.md`・`docs/test-port/W3c.md` |
+| 03d1e3b | 分岐・クラス・設定・規則セット・所見の行を `DocumentState` に配線（区切り 3） | `src/document_state/{card,classes,finding_rows,forks,menu,mod,rule_set,settings}.rs`、`src/event_editing.rs`、`src/later_stage.rs`、`tests/document_forks.rs`、`tests/document_wiring_w3c.rs` |
+| 9b6a820 | 残りの 4 関数と強めた試験、最初の報告 | `src/document_state/forks.rs`、`tests/document_forks.rs`、`tests/document_wiring_w3c.rs`、`tests/sheet_notices.rs`、`docs/` の二つ |
+| 42be1a2 | 知らせの `Kind`・行き先の文・割り当ての断り・全部の値の名指し・枝の置き場と割り当ての行の試験 | `tests/{notice_kinds,destination_labels,assignment_refusal_texts,exhaustive_names,document_fork_panels}.rs`、`docs/` の二つ |
+| （この報告のコミット） | 確かめ役の指摘（`overlap` の出ない側・円の窓の縦横・通知の重なり除き・周回 5 段の断り）と軽い直し | `tests/{notice_kinds,document_forks,relay_specification,document_fork_panels}.rs`、`docs/` の二つ |

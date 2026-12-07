@@ -165,3 +165,41 @@ fn a_split_range_without_a_window_of_its_own_is_noticed_even_beside_a_whole_cour
     assert_eq!(notices[0].course, course_id());
     assert_eq!(notices[0].message(), "練習の分割範囲 2 がどのシートにも入っていません");
 }
+
+fn circle_window_over_map(map_width: f64, map_height: f64, diameter: f64) -> Event {
+    use omstr_model::event::{Underlay, UnderlayID, UnderlayKind};
+    let frame = Some(ManualWindowFrame { map_center: MapPoint::new(map_width / 2.0, map_height / 2.0), width: diameter, height: diameter });
+    let mut event = with_window(plain_event(), course_id(), frame);
+    let mut underlay = Underlay::new(UnderlayID::new("map"), UnderlayKind::Ocad, "map.ocd");
+    underlay.extent = Some(MapRect { min_x: 0.0, min_y: 0.0, max_x: map_width, max_y: map_height });
+    event.underlays = vec![underlay];
+    event.reference_underlay_id = Some(UnderlayID::new("map"));
+    event
+}
+
+fn is_outside(event: &Event) -> bool {
+    sheet_kinds(event).contains(&SheetNoticeKind::OutsideMap)
+}
+
+#[test]
+fn a_circle_window_is_outside_the_map_when_only_its_width_or_only_its_height_sticks_out() {
+    assert!(is_outside(&circle_window_over_map(250.0, 250.0, 300.0)));
+    assert!(!is_outside(&circle_window_over_map(250.0, 250.0, 200.0)));
+    assert!(is_outside(&circle_window_over_map(250.0, 500.0, 300.0)), "narrow map, tall enough");
+    assert!(is_outside(&circle_window_over_map(500.0, 250.0, 300.0)), "wide map, not tall enough");
+    assert!(!is_outside(&circle_window_over_map(500.0, 350.0, 300.0)));
+}
+
+#[test]
+fn two_windows_that_do_not_touch_give_no_overlap_notice_and_touching_ones_do() {
+    let mut event = with_window(plain_event(), course_id(), Some(ManualWindowFrame { map_center: MapPoint::new(30.0, -30.0), width: 100.0, height: 100.0 }));
+    let mut second = event.sheets[0].windows[0].clone();
+    second.id = SheetWindowID::new("w2");
+    second.paper_center = PaperPoint::new(150.0, 100.0);
+    event.sheets[0].windows.push(second);
+    assert!(sheet_kinds(&event).contains(&SheetNoticeKind::Overlap));
+
+    event.sheets[0].windows[0].paper_center = PaperPoint::new(80.0, 100.0);
+    event.sheets[0].windows[1].paper_center = PaperPoint::new(220.0, 100.0);
+    assert!(!sheet_kinds(&event).contains(&SheetNoticeKind::Overlap), "{:?}", sheet_kinds(&event));
+}
