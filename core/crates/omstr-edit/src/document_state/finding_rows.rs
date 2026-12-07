@@ -6,6 +6,7 @@ use omstr_model::event::ControlID;
 use omstr_model::primitives::MapPoint;
 use omstr_rules::{RuleFinding, Severity};
 
+use super::pages::PageRequest;
 use super::DocumentState;
 use crate::finding_destinations::{FindingDestination, FindingTarget};
 use crate::finding_stages::{progress_of, stage_warnings, StageProgress};
@@ -48,6 +49,7 @@ pub struct FindingArrival {
     pub target: FindingTarget,
     pub assignment_class: Option<CompetitionClassID>,
     pub mask_edit: Option<MaskEditID>,
+    pub page: Option<PageRequest>,
 }
 
 pub fn stage_of_target(target: &FindingTarget) -> Stage {
@@ -145,7 +147,7 @@ impl DocumentState {
             }
         }
         self.enter(stage_of_target(&destination.target));
-        let mut arrival = FindingArrival { focus: None, target: destination.target.clone(), assignment_class: None, mask_edit: None };
+        let mut arrival = FindingArrival { focus: None, target: destination.target.clone(), assignment_class: None, mask_edit: None, page: None };
         match &destination.target {
             FindingTarget::Control(id) => {
                 arrival.focus = destination.location;
@@ -158,13 +160,15 @@ impl DocumentState {
             FindingTarget::Fork(id) => self.focused_fork = Some(id.clone()),
             FindingTarget::RelayClass(id) => arrival.assignment_class = Some(id.clone()),
             FindingTarget::MaskEdit(id) => {
+                self.selected_mask_edit = Some(id.clone());
                 arrival.mask_edit = Some(id.clone());
                 arrival.focus = self.course().and_then(|course| course.mask.as_ref()).and_then(|mask| mask.edits.iter().find(|edit| &edit.id == id)).and_then(|edit| {
                     let bounds = edit.shape.path().bounding_box()?;
                     Some(MapPoint::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0))
                 });
             }
-            FindingTarget::SheetWindow(..) | FindingTarget::SplitRanges(_) | FindingTarget::PrintArea(_) => {}
+            FindingTarget::SheetWindow(sheet, window) => arrival.page = self.show_paper(sheet, window.as_ref()),
+            FindingTarget::SplitRanges(_) | FindingTarget::PrintArea(_) => {}
         }
         arrival
     }

@@ -8,13 +8,15 @@ use crate::event_editing::{delete_control, delete_special_symbol};
 use crate::finish_conversion::{finish_refusal, make_finish, FinishRefusal};
 use crate::fork_editing::{elements_in, insert_fork, location_of, make_loop, remove_element, visit_id, ElementContainer, ElementLocation};
 use crate::insertion_anchor::{anchor_after_removing, anchor_before, end_location, location_of_anchor, ElementKey};
-use crate::later_stage::{LaterCall, LaterTrigger, LaterWork, Outcome};
+use super::pages::{CanvasPick, SidebarPage};
+use crate::later_stage::Outcome;
+use crate::mask_ranges::MaskSectionEnd;
 use crate::leg_editing::{bends, clear_gaps, remove_bend, straighten_leg};
 use crate::leg_handles::retract_handle;
 use crate::map_press::{CardSubject, MapCard};
 use crate::other_branches::variation_keeping;
 use crate::picking::{CourseDisplay, Selection};
-use crate::press_rules::Stage;
+use crate::press_rules::{SectionCardButton, Stage};
 use crate::tool::SpecialSymbols;
 
 pub const WHITE_STAGE_KEEPS_LEG_NOTE: &str = "段階 3 ではレッグをまっすぐにしません。段階 2 で消せます";
@@ -209,10 +211,32 @@ impl DocumentState {
     }
 
     pub fn apply_section_card(&mut self) -> Outcome {
-        match &self.card {
-            Some(MapCard::Section { button, .. }) => Outcome::Later(LaterCall::new(LaterTrigger::SectionCard(*button), LaterWork::ApplySectionCard)),
-            Some(MapCard::Selection | MapCard::Group | MapCard::OtherStage(_, _) | MapCard::Trace) | None => Outcome::Done,
+        let (from, to, button) = match &self.card {
+            Some(MapCard::Section { from, to, button }) => (from.clone(), to.clone(), *button),
+            Some(MapCard::Selection | MapCard::Group | MapCard::OtherStage(_, _) | MapCard::Trace) | None => return Outcome::Done,
+        };
+        if self.mask_editable_course_id().is_none() {
+            return Outcome::Done;
         }
+        let opened = match button {
+            SectionCardButton::AddSection => {
+                self.add_mask_section_over_leg(&from, &to);
+                self.show_canvas(CanvasPick::MaskSection, None)
+            }
+            SectionCardButton::ExtendSection => {
+                let Some(section) = self.selected_section().cloned() else { return Outcome::Done };
+                if to == section.first {
+                    self.move_mask_section_end(MaskSectionEnd::First, &section.id, &from);
+                } else if from == section.last {
+                    self.move_mask_section_end(MaskSectionEnd::Last, &section.id, &to);
+                }
+                self.show_canvas(CanvasPick::MaskSection, None)
+            }
+            SectionCardButton::Unavailable(_, _) => return Outcome::Done,
+        };
+        self.set_card(None);
+        self.set_selection(None);
+        opened.map_or(Outcome::Done, Outcome::Opened)
     }
 
     pub fn delete_selection(&mut self) -> Outcome {
@@ -287,8 +311,15 @@ impl DocumentState {
     }
 
     pub fn delete_key_pressed(&mut self) -> Outcome {
+        self.delete_key_pressed_on(None)
+    }
+
+    pub fn delete_key_pressed_on(&mut self, page: Option<SidebarPage>) -> Outcome {
         self.in_one_operation(|state| {
-            if state.group.is_group() {
+            if page.is_some_and(|page| state.mask_delete_reaches_section(page)) {
+                state.delete_selected_mask_section();
+                Outcome::Done
+            } else if state.group.is_group() {
                 state.delete_group();
                 Outcome::Done
             } else if let Some(field) = state.selected_description_field() {

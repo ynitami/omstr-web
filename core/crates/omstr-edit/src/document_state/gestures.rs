@@ -3,9 +3,10 @@ use omstr_model::primitives::{MapPoint, MapRect};
 use super::custom::{moved_custom_object, moved_custom_vertex};
 use super::DocumentState;
 use crate::event_editing::set_print_area;
-use crate::later_stage::{LaterCall, LaterTrigger, LaterWork, Outcome};
+use super::map_windows::edited_print_area;
+use crate::later_stage::{LaterCall, LaterTrigger, Outcome};
 use crate::leg_editing::{bend_leg, pull_bend};
-use crate::map_press::{map_per_point, Gesture, PendingPress, PressInput, DRAG_THRESHOLD_POINTS};
+use crate::map_press::{map_per_point, Gesture, PendingPress, PressInput, PrintAreaHit, DRAG_THRESHOLD_POINTS};
 use crate::picking::{CourseView, Selection};
 use crate::press_rules::{PressAction, PressGesture, PressTarget};
 use crate::tool::{MaskShapeKind, Tool};
@@ -57,8 +58,8 @@ impl DocumentState {
     pub fn start_gesture_for(&mut self, action: PressAction, pending: &PendingPress) -> Gesture {
         match action {
             PressAction::Draw => self.start_drawing(pending),
-            PressAction::Move => self.start_move(pending, action),
-            PressAction::Reshape => self.start_reshape(pending, action),
+            PressAction::Move => self.start_move(pending),
+            PressAction::Reshape => self.start_reshape(pending),
             PressAction::Marquee => Gesture::Marquee { start: pending.point, current: pending.point },
             PressAction::Duplicate => self.start_duplicate(pending),
             PressAction::AddBend if pending.plus.is_some() => {
@@ -139,17 +140,16 @@ impl DocumentState {
         }
     }
 
-    fn start_move(&mut self, pending: &PendingPress, action: PressAction) -> Gesture {
+    fn start_move(&mut self, pending: &PendingPress) -> Gesture {
         self.set_card(None);
-        let later = |work| Gesture::Later(LaterCall::new(LaterTrigger::Drag(action), work));
-        if pending.target == PressTarget::WindowCenter && pending.window.is_some() {
-            return later(LaterWork::StartMapWindowDrag);
+        if let (PressTarget::WindowCenter, Some(hit)) = (pending.target, &pending.window) {
+            return self.start_map_window_drag(hit, PressTarget::WindowCenter, pending.point);
         }
-        if pending.target == PressTarget::PrintFrame && pending.print_area_hit.is_some() {
-            return later(LaterWork::StartPrintAreaEdit);
+        if let (PressTarget::PrintFrame, Some(hit)) = (pending.target, pending.print_area_hit) {
+            return self.start_print_area_edit(hit, pending.point, pending.editable_print_area);
         }
         if pending.target == PressTarget::DescriptionTable {
-            return later(LaterWork::StartDescriptionMove);
+            return self.start_description_move(pending.point);
         }
         if let (PressTarget::CustomObject, Some(id)) = (pending.target, pending.custom_object.clone()) {
             self.set_selection(None);
@@ -168,16 +168,15 @@ impl DocumentState {
         Gesture::Move { selection: picked, start: pending.point, base: self.event.clone() }
     }
 
-    fn start_reshape(&mut self, pending: &PendingPress, action: PressAction) -> Gesture {
+    fn start_reshape(&mut self, pending: &PendingPress) -> Gesture {
         if !self.keeps_card_while_bending() {
             self.set_card(None);
         }
-        let later = |work| Gesture::Later(LaterCall::new(LaterTrigger::Drag(action), work));
-        if pending.target == PressTarget::WindowEdge && pending.window.is_some() {
-            return later(LaterWork::StartMapWindowDrag);
+        if let (PressTarget::WindowEdge, Some(hit)) = (pending.target, &pending.window) {
+            return self.start_map_window_drag(hit, PressTarget::WindowEdge, pending.point);
         }
-        if pending.target == PressTarget::PrintHandle && pending.print_area_hit.is_some() {
-            return later(LaterWork::StartPrintAreaEdit);
+        if let (PressTarget::PrintHandle, Some(hit)) = (pending.target, pending.print_area_hit) {
+            return self.start_print_area_edit(hit, pending.point, pending.editable_print_area);
         }
         if let (Some(id), Some(vertex)) = (pending.custom_object.clone(), pending.custom_vertex) {
             self.begin_preview();
@@ -233,6 +232,10 @@ impl DocumentState {
             }),
             Gesture::CustomMove { id, start, base } => moved_custom_object(base, id, *start, point),
             Gesture::CustomVertex { id, vertex, base } => moved_custom_vertex(base, id, *vertex, point),
+            Gesture::PrintAreaEdit { hit, area, start, base } => self.previewed_print_area(edited_print_area(*hit, area, *start, point), base),
+            Gesture::DescriptionMove { start, base } => self.previewed_descriptions(point.x - start.x, point.y - start.y, base),
+            Gesture::WindowCenter { sheet, window, start, center } => self.dragged_map_window_center(sheet, window, *start, *center, point),
+            Gesture::WindowEdge { sheet, window, horizontal } => self.dragged_map_window_edge(sheet, window, *horizontal, point),
             Gesture::Marquee { .. } | Gesture::PrintArea { .. } | Gesture::MaskShape { .. } | Gesture::Vertex { .. } => None,
         };
         if let Some(edited) = edited {
@@ -253,6 +256,10 @@ impl DocumentState {
             | Gesture::Trace
             | Gesture::CustomMove { .. }
             | Gesture::CustomVertex { .. }
+            | Gesture::PrintAreaEdit { .. }
+            | Gesture::DescriptionMove { .. }
+            | Gesture::WindowCenter { .. }
+            | Gesture::WindowEdge { .. }
             | Gesture::Later(_)) => other,
         }
     }
@@ -294,11 +301,14 @@ impl DocumentState {
                 self.perform("印刷範囲を決める", |event, _| set_print_area(event, Some(rect), &id));
             }
             Gesture::MaskShape { shape, start, current } => {
-                if !matches!(self.tool, Tool::MaskEdit(_, _)) || shape.shape(start, current).is_none() {
-                    return Outcome::Done;
-                }
-                return Outcome::Later(LaterCall::new(LaterTrigger::Release, LaterWork::AddDrawnMaskEdit));
+                let (Tool::MaskEdit(operation, _), Some(drawn)) = (self.tool.clone(), shape.shape(start, current)) else { return Outcome::Done };
+                self.add_drawn_mask_edit(operation, drawn);
             }
+            Gesture::PrintAreaEdit { hit: PrintAreaHit::Inside, .. } => self.commit_preview("印刷範囲を動かす"),
+            Gesture::PrintAreaEdit { .. } => self.commit_preview("印刷範囲の大きさを変える"),
+            Gesture::DescriptionMove { .. } => self.commit_preview("定義表を動かす"),
+            Gesture::WindowCenter { .. } => self.commit_preview("見せる所を動かす"),
+            Gesture::WindowEdge { .. } => self.commit_preview("窓の大きさを変える"),
             Gesture::Vertex { current, tolerance } => return self.add_vertex(current, tolerance, 1, LaterTrigger::Release),
             Gesture::Trace => return self.trace_released(),
             Gesture::CustomMove { .. } => self.commit_preview("オブジェクトを動かす"),

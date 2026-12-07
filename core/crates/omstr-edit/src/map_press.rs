@@ -1,7 +1,7 @@
 use omstr_model::custom_objects::CustomObjectID;
 use omstr_model::event::{ControlID, CourseControlID, Event};
 use omstr_model::forking::BranchID;
-use omstr_model::primitives::MapPoint;
+use omstr_model::primitives::{MapPoint, MapRect};
 use omstr_model::sheet::{SheetID, SheetWindowID};
 
 use crate::later_stage::LaterCall;
@@ -40,6 +40,13 @@ pub enum MapCard {
 pub struct MapWindowHit {
     pub sheet: SheetID,
     pub window: SheetWindowID,
+    pub horizontal_edge: Option<bool>,
+}
+
+impl MapWindowHit {
+    pub fn new(sheet: SheetID, window: SheetWindowID) -> MapWindowHit {
+        MapWindowHit { sheet, window, horizontal_edge: None }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -49,6 +56,7 @@ pub struct LaterStageHits {
     pub window_line: Option<MapWindowHit>,
     pub split_tag: Option<CourseControlID>,
     pub print_area: Option<PrintAreaHit>,
+    pub editable_print_area: Option<MapRect>,
     pub description_table: bool,
     pub custom_object: Option<CustomObjectID>,
 }
@@ -98,6 +106,7 @@ pub struct PendingPress {
     pub custom_vertex: Option<usize>,
     pub other_branch: Option<BranchID>,
     pub print_area_hit: Option<PrintAreaHit>,
+    pub editable_print_area: Option<MapRect>,
     pub target: PressTarget,
     pub click_count: u32,
     pub modifiers: PressModifiers,
@@ -116,6 +125,7 @@ impl PendingPress {
             custom_vertex: None,
             other_branch: None,
             print_area_hit: None,
+            editable_print_area: None,
             target,
             click_count: input.click_count,
             modifiers: input.modifiers,
@@ -173,6 +183,10 @@ pub enum Gesture {
     Trace,
     CustomMove { id: CustomObjectID, start: MapPoint, base: Event },
     CustomVertex { id: CustomObjectID, vertex: usize, base: Event },
+    PrintAreaEdit { hit: PrintAreaHit, area: MapRect, start: MapPoint, base: Event },
+    DescriptionMove { start: MapPoint, base: Event },
+    WindowCenter { sheet: SheetID, window: SheetWindowID, start: MapPoint, center: MapPoint },
+    WindowEdge { sheet: SheetID, window: SheetWindowID, horizontal: bool },
     Later(LaterCall),
 }
 
@@ -192,6 +206,10 @@ impl Gesture {
             | Gesture::Trace
             | Gesture::CustomMove { .. }
             | Gesture::CustomVertex { .. }
+            | Gesture::PrintAreaEdit { .. }
+            | Gesture::DescriptionMove { .. }
+            | Gesture::WindowCenter { .. }
+            | Gesture::WindowEdge { .. }
             | Gesture::Later(_) => false,
         }
     }

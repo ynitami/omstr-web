@@ -1,8 +1,8 @@
-# W3d の報告（区切り 2 まで）
+# W3d の報告（区切り 3 まで）
 
 ## 引き継ぎ
 
-区切り 1・2 が終わり、区切り 3・4 が残っている。新しい文脈で続けるときは、この節と `tmp/stages/W3d-goal-prompt.md` の「進める順」の 5〜8 を読み直す。
+区切り 1〜3 が終わり、区切り 4 が残っている。新しい文脈で続けるときは、この節と `tmp/stages/W3d-goal-prompt.md` の「進める順」の 7〜8 を読み直す。
 
 ### 終わったこと
 
@@ -10,6 +10,7 @@
 |---|---|---|
 | 1 | `W3d part 1: mask ranges and problems, mask editing, MaskLines, symbol hiding, print area handles` | 白と記号を隠すの CourseEditor の部分と、そのテスト |
 | 2 | `W3d part 2: sheets and windows, paper press, sheet and split specifications, split editing` | シートと分割の CourseEditor の部分と、そのテスト |
+| 3 | `W3d part 3: document state wiring, LaterWork replaced, sheet state` | 文書の状態へのつなぎ、`LaterWork` の W3d の腕の置き換え、SheetStateTests と上流の 3 メソッド |
 
 始めの時点は `tmp/W3d/start-sha`（0c4932d）。メソッドの一覧は `tmp/W3d/methods-target.tsv`（116）、期待の元の候補の差分は `tmp/W3d/changed-hunks.txt`。
 
@@ -48,9 +49,30 @@
 
 どのテスト名も、Swift の名前から `test` を除いた snake_case。各ファイルに Swift に無い確かめを足してある（この報告の「完了条件」の確かめの表）。
 
-### 残っていること（区切り 3・4）
+### 区切り 3 で足した物
 
-- 区切り 3（「進める順」の 5）: 文書の状態へのつなぎ。`DocumentModel` の `+Mask`・`+MaskTools`・白のページの一覧の中核（ddcd252 の `+MaskList`・`+MaskKeys`・`+MaskNames`）・`+SymbolHiding`・`+Splits`・`+SplitWindows`・`+Sheets`・`+PaperPress`・`+MapWindows` の規則の部分・`MapPress+PrintArea`・定義表の置き場。`LaterWork` の W3d の 7 つの腕と `LaterStage::W3d` を本物の実行に置き換え、腕ごとのテストを置く（W3a-2 の 6 つのテストは名前を替えてよい。「## 名前を替えた試験」の節に書く）。Esc（7206ee1 の `cancelOnEscape` の 1 段）・取り消しのあとの選び直し（`sheetsDidRevert`・`maskSelectionAfterRevert`）・道具の覚え・`go_to` の足し。SheetStateTests（17）と、上流が回した `EscapeEntryTests.testEscapeClosesTheRowsASelectionOpenedButKeepsThePressedSheetRow`・MaskUndoTests の 1（`tmp/W3d/methods-target.tsv`）。確かめの 5〜8・16。
+`core/crates/omstr-edit/src/document_state/` に足したモジュール:
+
+| Rust | Swift（c066669 か ddcd252 の `Sources/OmstrApp/Model/`） |
+|---|---|
+| `pages.rs` | `+Pages` の `open(page:)`・`pageDidChange`・`isOnSheetPage`（ページは TypeScript が持ち、Rust は `SidebarPage` を引数で受け、開くページを `PageRequest` で返す） |
+| `sheets.rs` | `+Sheets`（`openSheetPage`・`selectWindow`・`sheetsDidRevert`・`rememberOutputPlace`・`restoreOutputPlace`・`reconcileSheetState`、シートと窓の編集の包み） |
+| `mask_list.rs` | `+Mask`・`+MaskTools`・`+MaskList`・`+MaskKeys`・`+MaskNames`（ddcd252） |
+| `map_windows.rs` | `+MapWindows` の規則の部分・`MapPress+PrintArea`・定義表の置き場 |
+| `splits.rs` | `+Splits`・`+SplitWindows` |
+| `paper_press.rs` | `+PaperPress` |
+| `symbol_hiding.rs` | `+SymbolHiding` |
+
+区切り 3 で足したテストファイル: `document_wiring_w3d.rs`（腕と 5 項目と状態の分け方）、`sheet_state.rs`（SheetStateTests の 17）、`document_w3d_upstream.rs`（EscapeEntryTests と MaskUndoTests の 1 ずつ）、`document_undo_w3d.rs`（確かめの 6・7）。W3a-2 のテストの書き換えは下の「名前を替えた試験」と、`document_press.rs` の `finishing_pending_points_with_each_tool`・`releasing_each_gesture` のマスクの腕。
+
+### 残っていること（区切り 4）
+
+- 割り当ての外の OmstrAppTests の振り分け（`docs/test-port/W3d.md` の「確かめたほかのテストファイル」）。
+- `docs/test-port/W3d.md` の全部の表（まだファイルが無い）。116 の振り分け。SheetStateTests のページの行（`page`・`sidebarPanels`・`showsEmptyCoursePage`・`dockSlots`・`sheetRowSummary`・`courseWindowsLine`・`addWindowTitle`）は W4d、`waitForChecks` は W4a。
+- 確かめの残り（1・2・4・9〜15 の表）と、わざと壊す 18 項目。
+- 報告の全部の節。
+
+## 名前を替えた試験」の節に書く）。Esc（7206ee1 の `cancelOnEscape` の 1 段）・取り消しのあとの選び直し（`sheetsDidRevert`・`maskSelectionAfterRevert`）・道具の覚え・`go_to` の足し。SheetStateTests（17）と、上流が回した `EscapeEntryTests.testEscapeClosesTheRowsASelectionOpenedButKeepsThePressedSheetRow`・MaskUndoTests の 1（`tmp/W3d/methods-target.tsv`）。確かめの 5〜8・16。
 - 区切り 4（「進める順」の 7）: 割り当ての外の OmstrAppTests の振り分け（`docs/test-port/W3d.md` の「確かめたほかのテストファイル」）、確かめの残り（1・2・4・11〜15）、わざと壊す確かめ（完了条件 5 の 18 項目）、`docs/test-port/W3d.md` の全部の表、報告の全部の節。
 - 区切り 3 で使う、区切り 2 までの口:
   - シートと窓の編集は、窓の配置と見出しの大きさを測るのに `SheetContext`（W3c の `SheetNoticeContext` の別名。書体・見出しの測り・記号の一覧）を受ける。`DocumentState` から呼ぶときも同じ物を渡す。
@@ -59,6 +81,15 @@
   - `split_windows::arrange_unplaced_split_ranges` は `SplitArrangeError`（断りかシートの誤り）を返す。
   - `sheet_editing::move_window_in_order` が Swift の `moveWindow(in:from:to:)`、`sheet_editing::move_window` が `moveWindow(_:in:to:)`。
   - `sheet_editing::layout_of` が Swift の `layout(of:in:)`。`minimum_manual_size`・`paper_per_map`・`paper_offset`・`clamped_map_center` は `SheetWindowLayout` の拡張を関数にした物。
+
+## 名前を替えた試験
+
+click_select_window_is_left_to_a_later_stage	click_select_window_opens_the_sheets_page_and_selects_the_window	`SelectWindowOnMap` を後の段に回す期待から、W3d が窓を選んで「シート」のページを開く期待に替えた
+starting_a_move_on_later_stage_objects_is_left_to_a_later_stage	starting_a_move_on_a_window_a_print_area_or_the_description_table	`StartMapWindowDrag`・`StartPrintAreaEdit`・`StartDescriptionMove` を後の段に回す期待から、W3d が窓の中心・印刷範囲・定義表を動かす期待に替えた
+starting_a_reshape_on_later_stage_objects_is_left_to_a_later_stage	starting_a_reshape_on_a_window_edge_or_a_print_handle	`StartMapWindowDrag`・`StartPrintAreaEdit` を後の段に回す期待から、W3d が窓の縁と印刷範囲のつまみを引く期待に替えた
+in_the_white_stage_a_leg_click_offers_to_add_a_section_and_then_to_extend_it	in_the_white_stage_a_leg_click_adds_a_section_and_then_offers_to_extend_it	`ApplySectionCard` を後の段に回す期待から、W3d が区間を足して白のページを開く期待に替えた
+
+`finishing_pending_points_with_each_tool` と `releasing_each_gesture` は名前を替えず、マスクの多角形と円の腕の期待だけを本物の実行に替えた。
 
 ## 持ち込み
 

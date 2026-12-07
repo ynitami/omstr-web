@@ -1,38 +1,24 @@
 use omstr_model::event::{Correspondence, UnderlayID};
 use omstr_model::primitives::MapPoint;
 
+use crate::document_state::pages::PageRequest;
 use crate::map_menu::MapMenuCommand;
 use crate::press_rules::{PressAction, SectionCardButton};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LaterStage {
-    W3d,
     W4a,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LaterWork {
     RegistrationClick,
-    AddDrawnMaskEdit,
-    ApplySectionCard,
-    SelectWindowOnMap,
-    StartMapWindowDrag,
-    StartPrintAreaEdit,
-    StartDescriptionMove,
-    ToggleSplit,
 }
 
 impl LaterWork {
     pub fn stage(self) -> LaterStage {
         match self {
             LaterWork::RegistrationClick => LaterStage::W4a,
-            LaterWork::AddDrawnMaskEdit
-            | LaterWork::ApplySectionCard
-            | LaterWork::SelectWindowOnMap
-            | LaterWork::StartMapWindowDrag
-            | LaterWork::StartPrintAreaEdit
-            | LaterWork::StartDescriptionMove
-            | LaterWork::ToggleSplit => LaterStage::W3d,
         }
     }
 }
@@ -67,6 +53,7 @@ impl LaterCall {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outcome {
     Done,
+    Opened(PageRequest),
     Later(LaterCall),
 }
 
@@ -74,7 +61,7 @@ impl Outcome {
     pub fn later(&self) -> Option<&LaterCall> {
         match self {
             Outcome::Later(call) => Some(call),
-            Outcome::Done => None,
+            Outcome::Done | Outcome::Opened(_) => None,
         }
     }
 }

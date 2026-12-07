@@ -33,7 +33,7 @@ impl DocumentState {
             EscapeStep::TraceCard
         } else if self.card.is_some() || self.selection.is_some() || self.selected_custom_object.is_some() {
             EscapeStep::CardOrSelection
-        } else if self.selected_mask_section.is_some() {
+        } else if self.mask_rows.is_some() || self.selected_mask_section.is_some() {
             EscapeStep::MaskSection
         } else if !self.is_inserting_at_end() {
             EscapeStep::InsertionTarget
@@ -57,7 +57,10 @@ impl DocumentState {
             EscapeStep::DescriptionField => self.description_field = None,
             EscapeStep::TraceCard => self.set_card(None),
             EscapeStep::CardOrSelection => self.close_card(),
-            EscapeStep::MaskSection => self.selected_mask_section = None,
+            EscapeStep::MaskSection => {
+                self.selected_mask_section = None;
+                self.clear_mask_list();
+            }
             EscapeStep::InsertionTarget => self.insertion_target = None,
             EscapeStep::Tool => self.set_tool(Tool::Select),
             EscapeStep::Nothing => {}

@@ -221,3 +221,38 @@ impl App {
         self.click(90.0, -60.0);
     }
 }
+
+pub fn with_sheet_context<T>(body: impl FnOnce(&omstr_edit::sheet_editing::SheetContext) -> T) -> T {
+    let library = omstr_text::FontLibrary::latin_only();
+    let measures = omstr_model::sheet_title::TitleMeasures::BUNDLED;
+    body(&omstr_edit::sheet_editing::SheetContext { library: &library, measures: &measures, catalog: omstr_model::symbology::CourseSymbolCatalog::isom2017_2() })
+}
+
+pub fn with_window(app: &mut App, shape: omstr_model::sheet::WindowShape) -> (omstr_model::sheet::SheetID, omstr_model::sheet::SheetWindowID) {
+    use omstr_edit::document_state::pages::SidebarPage;
+    use omstr_model::sheet_layout::{SheetSize, WindowSizing};
+    app.model.add_sheet();
+    let sheet = app.model.event().sheets.last().unwrap().id.clone();
+    let window = with_sheet_context(|context| {
+        let (window, _) = app.model.add_window(&sheet, Some(omstr_model::sheet::PaperPoint::new(100.0, 110.0)), SidebarPage::Sheets, context);
+        let window = window.unwrap();
+        app.model.set_window_shape(shape, &window, &sheet, context);
+        app.model.set_window_sizing(WindowSizing::Manual, &window, &sheet, context);
+        let size = window_size(app, &sheet, &window);
+        app.model.resize_window(&window, &sheet, SheetSize::new(size.width + 40.0, size.height + 40.0), context);
+        window
+    });
+    (sheet, window)
+}
+
+pub fn window_layout(app: &App, sheet: &omstr_model::sheet::SheetID, window: &omstr_model::sheet::SheetWindowID) -> omstr_model::sheet_layout::SheetWindowLayout<'static> {
+    omstr_edit::sheet_editing::layout_in(app.model.event(), window, sheet, omstr_model::symbology::CourseSymbolCatalog::isom2017_2()).unwrap()
+}
+
+pub fn window_size(app: &App, sheet: &omstr_model::sheet::SheetID, window: &omstr_model::sheet::SheetWindowID) -> omstr_model::sheet_layout::SheetSize {
+    window_layout(app, sheet, window).size
+}
+
+pub fn map_center(app: &App, sheet: &omstr_model::sheet::SheetID, window: &omstr_model::sheet::SheetWindowID) -> MapPoint {
+    window_layout(app, sheet, window).map_center
+}

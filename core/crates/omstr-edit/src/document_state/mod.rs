@@ -7,6 +7,13 @@ pub mod escape;
 pub mod classes;
 pub mod finding_rows;
 pub mod forks;
+pub mod map_windows;
+pub mod mask_list;
+pub mod pages;
+pub mod paper_press;
+pub mod sheets;
+pub mod splits;
+pub mod symbol_hiding;
 pub mod rule_set;
 pub mod settings;
 mod gestures;
@@ -23,7 +30,8 @@ use std::collections::HashMap;
 use omstr_model::custom_objects::CustomObjectID;
 use omstr_model::event::{Course, CourseID, Event};
 use omstr_model::forking::ForkID;
-use omstr_model::course_mask::MaskSectionID;
+use omstr_model::course_mask::{MaskEditID, MaskSectionID};
+use omstr_model::sheet::{SheetID, SheetWindowID};
 use omstr_model::primitives::MapPoint;
 use omstr_model::symbology::DescriptionColumn;
 use omstr_model::variations::Variation;
@@ -41,6 +49,9 @@ use crate::press_rules::Stage;
 use crate::selection_group::SelectionGroup;
 use crate::tool::Tool;
 use crate::undo_history::UndoHistory;
+use mask_list::{MaskEndClick, MaskNote, MaskRowSelection};
+use pages::{PageRequest, SidebarPage};
+use sheets::{CanvasMode, OutputPlace, ToolMemoryKey};
 
 pub type RandomBytes = Box<dyn FnMut() -> [u8; 16]>;
 
@@ -73,7 +84,7 @@ pub struct DocumentState {
     tool_before_one_shot: Option<Tool>,
     stage: Stage,
     is_restoring_tool: bool,
-    tool_memory: HashMap<Stage, Tool>,
+    tool_memory: HashMap<ToolMemoryKey, Tool>,
     course_display: CourseDisplay,
     shows_pool_controls: bool,
     pending_points: Vec<MapPoint>,
@@ -82,6 +93,19 @@ pub struct DocumentState {
     focused_fork: Option<ForkID>,
     pending_press: Option<PendingPress>,
     gesture: Option<Gesture>,
+    open_sheet_id: Option<SheetID>,
+    canvas_mode: CanvasMode,
+    selected_window: Option<SheetWindowID>,
+    selects_title: bool,
+    last_opened_sheet_id: Option<SheetID>,
+    output_place: Option<OutputPlace>,
+    course_change_keeps_window: bool,
+    mask_rows: Option<MaskRowSelection>,
+    mask_note: Option<MaskNote>,
+    mask_end_click: Option<MaskEndClick>,
+    mask_return_row: Option<usize>,
+    selected_mask_edit: Option<MaskEditID>,
+    draws_hidden_symbols: bool,
 }
 
 impl DocumentState {
@@ -130,6 +154,19 @@ impl DocumentState {
             focused_fork: None,
             pending_press: None,
             gesture: None,
+            open_sheet_id: None,
+            canvas_mode: CanvasMode::Map,
+            selected_window: None,
+            selects_title: false,
+            last_opened_sheet_id: None,
+            output_place: None,
+            course_change_keeps_window: false,
+            mask_rows: None,
+            mask_note: None,
+            mask_end_click: None,
+            mask_return_row: None,
+            selected_mask_edit: None,
+            draws_hidden_symbols: false,
         }
     }
 
@@ -172,9 +209,11 @@ impl DocumentState {
         self.group = SelectionGroup::default();
         self.set_card(None);
         self.selected_mask_section = None;
+        self.clear_mask_list();
         self.focused_fork = None;
         self.preferred_variation = None;
         self.insertion_target = None;
+        self.course_did_change_for_windows();
     }
 
     pub fn step_course(&mut self, offset: isize) {
@@ -260,6 +299,9 @@ impl DocumentState {
     }
 
     pub fn select_mask_section(&mut self, section: Option<MaskSectionID>) {
+        if section.is_some() {
+            self.mask_rows = None;
+        }
         self.selected_mask_section = section;
     }
 
@@ -367,6 +409,25 @@ impl DocumentState {
         name: &str,
         change: impl FnOnce(&mut Event, &mut RandomBytes) -> Result<(), EditError>,
     ) -> Option<EditError> {
+        self.attempt_any(name, change)
+    }
+
+    pub fn perform_any<E>(
+        &mut self,
+        name: &str,
+        describe: impl FnOnce(&E) -> String,
+        change: impl FnOnce(&mut Event, &mut RandomBytes) -> Result<(), E>,
+    ) -> bool {
+        let Some(error) = self.attempt_any(name, change) else { return true };
+        self.message = Some(PageMessage::Failure(format!("「{name}」はできませんでした: {}", describe(&error))));
+        false
+    }
+
+    pub fn attempt_any<E>(
+        &mut self,
+        name: &str,
+        change: impl FnOnce(&mut Event, &mut RandomBytes) -> Result<(), E>,
+    ) -> Option<E> {
         let mut edited = self.event.clone();
         if let Err(error) = change(&mut edited, &mut self.random_bytes) {
             return Some(error);
@@ -412,33 +473,48 @@ impl DocumentState {
     }
 
     fn after_apply(&mut self) {
+        self.mask_event_did_change();
         if let Some(id) = &self.course_id {
             if self.event.course(id).is_none() {
                 let first = self.event.courses.first().map(|course| course.id.clone());
                 self.set_course_id(first);
             }
         }
+        self.reconcile_sheet_state();
     }
 
     pub fn undo(&mut self) -> bool {
-        let Some(step) = self.history.take_undo(self.event.clone()) else { return false };
-        self.restore_step(step.into_parts().0);
-        true
+        self.revert(true, None).is_some()
     }
 
     pub fn redo(&mut self) -> bool {
-        let Some(step) = self.history.take_redo(self.event.clone()) else { return false };
-        self.restore_step(step.into_parts().0);
-        true
+        self.revert(false, None).is_some()
     }
 
-    fn restore_step(&mut self, event: Event) {
+    pub fn undo_on(&mut self, page: SidebarPage) -> Option<Option<PageRequest>> {
+        self.revert(true, Some(page))
+    }
+
+    pub fn redo_on(&mut self, page: SidebarPage) -> Option<Option<PageRequest>> {
+        self.revert(false, Some(page))
+    }
+
+    fn revert(&mut self, undoing: bool, page: Option<SidebarPage>) -> Option<Option<PageRequest>> {
+        let current = self.event.clone();
+        let step = if undoing { self.history.take_undo(current.clone()) } else { self.history.take_redo(current.clone()) }?;
+        Some(self.restore_step(step.into_parts().0, &current, page))
+    }
+
+    fn restore_step(&mut self, event: Event, undone: &Event, page: Option<SidebarPage>) -> Option<PageRequest> {
         if self.card == Some(MapCard::Trace) {
             self.set_card(None);
         }
         self.kept_trace = None;
         self.event = event;
         self.after_apply();
+        let request = self.sheets_did_revert(undone);
+        self.mask_selection_after_revert(undone, page);
+        request
     }
 
     pub fn undo_count(&self) -> usize {

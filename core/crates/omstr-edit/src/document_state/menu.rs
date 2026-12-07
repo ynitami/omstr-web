@@ -1,7 +1,7 @@
 use omstr_model::primitives::MapPoint;
 
 use super::DocumentState;
-use crate::later_stage::{LaterCall, LaterTrigger, LaterWork, Outcome};
+use crate::later_stage::Outcome;
 use crate::leg_editing::{clear_gaps, set_length_measure, set_marked_route, straighten_leg};
 use crate::leg_handles::{is_smooth_bend, toggle_smooth_bend};
 use crate::fork_editing::{location_of, BranchOwner};
@@ -116,7 +116,11 @@ impl DocumentState {
         let course = self.course_id.clone();
         match command {
             MapMenuCommand::AddBranch(fork) => self.add_branch(BranchOwner::Fork(fork)),
-            MapMenuCommand::ToggleSplit => return Outcome::Later(LaterCall::new(LaterTrigger::Menu(command), LaterWork::ToggleSplit)),
+            MapMenuCommand::ToggleSplit => {
+                if let Some(id) = self.selected_course_control() {
+                    self.toggle_split(&id);
+                }
+            }
             MapMenuCommand::ForkAfter => self.insert_fork_after_selection(),
             MapMenuCommand::MakeLoop => {
                 let (Some(id), Some(course)) = (self.selected_course_control(), course) else { return Outcome::Done };

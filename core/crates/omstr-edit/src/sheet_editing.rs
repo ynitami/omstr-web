@@ -5,6 +5,7 @@ use omstr_model::rects::rect_center;
 use omstr_model::sheet::{ManualWindowFrame, PaperPoint, PrintSheet, SheetAngle, SheetID, SheetName, SheetPaper, SheetWindow, SheetWindowID, WindowShape};
 use omstr_model::sheet_layout::{SheetGeometry, SheetMeasure, SheetRotation, SheetSize, SheetWindowLayout, WindowSizing};
 use omstr_model::sheet_title::SheetTitle;
+use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_model::text::is_whitespace_or_newline;
 use omstr_path::{AffineTransform, Point, Rect};
 
@@ -68,9 +69,13 @@ pub(crate) fn update_window(
 }
 
 pub fn layout_of<'a>(event: &Event, window: &SheetWindowID, sheet: &SheetID, context: &SheetContext<'a>) -> Result<SheetWindowLayout<'a>, SheetEditError> {
+    layout_in(event, window, sheet, context.catalog)
+}
+
+pub fn layout_in<'a>(event: &Event, window: &SheetWindowID, sheet: &SheetID, catalog: &'a CourseSymbolCatalog) -> Result<SheetWindowLayout<'a>, SheetEditError> {
     let s = sheet_index(event, sheet)?;
     let w = window_index(event, window, s)?;
-    event.window_layout(&event.sheets[s].windows[w], w + 1, event.sheets[s].paper, context.catalog).ok_or(SheetEditError::UnknownCourse)
+    event.window_layout(&event.sheets[s].windows[w], w + 1, event.sheets[s].paper, catalog).ok_or(SheetEditError::UnknownCourse)
 }
 
 fn window_course<'e>(event: &'e Event, id: Option<&CourseID>) -> Result<&'e Course, SheetEditError> {
@@ -326,7 +331,11 @@ pub fn resize_window(
     size: SheetSize,
     context: &SheetContext,
 ) -> Result<(), SheetEditError> {
-    let current = layout_of(event, window, sheet, context)?;
+    resize_window_in(event, window, sheet, size, context.catalog)
+}
+
+pub fn resize_window_in(event: &mut Event, window: &SheetWindowID, sheet: &SheetID, size: SheetSize, catalog: &CourseSymbolCatalog) -> Result<(), SheetEditError> {
+    let current = layout_in(event, window, sheet, catalog)?;
     let Some(frame) = current.window.manual_frame else {
         return Ok(());
     };
@@ -343,7 +352,11 @@ pub fn move_map_center(
     center: MapPoint,
     context: &SheetContext,
 ) -> Result<(), SheetEditError> {
-    let current = layout_of(event, window, sheet, context)?;
+    move_map_center_in(event, window, sheet, center, context.catalog)
+}
+
+pub fn move_map_center_in(event: &mut Event, window: &SheetWindowID, sheet: &SheetID, center: MapPoint, catalog: &CourseSymbolCatalog) -> Result<(), SheetEditError> {
+    let current = layout_in(event, window, sheet, catalog)?;
     let Some(frame) = current.window.manual_frame else {
         return Ok(());
     };

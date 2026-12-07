@@ -1,7 +1,8 @@
 mod support;
 
 use omstr_edit::finish_conversion::FinishRefusal;
-use omstr_edit::later_stage::LaterStage;
+use omstr_edit::document_state::pages::{PageRequest, SidebarPage};
+use omstr_edit::later_stage::Outcome;
 use omstr_edit::leg_editing::set_marked_route;
 use omstr_edit::map_press::{CardSubject, MapCard, PressInput};
 use omstr_edit::picking::Selection;
@@ -189,7 +190,7 @@ fn another_stages_symbol_opens_a_small_card_that_moves_to_its_stage() {
 }
 
 #[test]
-fn in_the_white_stage_a_leg_click_offers_to_add_a_section_and_then_to_extend_it() {
+fn in_the_white_stage_a_leg_click_adds_a_section_and_then_offers_to_extend_it() {
     let mut app = build_course();
     app.model.enter(Stage::WhiteAndSpecial);
     app.model.set_tool(Tool::Select);
@@ -197,8 +198,14 @@ fn in_the_white_stage_a_leg_click_offers_to_add_a_section_and_then_to_extend_it(
     let (one, two) = (placed(&app, "31"), placed(&app, "32"));
     assert_eq!(app.model.card(), Some(&MapCard::Section { from: one.clone(), to: two.clone(), button: SectionCardButton::AddSection }));
     let before = app.model.event().clone();
-    let later = app.model.apply_section_card();
-    assert_eq!(later.later().map(|call| call.stage()), Some(LaterStage::W3d));
+    let opened = app.model.apply_section_card();
+    assert_eq!(opened, Outcome::Opened(PageRequest::Open(SidebarPage::White)));
+    let sections = app.course().mask.map(|mask| mask.sections).unwrap_or_default();
+    assert_eq!(sections.iter().map(|section| (section.first.clone(), section.last.clone(), section.style)).collect::<Vec<_>>(), vec![(one.clone(), two.clone(), MaskStyle::Window)]);
+    assert_eq!(app.model.card(), None);
+    assert_eq!(app.model.selection(), None);
+    assert_eq!(app.model.undo_action_name(), Some("マスク区間を足す"));
+    app.model.undo();
     assert_eq!(app.model.event(), &before);
 
     let id = MaskSectionID::new("w");

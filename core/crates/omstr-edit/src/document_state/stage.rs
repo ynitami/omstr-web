@@ -3,6 +3,8 @@ use crate::press_rules::Stage;
 use crate::selection_group::SelectionGroup;
 use crate::tool::Tool;
 use crate::map_press::MapCard;
+use super::pages::{PageArrival, SidebarPage};
+use super::sheets::ToolMemoryKey;
 
 impl DocumentState {
     pub fn stage(&self) -> Stage {
@@ -25,8 +27,8 @@ impl DocumentState {
         if self.stage == stage {
             return;
         }
-        self.stage = stage;
-        self.stage_did_change();
+        let previous = std::mem::replace(&mut self.stage, stage);
+        self.stage_did_change_on(previous, None, None);
     }
 
     pub fn enter(&mut self, next: Stage) {
@@ -38,15 +40,18 @@ impl DocumentState {
     }
 
     pub fn tool_fits(&self, tool: &Tool) -> bool {
-        tool.stage().is_none_or(|owner| owner == self.stage)
+        if self.is_paper() {
+            return matches!(tool, Tool::Select | Tool::Window);
+        }
+        *tool != Tool::Window && tool.stage().is_none_or(|owner| owner == self.stage)
     }
 
-    pub fn remembered_tool(&self, stage: Stage) -> Option<&Tool> {
-        self.tool_memory.get(&stage)
+    pub fn remembered_tool(&self, key: ToolMemoryKey) -> Option<&Tool> {
+        self.tool_memory.get(&key)
     }
 
-    fn restore_remembered_tool(&mut self) {
-        let remembered = self.tool_memory.get(&self.stage).filter(|tool| self.tool_fits(tool)).cloned().unwrap_or(Tool::Select);
+    pub(super) fn restore_remembered_tool(&mut self) {
+        let remembered = self.tool_memory.get(&self.tool_memory_key()).filter(|tool| self.tool_fits(tool)).cloned().unwrap_or(Tool::Select);
         if self.tool == remembered {
             return;
         }
@@ -55,7 +60,10 @@ impl DocumentState {
         self.is_restoring_tool = false;
     }
 
-    fn stage_did_change(&mut self) {
+    pub(super) fn stage_did_change_on(&mut self, previous: Stage, leaving: Option<SidebarPage>, arriving: Option<PageArrival>) {
+        if previous == Stage::Output {
+            self.remember_output_place(leaving);
+        }
         self.kept_trace = None;
         self.moved_gap_legs.clear();
         self.set_selection(None);
@@ -63,8 +71,14 @@ impl DocumentState {
         self.selected_custom_object = None;
         self.set_card(None);
         self.selected_mask_section = None;
+        self.clear_mask_list();
         self.pending_points.clear();
         self.focused_fork = None;
+        let Some(arriving) = arriving else { return };
+        self.page_did_change(arriving.page);
+        if self.stage == Stage::Output && arriving.page == SidebarPage::Sheets && arriving.restores_output_place {
+            self.restore_output_place();
+        }
     }
 
     pub fn set_tool(&mut self, tool: Tool) {
@@ -86,7 +100,7 @@ impl DocumentState {
                 self.set_stage(owner);
             }
         }
-        self.tool_memory.insert(self.stage, self.tool.clone());
+        self.tool_memory.insert(self.tool_memory_key(), self.tool.clone());
     }
 
     fn remember_tool_before_one_shot(&mut self, previous: &Tool) {

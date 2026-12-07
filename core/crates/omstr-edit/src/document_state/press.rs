@@ -6,6 +6,7 @@ use crate::event_editing::{add_control, add_special_symbol};
 use crate::fork_editing::{insert_at, location_of, ElementLocation};
 use crate::insertion_anchor::{anchor_after, anchor_before, location_of_anchor};
 use crate::later_stage::{LaterCall, LaterTrigger, LaterWork, Outcome};
+use omstr_model::course_mask::MaskShape;
 use crate::leg_editing::{add_bend, add_gap, bends, set_marked_route};
 use crate::leg_handles::toggle_smooth_bend;
 use crate::leg_plus::{leg_pluses, LegPlus};
@@ -166,6 +167,7 @@ impl DocumentState {
         pending.custom_vertex = custom_vertex;
         pending.other_branch = other_branch;
         pending.print_area_hit = print_area_hit;
+        pending.editable_print_area = hits.editable_print_area;
         pending.window = window_line;
         pending.plus = plus;
         pending
@@ -246,6 +248,7 @@ impl DocumentState {
     }
 
     pub fn release_click(&mut self, pending: &PendingPress) -> Outcome {
+        self.clear_mask_list();
         self.in_one_operation(|state| {
             if pending.click_count < 2 {
                 state.just_inserted_bend = None;
@@ -270,10 +273,15 @@ impl DocumentState {
             PressAction::SelectAndOpenCard => self.open_card_on_pending(pending),
             PressAction::Select => self.select_without_card(pending),
             PressAction::EditLeg => self.edit_leg_on_press(pending),
-            PressAction::CloseCard | PressAction::Deselect => self.close_card(),
+            PressAction::CloseCard | PressAction::Deselect => {
+                self.close_card();
+                if self.stage == Stage::Output {
+                    self.selected_window = None;
+                }
+            }
             PressAction::SelectWindow => {
-                if pending.window.is_some() {
-                    return Outcome::Later(LaterCall::new(LaterTrigger::Click(action), LaterWork::SelectWindowOnMap));
+                if let Some(hit) = pending.window.clone() {
+                    return self.select_window_on_map(&hit, None).map_or(Outcome::Done, Outcome::Opened);
                 }
             }
             PressAction::OtherStageCard(owner) => {
@@ -348,13 +356,15 @@ impl DocumentState {
         Outcome::Done
     }
 
-    pub fn finish_pending_symbol(&mut self, trigger: LaterTrigger) -> Outcome {
+    pub fn finish_pending_symbol(&mut self, _trigger: LaterTrigger) -> Outcome {
         match self.tool.clone() {
-            Tool::MaskEdit(_, MaskShapeKind::Polygon) => {
+            Tool::MaskEdit(operation, MaskShapeKind::Polygon) => {
                 if self.pending_points.len() < 3 {
                     return Outcome::Done;
                 }
-                Outcome::Later(LaterCall::new(trigger, LaterWork::AddDrawnMaskEdit))
+                let points = std::mem::take(&mut self.pending_points);
+                self.add_drawn_mask_edit(operation, MaskShape::Polygon(points));
+                Outcome::Done
             }
             Tool::Custom(symbol, shape) => {
                 if self.pending_points.len() < shape.minimum_points() {

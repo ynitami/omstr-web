@@ -1,7 +1,9 @@
 mod support;
 
+use omstr_edit::document_state::map_windows::{DescriptionCorner, DescriptionPage};
+use omstr_edit::document_state::pages::{PageRequest, SidebarPage};
 use omstr_edit::document_state::DocumentState;
-use omstr_edit::later_stage::{LaterStage, LaterWork, Outcome};
+use omstr_edit::later_stage::{LaterStage, Outcome};
 use omstr_edit::leg_editing::bends;
 use omstr_edit::leg_plus::LegPlus;
 use omstr_edit::map_press::{CardSubject, Gesture, LaterStageHits, MapCard, MapWindowHit, PendingPress, PressInput, PrintAreaHit};
@@ -10,16 +12,18 @@ use omstr_edit::picking::{CourseDisplay, Selection};
 use omstr_edit::press_rules::{PressAction, PressRefusal, PressTarget, SectionCardButton, Stage};
 use omstr_edit::selection_group::SelectionGroup;
 use omstr_edit::tool::{CustomSymbolShape, MaskShapeKind, SpecialSymbols, Tool, MASK_EDIT_OPERATIONS};
-use omstr_model::course_mask::MaskEditOperation;
+use omstr_model::course_mask::{MaskEditOperation, MaskShape};
 use omstr_model::custom_objects::{
-    CustomColor, CustomColorID, CustomGeometry, CustomObjectID, CustomSymbol, CustomSymbolID, CustomSymbolKind, LayerOrder, LayerTier, LineDash,
+    CustomColor, CustomColorID, CustomGeometry, CustomSymbol, CustomSymbolID, CustomSymbolKind, LayerOrder, LayerTier, LineDash,
 };
 use omstr_model::north_lines::RGBColor;
 use omstr_model::event::{ControlKind, CourseControlID, Event};
-use omstr_model::primitives::MapPoint;
-use omstr_model::sheet::{SheetID, SheetWindowID};
+use omstr_model::primitives::{MapPoint, MapRect};
+use omstr_model::sheet::{SheetID, SheetWindowID, WindowShape};
+use omstr_model::sheet_layout::SheetSize;
 use omstr_model::symbology::CourseSymbolID;
-use support::{point, App, Forked, HARNESS_TOLERANCE};
+use omstr_path::AffineTransform;
+use support::{map_center, point, window_size, with_window, App, Forked, HARNESS_TOLERANCE};
 
 fn built() -> App {
     let mut app = App::new();
@@ -35,6 +39,11 @@ fn pending(at: MapPoint, target: PressTarget, picked: Option<Selection>) -> Pend
     let mut pending = PendingPress::new(&PressInput::new(at, HARNESS_TOLERANCE), target);
     pending.picked = picked;
     pending
+}
+
+fn with_description_table(app: &mut App) {
+    let page = DescriptionPage { paper_size: SheetSize::new(210.0, 297.0), canonical_to_paper: AffineTransform::IDENTITY, table_size: SheetSize::new(40.0, 60.0) };
+    app.model.place_description_table(Some(DescriptionCorner::TopLeft), 6.0, Some(&page));
 }
 
 fn later_stage(outcome: &Outcome) -> Option<LaterStage> {
@@ -211,15 +220,20 @@ fn click_close_card_and_deselect_close_the_card_and_the_selection() {
 }
 
 #[test]
-fn click_select_window_is_left_to_a_later_stage() {
+fn click_select_window_opens_the_sheets_page_and_selects_the_window() {
     let mut app = built();
+    let (sheet, window) = with_window(&mut app, WindowShape::Circle);
     app.model.enter(Stage::Output);
+    app.model.select_window(None, None, SidebarPage::PrintArea);
+    app.model.open_card_on(Selection::Control(placed(&app, 1)));
     let before = app.model.event().clone();
     let mut press = pending(point(20.0, 20.0), PressTarget::WindowLine, None);
-    press.window = Some(MapWindowHit { sheet: SheetID::new("s"), window: SheetWindowID::new("w") });
+    press.window = Some(MapWindowHit::new(sheet.clone(), window.clone()));
     let outcome = app.model.perform_click(PressAction::SelectWindow, &press);
-    assert_eq!(outcome.later().map(|call| call.work), Some(LaterWork::SelectWindowOnMap));
-    assert_eq!(later_stage(&outcome), Some(LaterStage::W3d));
+    assert_eq!(outcome, Outcome::Opened(PageRequest::Open(SidebarPage::Sheets)));
+    assert_eq!(app.model.selected_window(), Some(&window));
+    assert_eq!(app.model.card(), None);
+    assert_eq!(app.model.selection(), None);
     assert_eq!(app.model.event(), &before);
 }
 
@@ -415,7 +429,15 @@ fn finishing_pending_points_with_each_tool() {
         let before = app.model.event().clone();
         let outcome = app.model.return_key();
         match &tool {
-            Tool::MaskEdit(_, MaskShapeKind::Polygon) => assert_eq!(later_stage(&outcome), Some(LaterStage::W3d), "{tool:?}"),
+            Tool::MaskEdit(operation, MaskShapeKind::Polygon) => {
+                assert_eq!(outcome, Outcome::Done, "{tool:?}");
+                let edits = app.course().mask.map(|mask| mask.edits).unwrap_or_default();
+                assert_eq!(edits.iter().map(|edit| (edit.operation, edit.shape.clone(), edit.is_enabled)).collect::<Vec<_>>(), vec![(*operation, MaskShape::Polygon(three.clone()), true)], "{tool:?}");
+                assert_eq!(app.model.selected_mask_edit(), Some(&edits[0].id), "{tool:?}");
+                assert!(app.model.pending_points().is_empty(), "{tool:?}");
+                app.model.undo();
+                assert_eq!(app.model.event(), &before, "{tool:?}");
+            }
             Tool::Custom(_, shape) => {
                 assert_eq!(outcome, Outcome::Done, "{tool:?}");
                 let expected = match shape {
@@ -446,9 +468,7 @@ fn finishing_pending_points_with_each_tool() {
                 assert_eq!(app.model.event(), &before, "{tool:?}");
             }
         }
-        if outcome.later().is_some() {
-            assert_eq!(app.model.event(), &before, "{tool:?}");
-        }
+        assert_eq!(outcome.later(), None, "{tool:?}");
     }
 }
 
@@ -483,46 +503,96 @@ fn starting_to_draw_with_each_tool() {
 }
 
 #[test]
-fn starting_a_move_on_later_stage_objects_is_left_to_a_later_stage() {
-    let cases = [
-        (PressTarget::WindowCenter, LaterWork::StartMapWindowDrag),
-        (PressTarget::PrintFrame, LaterWork::StartPrintAreaEdit),
-        (PressTarget::DescriptionTable, LaterWork::StartDescriptionMove),
-    ];
-    for (target, work) in cases {
-        let mut app = built();
-        app.model.set_tool(Tool::Select);
-        let before = app.model.event().clone();
-        let mut press = pending(point(20.0, -50.0), target, None);
-        press.window = Some(MapWindowHit { sheet: SheetID::new("s"), window: SheetWindowID::new("w") });
-        press.print_area_hit = Some(PrintAreaHit::Inside);
-        press.custom_object = Some(CustomObjectID::new("o"));
-        let gesture = app.model.start_gesture_for(PressAction::Move, &press);
-        let Gesture::Later(call) = gesture else { panic!("{target:?} {gesture:?}") };
-        assert_eq!(call.work, work);
-        assert_eq!(app.model.event(), &before);
-        assert_eq!(app.model.released(Gesture::Later(call)).later().map(|call| call.work), Some(work));
-    }
+fn starting_a_move_on_a_window_a_print_area_or_the_description_table() {
+    let area = MapRect::new(5.0, -90.0, 90.0, -5.0);
+    let mut app = built();
+    let (sheet, window) = with_window(&mut app, WindowShape::Circle);
+    app.model.set_tool(Tool::PrintArea);
+    app.model.released(Gesture::PrintArea { start: point(5.0, -90.0), current: point(90.0, -5.0) });
+    with_description_table(&mut app);
+    app.model.set_tool(Tool::Select);
+    let base = app.model.event().clone();
+    let center = map_center(&app, &sheet, &window);
+
+    let mut press = pending(point(20.0, -50.0), PressTarget::WindowCenter, None);
+    press.window = Some(MapWindowHit::new(sheet.clone(), window.clone()));
+    let gesture = app.model.start_gesture_for(PressAction::Move, &press);
+    assert_eq!(gesture, Gesture::WindowCenter { sheet: sheet.clone(), window: window.clone(), start: point(20.0, -50.0), center });
+    let gesture = app.model.dragged(gesture, point(23.0, -46.0));
+    assert_eq!(app.model.released(gesture), Outcome::Done);
+    assert!(map_center(&app, &sheet, &window).distance(&point(center.x + 3.0, center.y + 4.0)) < 1e-6);
+    assert_eq!(app.model.undo_action_name(), Some("見せる所を動かす"));
+    app.model.undo();
+    assert_eq!(app.model.event(), &base);
+
+    let mut press = pending(point(20.0, -50.0), PressTarget::PrintFrame, None);
+    press.print_area_hit = Some(PrintAreaHit::Inside);
+    press.editable_print_area = Some(area);
+    let gesture = app.model.start_gesture_for(PressAction::Move, &press);
+    assert_eq!(gesture, Gesture::PrintAreaEdit { hit: PrintAreaHit::Inside, area, start: point(20.0, -50.0), base: base.clone() });
+    let gesture = app.model.dragged(gesture, point(22.0, -49.0));
+    app.model.released(gesture);
+    assert_eq!(app.course().print_area, Some(MapRect::new(7.0, -89.0, 92.0, -4.0)));
+    assert_eq!(app.model.undo_action_name(), Some("印刷範囲を動かす"));
+    app.model.undo();
+    assert_eq!(app.model.event(), &base);
+
+    let top_left = app.course().description_placement.unwrap().top_left;
+    let gesture = app.model.start_gesture_for(PressAction::Move, &pending(point(20.0, -50.0), PressTarget::DescriptionTable, None));
+    assert_eq!(gesture, Gesture::DescriptionMove { start: point(20.0, -50.0), base: base.clone() });
+    let gesture = app.model.dragged(gesture, point(25.0, -52.0));
+    app.model.released(gesture);
+    assert!(app.course().description_placement.unwrap().top_left.distance(&point(top_left.x + 5.0, top_left.y - 2.0)) < 1e-6);
+    assert_eq!(app.model.undo_action_name(), Some("定義表を動かす"));
+    app.model.undo();
+    assert_eq!(app.model.event(), &base);
 }
 
 #[test]
-fn starting_a_reshape_on_later_stage_objects_is_left_to_a_later_stage() {
-    let cases = [
-        (PressTarget::WindowEdge, LaterWork::StartMapWindowDrag),
-        (PressTarget::PrintHandle, LaterWork::StartPrintAreaEdit),
-    ];
-    for (target, work) in cases {
-        let mut app = built();
-        app.model.set_tool(Tool::Select);
-        let mut press = pending(point(20.0, -50.0), target, None);
-        press.window = Some(MapWindowHit { sheet: SheetID::new("s"), window: SheetWindowID::new("w") });
-        press.print_area_hit = Some(PrintAreaHit::Handle(PrintAreaHandle::new(Side::Low, Side::Low)));
-        press.custom_object = Some(CustomObjectID::new("o"));
-        press.custom_vertex = Some(1);
-        let Gesture::Later(call) = app.model.start_gesture_for(PressAction::Reshape, &press) else { panic!("{target:?}") };
-        assert_eq!(call.work, work);
-        assert_eq!(call.stage(), work.stage());
+fn starting_a_reshape_on_a_window_edge_or_a_print_handle() {
+    let area = MapRect::new(5.0, -90.0, 90.0, -5.0);
+    let mut app = built();
+    let (sheet, window) = with_window(&mut app, WindowShape::Rectangle);
+    app.model.set_tool(Tool::PrintArea);
+    app.model.released(Gesture::PrintArea { start: point(5.0, -90.0), current: point(90.0, -5.0) });
+    app.model.set_tool(Tool::Select);
+    let base = app.model.event().clone();
+
+    for (edge, horizontal) in [(None, true), (Some(true), true), (Some(false), false)] {
+        let mut press = pending(point(20.0, -50.0), PressTarget::WindowEdge, None);
+        press.window = Some(MapWindowHit { sheet: sheet.clone(), window: window.clone(), horizontal_edge: edge });
+        let gesture = app.model.start_gesture_for(PressAction::Reshape, &press);
+        assert_eq!(gesture, Gesture::WindowEdge { sheet: sheet.clone(), window: window.clone(), horizontal }, "{edge:?}");
+        let before = window_size(&app, &sheet, &window);
+        let center = map_center(&app, &sheet, &window);
+        let gesture = app.model.dragged(gesture, point(center.x + 200.0, center.y + 200.0));
+        app.model.released(gesture);
+        let after = window_size(&app, &sheet, &window);
+        assert_eq!((after.width != before.width, after.height != before.height), (horizontal, !horizontal), "{edge:?}");
+        assert_eq!(app.model.undo_action_name(), Some("窓の大きさを変える"));
+        app.model.undo();
+        assert_eq!(app.model.event(), &base, "{edge:?}");
     }
+
+    let handle = PrintAreaHit::Handle(PrintAreaHandle::new(Side::Low, Side::Low));
+    let mut press = pending(point(5.0, -90.0), PressTarget::PrintHandle, None);
+    press.print_area_hit = Some(handle);
+    press.editable_print_area = Some(area);
+    let gesture = app.model.start_gesture_for(PressAction::Reshape, &press);
+    assert_eq!(gesture, Gesture::PrintAreaEdit { hit: handle, area, start: point(5.0, -90.0), base: base.clone() });
+    let gesture = app.model.dragged(gesture, point(10.0, -80.0));
+    app.model.released(gesture);
+    assert_eq!(app.course().print_area, Some(MapRect::new(10.0, -80.0, 90.0, -5.0)));
+    assert_eq!(app.model.undo_action_name(), Some("印刷範囲の大きさを変える"));
+    app.model.undo();
+    assert_eq!(app.model.event(), &base);
+
+    let mut unknown = pending(point(20.0, -50.0), PressTarget::WindowEdge, None);
+    unknown.window = Some(MapWindowHit::new(SheetID::new("s"), SheetWindowID::new("w")));
+    assert_eq!(app.model.start_gesture_for(PressAction::Reshape, &unknown), Gesture::Pan);
+    let mut without_area = pending(point(5.0, -90.0), PressTarget::PrintHandle, None);
+    without_area.print_area_hit = Some(handle);
+    assert_eq!(app.model.start_gesture_for(PressAction::Reshape, &without_area), Gesture::Pan);
 }
 
 #[test]
@@ -700,7 +770,11 @@ fn releasing_each_gesture() {
     app.model.set_tool(Tool::MaskEdit(MaskEditOperation::AddWhite, MaskShapeKind::Circle));
     let before = app.model.event().clone();
     let outcome = app.model.released(Gesture::MaskShape { shape: MaskShapeKind::Circle, start: point(10.0, -10.0), current: point(20.0, -10.0) });
-    assert_eq!(later_stage(&outcome), Some(LaterStage::W3d));
+    assert_eq!(outcome, Outcome::Done);
+    let edits = app.course().mask.map(|mask| mask.edits).unwrap_or_default();
+    assert_eq!(edits.iter().map(|edit| (edit.operation, edit.shape.clone())).collect::<Vec<_>>(), vec![(MaskEditOperation::AddWhite, MaskShape::Circle { center: point(10.0, -10.0), radius: 10.0 })]);
+    assert_eq!(app.model.selected_mask_edit(), Some(&edits[0].id));
+    app.model.undo();
     assert_eq!(app.model.event(), &before);
 
     assert_eq!(app.model.stage(), Stage::WhiteAndSpecial);
