@@ -250,6 +250,7 @@ OmstrApp/Model のファイルは次のように分ける。
 | Swift 版から取り出す正解 | 画面の基準 PNG（`Tests/OmstrAppTests/Fixtures/canvas-unmasked` の 9 枚）と、その入力のプロジェクト（`SyntheticProject`・`CanvasPictures` が作るもの）を書き出したもの |
 | 機械で判定 | 基準 PNG と、文字を含むので WT と同じ条件で一致する。押した物の判定が W3a の規則と同じ結果になる |
 | 持ち主の確認点 | コースを重ねても、PC のブラウザで滑らかに動く |
+| 許容の追記（WC-1） | コースの正解（`fixtures/course-paint/`）の比べ。色の成分 1e-12、見本の色 1/255、幅・破線の長さ・磁北線の端点 1e-9、`extent` 1e-6、墨は面積 0.1% か 0.001 mm² の大きい方・対称差の平均幅 0.05 mm・向きのハウスドルフ 0.35 mm、札の幅 0.05 mm、置き場の原点 1e-9、カスタムの文字の枠の中心 1 mm。許容は `omstr-export/tests/support/course_paint_tolerances.rs` の定数で、比べから外す項目は `tests/course_paint_exclusions.json` だけに書く（WC-1 では 0 件。コースの項目は外せない）。正解の線の墨は、経路を 100 倍に広げて破線と太らせをかけてから戻す（mm のままだと CoreGraphics が半径 0.15 mm の丸い角を切り落とし、コリドーの縁の面積が 0.4% 減る）。墨は Swift と Rust の両方を winding で正規化してから比べ、番号の項目は墨でなく枠で比べる。画面の層の比べ方（番号の枠は Rust の物、コースの層の世代は比べない、no-course の順）は WC-2 の基準 PNG の比べでも同じに扱う |
 
 ### W4 画面
 
@@ -325,6 +326,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W3b（コース・レッグ・曲線） | ddcd252（c066669 の形に 4269adc のコースを取る形と 5c0f792 を手で足した。0badc35 は W3d、e2fc20d は ux6 で入れていない） | c066669 の使い捨てのコピー（`core/crates/omstr-edit/tests/fixtures/trace-fits/` の書き出し。なぞりの当てはめの結果と SplitMix64 の u64 の列） |
 | W3c（分岐・リレー・クラス） | ddcd252（c066669 の形に 4269adc のコースを取る形、465f7ad・79cdb4a の CourseEditor の部分、79cdb4a の `findingRows` の紙の行と `go(to:)` の `.printArea` の腕を足した。e2fc20d は ux6、652292d は WX で入れていない） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 と 79cdb4a のテストのソースから写した） |
 | W3d（マスク・シート・分割） | ddcd252（c066669 の形に 0d6c284・7206ee1・0badc35 と 79cdb4a の `emptyWindowCenter`・`totalNotices` の紙の知らせを足した。4269adc のコースを取る形は W3a から。652292d の窓とコリドーの直径は WX、7d2b7da と紙の絵は W5a で入れていない） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 と ddcd252 のテストのソースから写した） |
+| WC（コースの描画。Rust の層は WC-1、WebGL は WC-2） | ddcd252（WC-1。c066669 の形に c1de1cd のコースの層の濃さ、7d2b7da の `canvasPrintArea` の 2 行、0badc35 の区間の輪郭の求め方、4269adc のコースを取る形を足した。652292d の窓の直径は WX、7d2b7da の残りは W5a で入れていない） | ddcd252（WC-1 が `fixtures/course-paint/` の場面 32 を作り、作り直しが一致した。ux4 を戻す物は無かった。正解の読み込みでは 652292d を入れていないので、窓の `radius` を半分にしてから白を作る） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -424,6 +426,9 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W3d: JSON の整数の欄の小数の形（`"range": 2.0`・`"at": 2.0`）は断る。Swift 版が書かない形なので、W2a-1 の `10000.0` と同じく断ってテストで固定した
 - W3d: `SplitSpecification` の JSON の鍵が正準等価で同じ二つ（NFC と NFD）のとき、Swift の辞書は一つにまとめ、Rust は二つに分ける。Swift 版が書かない形なので合わせていない
 - W3d: 記号の名前の検索は、正準化したうえで言語に寄らない小文字化（`omstr_model::text::lowercased`）で比べる。Swift の `localizedCaseInsensitiveContains` は利用者の言語の設定に従うが、Web 版は端末の言語で結果が変わらないようにした
+- WC-1: クラスの札は Helvetica-Bold でなく同梱の Arimo で組む。札の高さは 5 mm でなく 5.5859375 mm になり、札の原点は y で 0.5859375 mm ずれる。ASCII でない札の文字（日本語や一部の記号）は Arimo に字形が無く、幅が Swift と大きく違う（W5a で日本語の書体へ落とす道を作る）
+- WC-1: カスタムのオブジェクトの書体の置き換えの名前は、書体ファイルの名前（拡張子を除く）にした。同梱の Arimo は可変書体から切り出した物で、name 表の PostScript 名が太字でも Arimo-Regular のままのため
+- WC-1: 印刷範囲が紙と交わらないとき、画面の白を空にする。Swift の `maskGeometry` は空の枠でも白を足す編集を足すので、白を足す編集がある場面では Swift と違う可能性がある（ソースを読んだ推論で、Swift では確かめていない。WC-2 で確かめる）
 - W2b-1: 番号の字形の表に無い字は、送り幅 0・墨の矩形無し。Swift は CoreText が字形を出す。WT-1 で Arimo の字形と送り幅に差し替え、この違いは無くなった
 - W2b-1: 正解は cda3f2c の使い捨てのコピーから取り、ux4 の出力（`disc`・`wholeCutLegs`・`drawnRange`）を書かず比べなかった。ux4 を戻したコピーから取るという持ち込みの決まりの読み替え。ux4 は描く形を変えないので、外した出力だけで比べれば ux4 の振る舞いは入らない
 - W2c: 道のりのサンプルの数に上限 1,000,000 を足した。超えたレッグは交差と直角の判定を飛ばす。Swift 版は上限が無く、とても長いレッグでメモリを食う
