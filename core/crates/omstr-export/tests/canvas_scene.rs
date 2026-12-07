@@ -365,7 +365,13 @@ fn a_change_against_a_missing_white_or_another_strength_covers_everything() {
     let mut canvas = Canvas::open_scene("white-corridor-100-ocad-insert");
     canvas.show(Some("A"), CourseDisplay::Variation);
     let mask = canvas.cache.mask().expect("the mask").clone();
-    let lighter = MaskPainting { opacity: 0.5, ..mask.clone() };
+    let mut window = Canvas::open_scene("white-window-100-ocad-insert");
+    window.show(Some("A"), CourseDisplay::Variation);
+    let moved = window.cache.mask().expect("the window mask").clone();
+    let moved_bounds = mask.white.fill_difference_bounds(&moved.white);
+    assert!(moved_bounds.is_some());
+    assert_eq!(CanvasWhiteChange::between(4, Some(&mask), Some(&moved)).bounds, moved_bounds);
+    let lighter = MaskPainting { opacity: 0.5, ..moved };
     assert_eq!(CanvasWhiteChange::between(4, Some(&mask), None), CanvasWhiteChange { since: 4, bounds: None });
     assert_eq!(CanvasWhiteChange::between(4, None, Some(&mask)), CanvasWhiteChange { since: 4, bounds: None });
     assert_eq!(CanvasWhiteChange::between(4, Some(&mask), Some(&lighter)), CanvasWhiteChange { since: 4, bounds: None });
