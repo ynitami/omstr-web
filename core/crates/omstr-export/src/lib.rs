@@ -11,4 +11,5 @@ pub mod mask_painting;
 pub mod north_line_choice;
 pub mod north_line_detector;
 pub mod ocad_fonts;
+pub mod symbol_hiding;
 pub mod text_lines;

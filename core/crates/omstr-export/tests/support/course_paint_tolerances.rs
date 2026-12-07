@@ -1,0 +1,9 @@
+pub const COLOR: f64 = 1e-12;
+pub const SWATCH: f64 = 1.0 / 255.0;
+pub const LENGTH: f64 = 1e-9;
+pub const EXTENT: f64 = 1e-6;
+pub const INK_WIDTH: f64 = 0.05;
+pub const INK_HAUSDORFF: f64 = 0.35;
+pub const LABEL_WIDTH: f64 = 0.05;
+pub const PLACEMENT: f64 = 1e-9;
+pub const TEXT_CENTRE: f64 = 1.0;
