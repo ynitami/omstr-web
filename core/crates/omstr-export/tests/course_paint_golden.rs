@@ -77,7 +77,7 @@ impl Scene {
     fn load(name: &str) -> Scene {
         let json = read(&format!("{name}.json"));
         let mut event = ProjectFormat::decode(&std::fs::read(folder().join(name).join("project.json")).expect("project.json")).expect("a project");
-        read_the_ddcd252_window_diameters_as_radii(&mut event);
+        halve_the_window_sizes_ddcd252_saves(&mut event);
         let underlays = event
             .underlays
             .iter()
@@ -144,7 +144,7 @@ impl Scene {
     }
 }
 
-fn read_the_ddcd252_window_diameters_as_radii(event: &mut Event) {
+fn halve_the_window_sizes_ddcd252_saves(event: &mut Event) {
     for section in event.courses.iter_mut().filter_map(|course| course.mask.as_mut()).flat_map(|mask| mask.sections.iter_mut()) {
         if section.style == MaskStyle::Window {
             section.radius.value /= 2.0;
