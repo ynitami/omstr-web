@@ -61,6 +61,7 @@ flowchart LR
   W3a --> W3c[W3c 分岐・リレー・クラス]
   W2c --> W3c
   W3a --> W3d[W3d マスク・シート・分割]
+  W3c --> W3d
   W3c --> WC[WC コースの描画]
   WT --> WC
   WU --> WC
@@ -321,6 +322,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W2d（端末内の保存） | cda3f2c（持ち込んだコミットは無い。保存まわりのファイルは ddcd252 まで変わっていない） | ―（Swift 版を動かす正解は無い。版 1 の置き方の見本 `web/tests/fixtures/device-layout-v1/` を作った） |
 | W3a（押した物の規則は W3a-1、文書の状態と取り消しは W3a-2） | ddcd252（W3a-1。c066669 の形に c801c8b・4269adc のコースを取る形・5c0f792・56e79a9 と da7f754 のマスク区間の 1 行を手で足した。e2fc20d は入れていない。W3a-2。c066669 の形に aa482bc の `perform`/`attempt`・c801c8b の二つの旗・4269adc のコースを取る形を手で足した。0d6c284・7206ee1・0badc35 は W3d、652292d は WX、465f7ad・7d2b7da・79cdb4a は W3c・W5a） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 のテストのソースから写した） |
 | W3b（コース・レッグ・曲線） | ddcd252（c066669 の形に 4269adc のコースを取る形と 5c0f792 を手で足した。0badc35 は W3d、e2fc20d は ux6 で入れていない） | c066669 の使い捨てのコピー（`core/crates/omstr-edit/tests/fixtures/trace-fits/` の書き出し。なぞりの当てはめの結果と SplitMix64 の u64 の列） |
+| W3c（分岐・リレー・クラス） | ddcd252（c066669 の形に 4269adc のコースを取る形、465f7ad・79cdb4a の CourseEditor の部分、79cdb4a の `findingRows` の紙の行と `go(to:)` の `.printArea` の腕を足した。e2fc20d は ux6、652292d は WX で入れていない） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 と 79cdb4a のテストのソースから写した） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -410,6 +412,11 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W3b: 選んだなぞりの許容を、Swift の型の static（全文書で共有）でなく文書の状態ごとに持つ（既定 normal）。wasm の中核に大域の可変状態を置かないため
 - W3b: なぞりの跡の書き出し（`record(_:)`、`OMSTR_TRACE_RECORD_DIR`）は移さない。開発者の道具で利用者の操作ではない。`TraceRecord` のファイル名の時刻は UTC（Swift は端末の時刻の帯）
 - W3b: なぞりの見本は `goldens/swift/`・`fixtures/` でなく `core/crates/omstr-edit/tests/fixtures/trace-fits/`・`traces/` に置いた。読むのが `omstr-edit` のテストだけなので
+- W3c: 編集で入れ子が 100 段を超える分岐を断る（`insert_fork`・`insert_existing_fork`・`RelaySpecification::build`、`ForkEditError::NestedTooDeep`）。読む側が 100 段で断るので、編集で作れると保存した文書を読み直せなくなるため
+- W3c: 全コースの検査を止める問いを引数（`should_stop`）で受ける。Rust に `Task` が無く、大域の旗は文書を二つ開いたときに取り違えるため
+- W3c: 所見と知らせを `DocumentState` に持たない。検査に下絵の地物が要り、それを読み込むのが W4a のため
+- W3c: 知らせの型と計算（`MaskNotice`・`SheetNotice`・`SplitNotice`）は、計画では W3d のファイルだが W3c で移した。W3d はそれを使う
+- W3c: 周回を 24 段以上重ねた文書は、serde_json の再帰の上限で読み直せない。Swift の周回の上限が 5 段なので編集では起きない。読む側に上限を足すかは、次に `omstr-model` に触る段で決める
 - W2b-1: 番号の字形の表に無い字は、送り幅 0・墨の矩形無し。Swift は CoreText が字形を出す。WT-1 で Arimo の字形と送り幅に差し替え、この違いは無くなった
 - W2b-1: 正解は cda3f2c の使い捨てのコピーから取り、ux4 の出力（`disc`・`wholeCutLegs`・`drawnRange`）を書かず比べなかった。ux4 を戻したコピーから取るという持ち込みの決まりの読み替え。ux4 は描く形を変えないので、外した出力だけで比べれば ux4 の振る舞いは入らない
 - W2c: 道のりのサンプルの数に上限 1,000,000 を足した。超えたレッグは交差と直角の判定を飛ばす。Swift 版は上限が無く、とても長いレッグでメモリを食う
