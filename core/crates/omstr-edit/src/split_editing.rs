@@ -1,8 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
-use omstr_model::course_splits::SplitRangeReference;
+use omstr_model::course_splits::{CourseSplit, SplitNumbering, SplitRangeReference, SplitStartMark};
+use omstr_model::forking::updating_controls;
 use omstr_model::event::{ControlKind, Course, CourseControl, CourseControlID, CourseElement, CourseID, Event};
 
+use crate::event_editing::EditError;
 use crate::fork_editing::{visit_id, ElementContainer};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -178,4 +180,151 @@ fn reattach_windows(
             window.manual_frame = None;
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SplitMoveDirection {
+    Backward,
+    Forward,
+}
+
+impl SplitMoveDirection {
+    fn step(self, index: usize) -> Option<usize> {
+        match self {
+            SplitMoveDirection::Backward => index.checked_sub(1),
+            SplitMoveDirection::Forward => Some(index + 1),
+        }
+    }
+}
+
+pub fn fork_refusal_of_course(event: &Event, id: Option<&CourseID>) -> Option<SplitRefusal> {
+    id.and_then(|id| event.course(id)).filter(|course| course.has_splits()).map(|_| SplitRefusal::CourseHasSplits)
+}
+
+pub fn split_insertion_refusal(course_control: &CourseControlID, course: &Course) -> Option<SplitRefusal> {
+    if course.has_forking_elements() {
+        return Some(SplitRefusal::CourseHasForks);
+    }
+    let Some(index) = course.top_level_index(course_control) else { return Some(SplitRefusal::NoCourseControl) };
+    if course.elements[index].control().is_some_and(|control| control.split.is_some()) {
+        return Some(SplitRefusal::AlreadySplit);
+    }
+    placement_refusal(course, index)
+}
+
+pub fn split_move_refusal(course_control: &CourseControlID, course: &Course, direction: SplitMoveDirection) -> Option<SplitRefusal> {
+    let Some(index) = course.top_level_index(course_control) else { return Some(SplitRefusal::NoCourseControl) };
+    if course.elements[index].control().is_none_or(|control| control.split.is_none()) {
+        return Some(SplitRefusal::NotSplit);
+    }
+    let Some(target) = direction.step(index).filter(|target| placement_refusal(course, *target).is_none()) else {
+        return Some(SplitRefusal::NoNeighbour);
+    };
+    if course.elements[target].control().is_some_and(|control| control.split.is_some()) {
+        return Some(SplitRefusal::NeighbourIsSplit);
+    }
+    None
+}
+
+pub fn split_move_target<'c>(course_control: &CourseControlID, course: &'c Course, direction: SplitMoveDirection) -> Option<&'c CourseControl> {
+    if split_move_refusal(course_control, course, direction).is_some() {
+        return None;
+    }
+    let index = course.top_level_index(course_control)?;
+    course.elements[direction.step(index)?].control()
+}
+
+fn update_split(
+    event: &mut Event,
+    course_control: &CourseControlID,
+    course: &CourseID,
+    mut body: impl FnMut(&mut Option<CourseSplit>),
+) -> Result<(), EditError> {
+    let index = event.courses.iter().position(|found| &found.id == course).ok_or(EditError::NoSuchCourse)?;
+    let elements = updating_controls(&event.courses[index].elements, &mut |control| {
+        if &control.id == course_control {
+            body(&mut control.split);
+        }
+    });
+    event.courses[index].elements = elements;
+    Ok(())
+}
+
+pub fn insert_split(event: &mut Event, course_control: &CourseControlID, course: &CourseID) -> Result<(), EditError> {
+    let found = event.course(course).ok_or(EditError::NoSuchCourse)?;
+    if let Some(refusal) = split_insertion_refusal(course_control, found) {
+        return Err(EditError::Split(refusal));
+    }
+    let kind = found
+        .course_controls()
+        .into_iter()
+        .find(|control| &control.id == course_control)
+        .and_then(|control| event.control(&control.control_id))
+        .map(|control| control.kind);
+    let split = CourseSplit { start_mark: SplitStartMark::default_mark(kind), numbering: SplitNumbering::Continuing };
+    update_split(event, course_control, course, |slot| *slot = Some(split))
+}
+
+fn split_ids(course: &Course) -> Vec<CourseControlID> {
+    course.split_controls().into_iter().map(|control| control.id.clone()).collect()
+}
+
+pub fn remove_split(event: &mut Event, course_control: &CourseControlID, course: &CourseID) -> Result<(), EditError> {
+    let found = event.course(course).ok_or(EditError::NoSuchCourse)?;
+    let before = split_ids(found);
+    if !before.contains(course_control) {
+        return Err(EditError::Split(SplitRefusal::NotSplit));
+    }
+    update_split(event, course_control, course, |slot| *slot = None)?;
+    reattach_windows(event, course, &before, &HashMap::new());
+    Ok(())
+}
+
+pub fn move_split(
+    event: &mut Event,
+    course_control: &CourseControlID,
+    course: &CourseID,
+    direction: SplitMoveDirection,
+) -> Result<CourseControlID, EditError> {
+    let found = event.course(course).ok_or(EditError::NoSuchCourse)?;
+    if let Some(refusal) = split_move_refusal(course_control, found, direction) {
+        return Err(EditError::Split(refusal));
+    }
+    let target = split_move_target(course_control, found, direction).map(|control| control.id.clone());
+    let split = found.split_controls().into_iter().find(|control| &control.id == course_control).and_then(|control| control.split);
+    let (Some(target), Some(split)) = (target, split) else {
+        return Err(EditError::Split(SplitRefusal::NotSplit));
+    };
+    let before = split_ids(found);
+    update_split(event, course_control, course, |slot| *slot = None)?;
+    update_split(event, &target, course, |slot| *slot = Some(split))?;
+    let moves = HashMap::from([(course_control.clone(), target.clone())]);
+    reattach_windows(event, course, &before, &moves);
+    Ok(target)
+}
+
+fn require_split(event: &Event, course_control: &CourseControlID, course: &CourseID) -> Result<(), EditError> {
+    if event.course(course).is_some_and(|found| found.split_controls().iter().any(|control| &control.id == course_control)) {
+        Ok(())
+    } else {
+        Err(EditError::Split(SplitRefusal::NotSplit))
+    }
+}
+
+pub fn set_split_start_mark(event: &mut Event, mark: SplitStartMark, course_control: &CourseControlID, course: &CourseID) -> Result<(), EditError> {
+    require_split(event, course_control, course)?;
+    update_split(event, course_control, course, |slot| {
+        if let Some(split) = slot {
+            split.start_mark = mark;
+        }
+    })
+}
+
+pub fn set_split_numbering(event: &mut Event, numbering: SplitNumbering, course_control: &CourseControlID, course: &CourseID) -> Result<(), EditError> {
+    require_split(event, course_control, course)?;
+    update_split(event, course_control, course, |slot| {
+        if let Some(split) = slot {
+            split.numbering = numbering;
+        }
+    })
 }
