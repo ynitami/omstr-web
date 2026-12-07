@@ -502,7 +502,7 @@ fn without_a_printed_area_the_white_is_empty_and_only_the_whole_map_north_lines_
 }
 
 #[test]
-fn the_label_background_keys_its_maps_by_the_hidden_symbols() {
+fn the_label_background_keys_its_maps_by_the_hidden_symbols_and_ignores_their_ink() {
     let canvas = Canvas::open_scene("ocad-insert-course-A");
     let event = canvas.state.event();
     let page = event.print_page(event.course(&CourseID::new("A")).expect("course A")).expect("a page");

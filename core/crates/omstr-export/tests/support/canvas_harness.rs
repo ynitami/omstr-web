@@ -117,6 +117,13 @@ impl Canvas {
         self.refresh();
     }
 
+    pub fn edit(&mut self, change: impl FnOnce(&mut Event)) {
+        let mut edited = self.state.event().clone();
+        change(&mut edited);
+        self.state.replace_without_undo(edited);
+        self.refresh();
+    }
+
     pub fn refresh(&mut self) {
         self.cache.refresh(&self.state);
     }
