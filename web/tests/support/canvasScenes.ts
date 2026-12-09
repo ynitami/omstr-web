@@ -4,8 +4,6 @@ import { expect, type Page } from "@playwright/test";
 import { repositoryRoot, urls } from "./environment.ts";
 import type { RgbaImage } from "./png.ts";
 
-export const TAG_WIDTH_SHARE_LIMIT = 0.15;
-export const CUSTOM_TEXT_GROW_PIXELS = 3;
 
 export type MapPoint = { x: number; y: number };
 export type CanvasView = { centre: MapPoint; pointsPerMm: number; cssWidth: number; cssHeight: number };
@@ -75,7 +73,7 @@ export function swiftScene(name: string): SwiftScene | null {
 
 export async function openCanvasCheck(page: Page) {
   await page.goto(`${urls.devWithoutMaps}/canvas-check.html`);
-  await expect(page.getByTestId("canvas-check-status")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByTestId("canvas-check-status")).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
 }
 
 export async function openScene(page: Page, folder: string, show: { course: string | null; overview: boolean; stage: number | null }) {

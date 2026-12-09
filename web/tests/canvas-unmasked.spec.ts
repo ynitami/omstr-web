@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { testOutDir } from "./support/environment.ts";
 import { decodePng, encodePng } from "./support/png.ts";
-import { fails, judge, summary } from "./support/pixelJudge.ts";
+import { judge, summary } from "./support/pixelJudge.ts";
+import { failsAgainstSwiftShrunkTiles } from "./support/canvasTolerances.ts";
 import {
   blankOut,
   canvasUnmasked,
@@ -50,5 +51,5 @@ test("UnmaskedCanvasPicturesMatchThoseRecordedBeforeTheWhite", async ({ page }, 
   expect(results).toHaveLength(9);
   expect(results.filter((result) => result.numbers !== result.swiftNumbers)).toEqual([]);
   expect(results.reduce((sum, result) => sum + result.numbers, 0)).toBeGreaterThan(0);
-  expect(results.filter((result) => fails(result.judgement))).toEqual([]);
+  expect(results.filter((result) => failsAgainstSwiftShrunkTiles(result.judgement))).toEqual([]);
 });

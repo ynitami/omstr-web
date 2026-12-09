@@ -17,10 +17,22 @@ type HandMadeLayer = { opacity: number; blend: LayerBlend; whitening: LayerWhite
 
 const status = document.querySelector<HTMLParagraphElement>("[data-testid=canvas-check-status]")!;
 const visible = document.querySelector<HTMLCanvasElement>("[data-testid=canvas-check-canvas]")!;
-const offscreen = document.createElement("canvas");
-const gl = offscreen.getContext("webgl2", { antialias: false, alpha: false, premultipliedAlpha: true })!;
-const compositor = new CanvasCompositor(gl);
-const underlayRenderer = new UnderlayRenderer(gl);
+const WEBGL_START_ATTEMPTS = 10;
+
+async function startWebgl() {
+  for (let attempt = 1; ; attempt++) {
+    const gl = document.createElement("canvas").getContext("webgl2", { antialias: false, alpha: false, premultipliedAlpha: true })!;
+    try {
+      return { gl, compositor: new CanvasCompositor(gl), underlayRenderer: new UnderlayRenderer(gl), attempts: attempt };
+    } catch (error) {
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      if (attempt >= WEBGL_START_ATTEMPTS) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+    }
+  }
+}
+
+const { gl, compositor, underlayRenderer, attempts: webglStartAttempts } = await startWebgl();
 let session: CanvasSession | null = null;
 let scene: LayerScene | null = null;
 let layers: LayerJson[] = [];
@@ -199,6 +211,7 @@ window.omstrCanvasCheck = {
   snapshot: () => current().session.snapshot(),
   liveWorkers: () => liveWorkerCount(),
   japaneseFontLoads: () => japaneseFontLoads,
+  webglStartAttempts: () => webglStartAttempts,
 };
 
 declare global {
