@@ -31,7 +31,7 @@ test("NormalAndMultiplyMixPremultipliedSrgbColoursAsComputedByHand", async ({ pa
   const multiply = [((153 * 0.5) * 128) / 255 + 128 * 0.5, ((51 * 0.5) * 128) / 255 + 128 * 0.5, ((204 * 0.5) * 128) / 255 + 128 * 0.5];
   expect(near(picture.at(10, 20), normal), `normal ${picture.at(10, 20)} ${normal}`).toBe(true);
   expect(near(picture.at(30, 20), multiply), `multiply ${picture.at(30, 20)} ${multiply}`).toBe(true);
-  expect(picture.frame).toEqual({ layersDrawn: 3, layersSkipped: 1 });
+  expect(picture.frame).toMatchObject({ layersDrawn: 3, layersSkipped: 1 });
 });
 
 test("ALayersOpacityAppliesOnceToTheWholeLayer", async ({ page }) => {
@@ -51,8 +51,8 @@ for (const name of ["stage-4", "ocad-insert-course-A"]) {
     await openCanvasCheck(page);
     await openScene(page, resolve(coursePaint, name), { course: "A", overview: false, stage: name === "stage-4" ? 4 : null });
     const request = { centre: { x: 60, y: -60 }, pixelsPerMm: 3, width: 390, height: 390 };
-    const first = await page.evaluate((request) => window.omstrCanvasCheck.render(request).pixels, request);
-    const second = await page.evaluate((request) => window.omstrCanvasCheck.render(request).pixels, request);
+    const first = await page.evaluate((request) => window.omstrCanvasCheck.render(request).then((rendered) => rendered.pixels), request);
+    const second = await page.evaluate((request) => window.omstrCanvasCheck.render(request).then((rendered) => rendered.pixels), request);
     expect(first.length).toBeGreaterThan(0);
     expect(second === first).toBe(true);
   });

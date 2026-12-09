@@ -82,6 +82,20 @@ export type ArchiveRead = { projectJson: Uint8Array; summary: ProjectSummary; ma
 
 export type SwiftProjectRead = { projectJson: Uint8Array; summary: ProjectSummary };
 
+export type UnderlaySceneRequest = { project: Uint8Array; underlay: string; ocad: Uint8Array; request: string };
+
+export type UnderlaySceneMesh = {
+  vertices: Float32Array;
+  layerRanges: Uint32Array;
+  layerColors: Float32Array;
+  layerChunks: Uint32Array;
+  chunkRanges: Uint32Array;
+  chunkOpacities: Float32Array;
+  origin: [number, number];
+};
+
+export type BuiltUnderlayScene = { bounds: RectFields; mesh: UnderlaySceneMesh | null };
+
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
   openMap: { input: { bytes: ArrayBuffer }; output: OpenedMap };
@@ -89,6 +103,7 @@ export type HeavyTasks = {
   readArchive: { input: { bytes: ArrayBuffer }; output: ProjectFileOutcome<ArchiveRead> };
   writeArchive: { input: { projectJson: Uint8Array; maps: MapBytes[] }; output: ProjectFileOutcome<Uint8Array> };
   readSwiftProject: { input: { bytes: ArrayBuffer }; output: ProjectFileOutcome<SwiftProjectRead> };
+  underlayScene: { input: UnderlaySceneRequest; output: BuiltUnderlayScene };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;

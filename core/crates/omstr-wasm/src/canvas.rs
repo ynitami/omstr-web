@@ -6,27 +6,34 @@ use omstr_edit::map_press::PressInput;
 use omstr_edit::press_rules::Stage;
 use omstr_edit::tool::Tool;
 use omstr_export::canvas_hits::{canvas_press_input, hover_target, later_stage_hits, CanvasHitSources};
-use omstr_export::canvas_scene::{custom_painting, CanvasCache, LayerContent, TileBlend, TileLayer, TileWhitening, UnderlayScene};
+use omstr_export::canvas_scene::{custom_painting, CanvasCache, CanvasWhite, LayerContent, TileBlend, TileLayer, TileWhitening, UnderlayScene};
+use omstr_export::course_painter::{course_marks, purple};
+use omstr_export::custom_painting::PieceShape;
+use omstr_export::hidden_scenes::HiddenSceneKey;
+use omstr_export::mark::MarkShape;
+use omstr_model::symbology::PurpleLayer;
+use omstr_model::event::PurpleBlend;
 use omstr_export::canvas_tags::{map_window_tags, split_tags, BundledTagFont};
 use omstr_export::loaded_underlay::LoadedUnderlay;
 use omstr_export::mark::{Blend, Mark};
 use omstr_model::course_layout::LayoutOwner;
-use omstr_model::event::{CourseID, Event, UnderlayID, UnderlayKind};
+use omstr_edit::mask_editing::{add_mask_edit, set_white_opacity};
+use omstr_model::course_mask::{MaskEdit, MaskEditID, MaskEditOperation, MaskShape};
+use omstr_model::event::{ControlKind, CourseID, Event, UnderlayID, UnderlayKind};
+use omstr_model::north_lines::NorthLineSymbols;
+use omstr_model::primitives::MapRect;
 use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
 use omstr_ocad::OcadFile;
-use omstr_symbolize::map_scene::{winding, MapScene};
+use omstr_symbolize::map_scene::winding;
 use omstr_symbolize::omstr_path::Rect;
 use omstr_symbolize::scene_mesh::triangles;
-use omstr_symbolize::symbolizer::Symbolizer;
 use omstr_text::FontLibrary;
 use omstr_underlay::{native_bounds, reference_bounds, NativeSize};
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
-use crate::MapMesh;
-
-const UNDERLAY_GENERATION: u64 = 1;
+use crate::canvas_scenes::{area_triangles, hidden_kind_name};
 
 fn counting_ids() -> omstr_edit::document_state::RandomBytes {
     let mut next = 0u128;
@@ -65,11 +72,22 @@ fn whitening_name(whitening: TileWhitening) -> &'static str {
     }
 }
 
-fn scene_json(scene: &UnderlayScene) -> Value {
+fn hidden_request(key: &HiddenSceneKey) -> Value {
+    json!({ "kind": "hidden", "hiddenKind": hidden_kind_name(key.kind), "generation": key.generation, "codes": key.codes })
+}
+
+fn hidden_name(key: &HiddenSceneKey) -> String {
+    format!("{}:{}:{}:{}", key.underlay.raw_value(), hidden_kind_name(key.kind), key.generation, key.codes.join(","))
+}
+
+fn scene_json(underlay: &UnderlayID, scene: &UnderlayScene) -> Value {
     match scene {
-        UnderlayScene::Whole => json!({ "kind": "whole" }),
-        UnderlayScene::Hidden(key) => json!({ "kind": "hidden", "underlay": key.underlay.raw_value(), "generation": key.generation, "codes": key.codes }),
-        UnderlayScene::NorthLines { generation, .. } => json!({ "kind": "northLines", "generation": generation }),
+        UnderlayScene::Whole => json!({ "name": underlay.raw_value(), "request": { "kind": "whole" } }),
+        UnderlayScene::Hidden(key) => json!({ "name": hidden_name(key), "request": hidden_request(key) }),
+        UnderlayScene::NorthLines { generation, choice } => json!({
+            "name": format!("{}:north:{generation}:{choice:?}", underlay.raw_value()),
+            "request": { "kind": "northLines", "generation": generation },
+        }),
     }
 }
 
@@ -78,7 +96,7 @@ fn layer_json(layer: &TileLayer) -> Value {
         LayerContent::Underlay { underlay, scene, positions } => json!({
             "kind": "underlay",
             "underlay": underlay.raw_value(),
-            "scene": scene_json(scene),
+            "scene": scene_json(underlay, scene),
             "positions": positions.as_ref().map(|range| json!([range.start, range.end])),
         }),
         LayerContent::Marks(marks) => json!({ "kind": "marks", "count": marks.len() }),
@@ -127,6 +145,10 @@ impl MarkMesh {
     }
 }
 
+fn is_text(mark: &Mark) -> bool {
+    matches!(mark.shape, MarkShape::Text(_))
+}
+
 pub fn mark_mesh(marks: &[Mark], fonts: &FontLibrary) -> MarkMesh {
     let mut mesh = MarkMesh { vertices: Vec::new(), ranges: Vec::new(), colors: Vec::new(), multiplies: Vec::new() };
     for mark in marks {
@@ -150,9 +172,11 @@ pub struct CanvasSession {
     cache: CanvasCache<u32>,
     underlays: Vec<LoadedUnderlay>,
     files: HashMap<UnderlayID, OcadFile>,
+    bounds: HashMap<UnderlayID, Rect>,
+    generations: HashMap<UnderlayID, u64>,
     fonts: FontLibrary,
     layers: Vec<TileLayer>,
-    requests: usize,
+    pending: Vec<HiddenSceneKey>,
 }
 
 impl CanvasSession {
@@ -162,9 +186,11 @@ impl CanvasSession {
             cache: CanvasCache::default(),
             underlays: Vec::new(),
             files: HashMap::new(),
+            bounds: HashMap::new(),
+            generations: HashMap::new(),
             fonts: FontLibrary::latin_only(),
             layers: Vec::new(),
-            requests: 0,
+            pending: Vec::new(),
         }
     }
 
@@ -172,13 +198,60 @@ impl CanvasSession {
         &self.state
     }
 
+    pub fn canvas_white(&self) -> Option<CanvasWhite> {
+        self.cache.white(&self.state)
+    }
+
     fn underlay(&self, id: &str) -> Result<&omstr_model::event::Underlay, JsError> {
         self.state.event().underlays.iter().find(|underlay| underlay.id.raw_value() == id).ok_or_else(|| JsError::new(&format!("下絵 {id} は文書に無い")))
     }
 
     fn replace_loaded(&mut self, loaded: LoadedUnderlay) {
-        self.underlays.retain(|underlay| underlay.id != loaded.id);
-        self.underlays.push(loaded);
+        match self.underlays.iter_mut().find(|underlay| underlay.id == loaded.id) {
+            Some(known) => *known = loaded,
+            None => self.underlays.push(loaded),
+        }
+    }
+
+    fn next_generation(&mut self, id: &UnderlayID) -> u64 {
+        let generation = self.generations.entry(id.clone()).or_insert(0);
+        *generation += 1;
+        *generation
+    }
+
+    fn load(&mut self, id: &str) -> Result<(), JsError> {
+        let underlay = self.underlay(id)?.clone();
+        let bounds = *self.bounds.get(&underlay.id).ok_or_else(|| JsError::new(&format!("下絵 {id} の範囲を知らない")))?;
+        let generation = self.next_generation(&underlay.id);
+        let loaded = match self.files.get(&underlay.id) {
+            Some(file) => LoadedUnderlay::ocad(&underlay, file, bounds, generation),
+            None => LoadedUnderlay::raster(&underlay, bounds, generation),
+        };
+        self.replace_loaded(loaded);
+        Ok(())
+    }
+
+    fn underlay_id(&self, id: &str) -> Result<UnderlayID, JsError> {
+        Ok(self.underlay(id)?.id.clone())
+    }
+
+    fn press_input(&self, x: f64, y: f64, tolerance: f64) -> Result<PressInput, JsError> {
+        let custom = custom_painting(&self.state, &self.fonts);
+        let measure = BundledTagFont(&self.fonts);
+        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+        canvas_press_input(&self.state, &sources, MapPoint::new(x, y), tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))
+    }
+
+    fn course_marks_without_numbers(&self, id: &str) -> Option<Vec<Mark>> {
+        let view = self.state.view();
+        let layout = view.layout.as_ref()?;
+        let items: Vec<_> = match id {
+            "course-lower" => layout.items_in(PurpleLayer::Lower),
+            "course-upper" => layout.items_in(PurpleLayer::Upper),
+            "course" => layout.items.iter().collect(),
+            _ => return None,
+        };
+        Some(course_marks(items.into_iter().filter(|item| !matches!(item.owner, LayoutOwner::Number(_))), purple(), Blend::Normal))
     }
 
     fn hit_report(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
@@ -190,11 +263,6 @@ impl CanvasSession {
         Ok(format!("{hits:?}"))
     }
 
-    pub fn ocad_scene(&self, id: &str) -> Result<MapScene, JsError> {
-        let underlay = self.underlay(id)?;
-        let file = self.files.get(&underlay.id).ok_or_else(|| JsError::new(&format!("下絵 {id} は OCAD でない")))?;
-        Ok(Symbolizer::scene(file).adjusted(&underlay.display))
-    }
 }
 
 #[wasm_bindgen]
@@ -235,29 +303,55 @@ impl CanvasSession {
         let underlay = self.underlay(id)?.clone();
         let native = reference_bounds(native_bounds(NativeSize::Image { width, height }, underlay.pixels_per_millimetre), &underlay.to_reference);
         let bounds = Rect::new(native.min_x, native.min_y, native.max_x - native.min_x, native.max_y - native.min_y);
-        self.replace_loaded(LoadedUnderlay::raster(&underlay, bounds, UNDERLAY_GENERATION));
+        self.bounds.insert(underlay.id.clone(), bounds);
+        self.load(id)?;
         Ok(vec![bounds.min_x(), bounds.min_y(), bounds.max_x(), bounds.max_y()])
     }
 
-    pub fn load_ocad_underlay(&mut self, id: &str, bytes: &[u8]) -> Result<MapMesh, JsError> {
-        let underlay = self.underlay(id)?.clone();
+    pub fn load_ocad_underlay(&mut self, id: &str, bytes: &[u8], bounds: Vec<f64>) -> Result<(), JsError> {
+        let underlay_id = self.underlay_id(id)?;
         let file = OcadFile::parse(bytes).map_err(|error| JsError::new(&format!("OCAD を読めない: {error:?}")))?;
-        let scene = Symbolizer::scene(&file);
-        let corners = [
-            (scene.extent.min_x(), scene.extent.min_y()),
-            (scene.extent.max_x(), scene.extent.min_y()),
-            (scene.extent.min_x(), scene.extent.max_y()),
-            (scene.extent.max_x(), scene.extent.max_y()),
-        ]
-        .map(|(x, y)| underlay.to_reference.apply(MapPoint { x, y }));
-        let min_x = corners.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
-        let min_y = corners.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
-        let max_x = corners.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
-        let max_y = corners.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
-        self.replace_loaded(LoadedUnderlay::ocad(&underlay, &file, Rect::new(min_x, min_y, max_x - min_x, max_y - min_y), UNDERLAY_GENERATION));
-        let mesh = scene.adjusted(&underlay.display).triangulate();
-        self.files.insert(underlay.id.clone(), file);
-        Ok(MapMesh { mesh })
+        let [min_x, min_y, max_x, max_y] = <[f64; 4]>::try_from(bounds).map_err(|_| JsError::new("範囲は 4 つの数"))?;
+        self.files.insert(underlay_id.clone(), file);
+        self.bounds.insert(underlay_id, Rect::new(min_x, min_y, max_x - min_x, max_y - min_y));
+        self.load(id)
+    }
+
+    pub fn reload_underlay(&mut self, id: &str) -> Result<(), JsError> {
+        self.load(id)
+    }
+
+    pub fn underlay_generation(&self, id: &str) -> Result<u64, JsError> {
+        let underlay_id = self.underlay_id(id)?;
+        Ok(self.underlays.iter().find(|underlay| underlay.id == underlay_id).map_or(0, |underlay| underlay.generation))
+    }
+
+    pub fn set_display(&mut self, id: &str, dim_percent: f64, grayscale: bool) -> Result<(), JsError> {
+        let underlay_id = self.underlay_id(id)?;
+        self.state.set_display(&underlay_id, false, |display| {
+            display.dim_percent = dim_percent;
+            display.grayscale = grayscale;
+        });
+        self.cache.refresh(&self.state);
+        Ok(())
+    }
+
+    pub fn set_purple_blend(&mut self, id: &str, multiply: bool) -> Result<(), JsError> {
+        let underlay_id = self.underlay_id(id)?;
+        self.state.set_purple_blend(&underlay_id, if multiply { PurpleBlend::Multiply } else { PurpleBlend::Insert });
+        self.cache.refresh(&self.state);
+        Ok(())
+    }
+
+    pub fn set_lower_purple_position(&mut self, id: &str, position: Option<i32>) -> Result<(), JsError> {
+        let underlay_id = self.underlay_id(id)?;
+        self.state.set_lower_purple_position(&underlay_id, position.map(i64::from));
+        self.cache.refresh(&self.state);
+        Ok(())
+    }
+
+    pub fn project(&self) -> Result<Vec<u8>, JsError> {
+        ProjectFormat::encode(self.state.event()).map_err(|error| JsError::new(&format!("文書を書けない: {error:?}")))
     }
 
     pub fn show(&mut self, course: Option<String>, overview: bool) {
@@ -277,6 +371,18 @@ impl CanvasSession {
         self.cache.refresh(&self.state);
     }
 
+    pub fn use_add_tool(&mut self, kind: &str) -> Result<(), JsError> {
+        let kind = match kind {
+            "start" => ControlKind::Start,
+            "control" => ControlKind::Control,
+            "finish" => ControlKind::Finish,
+            other => return Err(JsError::new(&format!("置く物 {other} は知らない"))),
+        };
+        self.state.set_tool(Tool::Add(kind));
+        self.cache.refresh(&self.state);
+        Ok(())
+    }
+
     pub fn snapshot(&self) -> String {
         format!("{:?}\n{:?}\n{}", self.state.event(), self.state.selection(), self.state.undo_count())
     }
@@ -287,21 +393,141 @@ impl CanvasSession {
 
     pub fn layers(&mut self) -> String {
         let made = self.cache.layers(&self.state, &self.underlays, &self.fonts);
-        self.requests = made.requests.len();
+        for key in made.requests {
+            if !self.pending.contains(&key) {
+                self.pending.push(key);
+            }
+        }
         self.layers = made.layers;
         Value::Array(self.layers.iter().map(layer_json).collect()).to_string()
     }
 
     pub fn hidden_scene_requests(&self) -> usize {
-        self.requests
+        self.pending.len()
     }
 
-    pub fn layer_marks(&self, id: &str) -> Result<MarkMesh, JsError> {
+    pub fn pending_scenes(&self) -> String {
+        Value::Array(self.pending.iter().map(|key| json!({ "underlay": key.underlay.raw_value(), "name": hidden_name(key), "request": hidden_request(key) })).collect()).to_string()
+    }
+
+    pub fn finish_scene(&mut self, name: &str, built: bool) -> Result<(), JsError> {
+        let at = self.pending.iter().position(|key| hidden_name(key) == name).ok_or_else(|| JsError::new(&format!("場面 {name} は頼んでいない")))?;
+        let key = self.pending.remove(at);
+        self.cache.finish_hidden_scene(&key, built.then_some(0), &self.underlays);
+        Ok(())
+    }
+
+    pub fn is_building_hidden_symbols(&self) -> bool {
+        self.cache.is_building_hidden_symbols()
+    }
+
+    pub fn layer_marks(&self, id: &str, without_text: bool) -> Result<MarkMesh, JsError> {
         let layer = self.layers.iter().find(|layer| layer.id == id).ok_or_else(|| JsError::new(&format!("層 {id} は無い")))?;
-        match &layer.content {
-            LayerContent::Marks(marks) => Ok(mark_mesh(marks, &self.fonts)),
-            LayerContent::Underlay { .. } => Err(JsError::new(&format!("層 {id} は下絵の層"))),
+        let LayerContent::Marks(marks) = &layer.content else { return Err(JsError::new(&format!("層 {id} は下絵の層"))) };
+        if !without_text {
+            return Ok(mark_mesh(marks, &self.fonts));
         }
+        let kept = self.course_marks_without_numbers(id).unwrap_or_else(|| marks.iter().filter(|mark| !is_text(mark)).cloned().collect());
+        Ok(mark_mesh(&kept, &self.fonts))
+    }
+
+    pub fn white(&self) -> String {
+        let Some(white) = self.cache.white(&self.state) else { return Value::Null.to_string() };
+        json!({
+            "opacity": white.opacity,
+            "generation": white.generation,
+            "change": white.change.as_ref().map(|change| json!({ "since": change.since, "bounds": change.bounds.as_ref().map(rect_json) })),
+            "bounds": white.area.bounding_box().as_ref().map(rect_json),
+        })
+        .to_string()
+    }
+
+    pub fn white_triangles(&self) -> js_sys::Float32Array {
+        let triangles = self.cache.white(&self.state).map(|white| area_triangles(&white.area)).unwrap_or_default();
+        js_sys::Float32Array::from(triangles.as_slice())
+    }
+
+    fn edited(&mut self, edit: impl FnOnce(&mut Event) -> Result<(), String>) -> Result<(), JsError> {
+        let mut event = self.state.event().clone();
+        edit(&mut event).map_err(|error| JsError::new(&error))?;
+        self.state.replace_without_undo(event);
+        self.cache.refresh(&self.state);
+        Ok(())
+    }
+
+    pub fn set_white_opacity(&mut self, course: &str, percent: f64) -> Result<(), JsError> {
+        self.edited(|event| set_white_opacity(event, percent, &CourseID::new(course)).map_err(|error| format!("{error:?}")))
+    }
+
+    pub fn add_white_rectangle(&mut self, course: &str, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> Result<(), JsError> {
+        let edit = MaskEdit { id: MaskEditID::new("canvas-check-white"), operation: MaskEditOperation::AddWhite, shape: MaskShape::Rectangle(MapRect::new(min_x, min_y, max_x, max_y)), is_enabled: true };
+        self.edited(|event| add_mask_edit(event, edit, &CourseID::new(course), None).map(|_| ()).map_err(|error| format!("{error:?}")))
+    }
+
+    pub fn move_course_control(&mut self, course: &str, index: usize, dx: f64, dy: f64) -> Result<(), JsError> {
+        self.edited(|event| {
+            let course = event.courses.iter().find(|candidate| candidate.id.raw_value() == course).ok_or("コースが無い")?;
+            let control = course.course_controls().get(index).map(|entry| entry.control_id.clone()).ok_or("その順のコントロールが無い")?;
+            let moved = event.controls.iter_mut().find(|candidate| candidate.id == control).ok_or("コントロールが無い")?;
+            moved.position.x += dx;
+            moved.position.y += dy;
+            Ok(())
+        })
+    }
+
+    pub fn drop_north_line_symbols(&mut self, underlay: &str) -> Result<(), JsError> {
+        let id = self.underlay_id(underlay)?;
+        self.edited(|event| {
+            let found = event.underlays.iter_mut().find(|candidate| candidate.id == id).ok_or("下絵が無い")?;
+            found.north_line_symbols = NorthLineSymbols::None;
+            Ok(())
+        })
+    }
+
+    pub fn custom_missing_glyphs(&self) -> usize {
+        custom_painting(&self.state, &self.fonts).missing_glyphs
+    }
+
+    pub fn custom_texts(&self) -> String {
+        let custom = custom_painting(&self.state, &self.fonts);
+        let texts: Vec<Value> = custom
+            .pieces
+            .iter()
+            .filter_map(|piece| match &piece.shape {
+                PieceShape::Text(text) => Some(json!({
+                    "object": piece.object.raw_value(),
+                    "anchor": [text.anchor.x, text.anchor.y],
+                    "alignmentFactor": text.alignment_factor,
+                    "lineSpacing": text.line_spacing,
+                    "rotationDegrees": text.rotation_degrees,
+                    "color": [piece.color.red, piece.color.green, piece.color.blue, piece.color.alpha],
+                    "lines": text.lines.iter().map(|line| json!({ "width": line.width(), "size": line.layout.size, "glyphs": line.layout.glyphs.len() })).collect::<Vec<_>>(),
+                })),
+                _ => None,
+            })
+            .collect();
+        Value::Array(texts).to_string()
+    }
+
+    pub fn press_down(&mut self, x: f64, y: f64, tolerance: f64) -> Result<(), JsError> {
+        let input = self.press_input(x, y, tolerance)?;
+        self.state.press_down(&input);
+        Ok(())
+    }
+
+    pub fn press_moved(&mut self, x: f64, y: f64) {
+        self.state.press_moved(MapPoint::new(x, y));
+        self.cache.update_canvas_mask(&self.state);
+    }
+
+    pub fn press_up(&mut self) -> String {
+        let outcome = self.state.press_up();
+        self.cache.refresh(&self.state);
+        format!("{outcome:?}")
+    }
+
+    pub fn lightens_white(&self) -> bool {
+        self.state.lightens_white()
     }
 
     pub fn number_boxes(&self) -> Vec<f64> {
@@ -336,11 +562,7 @@ impl CanvasSession {
 
     pub fn click(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
         let hits = self.hit_report(x, y, tolerance)?;
-        let custom = custom_painting(&self.state, &self.fonts);
-        let measure = BundledTagFont(&self.fonts);
-        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
-        let input = canvas_press_input(&self.state, &sources, MapPoint::new(x, y), tolerance)
-            .map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))?;
+        let input = self.press_input(x, y, tolerance)?;
         self.state.press_down(&input);
         let outcome = self.state.press_up();
         self.cache.refresh(&self.state);

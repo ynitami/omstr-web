@@ -114,6 +114,7 @@ export type TextObject = {
   swift: SwiftGlyph[];
   palette: { color: number; rgb: [number, number, number] }[];
   cornerBrackets: boolean;
+  mmPerPixel: number;
 };
 
 export function parseGlyphs(stride: number, fields: number[]): Glyph[] {
@@ -206,19 +207,39 @@ export function textObjects(map: TextMap, glyphs: Glyph[]): TextObject[] {
       swift: swiftObject ? swiftGlyphs(swiftObject) : [],
       cornerBrackets: /[「」]/.test(swiftObject?.text ?? ""),
       palette: [...new Map(rust.map((glyph) => [glyph.color, glyph.rgb] as const)).entries()].map(([color, rgb]) => ({ color, rgb })),
+      mmPerPixel: MM_PER_PIXEL,
     });
   }
   return objects;
 }
 
-export type Frame = { region: Region; width: number; height: number };
+export type Frame = { region: Region; width: number; height: number; mmPerPixel: number };
 
 export function frameOf(map: TextMap): Frame {
-  return { region: map.region, ...pixelSize(map.region) };
+  return { region: map.region, ...pixelSize(map.region), mmPerPixel: MM_PER_PIXEL };
+}
+
+export type TableGlyph = { line: number; x: number; y: number; advance: number; size: number; area: number };
+export type TableEntry = { index: number; script: Script; angle: number; anchor: [number, number]; rgb: [number, number, number]; rust: TableGlyph[]; swift: TableGlyph[] };
+
+export function tableObjects(entries: TableEntry[], mmPerPixel: number): TextObject[] {
+  return entries.map((entry) => ({
+    index: entry.index,
+    script: entry.script,
+    features: [],
+    size: Math.max(...entry.rust.map((glyph) => glyph.size)),
+    angle: entry.angle,
+    anchor: entry.anchor,
+    rust: entry.rust.map((glyph) => ({ ...glyph, object: entry.index, run: 0, utf16: 0, script: entry.script, angle: entry.angle, anchor: entry.anchor, outline: 0, color: 0, rgb: entry.rgb })),
+    swift: entry.swift.map((glyph) => ({ ...glyph, utf16: 0, script: entry.script, outline: 0, blank: false })),
+    palette: [{ color: 0, rgb: entry.rgb }],
+    cornerBrackets: false,
+    mmPerPixel,
+  }));
 }
 
 function pixelCentre(frame: Frame, px: number, py: number): [number, number] {
-  return [frame.region.minX + (px + 0.5) * MM_PER_PIXEL, frame.region.maxY - (py + 0.5) * MM_PER_PIXEL];
+  return [frame.region.minX + (px + 0.5) * frame.mmPerPixel, frame.region.maxY - (py + 0.5) * frame.mmPerPixel];
 }
 
 function toLocal(object: TextObject, x: number, y: number): [number, number] {
@@ -254,14 +275,14 @@ function inside(rect: Rect, x: number, y: number) {
 
 export function tolerances(object: TextObject) {
   const em = BOX_EM[object.cornerBrackets ? "cornerBrackets" : object.script];
-  const quantum = EDGE_QUANTUM_PIXELS * MM_PER_PIXEL;
-  return { along: em.along * object.size + quantum, across: em.across * object.size + quantum, centroid: CENTROID_PIXELS * MM_PER_PIXEL };
+  const quantum = EDGE_QUANTUM_PIXELS * object.mmPerPixel;
+  return { along: em.along * object.size + quantum, across: em.across * object.size + quantum, centroid: CENTROID_PIXELS * object.mmPerPixel };
 }
 
 function objectRect(object: TextObject): Rect {
   const cells = [...object.rust.map((glyph) => cell(glyph, glyph.outline)), ...object.swift.map((glyph) => cell(glyph, glyph.outline))];
   const t = tolerances(object);
-  return grow(union(cells), Math.max(t.along, t.across) + (CONTROL_EXTRA_PIXELS + REGION_MARGIN_PIXELS) * MM_PER_PIXEL);
+  return grow(union(cells), Math.max(t.along, t.across) + (CONTROL_EXTRA_PIXELS + REGION_MARGIN_PIXELS) * object.mmPerPixel);
 }
 
 export type ObjectPixels = { object: TextObject; rect: Rect; cells: Rect[]; pixels: number[]; local: Float64Array; japanese: Uint8Array; owned: Uint8Array };
@@ -274,12 +295,12 @@ export function objectPixels(frame: Frame, object: TextObject): ObjectPixels {
     toMap(object, rect.maxX, rect.maxY),
     toMap(object, rect.minX, rect.maxY),
   ];
-  const xs = corners.map(([x]) => (x - frame.region.minX) / MM_PER_PIXEL);
-  const ys = corners.map(([, y]) => (frame.region.maxY - y) / MM_PER_PIXEL);
+  const xs = corners.map(([x]) => (x - frame.region.minX) / frame.mmPerPixel);
+  const ys = corners.map(([, y]) => (frame.region.maxY - y) / frame.mmPerPixel);
   const japaneseCells = [
     ...object.rust.filter((glyph) => glyph.script === "japanese").map((glyph) => cell(glyph, glyph.outline)),
     ...object.swift.filter((glyph) => glyph.script === "japanese").map((glyph) => cell(glyph)),
-  ].map((r) => grow(r, DILATE_PIXELS * MM_PER_PIXEL));
+  ].map((r) => grow(r, DILATE_PIXELS * frame.mmPerPixel));
   const pixels: number[] = [];
   const local: number[] = [];
   const japanese: number[] = [];
@@ -390,11 +411,11 @@ export const NO_INK: InkPoints = { xs: [], ys: [], gx: [], gy: [], ws: [], color
 function localToPixels(object: TextObject, [lx, ly]: [number, number]): [number, number] {
   const [mx, my] = toMap(object, lx, ly);
   const [ox, oy] = object.anchor;
-  return [(mx - ox) / MM_PER_PIXEL, -(my - oy) / MM_PER_PIXEL];
+  return [(mx - ox) / object.mmPerPixel, -(my - oy) / object.mmPerPixel];
 }
 
 function pixelsToLocal(object: TextObject, [dx, dy]: [number, number]): [number, number] {
-  const [x, y] = toLocal(object, object.anchor[0] + dx * MM_PER_PIXEL, object.anchor[1] - dy * MM_PER_PIXEL);
+  const [x, y] = toLocal(object, object.anchor[0] + dx * object.mmPerPixel, object.anchor[1] - dy * object.mmPerPixel);
   return [x, y];
 }
 
@@ -418,7 +439,7 @@ export function inkPoints(o: ObjectPixels, ink: Uint8Array, picture: RgbaImage, 
   const colors: number[] = [];
   const byColor: Record<number, number> = {};
   let touchesEdge = false;
-  const edge = 1.5 * MM_PER_PIXEL;
+  const edge = 1.5 * o.object.mmPerPixel;
   const [sx, sy] = localToPixels(o.object, shift);
   o.pixels.forEach((pixel, k) => {
     if (!ink[pixel] || !o.owned[k]) return;
@@ -688,17 +709,17 @@ export function judgeObject(object: TextObject, swiftPoints: InkPoints, rustPoin
 
 export function controlShifts(object: TextObject): { comparison: Comparison; shift: [number, number]; pixels: number }[] {
   const t = tolerances(object);
-  const extra = CONTROL_EXTRA_PIXELS * MM_PER_PIXEL;
+  const extra = CONTROL_EXTRA_PIXELS * object.mmPerPixel;
   const along = t.along + extra;
   const across = t.across + extra;
   const centroid = t.centroid + extra;
   return [
-    { comparison: "左右の辺", shift: [along, 0], pixels: along / MM_PER_PIXEL },
-    { comparison: "左右の辺", shift: [-along, 0], pixels: along / MM_PER_PIXEL },
-    { comparison: "上下の辺", shift: [0, across], pixels: across / MM_PER_PIXEL },
-    { comparison: "上下の辺", shift: [0, -across], pixels: across / MM_PER_PIXEL },
-    { comparison: "重心", shift: [centroid, 0], pixels: centroid / MM_PER_PIXEL },
-    { comparison: "重心", shift: [0, -centroid], pixels: centroid / MM_PER_PIXEL },
+    { comparison: "左右の辺", shift: [along, 0], pixels: along / object.mmPerPixel },
+    { comparison: "左右の辺", shift: [-along, 0], pixels: along / object.mmPerPixel },
+    { comparison: "上下の辺", shift: [0, across], pixels: across / object.mmPerPixel },
+    { comparison: "上下の辺", shift: [0, -across], pixels: across / object.mmPerPixel },
+    { comparison: "重心", shift: [centroid, 0], pixels: centroid / object.mmPerPixel },
+    { comparison: "重心", shift: [0, -centroid], pixels: centroid / object.mmPerPixel },
   ];
 }
 

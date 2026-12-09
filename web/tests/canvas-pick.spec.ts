@@ -44,7 +44,7 @@ async function open(page: Page, scene: Scene) {
 }
 
 function atScreen(page: Page, view: CanvasView, screen: MapPoint, kind: PressKind) {
-  return page.evaluate(({ view, screen, kind }) => window.omstrCanvasCheck.pressAtScreen(view, screen, kind).report, { view, screen, kind });
+  return page.evaluate(({ view, screen, kind }) => window.omstrCanvasCheck.pressAtScreen(view, screen, kind).then((pressed) => pressed.report), { view, screen, kind });
 }
 
 function atMap(page: Page, point: MapPoint, tolerance: number, kind: PressKind) {

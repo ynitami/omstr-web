@@ -1,10 +1,11 @@
-import type { CanvasSession, MapMesh, MarkMesh } from "../pkg/omstr_wasm.js";
+import type { CanvasSession, MarkMesh } from "../pkg/omstr_wasm.js";
 import { Camera } from "../bench/camera";
 import type { UnderlayRenderer, UploadedUnderlay } from "../bench/underlayRenderer";
-import type { AffineFields } from "../heavy/protocol";
+import type { AffineFields, UnderlaySceneMesh } from "../heavy/protocol";
 import type { CanvasCompositor, CompositeLayer, LayerBlend, LayerWhitening, MarkBatch, MeshBand } from "./compositor";
 
-export type UnderlaySceneJson = { kind: "whole" } | { kind: "hidden"; underlay: string; generation: number; codes: string[] } | { kind: "northLines"; generation: number };
+export type SceneRequest = { kind: "whole" } | { kind: "hidden"; hiddenKind: string; generation: number; codes: string[] } | { kind: "northLines"; generation: number };
+export type UnderlaySceneJson = { name: string; request: SceneRequest };
 
 export type LayerJson = {
   id: string;
@@ -20,14 +21,14 @@ export type RasterSource = { uploaded: UploadedUnderlay; toReference: AffineFiel
 
 type CachedMarks = { generation: number; batch: MarkBatch };
 
-export type SceneCounters = { markLayersMade: number; meshesMade: number };
+export type SceneCounters = { markLayersMade: number; meshesMade: number; meshesMadeByUnderlay: Record<string, number>; meshNames: string[] };
 
-export function meshBand(compositor: CanvasCompositor, mesh: MapMesh): MeshBand {
-  const ranges = mesh.layer_ranges();
-  const colors = mesh.layer_colors();
-  const layerChunks = mesh.layer_chunks();
-  const chunkRanges = mesh.chunk_ranges();
-  const chunkOpacities = mesh.chunk_opacities();
+export function meshBand(compositor: CanvasCompositor, mesh: UnderlaySceneMesh): MeshBand {
+  const ranges = mesh.layerRanges;
+  const colors = mesh.layerColors;
+  const layerChunks = mesh.layerChunks;
+  const chunkRanges = mesh.chunkRanges;
+  const chunkOpacities = mesh.chunkOpacities;
   const layers: MeshBand["layers"] = [];
   for (let index = 0; index < ranges.length / 2; index++) {
     const chunks = [];
@@ -37,8 +38,7 @@ export function meshBand(compositor: CanvasCompositor, mesh: MapMesh): MeshBand 
     }
     layers.push({ rgb: [colors[index * 4], colors[index * 4 + 1], colors[index * 4 + 2]], chunks });
   }
-  const [x, y] = mesh.origin();
-  return { buffer: compositor.uploadVertices(mesh.vertices_view()), layers, origin: [x, y] };
+  return { buffer: compositor.uploadVertices(mesh.vertices), layers, origin: mesh.origin };
 }
 
 export function markBatch(compositor: CanvasCompositor, mesh: MarkMesh): MarkBatch {
@@ -57,26 +57,40 @@ export class LayerScene {
   private marks = new Map<string, CachedMarks>();
   readonly meshes = new Map<string, MeshBand>();
   readonly rasters = new Map<string, RasterSource>();
-  counters: SceneCounters = { markLayersMade: 0, meshesMade: 0 };
+  counters: SceneCounters = { markLayersMade: 0, meshesMade: 0, meshesMadeByUnderlay: {}, meshNames: [] };
+  withoutText = false;
 
   constructor(
     private readonly compositor: CanvasCompositor,
     private readonly underlayRenderer: UnderlayRenderer,
   ) {}
 
-  addMesh(underlay: string, mesh: MapMesh) {
-    this.meshes.set(underlay, meshBand(this.compositor, mesh));
+  addMesh(underlay: string, name: string, mesh: UnderlaySceneMesh) {
+    const old = this.meshes.get(name);
+    if (old) this.compositor.gl.deleteBuffer(old.buffer);
+    this.meshes.set(name, meshBand(this.compositor, mesh));
     this.counters.meshesMade++;
+    this.counters.meshNames.push(name);
+    this.counters.meshesMadeByUnderlay[underlay] = (this.counters.meshesMadeByUnderlay[underlay] ?? 0) + 1;
+  }
+
+  forgetUnderlay(underlay: string) {
+    for (const [name, mesh] of this.meshes) {
+      if (name !== underlay && !name.startsWith(`${underlay}:`)) continue;
+      this.compositor.gl.deleteBuffer(mesh.buffer);
+      this.meshes.delete(name);
+    }
   }
 
   private marksOf(session: CanvasSession, layer: LayerJson): MarkBatch {
-    const cached = this.marks.get(layer.id);
+    const key = this.withoutText ? `${layer.id} without text` : layer.id;
+    const cached = this.marks.get(key);
     if (cached && cached.generation === layer.generation) return cached.batch;
     if (cached) this.compositor.gl.deleteBuffer(cached.batch.buffer);
-    const mesh = session.layer_marks(layer.id);
+    const mesh = session.layer_marks(layer.id, this.withoutText);
     const batch = markBatch(this.compositor, mesh);
     mesh.free();
-    this.marks.set(layer.id, { generation: layer.generation, batch });
+    this.marks.set(key, { generation: layer.generation, batch });
     this.counters.markLayersMade++;
     return batch;
   }
@@ -97,7 +111,7 @@ export class LayerScene {
       const batch = this.marksOf(session, layer);
       return (painter) => painter.marks(batch);
     }
-    const mesh = this.meshes.get(content.scene.kind === "whole" ? content.underlay : `${content.underlay}:${JSON.stringify(content.scene)}`);
+    const mesh = this.meshes.get(content.scene.name);
     if (mesh) return (painter) => painter.meshBand(mesh, content.positions);
     const raster = this.rasters.get(content.underlay);
     if (raster) {

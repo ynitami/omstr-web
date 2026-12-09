@@ -1,8 +1,8 @@
-import init, { core_version, MapDocument } from "../pkg/omstr_wasm.js";
+import init, { build_underlay_scene, core_version, MapDocument } from "../pkg/omstr_wasm.js";
 import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
 import { openUnderlay } from "./underlayRaster";
 import { readArchive, readSwiftProject, writeArchive } from "./projectFiles";
-import type { HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, JapaneseFontLoad, OpenedMap } from "../heavy/protocol";
+import type { BuiltUnderlayScene, HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, JapaneseFontLoad, OpenedMap, RectFields, UnderlaySceneRequest } from "../heavy/protocol";
 
 type TaskTable = { [K in HeavyTaskName]: (input: HeavyTasks[K]["input"]) => HeavyTaskResult<K> | Promise<HeavyTaskResult<K>> };
 
@@ -55,6 +55,30 @@ async function openMap({ bytes }: { bytes: ArrayBuffer }): Promise<HeavyTaskResu
   return { output, transfer: [output.vertices.buffer] };
 }
 
+function underlayScene({ project, underlay, ocad, request }: UnderlaySceneRequest): HeavyTaskResult<"underlayScene"> {
+  const built = build_underlay_scene(project, underlay, ocad, request);
+  const [minX, minY, maxX, maxY] = built.bounds();
+  const bounds: RectFields = [minX, minY, maxX, maxY];
+  const mesh = built.take_mesh();
+  built.free();
+  if (!mesh) return { output: { bounds, mesh: null } };
+  const [originX, originY] = mesh.origin();
+  const output: BuiltUnderlayScene = {
+    bounds,
+    mesh: {
+      vertices: mesh.vertices_view().slice(),
+      layerRanges: mesh.layer_ranges(),
+      layerColors: mesh.layer_colors(),
+      layerChunks: mesh.layer_chunks(),
+      chunkRanges: mesh.chunk_ranges(),
+      chunkOpacities: mesh.chunk_opacities(),
+      origin: [originX, originY],
+    },
+  };
+  mesh.free();
+  return { output, transfer: [output.mesh!.vertices.buffer] };
+}
+
 const tasks: TaskTable = {
   coreVersion: () => ({ output: core_version() }),
   openMap,
@@ -62,6 +86,7 @@ const tasks: TaskTable = {
   readArchive,
   writeArchive,
   readSwiftProject,
+  underlayScene,
 };
 
 addEventListener(

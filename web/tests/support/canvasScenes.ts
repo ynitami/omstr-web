@@ -7,24 +7,63 @@ import type { RgbaImage } from "./png.ts";
 
 export type MapPoint = { x: number; y: number };
 export type CanvasView = { centre: MapPoint; pointsPerMm: number; cssWidth: number; cssHeight: number };
-export type LayerJson = { id: string; generation: number; opacity: number; blend: string; whitening: string; content: { kind: string; positions?: [number, number] | null } };
-export type Opened = { layers: LayerJson[]; requests: number; liveWorkers: number };
-export type Rendered = { pixels: string; frame: { layersDrawn: number; layersSkipped: number }; counters: { markLayersMade: number; meshesMade: number } };
+export type LayerJson = {
+  id: string;
+  generation: number;
+  opacity: number;
+  blend: string;
+  whitening: string;
+  content: { kind: string; underlay?: string; positions?: [number, number] | null; scene?: { name: string; request: { kind: string } } };
+};
+export type Opened = { layers: LayerJson[]; requests: number; building: boolean; scenesBuilt: number; liveWorkers: number };
+export type FrameStats = { layersDrawn: number; layersSkipped: number; drawn: string[]; whiteRedraw: "none" | "full" | "partial"; whitePixels: number };
+export type Counters = { markLayersMade: number; meshesMade: number; meshesMadeByUnderlay: Record<string, number>; meshNames: string[] };
+export type Rendered = { pixels: string; digest: string; frame: FrameStats; counters: Counters };
+export type WhiteJson = { opacity: number; generation: number; change: { since: number; bounds: [number, number, number, number] | null } | null; bounds: [number, number, number, number] | null } | null;
+export type RenderRequest = { centre: MapPoint; pixelsPerMm: number; width: number; height: number; withoutText?: boolean; digest?: boolean };
+export type HandMadeWhite = { rings: number[][]; opacity: number; generation: number; change: { since: number; bounds: [number, number, number, number] | null } | null };
+export type HandMadeLayer = { opacity: number; blend: "normal" | "multiply"; whitening: "none" | "dimmedInWhite" | "onlyInWhite"; shapes: { rect: [number, number, number, number]; color: [number, number, number, number]; multiply?: boolean }[] };
+export type HandMadeRequest = { width: number; height: number; centre?: MapPoint; pixelsPerMm?: number; layers: HandMadeLayer[]; white?: HandMadeWhite | null; digest?: boolean };
 export type SceneRecord = { name: string; centre: [number, number]; pixelsPerMm: number; size: [number, number]; projectSHA256: string };
 
 type CanvasCheckApi = {
-  open(request: { project: string; files: Record<string, string>; course: string | null; overview: boolean; stage: number | null }): Promise<Opened>;
-  render(request: { centre: MapPoint; pixelsPerMm: number; width: number; height: number }): Rendered;
-  renderHandMade(request: { width: number; height: number; layers: unknown[] }): { pixels: string; frame: { layersDrawn: number; layersSkipped: number } };
+  open(request: { project: string; files: Record<string, string>; course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null }): Promise<Opened>;
+  relayer(): Promise<Opened>;
+  render(request: RenderRequest): Promise<Rendered>;
+  renderHandMade(request: HandMadeRequest): Promise<{ pixels: string; digest: string; frame: FrameStats }>;
   renderVisible(view: CanvasView): { ratio: number; width: number; height: number; pixels: string };
-  pressAtMap(point: MapPoint, tolerance: number, kind: "click" | "hover" | "hits"): string;
-  pressAtScreen(view: CanvasView, screen: MapPoint, kind: "click" | "hover" | "hits"): { point: MapPoint; report: string };
+  pressAtMap(point: MapPoint, tolerance: number, kind: "click" | "hover" | "hits"): Promise<string>;
+  pressAtScreen(view: CanvasView, screen: MapPoint, kind: "click" | "hover" | "hits"): Promise<{ point: MapPoint; report: string }>;
+  white(): WhiteJson;
+  lightensWhite(): boolean;
+  customTexts(): CustomText[];
+  underlayGeneration(id: string): number;
+  dragAtScreen(view: CanvasView, from: MapPoint, to: MapPoint, steps: number, read: RenderRequest): Promise<{ outcome: string; seen: { white: WhiteJson; lightens: boolean; rendered: Rendered }[] }>;
+  setWhiteOpacity(course: string, percent: number): Promise<Opened>;
+  addWhiteRectangle(course: string, rect: [number, number, number, number]): Promise<Opened>;
+  moveCourseControl(course: string, index: number, dx: number, dy: number): Promise<Opened>;
+  dropNorthLineSymbols(underlay: string): Promise<Opened>;
+  setDisplay(underlay: string, dimPercent: number, grayscale: boolean): Promise<Opened>;
+  setPurpleBlend(underlay: string, multiply: boolean, reload: boolean): Promise<Opened>;
+  setLowerPurplePosition(underlay: string, position: number | null, reload: boolean): Promise<Opened>;
+  liveWorkers(): number;
   numberBoxes(): number[];
   mapPoint(view: CanvasView, screen: MapPoint): MapPoint;
   usePrintAreaTool(on: boolean): void;
+  useAddTool(kind: "start" | "control" | "finish"): void;
   hoverWithoutHits(point: MapPoint, tolerance: number): string;
   snapshot(): string;
   japaneseFontLoads(): number;
+};
+
+export type CustomText = {
+  object: string;
+  anchor: [number, number];
+  alignmentFactor: number;
+  lineSpacing: number;
+  rotationDegrees: number;
+  color: [number, number, number, number];
+  lines: { width: number; size: number; glyphs: number }[];
 };
 
 declare global {
@@ -76,7 +115,7 @@ export async function openCanvasCheck(page: Page) {
   await expect(page.getByTestId("canvas-check-status")).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
 }
 
-export async function openScene(page: Page, folder: string, show: { course: string | null; overview: boolean; stage: number | null }) {
+export async function openScene(page: Page, folder: string, show: { course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null }) {
   const input = sceneInput(folder);
   return page.evaluate((request) => window.omstrCanvasCheck.open(request), { ...input, ...show });
 }
@@ -122,8 +161,8 @@ export function blankOut(image: RgbaImage, rects: readonly PixelRect[]): RgbaIma
   return { width: image.width, height: image.height, data };
 }
 
-export function showOf(name: string, swift: SwiftScene | null): { course: string | null; overview: boolean; stage: number | null } {
-  if (swift) return { course: name === "no-course" ? "A" : swift.course, overview: swift.courseDisplay === "overview", stage: swift.stage };
+export function showOf(name: string, swift: SwiftScene | null): { course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null } {
+  if (swift) return { course: name === "no-course" ? "A" : swift.course, overview: swift.courseDisplay === "overview", leavesCourse: name === "no-course", stage: swift.stage };
   const view = name.endsWith("overview-RA") ? { course: "RA", overview: true } : name.endsWith("variation-RA") ? { course: "RA", overview: false } : { course: "A", overview: false };
   return { ...view, stage: null };
 }

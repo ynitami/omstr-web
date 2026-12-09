@@ -19,7 +19,17 @@ export type CompositeLayer = {
 export type MeshBand = { buffer: WebGLBuffer; layers: { rgb: [number, number, number]; chunks: { first: number; count: number; opacity: number }[] }[]; origin: [number, number] };
 export type MarkBatch = { buffer: WebGLBuffer; ranges: Uint32Array; colors: Float32Array; multiplies: Uint8Array };
 
-export type FrameStats = { layersDrawn: number; layersSkipped: number };
+export type WhiteRedraw = "none" | "full" | "partial";
+export type FrameStats = { layersDrawn: number; layersSkipped: number; drawn: string[]; whiteRedraw: WhiteRedraw; whitePixels: number };
+
+export type WhiteSource = {
+  opacity: number;
+  generation: number;
+  change: { since: number; bounds: [number, number, number, number] | null } | null;
+  triangles: Float32Array;
+};
+
+export const WHITE_BLEED_PIXELS = 2;
 
 const shapeVertexShader = `#version 300 es
 layout(location = 0) in vec2 a_position;
@@ -146,18 +156,82 @@ class LayerSurface {
   }
 }
 
-function textureTarget(gl: WebGL2RenderingContext, width: number, height: number): [WebGLTexture, WebGLFramebuffer] {
+function textureTarget(gl: WebGL2RenderingContext, width: number, height: number, filter: number = gl.NEAREST): [WebGLTexture, WebGLFramebuffer] {
   const texture = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
   const framebuffer = gl.createFramebuffer()!;
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.bindTexture(gl.TEXTURE_2D, null);
   return [texture, framebuffer];
+}
+
+type PixelBox = { x: number; y: number; width: number; height: number };
+
+class WhiteSurface {
+  readonly samplesFramebuffer: WebGLFramebuffer;
+  readonly samples: WebGLRenderbuffer;
+  readonly framebuffer: WebGLFramebuffer;
+  readonly texture: WebGLTexture;
+
+  constructor(
+    private readonly gl: WebGL2RenderingContext,
+    readonly width: number,
+    readonly height: number,
+  ) {
+    this.samples = gl.createRenderbuffer()!;
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.samples);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(MSAA_SAMPLES, gl.getParameter(gl.MAX_SAMPLES) as number), gl.RGBA8, width, height);
+    this.samplesFramebuffer = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.samplesFramebuffer);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.samples);
+    [this.texture, this.framebuffer] = textureTarget(gl, width, height, gl.LINEAR);
+  }
+
+  paint(painter: LayerPainter, buffer: WebGLBuffer, vertexCount: number, box: PixelBox) {
+    const gl = this.gl;
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(box.x, box.y, box.width, box.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.samplesFramebuffer);
+    gl.viewport(0, 0, this.width, this.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.blendFuncSeparate(...blendFactors(gl, "normal"));
+    painter.solid(buffer, vertexCount, [1, 1, 1, 1]);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.samplesFramebuffer);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.framebuffer);
+    gl.blitFramebuffer(box.x, box.y, box.x + box.width, box.y + box.height, box.x, box.y, box.x + box.width, box.y + box.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.disable(gl.SCISSOR_TEST);
+  }
+
+  dispose() {
+    this.gl.deleteRenderbuffer(this.samples);
+    this.gl.deleteFramebuffer(this.samplesFramebuffer);
+    this.gl.deleteFramebuffer(this.framebuffer);
+    this.gl.deleteTexture(this.texture);
+  }
+}
+
+type DrawnWhite = { surface: WhiteSurface; view: FrameView; generation: number; opacity: number };
+
+function sameView(a: FrameView, b: FrameView) {
+  return a.centre.x === b.centre.x && a.centre.y === b.centre.y && a.pixelsPerMm === b.pixelsPerMm && a.width === b.width && a.height === b.height;
+}
+
+export function changedPixels(view: FrameView, bounds: [number, number, number, number]): PixelBox | null {
+  const [minX, minY, maxX, maxY] = bounds;
+  const left = Math.max(0, Math.floor((minX - view.centre.x) * view.pixelsPerMm + view.width / 2) - WHITE_BLEED_PIXELS);
+  const right = Math.min(view.width, Math.ceil((maxX - view.centre.x) * view.pixelsPerMm + view.width / 2) + WHITE_BLEED_PIXELS);
+  const bottom = Math.max(0, Math.floor((minY - view.centre.y) * view.pixelsPerMm + view.height / 2) - WHITE_BLEED_PIXELS);
+  const top = Math.min(view.height, Math.ceil((maxY - view.centre.y) * view.pixelsPerMm + view.height / 2) + WHITE_BLEED_PIXELS);
+  if (right <= left || top <= bottom) return null;
+  return { x: left, y: bottom, width: right - left, height: top - bottom };
 }
 
 export class LayerPainter {
@@ -202,6 +276,14 @@ export class LayerPainter {
     gl.bindVertexArray(null);
   }
 
+  solid(buffer: WebGLBuffer, vertexCount: number, color: [number, number, number, number]) {
+    const gl = this.gl;
+    this.use(buffer, [0, 0]);
+    gl.uniform4f(this.uniforms.color, ...color);
+    gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    gl.bindVertexArray(null);
+  }
+
   marks(batch: MarkBatch) {
     const gl = this.gl;
     this.use(batch.buffer, [0, 0]);
@@ -226,8 +308,9 @@ export class CanvasCompositor {
   private emptyVao: WebGLVertexArrayObject;
   private surface: LayerSurface | null = null;
   private noWhite: WebGLTexture;
-  white: { texture: WebGLTexture; opacity: number } | null = null;
-  lastFrame: FrameStats = { layersDrawn: 0, layersSkipped: 0 };
+  private white: { source: WhiteSource; buffer: WebGLBuffer } | null = null;
+  private drawnWhite: DrawnWhite | null = null;
+  lastFrame: FrameStats = { layersDrawn: 0, layersSkipped: 0, drawn: [], whiteRedraw: "none", whitePixels: 0 };
 
   constructor(readonly gl: WebGL2RenderingContext) {
     this.painter = new LayerPainter(gl, link(gl, shapeVertexShader, shapeFragmentShader));
@@ -259,10 +342,43 @@ export class CanvasCompositor {
     return this.surface;
   }
 
+  setWhite(source: WhiteSource | null) {
+    if (this.white && source && this.white.source.generation === source.generation && this.white.source.opacity === source.opacity) return;
+    if (this.white) this.gl.deleteBuffer(this.white.buffer);
+    this.white = source ? { source, buffer: this.uploadVertices(source.triangles) } : null;
+    if (!source) this.drawnWhite = null;
+  }
+
+  private whiteTexture(view: FrameView, stats: FrameStats): WebGLTexture {
+    const white = this.white;
+    if (!white || !(white.source.opacity > 0)) return this.noWhite;
+    const source = white.source;
+    const drawn = this.drawnWhite;
+    if (drawn && sameView(drawn.view, view) && drawn.generation === source.generation && drawn.opacity === source.opacity) return drawn.surface.texture;
+    const whole = { x: 0, y: 0, width: view.width, height: view.height };
+    let box: PixelBox | null = whole;
+    let surface: WhiteSurface;
+    if (drawn && sameView(drawn.view, view)) {
+      surface = drawn.surface;
+      const change = source.change;
+      if (change && change.since === drawn.generation && drawn.opacity === source.opacity && change.bounds) box = changedPixels(view, change.bounds);
+    } else {
+      drawn?.surface.dispose();
+      surface = new WhiteSurface(this.gl, view.width, view.height);
+    }
+    this.painter.view = view;
+    if (box) surface.paint(this.painter, white.buffer, source.triangles.length / 2, box);
+    stats.whiteRedraw = box === whole ? "full" : "partial";
+    stats.whitePixels = box ? box.width * box.height : 0;
+    this.drawnWhite = { surface, view: { ...view, centre: { ...view.centre } }, generation: source.generation, opacity: source.opacity };
+    return surface.texture;
+  }
+
   render(view: FrameView, layers: readonly CompositeLayer[], destination: WebGLFramebuffer | null) {
     const gl = this.gl;
-    const stats: FrameStats = { layersDrawn: 0, layersSkipped: 0 };
-    const whiteOpacity = this.white?.opacity ?? 0;
+    const stats: FrameStats = { layersDrawn: 0, layersSkipped: 0, drawn: [], whiteRedraw: "none", whitePixels: 0 };
+    const whiteOpacity = this.white?.source.opacity ?? 0;
+    const white = layers.some((layer) => layer.opacity > 0 && layer.whitening !== "none") ? this.whiteTexture(view, stats) : this.noWhite;
     gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
     gl.viewport(0, 0, view.width, view.height);
     gl.disable(gl.SCISSOR_TEST);
@@ -279,8 +395,9 @@ export class CanvasCompositor {
       this.paintLayer(surface, view, layer);
       gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
       gl.viewport(0, 0, view.width, view.height);
-      this.composite(surface, layer.blend, tint, layer.whitening === "none" ? this.noWhite : (this.white?.texture ?? this.noWhite));
+      this.composite(surface, layer.blend, tint, layer.whitening === "none" ? this.noWhite : white);
       stats.layersDrawn++;
+      stats.drawn.push(layer.id);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.lastFrame = stats;

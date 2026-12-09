@@ -1,12 +1,18 @@
-# WC-2 の報告（区切り 2 の時点）
+# WC-2 の報告（区切り 3 の途中）
 
 ## 引き継ぎ
 
-区切り 2 まで終わった。区切り 3（白・隠した場面の Worker・canvas-scenes の比べ・文字の所の比べ・WhiteTileReuseTests）と区切り 4（重ね描きの列と描き手・段の流れのテスト・配信のビルドの大きさ・一覧と報告の仕上げ）は未着手。
+区切り 3 の作業は、持ち主に聞く二つを残して終わった。区切り 4（重ね描きの列と描き手・段の流れのテスト・配信のビルドの大きさ・一覧と報告の仕上げ）は未着手。
 
-9 枚の比べの差の大きい画素の上限は、持ち主の答えで 3.5% にした（下の「計画への追記」）。`scripts/test.sh` は Chromium と WebKit の両方の組を流して 0 で終わる（`tmp/WC-2/test-sh-4.log`）。
+区切り 3 で入れた物: 白の面（Rust で三角形にし、画面の大きさの一枚のテクスチャに MSAA で描く。変わった範囲だけの描き直しは `since` が前に描いた世代と同じときだけ）、隠した場面・北線の場面・OCAD の下絵の場面を Worker で作る道（`web/src/canvas/underlayScenes.ts`、wasm の `build_underlay_scene`）、確かめのページの編集の口（白の濃さ・白を足す編集・コントロールを動かす・北線の記号を外す・置く道具）、`canvas-scenes` の比べ（31 場面）と 8 画素/mm の文字の所の比べ、`web/tests/canvas-white.spec.ts`（確かめの 6〜8・13〜17・30・31 と WhiteTileReuseTests・紫の GPU のテスト）。
 
-区切り 3 を始めるときは、`tmp/WC-2/` の道具（壊す確かめの `breaks/break.py`、穴の確かめの `holes/check.sh`・`holes/breaks.py`、絵の差を見る `scripts/diff.ts`・`column.ts`・`row.ts`）をそのまま使える。確かめのページは `web/canvas-check.html`、比べの補助は `web/tests/support/canvasScenes.ts`、この段の許容の定数は `web/tests/support/canvasTolerances.ts`。
+聞いていること（答えを待っている）:
+- `canvas-scenes` の判定で、差の大きい画素の割合が 3% をわずかに超える場面が Chromium で 4、WebKit で 5 ある（3.0〜3.8%）。縁の外の差は 1 場面を除いて 0。残る 1 場面（`drawn-whole-above-true-north`）は、描いた北線が Swift では印刷範囲の上の端から約 2.3 mm で切れ、Web 版は絵の端まで描く差（上の 8 行）。
+- 8 画素/mm の文字の比べで、番号「1」の物だけが左右の辺と重心で落ちる（4 場面、両方の閲覧器）。同梱の Arimo の「1」には下に横棒があり、Swift の Helvetica には無い。
+
+この二つは `tmp/WC-2/c3-scenes-4.log`・`tmp/WC-2/c3-scenes-webkit.log` と `tmp/WC-2/canvas-scenes/*-results.json`・`*-text.json` にある。区切り 3 のわざと壊す確かめ 7 つはどれも落ちる（`tmp/WC-2/breaks/checkpoint-3.json`、道具は `breaks/break3.py`）。`scripts/test.sh` は答えを受けて比べを直してから流す。
+
+途中で見つけて直した物: 別の文書を開いても白の世代が同じだと前の文書の白のテクスチャを使い回していた（白を捨てたときに描いた白も忘れるようにした）。自由文字の字形が足りないときに日本語の書体を読まなかった（`custom_missing_glyphs` を足した）。`no-course` を Swift と同じく course A を見せてからコースを外す順で開いていなかった。
 
 ## 持ち込み
 
