@@ -1,16 +1,25 @@
-# WC-2 の報告（区切り 3 の途中）
+# WC-2 の報告（区切り 3 の時点）
 
 ## 引き継ぎ
 
-区切り 3 の作業は、持ち主に聞く二つを残して終わった。区切り 4（重ね描きの列と描き手・段の流れのテスト・配信のビルドの大きさ・一覧と報告の仕上げ）は未着手。
+区切り 3 まで終わった。区切り 4（重ね描きの列と描き手・段の流れのテスト・配信のビルドの大きさ・一覧と報告の仕上げ）は未着手。区切り 3 の終わりで文脈が足りなくなったので、決まりにしたがって区切り 3 のコミットで止めた。
 
-区切り 3 で入れた物: 白の面（Rust で三角形にし、画面の大きさの一枚のテクスチャに MSAA で描く。変わった範囲だけの描き直しは `since` が前に描いた世代と同じときだけ）、隠した場面・北線の場面・OCAD の下絵の場面を Worker で作る道（`web/src/canvas/underlayScenes.ts`、wasm の `build_underlay_scene`）、確かめのページの編集の口（白の濃さ・白を足す編集・コントロールを動かす・北線の記号を外す・置く道具）、`canvas-scenes` の比べ（31 場面）と 8 画素/mm の文字の所の比べ、`web/tests/canvas-white.spec.ts`（確かめの 6〜8・13〜17・30・31 と WhiteTileReuseTests・紫の GPU のテスト）。
+区切り 3 で入れた物:
+- 白の面。Rust で winding の塗りの三角形にし、画面の大きさの一枚のテクスチャに MSAA で描く。変わった範囲だけ描き直すのは、`since` が前に描いた世代と同じで濃さも同じときだけ。
+- 隠した場面・北線の場面・OCAD の下絵の場面を使い捨ての Worker で作る道（`web/src/canvas/underlayScenes.ts`、wasm の `build_underlay_scene`）。
+- 確かめのページの編集の口（白の濃さ・白を足す編集・コントロールを動かす・北線の記号を外す・置く道具）。
+- `canvas-scenes` の比べ（31 場面）と 8 画素/mm の文字の所の比べ（`web/tests/canvas-scenes.spec.ts`）。
+- `web/tests/canvas-white.spec.ts`（確かめの 6〜8・13〜17・30・31 と、WhiteTileReuseTests・紫の GPU のテスト）。
 
-聞いていること（答えを待っている）:
-- `canvas-scenes` の判定で、差の大きい画素の割合が 3% をわずかに超える場面が Chromium で 4、WebKit で 5 ある（3.0〜3.8%）。縁の外の差は 1 場面を除いて 0。残る 1 場面（`drawn-whole-above-true-north`）は、描いた北線が Swift では印刷範囲の上の端から約 2.3 mm で切れ、Web 版は絵の端まで描く差（上の 8 行）。
-- 8 画素/mm の文字の比べで、番号「1」の物だけが左右の辺と重心で落ちる（4 場面、両方の閲覧器）。同梱の Arimo の「1」には下に横棒があり、Swift の Helvetica には無い。
+司令塔の答えで、`canvas-scenes` の上限を 4% にし、6 件を外した（下の「計画への追記」）。区切り 2・3 のわざと壊す確かめ 18 は、答えを入れたあとに流し直して全部落ちる（`tmp/WC-2/breaks/checkpoint-2-after-answers.out`・`checkpoint-3-after-answers.out`、道具は `breaks/break.py`・`breaks/break3.py`）。`OMSTR_TEST_OUT="$PWD/tmp/WC-2" scripts/test.sh` は、Rust・wasm32 のビルド・型検査・告知の一覧・配信のビルドが通り、Playwright の WebKit の組で `tests/vertical.spec.ts:60` の 1 件だけが並列のときに落ちた（完了条件 8 が名指しする形。`tmp/WC-2/test-sh-6.log`）。その 1 件は単独で通り（`tmp/WC-2/vertical-webkit-alone.log`）、Chromium の組は `--project=chromium` で 103 件が通った。外から流したために更新の目印が無くて落ちた PWA の 2 件は、スクリプトと同じ目印を渡して通った（`tmp/WC-2/chromium-group.log`・`chromium-pwa.log`）。
 
-この二つは `tmp/WC-2/c3-scenes-4.log`・`tmp/WC-2/c3-scenes-webkit.log` と `tmp/WC-2/canvas-scenes/*-results.json`・`*-text.json` にある。区切り 3 のわざと壊す確かめ 7 つはどれも落ちる（`tmp/WC-2/breaks/checkpoint-3.json`、道具は `breaks/break3.py`）。`scripts/test.sh` は答えを受けて比べを直してから流す。
+区切り 4 を始めるときの手がかり:
+- 移植元は ddcd252 の `Sources/OmstrApp/Canvas/CanvasOverlay.swift` と `CanvasOverlay+*.swift`（`+Cut` を除く。合わせて約 980 行）。並び順は `CanvasOverlay.draw`（18 行から）。移す物と読む物は、ゴールプロンプトの「重ね描きの決まり」の表。
+- 区切り 1 で作った Rust の部品: 札（`omstr-export/src/canvas_tags.rs`）、当たりを埋める関数（`canvas_hits.rs`）、紙の上の札の置き場（`notice_tag_placement.rs`・`paper_notice_tags.rs`）、地図の窓の印の読み口（`omstr-edit/src/document_state/canvas_marks.rs`）、光らせる物と白の一覧の読み口（`canvas_reading.rs`）。重ね描きの列は `omstr-export` の新しいモジュールに作り、wasm の口は `omstr-wasm/src/canvas.rs` の `CanvasSession` に足す。
+- 2D の描き手は `web/src/canvas/` の新しいファイルに置き、y の裏返しは地図の mm から CSS の画素への変換の一か所だけにする（`web/src/canvas/coordinates.ts` の換算を使う）。
+- 確かめの 2（重ね描きの画面の座標の負の対照）・3（2D の重ね描きの読み出し）・23・34 と、［区切り 4］のわざと壊す確かめ 3 つ。段の流れのテストの写しは `tmp/WC-2/screens/` に。配信のビルドの大きさは、`git archive "$START" | tar -x -C tmp/WC-2/start-tree` で始めの木を作って比べる。
+- 確かめのページは `web/canvas-check.html`、比べの補助は `web/tests/support/canvasScenes.ts`、この段の許容の定数は `web/tests/support/canvasTolerances.ts`、外す項目は `web/tests/fixtures/canvas-exclusions.json` だけに書く。
+- 絵の差を見る道具: `tmp/WC-2/scripts/side.ts`（並べる）・`diff.ts`（差の画素を赤に）・`flat.ts`（縁の無い所の差の一覧）・`crop.ts`（切り出して拡大）・`column.ts`（一列の値）。
 
 途中で見つけて直した物: 別の文書を開いても白の世代が同じだと前の文書の白のテクスチャを使い回していた（白を捨てたときに描いた白も忘れるようにした）。自由文字の字形が足りないときに日本語の書体を読まなかった（`custom_missing_glyphs` を足した）。`no-course` を Swift と同じく course A を見せてからコースを外す順で開いていなかった。
 
@@ -109,19 +118,34 @@
   | ocad-multiply-course-A | 2.16% | 2.17% |
   | ocad-multiply-variation-RA | 2.36% | 2.36% |
   | ocad-multiply-overview-RA | 2.75% | 2.76% |
+- 許容の追記（WC-2、区切り 3）: `canvas-scenes` の比べ（31 場面）だけ、差の大きい画素の上限を 3% から 4% にした（司令塔の答え）。色の差 16、縁の無い所 0.1%、8 画素の塊 0.5% は変えない。9 枚の基準 PNG は 3.5% のまま。値は `web/tests/support/canvasTolerances.ts` の `PIXEL_THRESHOLD_FOR_SCENES_AGAINST_SWIFT_TILES_SHRUNK_FROM_4_TO_3_PIXELS_PER_MM`（0.04）で、判定は同じファイルの `sceneItemsFailingAgainstSwiftShrunkTiles`（引数一つ。外す項目と突き合わせるため、落ちた項目の名前を返す）。理由は 9 枚と同じく、Swift の絵が 4 画素/mm のタイルを縮めた物で、細い線の縁の濃さが違うこと。3% を超えた場面は次のとおりで、最後の場面を除いて縁の無い所と塊の差は 0。
+
+  | 場面 | Chromium | WebKit |
+  |---|---|---|
+  | white-corridor-100-image | 3.02% | 3.04% |
+  | drawn-whole-below-map-up | 3.78% | 3.80% |
+  | drawn-white-above-map-up | 3.01% | 3.04% |
+  | drawn-whole-above-true-north | 3.60% | 3.62% |
+  | special-objects | 3.00% 未満 | 3.00% |
+- 外した項目（WC-2、区切り 3）: 6 件。一覧は `web/tests/fixtures/canvas-exclusions.json` だけに書き、比べのテストで今も合わないことを確かめ続ける。
+  - `drawn-whole-above-true-north` の縁の無い所（0.16%、上限 0.1%）と 8 画素の塊（0.84%、上限 0.5%）の 2 件。Swift は描いた北線が印刷範囲の上の端から約 2.3 mm で切れ、Web 版は絵の端まで描くので、絵の上の 8 行が違う。何で切れるかは未確認。
+  - 8 画素/mm の 4 場面（`image-course-A-8px`・`ocad-insert-course-A-8px`・`ocad-multiply-course-A-8px`・`custom-insert-8px`）の番号「1」（コントロール 31@8 の番号）の 4 件。同梱の Arimo の「1」には下に横棒があり、Swift の Helvetica には無い。右の辺が約 1.27 画素ずれ（許容 1.10 画素）、重心も許容を超える。
+- 白を足す編集のある場面（`white-add-edit`、確かめの 18）は Swift と合った（差の大きい画素 Chromium 1.14%・WebKit 1.08%、縁の無い所と塊は上限の中）。WC-1 の「Swift 版と違えた規則」に足す行は無い。
 - 印刷範囲が紙と交わらない形は作れなかった。紙は印刷範囲の中心に置かれるので、どの印刷範囲も紙と交わる。代わりに、A3 に入らない大きい印刷範囲（`printed_area` が `frame` と違う形）で白を足す場面（`white-add-edit`）を撮った。比べは区切り 3。
 
 ## 次の段へ
 
-区切り 3 で書く。
+- W5a（出力の北線）: 描いた北線が Swift の画面で印刷範囲の上の端から約 2.3 mm で切れる理由を確かめる。WC-2 では `drawn-whole-above-true-north` の 2 項目として外している。
 
 ## 未検証
 
-- 区切り 3・4 の全部（上の「引き継ぎ」）。
+- 区切り 4 の全部（上の「引き継ぎ」）。
+- 描いた北線が Swift で印刷範囲の上の端から約 2.3 mm で切れる理由（W5a で確かめる。上の「次の段へ」）。
+- 8 画素/mm の文字の比べで、番号を 1 画素・2 画素ずらした対照が WebKit の 3 場面（`custom-insert-8px`・`ocad-insert-course-A-8px`・`ocad-multiply-course-A-8px`。`custom-insert-8px` は 2 画素も）で落ちない。落ちることを求めているのは、文字を描かない対照と 3 画素ずらした対照だけ。
+- 日本語の文字の所（`custom-insert-8px`）は記録だけで、合否を決めていない（確かめの 25）。
 - 確かめの 35 のうち、地図の窓の札がコントロールに重なった所で何も光らないこと（重なる場面がまだ無い）。
 - 層の中の物ごとの multiply は、透明な描き先の上では色が残らない（CoreGraphics の multiply と違う）。今の画面の層の物は全部 normal なので、絵には出ない。
 - 分岐のあるコースの「他の分岐」を押す点は、格子を押して探しても見つからなかった（`image-variation-RA` の段階 2）。押した物の一致には、分岐のあるコースの置いたコントロールで代えた。
-- OCAD の下絵の場面は、いまは主の thread で作っている。Worker に移すのは区切り 3。
 - 知らない `--skip` の穴を戻した確かめを打ち切ったときに、使い捨てのコピー `tmp/swift/swift-goldens.NRLpwm`（2.9 MB）が残った。`rm -r` を使わない決まりなので消していない。
 
 ## テストの書き写し

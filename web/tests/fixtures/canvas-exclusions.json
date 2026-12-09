@@ -1,3 +1,40 @@
 {
-  "excluded": []
+  "excluded": [
+    {
+      "scene": "drawn-whole-above-true-north",
+      "item": "edgeFreeRate",
+      "measured": "0.16%（上限 0.1%）",
+      "reason": "Swift は描いた北線が印刷範囲の上の端から約 2.3 mm で切れ、Web 版は絵の端まで描くので、絵の上の 8 行が違う。何で切れるかは未確認（W5a の出力の北線で確かめる）"
+    },
+    {
+      "scene": "drawn-whole-above-true-north",
+      "item": "blockRate",
+      "measured": "0.84%（上限 0.5%）",
+      "reason": "Swift は描いた北線が印刷範囲の上の端から約 2.3 mm で切れ、Web 版は絵の端まで描くので、絵の上の 8 行が違う。何で切れるかは未確認（W5a の出力の北線で確かめる）"
+    },
+    {
+      "scene": "image-course-A-8px",
+      "item": "object 1011",
+      "measured": "右の辺 −1.27 画素（許容 1.10）、重心 0.25 画素（許容 0.25）",
+      "reason": "番号「1」（コントロール 31@8 の番号）。同梱の Arimo の「1」には下に横棒があり Swift の Helvetica には無いので、右の辺が約 1.27 画素ずれる（許容 1.10 画素）。重心もずれる"
+    },
+    {
+      "scene": "ocad-insert-course-A-8px",
+      "item": "object 1011",
+      "measured": "右の辺 −1.27 画素（許容 1.10）、重心 0.25 画素（許容 0.25）",
+      "reason": "番号「1」（コントロール 31@8 の番号）。同梱の Arimo の「1」には下に横棒があり Swift の Helvetica には無いので、右の辺が約 1.27 画素ずれる（許容 1.10 画素）。重心もずれる"
+    },
+    {
+      "scene": "ocad-multiply-course-A-8px",
+      "item": "object 1011",
+      "measured": "右の辺 −1.27 画素（許容 1.10）、重心 0.25 画素（許容 0.25）",
+      "reason": "番号「1」（コントロール 31@8 の番号）。同梱の Arimo の「1」には下に横棒があり Swift の Helvetica には無いので、右の辺が約 1.27 画素ずれる（許容 1.10 画素）。重心もずれる"
+    },
+    {
+      "scene": "custom-insert-8px",
+      "item": "object 1011",
+      "measured": "右の辺 −1.27 画素（許容 1.10）、重心 0.25 画素（許容 0.25）",
+      "reason": "番号「1」（コントロール 31@8 の番号）。同梱の Arimo の「1」には下に横棒があり Swift の Helvetica には無いので、右の辺が約 1.27 画素ずれる（許容 1.10 画素）。重心もずれる"
+    }
+  ]
 }

@@ -4,14 +4,18 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { testOutDir } from "./support/environment.ts";
 import { decodePng, encodePng, type RgbaImage } from "./support/png.ts";
-import { fails, judge, summary } from "./support/pixelJudge.ts";
+import { judge, summary, type Judgement } from "./support/pixelJudge.ts";
 import * as text from "./support/textCheck.ts";
-import { CUSTOM_TEXT_GROW_PIXELS } from "./support/canvasTolerances.ts";
+import { CUSTOM_TEXT_GROW_PIXELS, sceneItemsFailingAgainstSwiftShrunkTiles } from "./support/canvasTolerances.ts";
 import { blankOut, canvasScenes, coursePaint, decodeRendered, numberRects, openCanvasCheck, openScene, showOf, swiftScene, type Rendered, type SceneRecord } from "./support/canvasScenes.ts";
 import { customEntries, customTextRects, numberEntries, pictureFrame, swiftTextPieces, type SwiftSceneWithCustom } from "./support/canvasText.ts";
 
 type Record = SceneRecord & { input: "course-paint" | "canvas-scenes"; scene: string };
-type Exclusion = { scene: string; item: string; reason: string };
+type Exclusion = { scene: string; item: string; measured: string; reason: string };
+
+type SceneResult = { name: string; judgement: Judgement; failing: string[]; numbers: number; customTexts: number; requestsLeft: number; building: boolean; scenesBuilt: number; drawn: string[] };
+type ObjectReport = { object: number; script: string; failed: string[]; inkFailed: boolean; residual: unknown; tolerance: unknown; shifts: { comparison: string; failed: boolean }[] };
+type TextReport = { name: string; rates: text.AreaRates; controls: { name: string; latin: number; failed: boolean }[]; objects: ObjectReport[] };
 
 const outDir = resolve(testOutDir, "canvas-scenes");
 const records = (JSON.parse(readFileSync(resolve(canvasScenes, "scenes.json"), "utf8")) as { scenes: Record[] }).scenes;
@@ -21,6 +25,10 @@ const HIDING_SCENES = ["hide-in-white", "hide-reduced-map", "hide-north-lines"];
 const PURPLE: [number, number, number] = [153, 51, 204];
 const FINE_PIXELS_PER_MM = 8;
 const SHIFT_STEPS = [1, 2, text.TEXT_SHIFT_PIXELS];
+
+function excludedItems(scene: string) {
+  return new Set(exclusions.filter((exclusion) => exclusion.scene === scene).map((exclusion) => exclusion.item));
+}
 
 function folderOf(record: Record) {
   return resolve(record.input === "course-paint" ? coursePaint : canvasScenes, record.scene);
@@ -79,7 +87,7 @@ test("CanvasScenesMatchSwiftOutsideTheText", async ({ page }, testInfo) => {
   test.setTimeout(900_000);
   mkdirSync(outDir, { recursive: true });
   await openCanvasCheck(page);
-  const results = [];
+  const results: SceneResult[] = [];
   for (const record of records) {
     const folder = folderOf(record);
     expect(existsSync(resolve(folder, "project.json")), record.name).toBe(true);
@@ -95,7 +103,7 @@ test("CanvasScenesMatchSwiftOutsideTheText", async ({ page }, testInfo) => {
     results.push({
       name: record.name,
       judgement: summary(judgement),
-      failed: fails(judgement),
+      failing: sceneItemsFailingAgainstSwiftShrunkTiles(judgement),
       numbers: numbers.length,
       customTexts: custom.length,
       requestsLeft: opened.requests,
@@ -112,9 +120,12 @@ test("CanvasScenesMatchSwiftOutsideTheText", async ({ page }, testInfo) => {
     expect(drawn.some((id) => id.endsWith("-reduced") || id.endsWith("-north")), `${name} ${drawn}`).toBe(true);
   }
   expect(results.reduce((sum, result) => sum + result.numbers, 0)).toBeGreaterThan(0);
-  const excluded = new Set(exclusions.map((exclusion) => exclusion.scene));
-  expect(results.filter((result) => result.failed && !excluded.has(result.name)).map((result) => `${result.name} ${JSON.stringify(result.judgement)}`)).toEqual([]);
-  expect(results.filter((result) => excluded.has(result.name) && !result.failed).map((result) => result.name)).toEqual([]);
+  const unexpected = results.flatMap((result) => result.failing.filter((item) => !excludedItems(result.name).has(item)).map((item) => `${result.name} ${item} ${JSON.stringify(result.judgement)}`));
+  expect(unexpected).toEqual([]);
+  const pixelExclusions = exclusions.filter((exclusion) => !exclusion.item.startsWith("object "));
+  expect(pixelExclusions.length).toBeGreaterThan(0);
+  const stillFailing = pixelExclusions.filter((exclusion) => results.find((result) => result.name === exclusion.scene)?.failing.includes(exclusion.item));
+  expect(stillFailing).toEqual(pixelExclusions);
 });
 
 test("TheTextOfTheFinePicturesMatchesSwift", async ({ page }, testInfo) => {
@@ -122,7 +133,7 @@ test("TheTextOfTheFinePicturesMatchesSwift", async ({ page }, testInfo) => {
   mkdirSync(outDir, { recursive: true });
   await openCanvasCheck(page);
   const fine = records.filter((record) => record.pixelsPerMm === FINE_PIXELS_PER_MM);
-  const reports = [];
+  const reports: TextReport[] = [];
   for (const record of fine) {
     await openScene(page, folderOf(record), showFor(record));
     const [width, height] = record.size;
@@ -161,12 +172,19 @@ test("TheTextOfTheFinePicturesMatchesSwift", async ({ page }, testInfo) => {
   }
   writeFileSync(resolve(outDir, `${testInfo.project.name}-text.json`), `${JSON.stringify(reports, null, 2)}\n`);
   expect(reports).toHaveLength(4);
+  const textExclusions = exclusions.filter((exclusion) => exclusion.item.startsWith("object "));
+  expect(textExclusions.length).toBeGreaterThan(0);
+  expect(textExclusions.filter((exclusion) => !reports.some((report) => report.name === exclusion.scene && report.objects.some((o) => `object ${o.object}` === exclusion.item)))).toEqual([]);
   expect(reports.reduce((sum, report) => sum + report.objects.filter((o) => o.script === "latin").length, 0)).toBeGreaterThan(0);
   for (const report of reports) {
     expect(report.rates.latinPixels, report.name).toBeGreaterThan(0);
     expect(report.rates.latin, `${report.name} の欧文の所`).toBeLessThanOrEqual(text.TEXT_RATE_THRESHOLDS.latin);
     expect(report.controls.filter((control) => control.name === "文字を描かない" || control.name.includes(`${text.TEXT_SHIFT_PIXELS} 画素`)).every((control) => control.failed), `${report.name} ${JSON.stringify(report.controls)}`).toBe(true);
-    for (const o of report.objects.filter((candidate) => candidate.script === "latin")) {
+    const excluded = excludedItems(report.name);
+    for (const o of report.objects.filter((candidate) => candidate.script === "latin" && excluded.has(`object ${candidate.object}`))) {
+      expect(o.failed.length > 0 || o.inkFailed, `${report.name} の外した物 ${o.object} が今も合わない`).toBe(true);
+    }
+    for (const o of report.objects.filter((candidate) => candidate.script === "latin" && !excluded.has(`object ${candidate.object}`))) {
       const label = `${report.name} の物 ${o.object}`;
       expect(o.failed, `${label} ${JSON.stringify(o.residual)} ${JSON.stringify(o.tolerance)}`).toEqual([]);
       expect(o.inkFailed, label).toBe(false);
