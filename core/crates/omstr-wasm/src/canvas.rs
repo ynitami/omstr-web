@@ -14,6 +14,13 @@ use omstr_export::mark::MarkShape;
 use omstr_model::symbology::PurpleLayer;
 use omstr_model::event::PurpleBlend;
 use omstr_export::canvas_tags::{map_window_tags, split_tags, BundledTagFont};
+use omstr_export::canvas_overlay::{canvas_overlay, FillRule, OverlayInputs, OverlayItem, OverlayPart, Rgba};
+use omstr_export::paper_notice_tags::paper_notice_tags;
+use omstr_edit::sheet_notices::{sheet_notices, SheetNotice, SheetNoticeContext};
+use omstr_model::sheet::{SheetID, SheetWindowID};
+use omstr_model::sheet_title::TitleMeasures;
+use omstr_model::symbology::CourseSymbolCatalog;
+use omstr_symbolize::omstr_path::{Path, PathElement};
 use omstr_export::loaded_underlay::LoadedUnderlay;
 use omstr_export::mark::{Blend, Mark};
 use omstr_model::course_layout::LayoutOwner;
@@ -45,6 +52,49 @@ fn counting_ids() -> omstr_edit::document_state::RandomBytes {
 
 fn rect_json(rect: &Rect) -> Value {
     json!([rect.min_x(), rect.min_y(), rect.max_x(), rect.max_y()])
+}
+
+fn path_json(path: &Path) -> Value {
+    Value::Array(
+        path.elements()
+            .iter()
+            .map(|element| match element {
+                PathElement::MoveTo(p) => json!(["M", p.x, p.y]),
+                PathElement::LineTo(p) => json!(["L", p.x, p.y]),
+                PathElement::QuadTo(c, p) => json!(["Q", c.x, c.y, p.x, p.y]),
+                PathElement::CubicTo(a, b, p) => json!(["C", a.x, a.y, b.x, b.y, p.x, p.y]),
+                PathElement::Close => json!(["Z"]),
+            })
+            .collect(),
+    )
+}
+
+fn part_json(part: &OverlayPart) -> Value {
+    match part {
+        OverlayPart::Map(path) => json!({ "anchor": null, "d": path_json(path) }),
+        OverlayPart::Screen { anchor, path } => json!({ "anchor": [anchor.x, anchor.y], "d": path_json(path) }),
+    }
+}
+
+fn rgba_json(color: &Rgba) -> Value {
+    json!([color.red, color.green, color.blue, color.alpha])
+}
+
+pub fn overlay_json(items: &[OverlayItem]) -> Value {
+    Value::Array(
+        items
+            .iter()
+            .map(|item| {
+                json!({
+                    "kind": item.kind,
+                    "parts": item.parts.iter().map(part_json).collect::<Vec<_>>(),
+                    "fill": item.fill.map(|(color, rule)| json!({ "color": rgba_json(&color), "rule": if rule == FillRule::EvenOdd { "evenodd" } else { "nonzero" } })),
+                    "stroke": item.stroke.as_ref().map(|stroke| json!({ "color": rgba_json(&stroke.color), "width": stroke.width, "dash": stroke.dash, "round": stroke.round })),
+                    "clipOut": item.clip_out.iter().map(part_json).collect::<Vec<_>>(),
+                })
+            })
+            .collect(),
+    )
 }
 
 fn stage_of(number: u32) -> Result<Stage, JsError> {
@@ -252,6 +302,11 @@ impl CanvasSession {
             _ => return None,
         };
         Some(course_marks(items.into_iter().filter(|item| !matches!(item.owner, LayoutOwner::Number(_))), purple(), Blend::Normal))
+    }
+
+    fn sheet_notices(&self) -> Vec<SheetNotice> {
+        let context = SheetNoticeContext { library: &self.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
+        sheet_notices(self.state.event(), None, &context)
     }
 
     fn hit_report(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
@@ -577,5 +632,75 @@ impl CanvasSession {
     pub fn split_tags(&self, points_per_mm: f64) -> Result<String, JsError> {
         let tags = split_tags(&self.state, &BundledTagFont(&self.fonts), points_per_mm).map_err(|missing| JsError::new(&format!("{missing:?}")))?;
         Ok(Value::Array(tags.iter().map(|tag| json!({ "text": tag.text, "rect": rect_json(&tag.rect), "number": tag.number })).collect()).to_string())
+    }
+
+    pub fn overlay(&mut self, points_per_mm: f64, viewport: Vec<f64>, hover_at: Vec<f64>, findings: Vec<f64>) -> Result<String, JsError> {
+        let glyphs = |missing| JsError::new(&format!("字形の無い字: {missing:?}"));
+        let custom = custom_painting(&self.state, &self.fonts);
+        let hover = match hover_at.as_slice() {
+            [x, y] => {
+                let measure = BundledTagFont(&self.fonts);
+                let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+                hover_target(&mut self.state, &sources, MapPoint::new(*x, *y), 4.0 / points_per_mm).map_err(glyphs)?
+            }
+            _ => None,
+        };
+        let finding_markers: Vec<MapPoint> = findings.chunks(2).filter(|pair| pair.len() == 2).map(|pair| MapPoint::new(pair[0], pair[1])).collect();
+        let notices = self.sheet_notices();
+        let [min_x, min_y, max_x, max_y] = viewport.as_slice() else { return Err(JsError::new("見える範囲は 4 つの数")) };
+        let inputs = OverlayInputs {
+            points_per_mm,
+            viewport: Rect::new(*min_x, *min_y, max_x - min_x, max_y - min_y),
+            hover: hover.as_ref(),
+            finding_markers: &finding_markers,
+            moved_gap_ends: &[],
+            custom: &custom,
+            fonts: &self.fonts,
+            sheet_notices: &notices,
+        };
+        let items = canvas_overlay(&self.state, &inputs).map_err(glyphs)?;
+        Ok(overlay_json(&items).to_string())
+    }
+
+    pub fn paper_notice_tags(&self, points_per_mm: f64) -> Result<String, JsError> {
+        let notices = self.sheet_notices();
+        let tags = paper_notice_tags(&self.state, &notices, &self.fonts, &TitleMeasures::BUNDLED, &BundledTagFont(&self.fonts), points_per_mm)
+            .map_err(|missing| JsError::new(&format!("{missing:?}")))?;
+        Ok(Value::Array(
+            tags.iter()
+                .map(|tag| json!({ "text": tag.text, "placement": format!("{:?}", tag.placement), "rect": rect_json(&tag.rect), "windowRect": rect_json(&tag.window_rect) }))
+                .collect(),
+        )
+        .to_string())
+    }
+
+    pub fn sheets(&self) -> String {
+        Value::Array(
+            self.state
+                .event()
+                .sheets
+                .iter()
+                .map(|sheet| json!({ "id": sheet.id.raw_value(), "windows": sheet.windows.iter().map(|window| window.id.raw_value()).collect::<Vec<_>>() }))
+                .collect(),
+        )
+        .to_string()
+    }
+
+    pub fn show_paper(&mut self, sheet: &str, window: Option<String>) {
+        let window = window.map(SheetWindowID::new);
+        self.state.show_paper(&SheetID::new(sheet), window.as_ref());
+    }
+
+    pub fn show_map_view(&mut self) {
+        self.state.show_map_view();
+    }
+
+    pub fn is_paper(&self) -> bool {
+        self.state.is_paper()
+    }
+
+    pub fn select_window(&mut self, sheet: &str, window: Option<String>) {
+        let window = window.map(SheetWindowID::new);
+        self.state.select_window(window.as_ref(), Some(&SheetID::new(sheet)), omstr_edit::document_state::pages::SidebarPage::Sheets);
     }
 }

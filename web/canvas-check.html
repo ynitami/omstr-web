@@ -7,14 +7,19 @@
     <style>
       html, body { margin: 0; background: #fff; color: #1d1d1f; font: 14px/1.5 -apple-system, "Hiragino Sans", system-ui, sans-serif; }
       main { padding: 16px; }
-      canvas { display: block; margin-top: 8px; }
+      canvas { display: block; }
+      .stack { position: relative; margin-top: 8px; }
+      .stack canvas[data-testid=canvas-check-overlay] { position: absolute; left: 0; top: 0; }
     </style>
   </head>
   <body>
     <main>
       <h1>地図の窓の照合</h1>
       <p data-testid="canvas-check-status">準備中です</p>
-      <canvas data-testid="canvas-check-canvas" width="390" height="390"></canvas>
+      <div class="stack">
+        <canvas data-testid="canvas-check-canvas" width="390" height="390"></canvas>
+        <canvas data-testid="canvas-check-overlay" width="390" height="390"></canvas>
+      </div>
     </main>
     <script type="module" src="/src/canvasCheck/main.ts"></script>
   </body>

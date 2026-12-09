@@ -54,6 +54,26 @@ type CanvasCheckApi = {
   hoverWithoutHits(point: MapPoint, tolerance: number): string;
   snapshot(): string;
   japaneseFontLoads(): number;
+  overlayItems(view: CanvasView, options?: OverlayOptions): Promise<OverlayItemJson[]>;
+  renderOverlay(view: CanvasView, options?: OverlayOptions): Promise<{ ratio: number; width: number; height: number; kinds: string[]; pixels: string }>;
+  sheets(): { id: string; windows: string[] }[];
+  showPaper(sheet: string, window: string | null): Promise<Opened>;
+  showMapView(): Promise<Opened>;
+  selectWindow(sheet: string, window: string | null): Promise<Opened>;
+  paperNoticeTags(pointsPerMm: number): { text: string; placement: string; rect: [number, number, number, number]; windowRect: [number, number, number, number] }[];
+  setStage(stage: number): Promise<Opened>;
+  windowTags(pointsPerMm: number): { text: string; rect: [number, number, number, number]; selected: boolean }[];
+};
+
+export type OverlayOptions = { hover?: MapPoint; findings?: MapPoint[] };
+export type OverlayCommandJson = [string, ...number[]];
+export type OverlayPartJson = { anchor: [number, number] | null; d: OverlayCommandJson[] };
+export type OverlayItemJson = {
+  kind: string;
+  parts: OverlayPartJson[];
+  fill: { color: [number, number, number, number]; rule: string } | null;
+  stroke: { color: [number, number, number, number]; width: number; dash: number[]; round: boolean } | null;
+  clipOut: OverlayPartJson[];
 };
 
 export type CustomText = {

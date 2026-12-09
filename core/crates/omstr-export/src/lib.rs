@@ -1,4 +1,5 @@
 pub mod canvas_hits;
+pub mod canvas_overlay;
 pub mod canvas_scene;
 pub mod canvas_tags;
 pub mod class_label;

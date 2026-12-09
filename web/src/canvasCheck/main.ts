@@ -8,6 +8,7 @@ import { CanvasCompositor, OffscreenTarget, readTopDown, type CompositeLayer, ty
 import { backingSize, mapPoint, pickTolerance, screenPoint, type CanvasView, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
 import { LayerScene, sampleBaseLevel, type LayerJson } from "../canvas/layerScene";
 import { buildMissingScenes, loadOcadUnderlay } from "../canvas/underlayScenes";
+import { paintOverlay, type OverlayItem } from "../canvas/overlayPainter";
 
 type UnderlayInfo = { id: string; kind: "ocad" | "pdf" | "image"; relativePath: string; pixelsPerMillimetre: number | null; toReference: AffineFields; dimPercent: number; grayscale: boolean };
 type OpenRequest = { project: string; files: Record<string, string>; course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null };
@@ -21,6 +22,7 @@ type HandMadeRequest = { width: number; height: number; centre?: MapPoint; pixel
 
 const status = document.querySelector<HTMLParagraphElement>("[data-testid=canvas-check-status]")!;
 const visible = document.querySelector<HTMLCanvasElement>("[data-testid=canvas-check-canvas]")!;
+const overlayCanvas = document.querySelector<HTMLCanvasElement>("[data-testid=canvas-check-overlay]")!;
 const WEBGL_START_ATTEMPTS = 10;
 
 async function startWebgl() {
@@ -105,12 +107,18 @@ async function open(request: OpenRequest) {
   session.show(request.course ?? undefined, request.overview);
   if (request.leavesCourse) session.show(undefined, request.overview);
   if (request.stage !== null) session.set_stage(request.stage);
-  if (lacksGlyphs(session)) {
-    const fonts = await fetchJapaneseFonts();
-    session.use_japanese_fonts(fonts.regular.bytes, fonts.bold.bytes);
-    japaneseFontLoads++;
-  }
+  if (lacksGlyphs(session)) await useJapaneseFonts(session);
   return relayer();
+}
+
+let japaneseFontsInUse: CanvasSession | null = null;
+
+async function useJapaneseFonts(session: CanvasSession) {
+  if (japaneseFontsInUse === session) return;
+  const fonts = await fetchJapaneseFonts();
+  session.use_japanese_fonts(fonts.regular.bytes, fonts.bold.bytes);
+  japaneseFontsInUse = session;
+  japaneseFontLoads++;
 }
 
 function lacksGlyphs(session: CanvasSession) {
@@ -220,6 +228,42 @@ function renderVisible(view: CanvasView) {
   return { ratio, width: backing.width, height: backing.height, pixels: toBase64(new Uint8Array(read.buffer)) };
 }
 
+type OverlayOptions = { hover?: MapPoint; findings?: MapPoint[] };
+
+function viewport(view: CanvasView): [number, number, number, number] {
+  const halfWidth = view.cssWidth / 2 / view.pointsPerMm;
+  const halfHeight = view.cssHeight / 2 / view.pointsPerMm;
+  return [view.centre.x - halfWidth, view.centre.y - halfHeight, view.centre.x + halfWidth, view.centre.y + halfHeight];
+}
+
+async function overlayItems(view: CanvasView, options: OverlayOptions = {}) {
+  const { session } = current();
+  const hover = options.hover ? [options.hover.x, options.hover.y] : [];
+  const findings = (options.findings ?? []).flatMap((point) => [point.x, point.y]);
+  const read = () => JSON.parse(session.overlay(view.pointsPerMm, viewport(view), new Float64Array(hover), new Float64Array(findings))) as OverlayItem[];
+  try {
+    return read();
+  } catch (error) {
+    if (!String(error).includes("字形の無い字")) throw error;
+    await useJapaneseFonts(session);
+    return read();
+  }
+}
+
+async function renderOverlay(view: CanvasView, options: OverlayOptions = {}) {
+  const ratio = window.devicePixelRatio;
+  const backing = backingSize(view, ratio);
+  overlayCanvas.style.width = `${view.cssWidth}px`;
+  overlayCanvas.style.height = `${view.cssHeight}px`;
+  overlayCanvas.width = backing.width;
+  overlayCanvas.height = backing.height;
+  const items = await overlayItems(view, options);
+  const context = overlayCanvas.getContext("2d")!;
+  paintOverlay(context, view, ratio, items);
+  const read = context.getImageData(0, 0, backing.width, backing.height).data;
+  return { ratio, width: backing.width, height: backing.height, kinds: items.map((item) => item.kind), pixels: toBase64(new Uint8Array(read.buffer)) };
+}
+
 async function pressAtMap(point: MapPoint, tolerance: number, kind: PressKind) {
   const { session } = current();
   const report = kind === "click" ? session.click(point.x, point.y, tolerance) : kind === "hover" ? session.hover(point.x, point.y, tolerance) : session.hits(point.x, point.y, tolerance);
@@ -283,6 +327,14 @@ window.omstrCanvasCheck = {
   render,
   renderHandMade,
   renderVisible,
+  overlayItems,
+  renderOverlay,
+  sheets: () => JSON.parse(current().session.sheets()) as { id: string; windows: string[] }[],
+  showPaper: (sheet: string, window: string | null) => edited((session) => session.show_paper(sheet, window ?? undefined)),
+  showMapView: () => edited((session) => session.show_map_view()),
+  selectWindow: (sheet: string, window: string | null) => edited((session) => session.select_window(sheet, window ?? undefined)),
+  paperNoticeTags: (pointsPerMm: number) => JSON.parse(current().session.paper_notice_tags(pointsPerMm)),
+  setStage: (stage: number) => edited((session) => session.set_stage(stage)),
   pressAtMap,
   pressAtScreen,
   mapPoint,
