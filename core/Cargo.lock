@@ -242,6 +242,8 @@ name = "omstr-wasm"
 version = "0.1.0"
 dependencies = [
  "js-sys",
+ "omstr-edit",
+ "omstr-export",
  "omstr-model",
  "omstr-ocad",
  "omstr-symbolize",

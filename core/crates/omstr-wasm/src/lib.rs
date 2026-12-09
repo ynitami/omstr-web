@@ -1,6 +1,8 @@
+mod canvas;
 mod project_file;
 mod underlay;
 
+pub use canvas::{mark_mesh, CanvasSession, MarkMesh};
 pub use project_file::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError};
 
 use std::cell::OnceCell;
