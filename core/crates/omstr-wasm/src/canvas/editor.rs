@@ -10,7 +10,7 @@ use omstr_edit::selection_group::SelectionGroup;
 use omstr_export::canvas_hits::{hover_target, later_stage_hits, CanvasHitSources};
 use omstr_export::canvas_scene::custom_painting;
 use omstr_export::canvas_tags::BundledTagFont;
-use omstr_model::event::{CourseControlID, CourseID, Event};
+use omstr_model::event::{CourseControl, CourseControlID, CourseElement, CourseID, Event};
 use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
 use serde_json::{json, Value};
@@ -34,14 +34,18 @@ pub fn stage_number(stage: Stage) -> u32 {
     }
 }
 
+fn placed_in<'e>(elements: &'e [CourseElement], id: &CourseControlID) -> Option<&'e CourseControl> {
+    elements.iter().find_map(|element| match element {
+        CourseElement::Control(placed) => (&placed.id == id).then_some(placed),
+        CourseElement::Fork(_) => None,
+        CourseElement::Loop(round) => (&round.center.id == id).then_some(&round.center).or_else(|| round.branches.iter().find_map(|branch| placed_in(&branch.elements, id))),
+    })
+}
+
 fn code_of(event: &Event, id: &CourseControlID) -> Option<String> {
-    event
-        .courses
-        .iter()
-        .flat_map(|course| course.course_controls())
-        .find(|entry| &entry.id == id)
-        .and_then(|entry| event.control(&entry.control_id))
-        .map(|control| control.code.clone())
+    let in_courses = event.courses.iter().find_map(|course| placed_in(&course.elements, id));
+    let in_forks = || event.forks().iter().flat_map(|fork| fork.branches.iter()).find_map(|branch| placed_in(&branch.elements, id));
+    in_courses.or_else(in_forks).and_then(|placed| event.control(&placed.control_id)).map(|control| control.code.clone())
 }
 
 pub fn selection_json(event: &Event, selection: &Selection) -> Value {
@@ -196,6 +200,7 @@ impl CanvasSession {
         let tool = state.tool();
         json!({
             "stage": stage_number(state.stage()),
+            "stages": Stage::ALL.iter().map(|stage| json!({ "number": stage_number(*stage), "title": stage.title(), "numberedTitle": stage.numbered_title() })).collect::<Vec<_>>(),
             "tool": {
                 "label": tool.label(),
                 "modeTitle": tool.mode_title(),
@@ -247,17 +252,11 @@ impl CanvasSession {
         Ok(dock_json(slots).to_string())
     }
 
-    pub fn press_with(&mut self, x: f64, y: f64, tolerance: f64, click_count: u32, shift: bool, option: bool) -> Result<(), JsError> {
+    pub fn press_with(&mut self, x: f64, y: f64, tolerance: f64, click_count: u32, modifiers: u8) -> Result<(), JsError> {
         let point = MapPoint::new(x, y);
         let hits = self.sourced_hits(point, tolerance)?;
-        let mut modifiers = 0u8;
-        if shift {
-            modifiers |= 1;
-        }
-        if option {
-            modifiers |= 2;
-        }
-        let input = PressInput::new(point, tolerance).clicks(click_count.max(1)).modifiers(PressModifiers::from_raw_value(modifiers)).breaking_smooth(option).hits(hits);
+        let modifiers = PressModifiers::from_raw_value(modifiers);
+        let input = PressInput::new(point, tolerance).clicks(click_count.max(1)).modifiers(modifiers).breaking_smooth(modifiers.contains(PressModifiers::OPTION)).hits(hits);
         self.menu = None;
         self.state.press_down(&input);
         Ok(())

@@ -75,11 +75,11 @@ fn every_editing_call_counts_exactly_when_the_document_changes() {
     ledger.agrees(&mut map, "段階 2 に入る", |s| s.enter_stage(2).unwrap());
     ledger.agrees(&mut map, "コントロールの道具", |s| assert_eq!(s.choose_slot("control").unwrap(), None));
     ledger.agrees(&mut map, "置く", |s| {
-        s.press_with(50.0, 30.0, TOLERANCE, 1, false, false).unwrap();
+        s.press_with(50.0, 30.0, TOLERANCE, 1, 0).unwrap();
         s.release();
     });
     ledger.agrees(&mut map, "選ぶ道具", |s| assert_eq!(s.choose_slot("select").unwrap(), None));
-    map.press_with(40.0, -10.0, TOLERANCE, 1, false, false).unwrap();
+    map.press_with(40.0, -10.0, TOLERANCE, 1, 0).unwrap();
     for x in [41.0, 43.0, 46.0] {
         ledger.agrees(&mut map, "引いている途中", |s| {
             s.drag_to(x, -10.0);
@@ -89,11 +89,11 @@ fn every_editing_call_counts_exactly_when_the_document_changes() {
         s.release();
     });
     ledger.agrees(&mut map, "⇧クリック", |s| {
-        s.press_with(80.0, 0.0, TOLERANCE, 1, true, false).unwrap();
+        s.press_with(80.0, 0.0, TOLERANCE, 1, 1).unwrap();
         s.release();
     });
     ledger.agrees(&mut map, "⌥ドラッグ", |s| {
-        s.press_with(80.0, 0.0, TOLERANCE, 1, false, true).unwrap();
+        s.press_with(80.0, 0.0, TOLERANCE, 1, 2).unwrap();
         s.drag_to(80.0, 20.0);
         s.release();
     });
@@ -131,7 +131,7 @@ fn every_editing_call_counts_exactly_when_the_document_changes() {
     ledger.agrees(&mut map, "特設の道具", |s| assert_eq!(s.choose_slot("special").unwrap(), None));
     for (x, y) in [(10.0, 10.0), (20.0, 10.0), (30.0, 20.0)] {
         ledger.agrees(&mut map, "線の点", |s| {
-            s.press_with(x, y, TOLERANCE, 1, false, false).unwrap();
+            s.press_with(x, y, TOLERANCE, 1, 0).unwrap();
             s.release();
         });
     }
@@ -173,7 +173,7 @@ fn a_drag_in_progress_leaves_the_saved_document_where_it_was() {
     let mut map = session(course_event());
     map.enter_stage(2).unwrap();
     let before = map.committed_project().unwrap();
-    map.press_with(40.0, -10.0, TOLERANCE, 1, false, false).unwrap();
+    map.press_with(40.0, -10.0, TOLERANCE, 1, 0).unwrap();
     map.drag_to(45.0, -10.0);
     map.drag_to(60.0, -10.0);
     assert!(state(&map)["previewing"].as_bool().unwrap());
@@ -253,12 +253,12 @@ fn the_registration_and_latitude_tools_leave_the_document_alone() {
     let before = map.committed_project().unwrap();
     assert_eq!(map.choose_slot("register").unwrap(), None);
     assert!(state(&map)["registering"].as_bool().unwrap());
-    map.press_with(10.0, 10.0, TOLERANCE, 1, false, false).unwrap();
+    map.press_with(10.0, 10.0, TOLERANCE, 1, 0).unwrap();
     assert_eq!(json(map.release()), serde_json::json!({ "kind": "later", "work": "registrationClick" }));
     assert_eq!(map.committed_project().unwrap(), before);
     assert_eq!(map.revision(), 0.0);
     assert_eq!(map.choose_slot("latLong").unwrap(), None);
-    map.press_with(10.0, 10.0, TOLERANCE, 1, false, false).unwrap();
+    map.press_with(10.0, 10.0, TOLERANCE, 1, 0).unwrap();
     assert_eq!(json(map.release()), serde_json::json!({ "kind": "done" }));
     assert_eq!(map.committed_project().unwrap(), before);
     assert_eq!(map.revision(), 0.0);

@@ -1,0 +1,203 @@
+import { readFileSync } from "node:fs";
+import { expect, type BrowserType, type Page } from "@playwright/test";
+import { expectImported, importArchive, launchProjects, listItems, type ProjectsWindow } from "./projects.ts";
+import { manifestOf, storedZip } from "./zipFiles.ts";
+import { sampleProjectPath } from "./projects.ts";
+
+export type Point = { x: number; y: number };
+export type View = { centre: Point; pointsPerMm: number; cssWidth: number; cssHeight: number };
+export type CanvasBox = { left: number; top: number; width: number; height: number; backingWidth: number; backingHeight: number };
+
+type SampleEvent = Record<string, unknown>;
+
+export type ControlSpec = { id: string; code: string; kind?: "start" | "control" | "finish"; at: Point };
+export type CourseSpec = { id: string; name: string; controls: string[] };
+
+export function syntheticEvent(name: string, controls: ControlSpec[], courses: CourseSpec[], extra: SampleEvent = {}): SampleEvent {
+  const sample = JSON.parse(readFileSync(sampleProjectPath("format-v9"), "utf8")) as { event: SampleEvent; formatVersion: number };
+  const event: SampleEvent = {
+    ...sample.event,
+    name,
+    controls: controls.map((control) => ({ code: control.code, description: {}, id: control.id, kind: control.kind ?? "control", position: control.at, similarFeature: false })),
+    courses: courses.map((course) => ({
+      elements: course.controls.map((control, index) => ({ control: { circleGaps: [], controlID: control, id: `${course.id}-${index}` } })),
+      id: course.id,
+      kind: "individual",
+      legs: [],
+      name: course.name,
+      omitsNorthLines: false,
+      printScale: 10000,
+      symbolHiding: [],
+    })),
+    underlays: [],
+    forks: [],
+    sheets: [],
+    specialSymbols: [],
+    classes: [],
+    teams: [],
+    competitors: [],
+    assignments: { competitors: [], teamLegs: [] },
+    custom: { colors: [], objects: [], symbols: [] },
+    ...extra,
+  };
+  if (!("referenceUnderlayID" in extra)) delete event.referenceUnderlayID;
+  return { event, formatVersion: sample.formatVersion };
+}
+
+export const COURSE_CONTROLS: ControlSpec[] = [
+  { id: "control-s", code: "S1", kind: "start", at: { x: 0, y: 0 } },
+  { id: "control-31", code: "31", at: { x: 40, y: -10 } },
+  { id: "control-32", code: "32", at: { x: 80, y: 0 } },
+  { id: "control-f", code: "F1", kind: "finish", at: { x: 100, y: -30 } },
+];
+
+export const TWO_COURSES: CourseSpec[] = [
+  { id: "course-a", name: "A", controls: ["control-s", "control-31", "control-32", "control-f"] },
+  { id: "course-b", name: "B", controls: ["control-s", "control-32", "control-f"] },
+];
+
+export function courseProject(name = "合成の計画"): SampleEvent {
+  return syntheticEvent(name, COURSE_CONTROLS, TWO_COURSES);
+}
+
+export function controlPosition(projectJson: string, id: string): Point {
+  const controls = (JSON.parse(projectJson) as { event: { controls: { id: string; position: Point }[] } }).event.controls;
+  return controls.find((control) => control.id === id)!.position;
+}
+
+export function controlIds(projectJson: string): string[] {
+  return (JSON.parse(projectJson) as { event: { controls: { id: string }[] } }).event.controls.map((control) => control.id);
+}
+
+export function photoUnderlay(id: string) {
+  return {
+    correspondences: [],
+    display: { dimPercent: 0, grayscale: false },
+    id,
+    kind: "image",
+    northLineSymbols: { automatic: {} },
+    pixelsPerMillimetre: 11.811023622047244,
+    purpleBlend: "multiply",
+    relativePath: `${id}.jpg`,
+    toReference: { a: 1, b: 0, c: 0, d: 1, tx: -20, ty: 20 },
+  };
+}
+
+export function projectWithSheets(): SampleEvent {
+  const sample = JSON.parse(readFileSync(sampleProjectPath("format-v9"), "utf8")) as { event: { sheets: unknown[] } };
+  return syntheticEvent("紙のある計画", COURSE_CONTROLS, TWO_COURSES, { sheets: sample.event.sheets });
+}
+
+export function archiveOf(project: SampleEvent, maps: Record<string, Uint8Array> = {}): Buffer {
+  const entries: [string, Uint8Array | string][] = [["project.json", JSON.stringify(project)]];
+  const names: Record<string, string> = {};
+  for (const [id, bytes] of Object.entries(maps)) {
+    names[id] = `maps/${id}${id.includes("photo") ? ".jpg" : ".ocd"}`;
+    entries.push([names[id], bytes]);
+  }
+  entries.push(["manifest.json", manifestOf(names)]);
+  return storedZip(entries);
+}
+
+export async function importProject(page: Page, fileName: string, project: SampleEvent, maps: Record<string, Uint8Array> = {}): Promise<void> {
+  await importArchive(page, { name: `${fileName}.zip`, buffer: archiveOf(project, maps) });
+  await expectImported(page);
+}
+
+export async function launchWithProject(playwright: { webkit: BrowserType; chromium: BrowserType; firefox: BrowserType }, browserName: string, label: string, project: SampleEvent = courseProject()): Promise<{ window: ProjectsWindow; pane: Page }> {
+  const window = await launchProjects(playwright, browserName, label);
+  await importProject(window.page, label, project);
+  const pane = await openInEditor(window.page, 0);
+  return { window, pane };
+}
+
+export async function openInEditor(page: Page, index: number): Promise<Page> {
+  await listItems(page).nth(index).getByTestId("edit-project").click();
+  await page.waitForURL(/\/editor/);
+  await waitEditorReady(page);
+  return page;
+}
+
+export async function waitEditorReady(page: Page): Promise<void> {
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
+  await drawn(page);
+}
+
+export async function drawn(page: Page): Promise<number> {
+  return page.evaluate(() => window.omstrEditorTesting!.drawn());
+}
+
+export async function mapState(page: Page) {
+  return page.evaluate(() => window.omstrEditorTesting!.state());
+}
+
+export async function mapView(page: Page): Promise<View> {
+  return page.evaluate(() => window.omstrEditorTesting!.view());
+}
+
+export async function canvasBox(page: Page): Promise<CanvasBox> {
+  return page.evaluate(() => window.omstrEditorTesting!.canvasBox());
+}
+
+export async function committedProject(page: Page): Promise<string> {
+  return page.evaluate(() => window.omstrEditorTesting!.committedProject());
+}
+
+export function screenOf(view: View, point: Point): Point {
+  return { x: view.cssWidth / 2 + (point.x - view.centre.x) * view.pointsPerMm, y: view.cssHeight / 2 - (point.y - view.centre.y) * view.pointsPerMm };
+}
+
+export async function pageOf(page: Page, point: Point): Promise<Point> {
+  const view = await mapView(page);
+  const box = await canvasBox(page);
+  const screen = screenOf(view, point);
+  return { x: box.left + screen.x, y: box.top + screen.y };
+}
+
+export async function clickMap(page: Page, point: Point, options: { modifiers?: ("Shift" | "Alt" | "Control" | "Meta")[]; button?: "left" | "right"; clickCount?: number } = {}): Promise<void> {
+  const at = await pageOf(page, point);
+  await page.mouse.move(at.x, at.y);
+  for (const key of options.modifiers ?? []) await page.keyboard.down(key);
+  await page.mouse.click(at.x, at.y, { button: options.button, clickCount: options.clickCount });
+  for (const key of options.modifiers ?? []) await page.keyboard.up(key);
+  await drawn(page);
+}
+
+export async function dragMap(page: Page, from: Point, to: Point, steps = 8): Promise<void> {
+  const start = await pageOf(page, from);
+  const end = await pageOf(page, to);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps });
+  await page.mouse.up();
+  await drawn(page);
+}
+
+export async function enterStage(page: Page, stage: number): Promise<void> {
+  await page.getByTestId(`stage-row-${stage}`).click();
+  await drawn(page);
+}
+
+export async function chooseSlot(page: Page, slot: string): Promise<void> {
+  await page.locator(`[data-testid=dock-slot][data-slot=${slot}]`).click();
+  await drawn(page);
+}
+
+declare global {
+  interface Window {
+    omstrEditorTesting?: {
+      state(): import("../../src/editor/wasmTypes.ts").EditorStateJson;
+      view(): View;
+      canvasBox(): CanvasBox;
+      screenPointOf(point: Point): Point;
+      hitTest(point: Point): import("../../src/editor/wasmTypes.ts").HitTestJson;
+      committedProject(): string;
+      revision(): number;
+      dockTable(stage: number, paper: boolean): import("../../src/editor/wasmTypes.ts").DockSlotJson[];
+      setViewport(centre: Point, pointsPerMm: number): void;
+      fitRect(): number[];
+      frames(): number;
+      drawn(): Promise<number>;
+    };
+  }
+}

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>omstr 編集</title>
+    <meta name="theme-color" content="#a626ff" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --text: #1d1d1f;
+        --muted: #5f5f66;
+        --line: #d9d9de;
+        --background: #ffffff;
+        --panel: #f5f5f7;
+        --accent: #8a1fd6;
+        --warn: #c62828;
+        --done: #2e9b46;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: #f2f2f5;
+          --muted: #a8a8b0;
+          --line: #3a3a40;
+          --background: #18181b;
+          --panel: #232327;
+          --accent: #c98bff;
+          --warn: #ff6b6b;
+          --done: #5fd07a;
+        }
+      }
+      html, body { margin: 0; height: 100%; background: var(--background); color: var(--text); overflow: hidden; }
+      body { font: 13px/1.5 -apple-system, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif; }
+      [hidden] { display: none !important; }
+      a { color: var(--accent); }
+      button { font: inherit; }
+      .editor { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+      .top-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+      .top-bar .name { font-weight: bold; margin-right: 8px; }
+      .top-bar .spacer { flex: 1; }
+      .badge { border-radius: 999px; padding: 1px 8px; background: var(--warn); color: #fff; font-size: 11px; font-weight: bold; }
+      .body { display: grid; grid-template-columns: 180px 1fr; min-height: 0; }
+      .outline { border-right: 1px solid var(--line); padding: 8px; overflow: auto; }
+      .stage-row { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: inherit; padding: 4px 6px; text-align: left; font-weight: bold; cursor: pointer; border-radius: 6px; }
+      .stage-row .number { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; border-radius: 999px; }
+      .stage-row[aria-current="true"] .number { background: var(--accent); color: #fff; }
+      .map-area { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+      .map-area canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+      .map-area canvas.map { touch-action: none; outline: none; }
+      .map-area canvas.overlay { pointer-events: none; }
+      .dock { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgb(0 0 0 / 0.15); }
+      .dock button { border: 1px solid transparent; background: none; color: inherit; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+      .dock button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+      .dock button[data-pinned="true"] { font-weight: bold; }
+      .hint { position: absolute; left: 12px; top: 10px; max-width: 60%; padding: 4px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+      .menu { position: fixed; z-index: 10; min-width: 220px; padding: 4px 0; background: var(--background); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.2); }
+      .menu .title { padding: 4px 12px; color: var(--muted); font-weight: bold; }
+      .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+      .menu button { display: flex; width: 100%; gap: 8px; border: 0; background: none; color: inherit; padding: 3px 12px; text-align: left; cursor: pointer; }
+      .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--accent); color: #fff; }
+      .menu button:disabled { color: var(--muted); cursor: default; }
+      .menu button[data-destructive="true"]:not(:disabled) { color: var(--warn); }
+      .menu .check { width: 1em; }
+      .menu .keys { margin-left: auto; color: var(--muted); }
+      .menu .submenu-title { padding: 3px 12px; color: var(--muted); }
+      .menu .submenu { padding-left: 12px; }
+      .missing { max-width: 640px; margin: 64px auto; padding: 0 24px; }
+      .failure { color: var(--warn); }
+    </style>
+  </head>
+  <body>
+    <section class="missing" data-testid="editor-missing" hidden>
+      <h1>プロジェクトを開けません</h1>
+      <p data-testid="editor-missing-reason"></p>
+      <p><a data-testid="editor-missing-back" href="">プロジェクトの一覧へ戻る</a></p>
+    </section>
+
+    <div class="editor" data-testid="editor" hidden>
+      <header class="top-bar" data-testid="top-bar">
+        <button type="button" data-testid="back-to-list">一覧へ戻る</button>
+        <span class="name" data-testid="project-name"></span>
+        <label>コース <select data-testid="course-picker"></select></label>
+        <button type="button" data-testid="add-course" >＋ コースを足す</button>
+        <button type="button" data-testid="undo">取り消す</button>
+        <button type="button" data-testid="redo">やり直す</button>
+        <span role="group" aria-label="見方">
+          <button type="button" data-testid="show-map" aria-pressed="true">地図</button>
+          <button type="button" data-testid="show-paper" aria-pressed="false">紙</button>
+        </span>
+        <span class="spacer"></span>
+        <span class="badge" data-testid="read-only" hidden>読むだけ</span>
+        <span data-testid="save-state"></span>
+      </header>
+      <div class="body">
+        <nav class="outline" data-testid="outline" aria-label="段階"></nav>
+        <div class="map-area" data-testid="map-area">
+          <canvas class="map" data-testid="map-canvas" tabindex="0" aria-label="地図"></canvas>
+          <canvas class="overlay" data-testid="map-overlay"></canvas>
+          <p class="hint" data-testid="map-hint"></p>
+          <div class="dock" data-testid="dock" role="toolbar" aria-label="道具"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu" data-testid="map-menu" role="menu" hidden></div>
+    <dialog data-testid="confirm-dialog">
+      <p data-testid="confirm-message"></p>
+      <form method="dialog">
+        <button value="yes" data-testid="confirm-yes" class="failure">消す</button>
+        <button value="no" data-testid="confirm-no" autofocus>やめる</button>
+      </form>
+    </dialog>
+    <p data-testid="editor-status" hidden></p>
+
+    <script type="module" src="/src/editor/main.ts"></script>
+  </body>
+</html>

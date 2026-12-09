@@ -31,6 +31,7 @@ import {
 } from "../storage/saveHandles";
 import { StorageProblem, storageProblemOf } from "../storage/storageProblem";
 import { lookUpMap, pickedFilesOf, selectionOf, type MapLookup } from "../storage/swiftFolder";
+import { editorUrl } from "../routes";
 
 function field<T extends HTMLElement = HTMLElement>(testId: string): T {
   const element = document.querySelector<T>(`[data-testid="${testId}"]`);
@@ -175,8 +176,22 @@ function listItem(id: ProjectId, meta: ProjectMeta): HTMLLIElement {
   const open = button("開く", "open-project", () => openProject(id));
   const rename = button("名前を変える", "rename-project", () => renameProject(id, meta.name));
   const remove = button("消す", "remove-project", () => removeProject(id, meta.name));
-  item.append(name, facts, reminder, open, rename, remove);
+  item.append(name, facts, reminder, open, editEntry(id), rename, remove);
   return item;
+}
+
+function editEntry(id: ProjectId): HTMLElement {
+  if (store?.where === "device") return button("編集で開く", "edit-project", () => openInEditor(id));
+  const reason = document.createElement("span");
+  reason.className = "note";
+  reason.dataset.testid = "edit-unavailable";
+  reason.textContent = "端末内に保存できないので、編集のページでは開けません。";
+  return reason;
+}
+
+async function openInEditor(id: ProjectId): Promise<void> {
+  await closeProject();
+  window.location.assign(editorUrl(id));
 }
 
 function button(label: string, testId: string, action: () => Promise<void>): HTMLButtonElement {

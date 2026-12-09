@@ -1,0 +1,558 @@
+import init, { CanvasSession } from "../pkg/omstr_wasm.js";
+import { registerServiceWorker } from "../app/serviceWorkerRegistration";
+import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
+import { backingSize, mapPoint, pickTolerance, screenPoint, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
+import { MapRenderer, underlaysOf } from "../canvas/mapRenderer";
+import { paintOverlay } from "../canvas/overlayPainter";
+import { openDeviceStore } from "../storage/deviceStore";
+import { ProjectSession } from "../storage/projectSession";
+import { STORAGE_MESSAGES } from "../storage/messages";
+import { projectsUrl, readProjectId } from "../routes";
+import { askToConfirm } from "./confirmDialog";
+import { EditorDocument } from "./editorDocument";
+import { isTextField, keyAction, type KeyAction } from "./keys";
+import { MapMenu } from "./mapMenu";
+import { ACTUAL_SIZE_POINTS_PER_MM, MapView, type MapRect, type Obstructions } from "./mapView";
+import type { EditorStateJson, HitTestJson, LetterKeyJson, MapMenuJson, MenuItemJson, OutcomeJson } from "./wasmTypes";
+
+const PRESS_SHIFT = 1;
+const PRESS_OPTION = 2;
+const PRESS_SPACE = 4;
+const LEFT_BUTTON = 0;
+
+function element<T extends HTMLElement>(testId: string): T {
+  return document.querySelector<T>(`[data-testid="${testId}"]`)!;
+}
+
+const editorRoot = element<HTMLDivElement>("editor");
+const missing = element<HTMLElement>("editor-missing");
+const mapArea = element<HTMLDivElement>("map-area");
+const mapCanvas = element<HTMLCanvasElement>("map-canvas");
+const overlayCanvas = element<HTMLCanvasElement>("map-overlay");
+const hint = element<HTMLParagraphElement>("map-hint");
+const dock = element<HTMLDivElement>("dock");
+const outline = element<HTMLElement>("outline");
+const projectName = element<HTMLSpanElement>("project-name");
+const coursePicker = element<HTMLSelectElement>("course-picker");
+const addCourseButton = element<HTMLButtonElement>("add-course");
+const undoButton = element<HTMLButtonElement>("undo");
+const redoButton = element<HTMLButtonElement>("redo");
+const showMapButton = element<HTMLButtonElement>("show-map");
+const showPaperButton = element<HTMLButtonElement>("show-paper");
+const readOnlyBadge = element<HTMLSpanElement>("read-only");
+const backButton = element<HTMLButtonElement>("back-to-list");
+const confirmDialog = element<HTMLDialogElement>("confirm-dialog");
+const menu = new MapMenu(element<HTMLDivElement>("map-menu"));
+
+const ALL_CONTROLS_TITLE = "すべてのコントロール";
+
+const MISSING_REASONS = {
+  missing: "URL にプロジェクトの id がありません。",
+  malformed: "URL のプロジェクトの id の形が違います。",
+  notOnDevice: "このブラウザの端末内に、この id のプロジェクトはありません。",
+  unreadable: "このプロジェクトを読めませんでした。",
+  noDeviceStorage: STORAGE_MESSAGES.deviceStorageUnavailable,
+} as const;
+
+function showMissing(reason: keyof typeof MISSING_REASONS): void {
+  editorRoot.hidden = true;
+  missing.hidden = false;
+  element<HTMLParagraphElement>("editor-missing-reason").textContent = MISSING_REASONS[reason];
+  element<HTMLAnchorElement>("editor-missing-back").href = projectsUrl();
+  document.body.dataset.ready = "missing";
+}
+
+type Press = { pointerId: number; start: ScreenPoint; origin: MapPoint; panning: boolean; inRust: boolean };
+
+class Editor {
+  readonly view = new MapView();
+  private press: Press | null = null;
+  private spaceHeld = false;
+  private state: EditorStateJson;
+  private frameRequested = false;
+  private relayering: Promise<void> = Promise.resolve();
+  private failure: string | null = null;
+  private controlClickOpenedMenu = false;
+
+  constructor(
+    readonly project: ProjectSession,
+    readonly document: EditorDocument,
+    readonly renderer: MapRenderer,
+  ) {
+    this.state = document.state();
+  }
+
+  get session(): CanvasSession {
+    return this.document.session;
+  }
+
+  start(): void {
+    const box = mapArea.getBoundingClientRect();
+    this.view.resize(box.width, box.height);
+    this.renderChrome();
+    this.fitAll();
+    this.bindPointer();
+    this.bindKeys();
+    this.bindChrome();
+    new ResizeObserver(() => this.resized()).observe(mapArea);
+    this.refresh();
+  }
+
+  private resized(): void {
+    const box = mapArea.getBoundingClientRect();
+    if (box.width === this.view.cssWidth && box.height === this.view.cssHeight) return;
+    this.view.resize(box.width, box.height);
+    this.requestFrame();
+  }
+
+  obstructions(): Obstructions {
+    const area = mapArea.getBoundingClientRect();
+    const dockBox = dock.getBoundingClientRect();
+    const hintBox = hint.getBoundingClientRect();
+    return { left: 0, right: 0, top: hint.hidden ? 0 : Math.max(0, hintBox.bottom - area.top), bottom: Math.max(0, area.bottom - dockBox.top) };
+  }
+
+  fitAll(): void {
+    this.view.fit(Array.from(this.session.fit_rect()) as MapRect, this.obstructions());
+    this.requestFrame();
+  }
+
+  refresh(): void {
+    this.state = this.document.state();
+    this.renderChrome();
+    this.relayering = this.relayering.then(async () => {
+      await this.renderer.relayer(this.session);
+      this.requestFrame();
+    });
+  }
+
+  requestFrame(): void {
+    if (this.frameRequested) return;
+    this.frameRequested = true;
+    requestAnimationFrame(() => {
+      this.frameRequested = false;
+      void this.drawFrame();
+    });
+  }
+
+  private async drawFrame(): Promise<void> {
+    const view = this.view.canvasView;
+    if (view.cssWidth <= 0 || view.cssHeight <= 0) return;
+    const ratio = window.devicePixelRatio;
+    const backing = backingSize(view, ratio);
+    if (mapCanvas.width !== backing.width || mapCanvas.height !== backing.height) {
+      mapCanvas.width = backing.width;
+      mapCanvas.height = backing.height;
+    }
+    this.renderer.draw(this.session, { centre: view.centre, pixelsPerMm: backing.pixelsPerMm, width: backing.width, height: backing.height }, null);
+    const items = await this.renderer.overlayItems(this.session, view, null);
+    if (overlayCanvas.width !== backing.width || overlayCanvas.height !== backing.height) {
+      overlayCanvas.width = backing.width;
+      overlayCanvas.height = backing.height;
+    }
+    paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items);
+    document.body.dataset.frames = String(Number(document.body.dataset.frames ?? "0") + 1);
+  }
+
+  private mapAt(event: { clientX: number; clientY: number }): { screen: ScreenPoint; map: MapPoint } {
+    const box = mapCanvas.getBoundingClientRect();
+    const screen = { x: event.clientX - box.left, y: event.clientY - box.top };
+    return { screen, map: mapPoint(this.view.canvasView, screen) };
+  }
+
+  private bindPointer(): void {
+    mapCanvas.addEventListener("pointerdown", (event) => this.pointerDown(event));
+    mapCanvas.addEventListener("pointermove", (event) => this.pointerMoved(event));
+    mapCanvas.addEventListener("pointerup", () => {
+      this.controlClickOpenedMenu = false;
+      this.finishPress();
+    });
+    mapCanvas.addEventListener("pointercancel", () => this.finishPress());
+    mapCanvas.addEventListener("lostpointercapture", () => this.finishPress());
+    window.addEventListener("blur", () => this.finishPress());
+    mapCanvas.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      if (this.controlClickOpenedMenu) {
+        this.controlClickOpenedMenu = false;
+        return;
+      }
+      void this.openMenu(event);
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (menu.isOpen && !menu.contains(event.target) && event.target !== mapCanvas) this.closeMenu();
+    });
+  }
+
+  private pointerDown(event: PointerEvent): void {
+    if (menu.isOpen) {
+      this.closeMenu();
+      if (event.button === LEFT_BUTTON && !event.ctrlKey) return;
+    }
+    if (event.button !== LEFT_BUTTON) return;
+    if (event.ctrlKey) {
+      event.preventDefault();
+      this.controlClickOpenedMenu = true;
+      void this.openMenu(event);
+      return;
+    }
+    mapCanvas.focus();
+    mapCanvas.setPointerCapture(event.pointerId);
+    const { screen, map } = this.mapAt(event);
+    const press: Press = { pointerId: event.pointerId, start: screen, origin: { ...this.view.centre }, panning: this.spaceHeld, inRust: false };
+    this.press = press;
+    if (press.panning || this.state.paper) return;
+    const modifiers = (event.shiftKey ? PRESS_SHIFT : 0) | (event.altKey ? PRESS_OPTION : 0);
+    const tolerance = pickTolerance(this.view.canvasView);
+    press.inRust = this.document.edit((session) => {
+      session.press_with(map.x, map.y, tolerance, Math.max(1, event.detail), modifiers);
+      return true;
+    }) ?? false;
+    this.refresh();
+  }
+
+  private pointerMoved(event: PointerEvent): void {
+    const press = this.press;
+    if (!press || press.pointerId !== event.pointerId) return;
+    const { screen, map } = this.mapAt(event);
+    if (!press.panning && press.inRust) {
+      press.panning = this.document.edit((session) => session.drag_to(map.x, map.y)) ?? false;
+      this.renderer.refreshWhite(this.session);
+      if (!press.panning) {
+        this.refresh();
+        return;
+      }
+    }
+    if (press.panning) {
+      this.view.setViewport({ x: press.origin.x - (screen.x - press.start.x) / this.view.pointsPerMm, y: press.origin.y + (screen.y - press.start.y) / this.view.pointsPerMm }, this.view.pointsPerMm);
+      this.requestFrame();
+    }
+  }
+
+  finishPress(): void {
+    const press = this.press;
+    if (!press) return;
+    this.press = null;
+    if (mapCanvas.hasPointerCapture(press.pointerId)) mapCanvas.releasePointerCapture(press.pointerId);
+    if (press.inRust) this.document.edit((session) => JSON.parse(session.release()) as OutcomeJson);
+    this.refresh();
+  }
+
+  private async openMenu(event: MouseEvent): Promise<void> {
+    this.closeMenu();
+    if (this.state.paper) return;
+    const { map } = this.mapAt(event);
+    const tolerance = pickTolerance(this.view.canvasView);
+    const opened = this.document.edit((session) => JSON.parse(session.open_menu(map.x, map.y, tolerance)) as MapMenuJson | null);
+    this.refresh();
+    if (!opened) return;
+    menu.show(opened, { x: event.clientX, y: event.clientY }, (item) => void this.chooseMenu(item));
+  }
+
+  private async chooseMenu(item: MenuItemJson): Promise<void> {
+    menu.hide();
+    if (item.confirm && !(await askToConfirm(confirmDialog, item.confirm))) {
+      this.document.look((session) => session.close_menu());
+      this.refresh();
+      return;
+    }
+    this.document.edit((session) => session.choose_menu(item.index));
+    this.refresh();
+    mapCanvas.focus();
+  }
+
+  closeMenu(): void {
+    if (!menu.isOpen) return;
+    menu.hide();
+    this.document.look((session) => session.close_menu());
+    this.refresh();
+  }
+
+  private bindKeys(): void {
+    window.addEventListener("keydown", (event) => this.keyDown(event));
+    window.addEventListener("keyup", (event) => {
+      if (event.key === " " && this.spaceHeld) {
+        this.spaceHeld = false;
+        mapCanvas.dataset.hand = "false";
+      }
+    });
+  }
+
+  private keyDown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || isTextField(event.target) || confirmDialog.open) return;
+    if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
+    const action = keyAction(event);
+    if (!action) return;
+    if (this.runKey(action)) event.preventDefault();
+  }
+
+  private runKey(action: KeyAction): boolean {
+    const onMap = !this.state.paper;
+    switch (action.kind) {
+      case "space":
+        this.spaceHeld = true;
+        mapCanvas.dataset.hand = "true";
+        return true;
+      case "escape":
+        if (menu.isOpen) {
+          this.closeMenu();
+          return true;
+        }
+        this.document.look((session) => session.escape());
+        break;
+      case "delete":
+        if (onMap) this.document.edit((session) => session.delete_key());
+        break;
+      case "return":
+        if (onMap) this.document.edit((session) => session.return_key());
+        break;
+      case "arrow":
+        if (onMap) this.document.edit((session) => session.arrow_key(action.dx, action.dy));
+        break;
+      case "courseStep":
+        this.document.look((session) => session.step_course(action.offset));
+        break;
+      case "undo":
+        this.document.edit((session) => session.undo());
+        break;
+      case "redo":
+        this.document.edit((session) => session.redo());
+        break;
+      case "save":
+        void this.project.saveNow();
+        return true;
+      case "zoom":
+        this.view.zoomBy(action.factor, { x: this.view.cssWidth / 2, y: this.view.cssHeight / 2 });
+        this.requestFrame();
+        return true;
+      case "actualSize":
+        this.view.setViewport(this.view.centre, ACTUAL_SIZE_POINTS_PER_MM);
+        this.requestFrame();
+        return true;
+      case "stage":
+        this.enterStage(action.stage);
+        return true;
+      case "fit":
+        this.fitAll();
+        return true;
+      case "letter": {
+        if (!onMap) return false;
+        const result = this.document.edit((session) => JSON.parse(session.letter_key(action.key)) as LetterKeyJson);
+        if (!result?.taken) return false;
+        this.failure = result.failure;
+        break;
+      }
+    }
+    this.refresh();
+    return true;
+  }
+
+  enterStage(stage: number): void {
+    this.document.look((session) => session.enter_stage(stage));
+    this.failure = null;
+    this.refresh();
+  }
+
+  private bindChrome(): void {
+    coursePicker.addEventListener("change", () => {
+      const course = coursePicker.value;
+      this.document.look((session) => session.choose_course(course === "" ? undefined : course));
+      this.refresh();
+      mapCanvas.focus();
+    });
+    addCourseButton.addEventListener("click", () => {
+      this.document.edit((session) => session.add_course());
+      this.refresh();
+    });
+    undoButton.addEventListener("click", () => {
+      this.document.edit((session) => session.undo());
+      this.refresh();
+    });
+    redoButton.addEventListener("click", () => {
+      this.document.edit((session) => session.redo());
+      this.refresh();
+    });
+    showMapButton.addEventListener("click", () => {
+      this.document.look((session) => session.show_map());
+      this.refresh();
+    });
+    showPaperButton.addEventListener("click", () => {
+      this.document.look((session) => session.show_paper_view());
+      this.refresh();
+    });
+    backButton.addEventListener("click", () => void this.leave());
+  }
+
+  private async leave(): Promise<void> {
+    backButton.disabled = true;
+    await this.project.close();
+    window.location.assign(projectsUrl());
+  }
+
+  private chooseSlot(name: string): void {
+    this.failure = this.document.look((session) => session.choose_slot(name)) ?? null;
+    this.refresh();
+    mapCanvas.focus();
+  }
+
+  private pinSlot(name: string): void {
+    this.failure = this.document.look((session) => session.pin_slot(name)) ?? null;
+    this.refresh();
+    mapCanvas.focus();
+  }
+
+  renderChrome(): void {
+    const state = this.state;
+    projectName.textContent = this.project.meta.name;
+    readOnlyBadge.hidden = this.document.writable;
+    document.body.dataset.mode = this.project.mode;
+    this.renderCourses(state);
+    undoButton.disabled = state.undo.count === 0;
+    undoButton.title = state.undo.name ? `取り消す: ${state.undo.name}（⌘Z）` : "取り消す（⌘Z）";
+    redoButton.disabled = state.redo.count === 0;
+    redoButton.title = state.redo.name ? `やり直す: ${state.redo.name}（⇧⌘Z）` : "やり直す（⇧⌘Z）";
+    showMapButton.setAttribute("aria-pressed", String(!state.paper));
+    showPaperButton.setAttribute("aria-pressed", String(state.paper));
+    showPaperButton.disabled = !state.canShowPaper;
+    this.renderStages(state);
+    this.renderDock(state);
+    hint.textContent = this.failure ?? state.message?.text ?? state.pressNote ?? state.tool.modeTitle;
+    editorRoot.dataset.stage = String(state.stage);
+    editorRoot.dataset.paper = String(state.paper);
+  }
+
+  private renderCourses(state: EditorStateJson): void {
+    const options = [{ id: "", name: ALL_CONTROLS_TITLE }, ...state.courses].map(({ id, name }) => {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = name;
+      return option;
+    });
+    coursePicker.replaceChildren(...options);
+    coursePicker.value = state.course ?? "";
+  }
+
+  private renderStages(state: EditorStateJson): void {
+    outline.replaceChildren(
+      ...state.stages.map((stage) => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "stage-row";
+        row.dataset.testid = `stage-row-${stage.number}`;
+        row.title = `${stage.numberedTitle}（${stage.number}）`;
+        row.setAttribute("aria-current", String(state.stage === stage.number));
+        const number = document.createElement("span");
+        number.className = "number";
+        number.textContent = String(stage.number);
+        const title = document.createElement("span");
+        title.textContent = stage.title;
+        row.append(number, title);
+        row.addEventListener("click", () => {
+          this.enterStage(stage.number);
+          mapCanvas.focus();
+        });
+        return row;
+      }),
+    );
+  }
+
+  private renderDock(state: EditorStateJson): void {
+    dock.replaceChildren(
+      ...state.dock.map((slot) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.testid = "dock-slot";
+        button.dataset.slot = slot.name;
+        button.dataset.pinned = String(state.pinnedSlot === slot.name);
+        button.title = slot.title;
+        button.textContent = slot.label;
+        button.setAttribute("aria-pressed", String(state.tool.slot === slot.name));
+        button.addEventListener("click", () => this.chooseSlot(slot.name));
+        button.addEventListener("dblclick", () => this.pinSlot(slot.name));
+        return button;
+      }),
+    );
+  }
+
+  testing() {
+    return {
+      state: () => this.document.state(),
+      view: () => this.view.canvasView,
+      canvasBox: () => {
+        const box = mapCanvas.getBoundingClientRect();
+        return { left: box.left, top: box.top, width: box.width, height: box.height, backingWidth: mapCanvas.width, backingHeight: mapCanvas.height };
+      },
+      screenPointOf: (point: MapPoint) => screenPoint(this.view.canvasView, point),
+      hitTest: (point: MapPoint) => JSON.parse(this.session.hit_test(point.x, point.y, pickTolerance(this.view.canvasView))) as HitTestJson,
+      committedProject: () => new TextDecoder().decode(this.session.committed_project()),
+      revision: () => this.session.revision(),
+      dockTable: (stage: number, paper: boolean) => JSON.parse(CanvasSession.dock_table(stage, paper)),
+      setViewport: (centre: MapPoint, pointsPerMm: number) => {
+        this.view.setViewport(centre, pointsPerMm);
+        this.requestFrame();
+      },
+      fitRect: () => Array.from(this.session.fit_rect()),
+      frames: () => Number(document.body.dataset.frames ?? "0"),
+      drawn: async () => {
+        await this.relayering;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return Number(document.body.dataset.frames ?? "0");
+      },
+    };
+  }
+}
+
+async function openEditor(): Promise<void> {
+  const reading = readProjectId(window.location);
+  if (reading.kind !== "found") return showMissing(reading.kind);
+  const opening = await openDeviceStore(() => undefined);
+  if (!opening.usable) return showMissing("noDeviceStorage");
+  const store = opening.store;
+  const listings = await store.list();
+  if (!listings.some((listing) => listing.id === reading.id)) return showMissing("notOnDevice");
+  await init();
+  let editor: Editor | null = null;
+  let project: ProjectSession;
+  try {
+    project = await ProjectSession.open(store, reading.id, {
+      onAutosave: (state) => {
+        element<HTMLSpanElement>("save-state").textContent = state.status;
+      },
+      onModeChange: () => editor?.refresh(),
+    });
+  } catch {
+    return showMissing("unreadable");
+  }
+  let session: CanvasSession;
+  try {
+    session = new CanvasSession(project.projectJson());
+  } catch {
+    project.release();
+    return showMissing("unreadable");
+  }
+  editorRoot.hidden = false;
+  const renderer = await MapRenderer.start(() => mapCanvas, fetchJapaneseFonts);
+  renderer.begin();
+  for (const underlay of underlaysOf(session)) {
+    const bytes = await project.readMap(underlay.id);
+    if (!bytes) continue;
+    if (underlay.kind === "ocad") await renderer.addOcadUnderlay(session, underlay.id, bytes);
+    else await renderer.addRasterUnderlay(session, underlay, bytes.slice().buffer);
+  }
+  await renderer.useJapaneseFontsIfMissing(session);
+  const document_ = new EditorDocument(session, () => project.mode === "writable", () => undefined);
+  editor = new Editor(project, document_, renderer);
+  editor.start();
+  window.omstrEditorTesting = editor.testing();
+  await renderer.relayer(session);
+  editor.requestFrame();
+  document.body.dataset.ready = "true";
+}
+
+declare global {
+  interface Window {
+    omstrEditorTesting?: ReturnType<Editor["testing"]>;
+  }
+}
+
+registerServiceWorker("/sw.js");
+void openEditor();

@@ -1,0 +1,31 @@
+import type { CanvasSession } from "../pkg/omstr_wasm.js";
+import type { EditorStateJson } from "./wasmTypes";
+
+export class EditorDocument {
+  constructor(
+    readonly session: CanvasSession,
+    private readonly isWritable: () => boolean,
+    private readonly onRevision: (revision: number) => void,
+  ) {}
+
+  get writable(): boolean {
+    return this.isWritable();
+  }
+
+  edit<T>(call: (session: CanvasSession) => T): T | undefined {
+    if (!this.isWritable()) return undefined;
+    const before = this.session.revision();
+    const result = call(this.session);
+    const after = this.session.revision();
+    if (after !== before) this.onRevision(after);
+    return result;
+  }
+
+  look<T>(call: (session: CanvasSession) => T): T {
+    return call(this.session);
+  }
+
+  state(): EditorStateJson {
+    return JSON.parse(this.session.editor_state()) as EditorStateJson;
+  }
+}
