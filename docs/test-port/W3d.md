@@ -226,14 +226,14 @@ ddcd252 の `Tests/OmstrAppTests/` の割り当ての外の 16 ファイル（11
 | SymbolHidingCanvasTests.swift | testChangingTheHiddenSymbolsRedrawsTheUnderlayAndOnlyTheStagesThatHideUseThem | 描いた層が中心 | 書き写していない | WC |
 | SymbolHidingCanvasTests.swift | testAnUnderlayWithoutNorthLinesStillGetsTheReducedMapLayer | 描いた層が中心 | 書き写していない | WC |
 | SymbolHidingCanvasTests.swift | testHidingEveryNorthLineSymbolStillCountsAsAnUnderlayWithNorthLines | 描いた層が中心 | 書き写していない | WC |
-| MapWindowTests.swift | testTheMapShowsOnlyWindowsOfTheTopBarCourseWithTheirTags | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
+| MapWindowTests.swift | testTheMapShowsOnlyWindowsOfTheTopBarCourseWithTheirTags | 文書の状態の検査 | 書き写していない（優先 B は削った） | WC-2（W4d から引き取った） |
 | MapWindowTests.swift | testPressingTheWindowLineOpensTheSheetAndSelectsTheWindowOnTheMap | 文書の状態の検査 | 書き写していない（優先 B は削った）。近い確かめ: `click_select_window_opens_the_sheets_page_and_selects_the_window`（`document_press.rs`） | W4d |
-| MapWindowTests.swift | testWindowMarksAnswerOnlyTheSelectTool | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
-| MapWindowTests.swift | testTheWindowTagWinsOverACourseControlUnderIt | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
+| MapWindowTests.swift | testWindowMarksAnswerOnlyTheSelectTool | 文書の状態の検査 | 書き写していない（優先 B は削った） | WC-2（W4d から引き取った） |
+| MapWindowTests.swift | testTheWindowTagWinsOverACourseControlUnderIt | 文書の状態の検査 | 書き写していない（優先 B は削った） | WC-2（W4d から引き取った） |
 | MapWindowTests.swift | testTheCentreOfASelectedManualWindowWinsOverTheCourseAndMovesWhatTheWindowShows | 文書の状態の検査 | 書き写していない（優先 B は削った）。近い確かめ: `starting_a_move_on_a_window_a_print_area_or_the_description_table`（`document_press.rs`）・`map_drags_preview_without_history_and_commit_one_step_on_release`（`document_undo_w3d.rs`） | W4d |
 | MapWindowTests.swift | testDraggingTheEdgeOfASelectedManualWindowOnTheMapResizesIt | 文書の状態の検査 | 書き写していない（優先 B は削った）。近い確かめ: `starting_a_reshape_on_a_window_edge_or_a_print_handle`（`document_press.rs`）・`a_map_window_handle_reaches_three_and_a_half_times_the_pick_tolerance`（`document_wiring_w3d.rs`） | W4d |
-| MapWindowTests.swift | testThreeOverlappingTagsOfOneSheetBecomeOneAndTheSelectedTagStandsApart | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
-| MapWindowTests.swift | testTwoOverlappingTagsStackInsteadOfMerging | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
+| MapWindowTests.swift | testThreeOverlappingTagsOfOneSheetBecomeOneAndTheSelectedTagStandsApart | 文書の状態の検査 | 書き写していない（優先 B は削った） | WC-2（W4d から引き取った） |
+| MapWindowTests.swift | testTwoOverlappingTagsStackInsteadOfMerging | 文書の状態の検査 | 書き写していない（優先 B は削った） | WC-2（W4d から引き取った） |
 | MapWindowTests.swift | testTheRightClickMenuOnPaperDeletesTurnsNorthUpAndSwitchesSizing | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
 | PaperViewTests.swift | testTheDockOnPaperHoldsSelectAndWindowAndTheMapDockDoesNot | 文書の状態の検査 | 書き写していない（優先 B は削った）。近い確かめ: `the_tool_is_remembered_per_view_and_falls_back_to_select_where_its_dock_lacks_it`（`sheet_state.rs`） | W4d |
 | PaperViewTests.swift | testDraggingAWindowSelectsItMovesItAndUndoesAsOneStep | 文書の状態の検査 | 書き写していない（優先 B は削った）。近い確かめ: `paper_drags_preview_without_history_and_commit_one_step_on_release`（`document_undo_w3d.rs`） | W4d |
@@ -271,7 +271,7 @@ ddcd252 の `Tests/OmstrAppTests/` の割り当ての外の 16 ファイル（11
 | SplitUITests.swift | testTheMoveButtonMovesTheSplitAndItsWindowFollows | パネルが中心 | 書き写していない | W4d |
 | SplitUITests.swift | testTheMapMenuItemChecksAndSplitsTheCourse | 文書の状態の検査 | 書き写していない（優先 B は削った）。近い確かめ: `the_toggle_split_menu_item_puts_in_and_takes_out_a_split`（`document_wiring_w3d.rs`） | W4d |
 | SplitUITests.swift | testTheControlListShowsTheDividerUnderTheSplitRowAndTheInsertionMarkBelowIt | パネルが中心 | 書き写していない | W4d |
-| SplitUITests.swift | testTheCanvasTagMergesSplitsAtOnePlaceAndOpensTheCardOfTheYoungestRange | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
+| SplitUITests.swift | testTheCanvasTagMergesSplitsAtOnePlaceAndOpensTheCardOfTheYoungestRange | 文書の状態の検査 | 書き写していない（優先 B は削った） | WC-2（W4d から引き取った） |
 | SplitWindowUITests.swift | testChoosingARangeInTheWindowFieldChangesItAndGoesBackToFitting | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
 | SplitWindowUITests.swift | testACourseWithoutSplitsOffersOnlyTheWholeCourseAndTheFieldIsGrey | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
 | SplitWindowUITests.swift | testTheWindowListTitleTagsAndCourseLineNameTheSplitRange | 文書の状態の検査 | 書き写していない（優先 B は削った） | W4d |
