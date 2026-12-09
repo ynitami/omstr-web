@@ -20,10 +20,10 @@
 | 2 書き写したテストが全部ある | 満たした | 下の「完了条件 2・3 のスクリプト」 |
 | 3 振り分けが漏れていない | 満たした | 同上 |
 | 4 計画の WC の「機械で判定」 | 満たした（外した 6 項目と未検証の行を除く） | 9 枚の比べ（両方の browser で 18 回）、`canvas-scenes` の 31 場面と 8 画素/mm の文字の比べ、押した物の一致 13 点、確かめの 1〜36（下の表） |
-| 5 わざと壊すと落ちる | 満たした（下の表の注を除く） | 下の「わざと壊した確かめ」 |
+| 5 わざと壊すと落ちる | 満たした（下の表の注を除く。層の濃さを物ごとにかける壊し方は手作りのテストだけが受け持つ） | 下の「わざと壊した確かめ」 |
 | 6 上流を変えていない | 満たした | 下の「消した行と足した行」 |
 | 7 変えたファイルが許した範囲 | 満たした | 範囲の外のファイルは 0。`core/Cargo.lock` は `omstr-wasm` の依存に `omstr-edit`・`omstr-export` を足した 2 行だけ。`omstr-edit/Cargo.toml`・`web/package.json`・`pnpm-lock.yaml` は変えていない |
-| 8 全テストが一つのスクリプトで通る | 満たした | `tmp/WC-2/test-sh-8.log` |
+| 8 全テストが一つのスクリプトで通る | 満たした | `tmp/WC-2/test-sh-9.log`（司令塔の指摘を直したあと） |
 | 9 告知の一覧 | 満たした | `node scripts/third-party-list.mjs --check` が 0（`scripts/test.sh` の中で流れる） |
 | 10 参照用のコピー | 満たした | `tmp/swift/c066669`・`tmp/swift/ddcd252` とも `status --short` が空、HEAD は c066669・ddcd252 |
 | 11 正解がそろっている | 満たした | PNG は `canvas-unmasked` 9・`canvas-scenes` 31。`scripts/swift-goldens.sh --compare tmp/WC-2/rebuild-1` が 0（`tmp/WC-2/compare-1.log`）。その後 `fixtures/` は変えていない |
@@ -38,10 +38,10 @@
 | 組 | 通った | 失敗 | 飛ばし・無視 |
 |---|---|---|---|
 | Rust（`cargo test`） | 1508 | 0 | 18（前からある ignore） |
-| Playwright WebKit | 101 | 0 | 12（前からある環境の条件つきのテスト） |
-| Playwright Chromium | 109 | 0 | 4（同上） |
+| Playwright WebKit | 102 | 0 | 12（前からある環境の条件つきのテスト） |
+| Playwright Chromium | 110 | 0 | 4（同上） |
 
-一覧の確かめ（`tmp/WC-2/final/cond1.out`）は、始めのテストで消えた名前・新しい ignore・`#[ignore]` を足した行・消えた Playwright のテスト・飛ばしの grep のどれも何も出さなかった。`listed.txt` は 1522 件、`listed-playwright.txt` は 226 件。新しい spec を JSON で流した結果は `{"webkit":{"skipped":0,"expectedFailure":0,"total":30},"chromium":{"skipped":0,"expectedFailure":0,"total":30}}` で、node の確かめは 0 で終わった。`browserName` の行は新しい spec に無い。
+一覧の確かめ（`tmp/WC-2/final/cond1.out`）は、始めのテストで消えた名前・新しい ignore・`#[ignore]` を足した行・消えた Playwright のテスト・飛ばしの grep のどれも何も出さなかった。`listed.txt` は 1522 件、`listed-playwright.txt` は 228 件（直したあと）。新しい spec を JSON で流した結果は、直す前で `{"webkit":{"skipped":0,"expectedFailure":0,"total":30},"chromium":{"skipped":0,"expectedFailure":0,"total":30}}`。直したあとに足した `canvas-session.spec.ts` は両方の browser で 1 件ずつ流れて通った（`test-sh-9.log`） で、node の確かめは 0 で終わった。`browserName` の行は新しい spec に無い。
 
 ### 完了条件 2・3 のスクリプト
 
@@ -64,7 +64,7 @@ fail=0
 | 2 | `canvas-pick.spec.ts`（換算の式と y を逆にした負の対照）、`canvas-overlay.spec.ts` の `TheMapWindowTagIsDrawnOnTheTopSideOfItsFrameOnTheScreen`・`ThePaperViewPutsARightTopNoticeTagBesideTheTopRightOfItsWindow`、9 枚の上下を逆にした壊す確かめ | 通る。重ね描きの y を裏返さない・二度裏返すと両方の browser で落ちる |
 | 3 | `TheSameScreenPointPressesTheSameThingWhateverTheDevicePixelRatio`・`TheVisibleCanvasDrawsAtPointsPerMmTimesTheDevicePixelRatio`・`TheOverlayCanvasDrawsAtPointsPerMmTimesTheDevicePixelRatio` | 通る（WebKit 2・Chromium 1）。2D の重ね描きは選んだコントロールの光りの輪の位置で見た |
 | 4 | `NormalAndMultiplyMixPremultipliedSrgbColoursAsComputedByHand` | 通る |
-| 5 | `ALayersOpacityAppliesOnceToTheWholeLayer`、`canvas-scenes` の段階 1・3（`otherStageOpacity` の層） | 通る |
+| 5 | `ALayersOpacityAppliesOnceToTheWholeLayer`（手で作った二つの層） | 手作りのテストが受け持つ。絵の比べ（9 枚・`canvas-scenes`）では落ちない（正解の場面に、濃さを下げた層で物が重なる所が無いため） |
 | 6・8 | `TheWhiteFactorsFollowTheFormulaInsideOutsideAndOnTheEdge` | 通る |
 | 7 | `TheWhiteIsFilledByTheWindingRule`・`two_overlapping_white_edits_are_filled_by_the_winding_rule` | 通る |
 | 9 | `omstr-wasm/tests/mark_mesh.rs` | 通る |
@@ -84,7 +84,7 @@ fail=0
 | 23 | `canvas_overlay.rs` の 4 本と `a_split_tag_points_away_from_the_number_and_lacking_one_down_to_the_right` | 通る。期待は Swift の式から手で計算した値（他の分岐の題の箱は円の半径 + 3 と半径 × 0.3、暗がりの穴は A3 横の紙を印刷範囲の中心に置いた 420 × 297 mm、行の印は半径 + 7、なぞりの点は 5 ポイントおきで角をまたいで余りを持ち越す） |
 | 24 | `canvas-unmasked.spec.ts`・`canvas-scenes.spec.ts` | 番号の枠は Rust ∪ Swift、`no-course` は course A を見せてから外す |
 | 25 | `TheTextOfTheFinePicturesMatchesSwift` | 欧文は通る。番号を描かない対照と 3 画素ずらした対照で落ちる。日本語は記録だけ |
-| 26 | 壊す確かめ（コースを描かない・上下を逆・帯の入れ替え・白を描かない・白の中の係数を p・層の濃さを物ごと） | 落ちる。縁の差は下の「計画への追記」 |
+| 26 | 壊す確かめ（コースを描かない・上下を逆・帯の入れ替え・白を描かない・白の中の係数を p） | 落ちる。白の 2 項目は `canvas-scenes` の比べでも落ちる（確かめ役が Chromium で流した結果では、白の場面は 70〜80% で落ち、`white-corridor-50-*` の 2 場面だけが p = 0.5 のため変わらない）。層の濃さを物ごとにかける壊し方は、絵の比べでは落ちず（9 枚の値は壊す前と同じ。`tmp/WC-2/breaks/opacity-per-object-chromium-results.json`）、手作りのテスト `ALayersOpacityAppliesOnceToTheWholeLayer` だけが落ちる。縁の差は下の「計画への追記」 |
 | 27 | どの比べにも数が 0 でない行を置いた | 9 枚、31 場面、13 点、札 6 以上、注意の札 8 以上 |
 | 28 | `canvasTolerances.ts`・`canvas-exclusions.json` | 外した項目は 6 件。`fails` に二つ目の引数を渡す行は無い。`EXCLUDED` は変えていない |
 | 29 | `DrawingTheSameSceneTwiceGivesTheSamePixels` | 通る |
@@ -112,7 +112,7 @@ fail=0
 | 1 | 日本語を幅 0 で数えて続ける | `a_japanese_tag_without_the_japanese_font_fails_instead_of_counting_its_characters_as_nothing` |
 | 1 | `map_window_marks` の今のコースの絞り込みを外す | 読み口の `the_map_shows_only_windows_of_the_top_bar_course_with_their_tags` ほかと、当たりの `windows_of_another_course_neither_show_tags_nor_answer_a_press` の両方 |
 | 2 | multiply を normal にする | 重ね方の式（両方）、9 枚の `ocad-multiply` |
-| 2 | 層の濃さを物ごとにかける | 層の濃さを一度だけかける（両方） |
+| 2 | 層の濃さを物ごとにかける | `ALayersOpacityAppliesOnceToTheWholeLayer`（両方）だけ。9 枚と `canvas-scenes` の比べは落ちない |
 | 2 | 差し込みの帯を入れ替える | 9 枚の `ocad-insert` の 3 枚 |
 | 2 | 濃さ 0 の層を描く | 重ね方の式（描いた層の数） |
 | 2 | 換算で y を反転しない | 押した物の一致・dpr・分割の札（両方） |
@@ -213,6 +213,7 @@ wasm が増えたのは、`omstr-wasm` が `omstr-edit`・`omstr-export`（文�
 - 重ね描きの列と描く先: Rust が形（地図の mm のパスか、地図の点からの CSS 画素のずれ）と色・線の幅・破線を返し、TypeScript は WebGL の canvas の上の 2D の canvas に描くだけ。y の裏返しは `overlayPainter.ts` の `overlayPoint` の一か所。採らなかった案: 重ね描きも WebGL で描く（細い線・破線・文字を作り直すことになる）。
 - 札と重ね描きの文字の書体: 同梱の Arimo（太字は Arimo Bold、日本語は BIZ UDGothic）の字形の輪郭を塗る。Swift の 10・11 ポイントのシステムの書体を同じ大きさの Arimo にした。採らなかった案: CSS の書体で描く（札の箱と字の幅がずれる）。
 - 色: Swift の `NSColor.system*` は macOS のライトの見た目の sRGB の値にした（teal 89,173,196・blue 0,122,255 ほか。`canvas_overlay.rs` の定数）。
+- 文書の id: `CanvasSession` の本番の作り方（`new CanvasSession(project)`）は、id の 16 バイトを `crypto.getRandomValues` から作る（`js-sys` で呼ぶ。新しい依存は無い）。1, 2, 3… と数える作り方は `CanvasSession.with_counting_ids` と Rust の `counting_ids` として残し、確かめのページ（結果を決めたい所）とテストだけが使う。`ReopeningASavedDocumentNeverReusesTheIdsOfWhatWasAddedBefore`（web/tests/canvas-session.spec.ts）が、乱数の作り方で開き、コントロールを足して保存し、開き直してもう一つ足しても id が重ならないことを確かめる。本番の口を数える作り方に戻すと、開き直したあとの id が前の物と重なって 1 つ上書きされ、両方の browser で落ちる（`tmp/WC-2/breaks/fix-ids-counting.log`）。採らなかった案: id の作り方を JS から渡す（呼ぶ側が毎回選ぶことになり、本番で数える作り方を選び違える）。
 - 確かめのページの重ね描きで字形が足りないときは、日本語の書体を読んでから作り直す。
 - 正解の場面と JSON: 9 枚は `GoldenCanvasUnmaskedTests` を広げ、残りは `GoldenCanvasScenesTests`。札の JSON は文と矩形と、文の大きさ（+8・+2 を足す前の値）を書いた。比べ (a) で差し込んだのはこの素の値。地図の窓の札は、まとめる前の一つずつの札の文を Swift が書いていないので、その文だけ同梱の書体で測った。
 - テストの補助: 確かめのページ（`web/canvas-check.html`）は配信のビルドに入れない。`tests/support/canvasScenes.ts` が場面を開き、許容は `canvasTolerances.ts`。
@@ -260,6 +261,7 @@ wasm が増えたのは、`omstr-wasm` が `omstr-edit`・`omstr-export`（文�
   - 重ね描きの `NSColor.system*` は macOS のライトの見た目の値に固定した（ダークの見た目は持たない）。
 - 引き取った物: W3d が W4d に回した札（`mapWindowTags`・`mapWindowTagHit`）と、W3c が W4 に回した `NoticeTagPlacement` をこの段で引き取った。`docs/test-port/W3d.md` の 229・231・232・235・236 行（MapWindowTests の 5）と 274 行（SplitUITests の 1）の引き取り先を W4d から WC-2 に替えてほしい（司令塔が書き換える）。
 - 印刷範囲が紙と交わらないときの白（確かめの 18）: 紙は印刷範囲の中心に置かれるので、紙と交わらない印刷範囲は作れなかった。代わりに A3 に入らない大きい印刷範囲（`printed_area` が `frame` と違う形）で白を足す場面（`white-add-edit`）を撮り、Swift と合った（差の大きい画素 Chromium 1.14%・WebKit 1.08%）。WC-1 の「Swift 版と違えた規則」に足す行は無い。
+- 上限までの余裕: `canvas-scenes` の `drawn-whole-below-map-up` は 3.80% で上限 4% まで約 0.2%、9 枚の `ocad-insert-overview-RA` は 3.11% で上限 3.5% まで約 0.4%。この比べは色の誤りに鈍い（コースの墨の G を +25/255 ずらしても、3.5% を超えるのは 9 枚中 1 枚）。
 - 「ux4 と混ざって持ち込めなかった変更」の候補: 無し。
 
 ## 次の段へ
@@ -268,6 +270,11 @@ wasm が増えたのは、`omstr-wasm` が `omstr-edit`・`omstr-export`（文�
 - W4b・W4d: 取っ手と＋は重ね描きの列の後ろに足す（`canvas_overlay` の最後）。`hoverPlus`、取っ手の上の `hover`、地図の窓の取っ手と回す丸、印刷範囲の取っ手、題を選んだ枠、動いた隙間の印の位置（描く関数は `OverlayInputs::moved_gap_ends` で受ける）。
 - W4c: 検査の印の位置（`OverlayInputs::finding_markers` で受ける）。
 - W5a: 紙の札・定義表の枠・紙の絵・紙の影、CanvasWhitePictureTests の PDF の行。描いた北線が Swift の画面で印刷範囲の上の端から約 2.3 mm で切れる理由（`drawn-whole-above-true-north` の 2 項目として外している）。
+- W4a: 本番の描く流れ（層の取り直し・白・見える範囲・日本語の書体の読み直し・WebGL の文脈の設定）は今 `web/src/canvasCheck/main.ts` にしか無く、見える canvas は `readPixels` で 2D に写している。`web/src/canvas/` に本番の流れを作り、見える WebGL の canvas に直接描く。
+- W4a: wasm の `hits`・`hover`・`click` は Debug の文字列を返し、確かめ用の口（`hover_without_hits`・`add_white_rectangle`・`move_course_control`・`drop_north_line_symbols`・`with_counting_ids`）も公開している。構造のある戻り値の口と確かめ用の口を分ける。本番は `new CanvasSession(project)`（id を `crypto.getRandomValues` から作る）を使う。
+- W4a: 確かめの 19 の点の組に「他の分岐」を押す点が無いので、W4a の流れで確かめる。
+- W4d: 窓自身の印だけが右上を塞ぐ窓を場面に足して、紙の注意の札の置き場を Swift の正解と比べる。
+- 閾値を差し替えられる形で `pixelJudge.ts` の判定を import できるようにする段で、`web/tests/support/canvasTolerances.ts` が写し直している `fails` の三つの条件をまとめる（今は `pixelJudge.ts` の振る舞いを変えない決まりのため直さない）。
 - W4a: 配信の wasm が 1.7 MB から 3.3 MB に増えた（`omstr-edit`・`omstr-export` が入った）。最初の読み込みの時間を本番の画面で見る。
 - 範囲の外で見つけたこと: 区間の無いコースに白を足す編集を置いても白は出ない（Swift と同じかは確かめていない）。
 
@@ -282,6 +289,7 @@ wasm が増えたのは、`omstr-wasm` が `omstr-edit`・`omstr-export`（文�
 - 層の中の物ごとの multiply は、透明な描き先の上では色が残らない（CoreGraphics の multiply と違う）。今の画面の層の物は全部 normal なので、絵には出ない。
 - 分岐のあるコースの「他の分岐」を押す点は、格子を押して探しても見つからなかった。押した物の一致には、分岐のあるコースの置いたコントロールで代えた。
 - 重ね描きの見た目（色・太さ・文字）は Swift の窓の絵に入っていないので、位置だけを確かめた。見た目は持ち主の確認。
+- 層の濃さを層の全体に一度だけかけること（確かめの 5）は、手で作った層のテストだけが受け持つ。正解の場面に濃さを下げた層で物が重なる所が無いので、絵の比べでは確かめていない。埋めるには、段階 1・3 で濃さを下げた層の物が重なる場面を足して書き出し直す。
 - 知らない `--skip` の穴を戻した確かめを打ち切ったときに、使い捨てのコピー `tmp/swift/swift-goldens.NRLpwm`（2.9 MB）が残った。`rm -r` を使わない決まりなので消していない。
 ## テストの書き写し
 
@@ -303,7 +311,8 @@ wasm が増えたのは、`omstr-wasm` が `omstr-edit`・`omstr-export`（文�
 | 13482e4 | WC-2: checkpoint 3 with the scene threshold and six exclusions |
 | bd06dad | WC-2: overlay list in Rust and its 2D painter on the canvas check page |
 | f7aa735 | WC-2: compare the canvas tags with the ones Swift recorded |
-| （このコミット） | WC-2: report and test-port list |
+| 2d8111e | WC-2: report and test-port list |
+| （このコミット） | WC-2: random ids for the canvas session and report fixes |
 
 区切り 4 で変えたファイル:
 - `core/crates/omstr-export/src/canvas_overlay.rs`（新しい）、`core/crates/omstr-export/src/lib.rs`（`pub mod` 1 行）

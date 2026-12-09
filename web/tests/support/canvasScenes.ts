@@ -27,7 +27,8 @@ export type HandMadeRequest = { width: number; height: number; centre?: MapPoint
 export type SceneRecord = { name: string; centre: [number, number]; pixelsPerMm: number; size: [number, number]; projectSHA256: string };
 
 type CanvasCheckApi = {
-  open(request: { project: string; files: Record<string, string>; course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null }): Promise<Opened>;
+  open(request: { project: string; files: Record<string, string>; course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null; randomIds?: boolean }): Promise<Opened>;
+  project(): string;
   relayer(): Promise<Opened>;
   render(request: RenderRequest): Promise<Rendered>;
   renderHandMade(request: HandMadeRequest): Promise<{ pixels: string; digest: string; frame: FrameStats }>;

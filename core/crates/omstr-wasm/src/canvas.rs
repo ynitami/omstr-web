@@ -38,16 +38,36 @@ use omstr_symbolize::scene_mesh::triangles;
 use omstr_text::FontLibrary;
 use omstr_underlay::{native_bounds, reference_bounds, NativeSize};
 use serde_json::{json, Value};
+use omstr_edit::document_state::RandomBytes;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
 
 use crate::canvas_scenes::{area_triangles, hidden_kind_name};
 
-fn counting_ids() -> omstr_edit::document_state::RandomBytes {
+pub fn counting_ids() -> RandomBytes {
     let mut next = 0u128;
     Box::new(move || {
         next += 1;
         next.to_be_bytes()
     })
+}
+
+fn crypto_ids() -> Result<RandomBytes, JsError> {
+    let unreachable = |what: &str| JsError::new(&format!("乱数の口が無い: {what}"));
+    let crypto = js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("crypto")).map_err(|_| unreachable("crypto"))?;
+    let fill: js_sys::Function =
+        js_sys::Reflect::get(&crypto, &JsValue::from_str("getRandomValues")).map_err(|_| unreachable("getRandomValues"))?.dyn_into().map_err(|_| unreachable("getRandomValues"))?;
+    Ok(Box::new(move || {
+        let bytes = js_sys::Uint8Array::new_with_length(16);
+        fill.call1(&crypto, &bytes).expect("crypto.getRandomValues fills 16 bytes");
+        let mut out = [0u8; 16];
+        bytes.copy_to(&mut out);
+        out
+    }))
+}
+
+fn decoded(project: &[u8]) -> Result<Event, JsError> {
+    ProjectFormat::decode(project).map_err(|error| JsError::new(&format!("文書を読めない: {error:?}")))
 }
 
 fn rect_json(rect: &Rect) -> Value {
@@ -230,9 +250,9 @@ pub struct CanvasSession {
 }
 
 impl CanvasSession {
-    pub fn open(event: Event) -> CanvasSession {
+    pub fn open(event: Event, ids: RandomBytes) -> CanvasSession {
         CanvasSession {
-            state: DocumentState::new(event, counting_ids()),
+            state: DocumentState::new(event, ids),
             cache: CanvasCache::default(),
             underlays: Vec::new(),
             files: HashMap::new(),
@@ -324,8 +344,11 @@ impl CanvasSession {
 impl CanvasSession {
     #[wasm_bindgen(constructor)]
     pub fn new(project: &[u8]) -> Result<CanvasSession, JsError> {
-        let event = ProjectFormat::decode(project).map_err(|error| JsError::new(&format!("文書を読めない: {error:?}")))?;
-        Ok(CanvasSession::open(event))
+        Ok(CanvasSession::open(decoded(project)?, crypto_ids()?))
+    }
+
+    pub fn with_counting_ids(project: &[u8]) -> Result<CanvasSession, JsError> {
+        Ok(CanvasSession::open(decoded(project)?, counting_ids()))
     }
 
     pub fn use_japanese_fonts(&mut self, regular: Vec<u8>, bold: Vec<u8>) -> Result<(), JsError> {

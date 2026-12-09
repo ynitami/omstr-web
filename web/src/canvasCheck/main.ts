@@ -11,7 +11,7 @@ import { buildMissingScenes, loadOcadUnderlay } from "../canvas/underlayScenes";
 import { paintOverlay, type OverlayItem } from "../canvas/overlayPainter";
 
 type UnderlayInfo = { id: string; kind: "ocad" | "pdf" | "image"; relativePath: string; pixelsPerMillimetre: number | null; toReference: AffineFields; dimPercent: number; grayscale: boolean };
-type OpenRequest = { project: string; files: Record<string, string>; course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null };
+type OpenRequest = { project: string; files: Record<string, string>; course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null; randomIds?: boolean };
 type RenderRequest = { centre: MapPoint; pixelsPerMm: number; width: number; height: number; withoutText?: boolean; digest?: boolean };
 type WhiteJson = { opacity: number; generation: number; change: WhiteSource["change"]; bounds: [number, number, number, number] | null } | null;
 type HandMadeWhite = { rings: number[][]; opacity: number; generation: number; change: WhiteSource["change"] };
@@ -73,7 +73,7 @@ function current() {
 
 async function open(request: OpenRequest) {
   session?.free();
-  session = new CanvasSession(fromBase64(request.project));
+  session = request.randomIds ? new CanvasSession(fromBase64(request.project)) : CanvasSession.with_counting_ids(fromBase64(request.project));
   scene = new LayerScene(compositor, underlayRenderer);
   ocadBytes = new Map();
   scenesBuilt = 0;
@@ -346,6 +346,7 @@ window.omstrCanvasCheck = {
   usePrintAreaTool: (on: boolean) => current().session.use_print_area_tool(on),
   useAddTool: (kind: "start" | "control" | "finish") => current().session.use_add_tool(kind),
   snapshot: () => current().session.snapshot(),
+  project: () => toBase64(current().session.project()),
   liveWorkers: () => liveWorkerCount(),
   japaneseFontLoads: () => japaneseFontLoads,
   webglStartAttempts: () => webglStartAttempts,

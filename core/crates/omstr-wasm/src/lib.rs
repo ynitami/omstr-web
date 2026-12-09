@@ -3,7 +3,7 @@ mod canvas_scenes;
 mod project_file;
 mod underlay;
 
-pub use canvas::{mark_mesh, CanvasSession, MarkMesh};
+pub use canvas::{counting_ids, mark_mesh, CanvasSession, MarkMesh};
 pub use canvas_scenes::{area_triangles, build_underlay_scene, BuiltUnderlayScene};
 pub use project_file::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError};
 

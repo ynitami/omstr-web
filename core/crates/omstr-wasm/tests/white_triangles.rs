@@ -1,6 +1,6 @@
 use omstr_model::project_format::ProjectFormat;
 use omstr_symbolize::omstr_path::{Fill, Path, Point};
-use omstr_wasm::{area_triangles, CanvasSession};
+use omstr_wasm::{area_triangles, counting_ids, CanvasSession};
 
 const GRID_STEP: f64 = 0.25;
 
@@ -57,7 +57,7 @@ fn the_white_of_a_window_course_with_curved_holes_is_triangulated_where_the_whit
     for section in event.courses.iter_mut().filter_map(|course| course.mask.as_mut()).flat_map(|mask| mask.sections.iter_mut()) {
         section.radius.value /= 2.0;
     }
-    let mut session = CanvasSession::open(event);
+    let mut session = CanvasSession::open(event, counting_ids());
     session.show(Some("A".to_owned()), false);
     session.set_stage(3).unwrap();
     let white = session.canvas_white().expect("course A has a white");

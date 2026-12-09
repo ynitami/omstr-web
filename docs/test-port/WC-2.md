@@ -115,6 +115,7 @@
 | 33 | `the_print_area_answers_on_the_drawn_frame_and_not_on_the_edge_of_the_printed_part` | core/crates/omstr-export/tests/canvas_hits.rs |
 | 34 | `the_print_shade_shows_in_every_stage_with_a_print_area_and_not_for_a_course_without_one` | core/crates/omstr-export/tests/canvas_overlay.rs |
 | 35 | `hovering_a_split_tag_lights_its_control_and_a_window_tag_over_a_control_lights_nothing`、`TheSplitTagLightsItsControlOnlyBecauseTheHitsAreFilledIn` | core/crates/omstr-export/tests/canvas_hits.rs、web/tests/canvas-pick.spec.ts |
+| 文書の id | `ReopeningASavedDocumentNeverReusesTheIdsOfWhatWasAddedBefore` | web/tests/canvas-session.spec.ts |
 | 段の流れ | `TheStageFlowOpensPlacesWhitensPressesATagAndShowsThePaper`（写しは `tmp/WC-2/screens/<browser>-<n>-*.png`） | web/tests/canvas-overlay.spec.ts |
 
 ## 移さなかった関数と行き先
