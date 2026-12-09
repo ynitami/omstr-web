@@ -1,5 +1,5 @@
 use omstr_edit::document_state::DocumentState;
-use omstr_edit::map_press::{LaterStageHits, PressInput};
+use omstr_edit::map_press::{CanvasHits, PressInput};
 use omstr_model::primitives::{MapPoint, MapRect};
 use omstr_path::{Point, Rect};
 
@@ -22,9 +22,9 @@ pub fn print_frame(state: &DocumentState) -> Option<Rect> {
     state.event().print_page(course).map(|page| page.frame)
 }
 
-pub fn later_stage_hits(state: &DocumentState, sources: &CanvasHitSources, point: MapPoint, tolerance: f64) -> Result<LaterStageHits, MissingGlyphs> {
+pub fn later_stage_hits(state: &DocumentState, sources: &CanvasHitSources, point: MapPoint, tolerance: f64) -> Result<CanvasHits, MissingGlyphs> {
     let frame = print_frame(state).map(|frame| map_rect(&frame));
-    Ok(LaterStageHits {
+    Ok(CanvasHits {
         window_handle: state.map_window_handle_hit(point, tolerance),
         window_tag: map_window_tag_hit(state, sources.measure, point, tolerance)?,
         window_line: state.map_window_line_hit(point, tolerance),

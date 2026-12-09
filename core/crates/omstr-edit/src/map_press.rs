@@ -4,7 +4,6 @@ use omstr_model::forking::BranchID;
 use omstr_model::primitives::{MapPoint, MapRect};
 use omstr_model::sheet::{SheetID, SheetWindowID};
 
-use crate::later_stage::LaterCall;
 use crate::leg_plus::LegPlus;
 use crate::picking::Selection;
 pub use crate::print_area_handles::PrintAreaHit;
@@ -50,7 +49,7 @@ impl MapWindowHit {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct LaterStageHits {
+pub struct CanvasHits {
     pub window_handle: Option<(MapWindowHit, PressTarget)>,
     pub window_tag: Option<MapWindowHit>,
     pub window_line: Option<MapWindowHit>,
@@ -68,12 +67,12 @@ pub struct PressInput {
     pub click_count: u32,
     pub modifiers: PressModifiers,
     pub breaking_smooth: bool,
-    pub hits: LaterStageHits,
+    pub hits: CanvasHits,
 }
 
 impl PressInput {
     pub fn new(point: MapPoint, tolerance: f64) -> PressInput {
-        PressInput { point, tolerance, click_count: 1, modifiers: PressModifiers::NONE, breaking_smooth: false, hits: LaterStageHits::default() }
+        PressInput { point, tolerance, click_count: 1, modifiers: PressModifiers::NONE, breaking_smooth: false, hits: CanvasHits::default() }
     }
 
     pub fn clicks(mut self, click_count: u32) -> PressInput {
@@ -91,7 +90,7 @@ impl PressInput {
         self
     }
 
-    pub fn hits(mut self, hits: LaterStageHits) -> PressInput {
+    pub fn hits(mut self, hits: CanvasHits) -> PressInput {
         self.hits = hits;
         self
     }
@@ -187,7 +186,6 @@ pub enum Gesture {
     DescriptionMove { start: MapPoint, base: Event },
     WindowCenter { sheet: SheetID, window: SheetWindowID, start: MapPoint, center: MapPoint },
     WindowEdge { sheet: SheetID, window: SheetWindowID, horizontal: bool },
-    Later(LaterCall),
 }
 
 impl Gesture {
@@ -209,8 +207,7 @@ impl Gesture {
             | Gesture::PrintAreaEdit { .. }
             | Gesture::DescriptionMove { .. }
             | Gesture::WindowCenter { .. }
-            | Gesture::WindowEdge { .. }
-            | Gesture::Later(_) => false,
+            | Gesture::WindowEdge { .. } => false,
         }
     }
 }

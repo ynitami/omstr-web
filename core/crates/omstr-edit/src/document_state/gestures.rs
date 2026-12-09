@@ -4,7 +4,7 @@ use super::custom::{moved_custom_object, moved_custom_vertex};
 use super::DocumentState;
 use crate::event_editing::set_print_area;
 use super::map_windows::edited_print_area;
-use crate::later_stage::{LaterCall, LaterTrigger, Outcome};
+use crate::later_stage::Outcome;
 use crate::leg_editing::{bend_leg, pull_bend};
 use crate::map_press::{map_per_point, Gesture, PendingPress, PressInput, PrintAreaHit, DRAG_THRESHOLD_POINTS};
 use crate::picking::{CourseView, Selection};
@@ -135,7 +135,7 @@ impl DocumentState {
                     return Gesture::Pan;
                 }
                 if !self.is_drawing() {
-                    self.add_vertex_if_editable(pending.point, pending.tolerance, 1, LaterTrigger::Drag(PressAction::Draw));
+                    self.add_vertex_if_editable(pending.point, pending.tolerance, 1);
                 }
                 Gesture::Vertex { current: pending.point, tolerance: pending.tolerance }
             }
@@ -204,7 +204,7 @@ impl DocumentState {
                 self.trace_dragged(point);
                 None
             }
-            Gesture::Pan | Gesture::Later(_) => None,
+            Gesture::Pan => None,
             Gesture::Move { selection, start, base } => {
                 let view = CourseView::with(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
                 view.dragged(selection, *start, point, true, &mut self.random_bytes).ok()
@@ -261,8 +261,7 @@ impl DocumentState {
             | Gesture::PrintAreaEdit { .. }
             | Gesture::DescriptionMove { .. }
             | Gesture::WindowCenter { .. }
-            | Gesture::WindowEdge { .. }
-            | Gesture::Later(_)) => other,
+            | Gesture::WindowEdge { .. }) => other,
         }
     }
 
@@ -312,11 +311,10 @@ impl DocumentState {
             Gesture::DescriptionMove { .. } => self.commit_preview("定義表を動かす"),
             Gesture::WindowCenter { .. } => self.commit_preview("見せる所を動かす"),
             Gesture::WindowEdge { .. } => self.commit_preview("窓の大きさを変える"),
-            Gesture::Vertex { current, tolerance } => return self.add_vertex(current, tolerance, 1, LaterTrigger::Release),
+            Gesture::Vertex { current, tolerance } => return self.add_vertex(current, tolerance, 1),
             Gesture::Trace => return self.trace_released(),
             Gesture::CustomMove { .. } => self.commit_preview("オブジェクトを動かす"),
             Gesture::CustomVertex { .. } => self.commit_preview("オブジェクトの頂点を動かす"),
-            Gesture::Later(call) => return Outcome::Later(LaterCall::new(LaterTrigger::Release, call.work)),
         }
         Outcome::Done
     }

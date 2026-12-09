@@ -3,7 +3,7 @@ mod support;
 use omstr_edit::custom_editing::CustomLayersReading;
 use omstr_edit::document_state::custom::DEFAULT_CUSTOM_TEXT;
 use omstr_edit::event_editing::{add_control, add_course, insert_into};
-use omstr_edit::map_press::{LaterStageHits, PageMessage};
+use omstr_edit::map_press::{CanvasHits, PageMessage};
 use omstr_edit::press_rules::Stage;
 use omstr_edit::tool::{CustomSymbolShape, Tool};
 use omstr_model::custom_objects::{CustomGeometry, CustomObjectID, CustomSymbolKind, LayerTier, LineDash};
@@ -32,7 +32,7 @@ fn path_of(app: &App, id: &CustomObjectID) -> Vec<MapPoint> {
 }
 
 fn on_object(app: &App, at: MapPoint, id: &CustomObjectID) -> omstr_edit::map_press::PressInput {
-    app.input(at).hits(LaterStageHits { custom_object: Some(id.clone()), ..LaterStageHits::default() })
+    app.input(at).hits(CanvasHits { custom_object: Some(id.clone()), ..CanvasHits::default() })
 }
 
 #[test]

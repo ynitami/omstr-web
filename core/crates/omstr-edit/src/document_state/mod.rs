@@ -23,6 +23,7 @@ mod gestures;
 mod group;
 mod menu;
 mod press;
+mod revision;
 mod stage;
 #[cfg(feature = "testing")]
 mod testing;
@@ -110,6 +111,7 @@ pub struct DocumentState {
     selected_mask_edit: Option<MaskEditID>,
     draws_hidden_symbols: bool,
     lightens_white: bool,
+    revision: u64,
 }
 
 impl DocumentState {
@@ -172,6 +174,7 @@ impl DocumentState {
             selected_mask_edit: None,
             draws_hidden_symbols: false,
             lightens_white: false,
+            revision: 0,
         }
     }
 
@@ -441,6 +444,7 @@ impl DocumentState {
             return None;
         }
         let previous = std::mem::replace(&mut self.event, edited);
+        self.revision += 1;
         self.after_apply();
         self.history.record(previous, name);
         None
@@ -451,6 +455,7 @@ impl DocumentState {
             return;
         }
         self.event = edited;
+        self.revision += 1;
         self.after_apply();
     }
 
@@ -469,6 +474,7 @@ impl DocumentState {
     pub fn commit_preview(&mut self, name: &str) {
         let Some(origin) = self.drag_origin.take() else { return };
         if origin != self.event {
+            self.revision += 1;
             self.history.record(origin, name);
         }
     }
@@ -516,6 +522,7 @@ impl DocumentState {
         }
         self.kept_trace = None;
         self.event = event;
+        self.revision += 1;
         self.after_apply();
         let request = self.sheets_did_revert(undone);
         self.mask_selection_after_revert(undone, page);

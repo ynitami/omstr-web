@@ -24,11 +24,8 @@ use omstr_symbolize::omstr_path::{Path, PathElement};
 use omstr_export::loaded_underlay::LoadedUnderlay;
 use omstr_export::mark::{Blend, Mark};
 use omstr_model::course_layout::LayoutOwner;
-use omstr_edit::mask_editing::{add_mask_edit, set_white_opacity};
-use omstr_model::course_mask::{MaskEdit, MaskEditID, MaskEditOperation, MaskShape};
+use omstr_edit::mask_editing::set_white_opacity;
 use omstr_model::event::{ControlKind, CourseID, Event, UnderlayID, UnderlayKind};
-use omstr_model::north_lines::NorthLineSymbols;
-use omstr_model::primitives::MapRect;
 use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
 use omstr_ocad::OcadFile;
@@ -43,6 +40,12 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
 use crate::canvas_scenes::{area_triangles, hidden_kind_name};
+use crate::dock::DockChoices;
+
+pub mod editor;
+mod probe;
+
+pub use probe::CanvasProbe;
 
 pub fn counting_ids() -> RandomBytes {
     let mut next = 0u128;
@@ -66,7 +69,7 @@ fn crypto_ids() -> Result<RandomBytes, JsError> {
     }))
 }
 
-fn decoded(project: &[u8]) -> Result<Event, JsError> {
+pub(crate) fn decoded(project: &[u8]) -> Result<Event, JsError> {
     ProjectFormat::decode(project).map_err(|error| JsError::new(&format!("文書を読めない: {error:?}")))
 }
 
@@ -247,6 +250,8 @@ pub struct CanvasSession {
     fonts: FontLibrary,
     layers: Vec<TileLayer>,
     pending: Vec<HiddenSceneKey>,
+    menu: Option<editor::OpenMenu>,
+    dock_choices: DockChoices,
 }
 
 impl CanvasSession {
@@ -261,6 +266,8 @@ impl CanvasSession {
             fonts: FontLibrary::latin_only(),
             layers: Vec::new(),
             pending: Vec::new(),
+            menu: None,
+            dock_choices: DockChoices::default(),
         }
     }
 
@@ -301,11 +308,11 @@ impl CanvasSession {
         Ok(())
     }
 
-    fn underlay_id(&self, id: &str) -> Result<UnderlayID, JsError> {
+    pub(crate) fn underlay_id(&self, id: &str) -> Result<UnderlayID, JsError> {
         Ok(self.underlay(id)?.id.clone())
     }
 
-    fn press_input(&self, x: f64, y: f64, tolerance: f64) -> Result<PressInput, JsError> {
+    pub(crate) fn press_input(&self, x: f64, y: f64, tolerance: f64) -> Result<PressInput, JsError> {
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
         let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
@@ -329,7 +336,7 @@ impl CanvasSession {
         sheet_notices(self.state.event(), None, &context)
     }
 
-    fn hit_report(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
+    pub(crate) fn hit_report(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
         let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
@@ -338,6 +345,12 @@ impl CanvasSession {
         Ok(format!("{hits:?}"))
     }
 
+    pub(crate) fn found_hover(&mut self, x: f64, y: f64, tolerance: f64) -> Result<Option<omstr_edit::picking::Selection>, JsError> {
+        let custom = custom_painting(&self.state, &self.fonts);
+        let measure = BundledTagFont(&self.fonts);
+        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+        hover_target(&mut self.state, &sources, MapPoint::new(x, y), tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))
+    }
 }
 
 #[wasm_bindgen]
@@ -345,10 +358,6 @@ impl CanvasSession {
     #[wasm_bindgen(constructor)]
     pub fn new(project: &[u8]) -> Result<CanvasSession, JsError> {
         Ok(CanvasSession::open(decoded(project)?, crypto_ids()?))
-    }
-
-    pub fn with_counting_ids(project: &[u8]) -> Result<CanvasSession, JsError> {
-        Ok(CanvasSession::open(decoded(project)?, counting_ids()))
     }
 
     pub fn use_japanese_fonts(&mut self, regular: Vec<u8>, bold: Vec<u8>) -> Result<(), JsError> {
@@ -461,10 +470,6 @@ impl CanvasSession {
         Ok(())
     }
 
-    pub fn snapshot(&self) -> String {
-        format!("{:?}\n{:?}\n{}", self.state.event(), self.state.selection(), self.state.undo_count())
-    }
-
     pub fn refresh(&mut self) {
         self.cache.refresh(&self.state);
     }
@@ -525,7 +530,7 @@ impl CanvasSession {
         js_sys::Float32Array::from(triangles.as_slice())
     }
 
-    fn edited(&mut self, edit: impl FnOnce(&mut Event) -> Result<(), String>) -> Result<(), JsError> {
+    pub(crate) fn edited(&mut self, edit: impl FnOnce(&mut Event) -> Result<(), String>) -> Result<(), JsError> {
         let mut event = self.state.event().clone();
         edit(&mut event).map_err(|error| JsError::new(&error))?;
         self.state.replace_without_undo(event);
@@ -535,31 +540,6 @@ impl CanvasSession {
 
     pub fn set_white_opacity(&mut self, course: &str, percent: f64) -> Result<(), JsError> {
         self.edited(|event| set_white_opacity(event, percent, &CourseID::new(course)).map_err(|error| format!("{error:?}")))
-    }
-
-    pub fn add_white_rectangle(&mut self, course: &str, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> Result<(), JsError> {
-        let edit = MaskEdit { id: MaskEditID::new("canvas-check-white"), operation: MaskEditOperation::AddWhite, shape: MaskShape::Rectangle(MapRect::new(min_x, min_y, max_x, max_y)), is_enabled: true };
-        self.edited(|event| add_mask_edit(event, edit, &CourseID::new(course), None).map(|_| ()).map_err(|error| format!("{error:?}")))
-    }
-
-    pub fn move_course_control(&mut self, course: &str, index: usize, dx: f64, dy: f64) -> Result<(), JsError> {
-        self.edited(|event| {
-            let course = event.courses.iter().find(|candidate| candidate.id.raw_value() == course).ok_or("コースが無い")?;
-            let control = course.course_controls().get(index).map(|entry| entry.control_id.clone()).ok_or("その順のコントロールが無い")?;
-            let moved = event.controls.iter_mut().find(|candidate| candidate.id == control).ok_or("コントロールが無い")?;
-            moved.position.x += dx;
-            moved.position.y += dy;
-            Ok(())
-        })
-    }
-
-    pub fn drop_north_line_symbols(&mut self, underlay: &str) -> Result<(), JsError> {
-        let id = self.underlay_id(underlay)?;
-        self.edited(|event| {
-            let found = event.underlays.iter_mut().find(|candidate| candidate.id == id).ok_or("下絵が無い")?;
-            found.north_line_symbols = NorthLineSymbols::None;
-            Ok(())
-        })
     }
 
     pub fn custom_missing_glyphs(&self) -> usize {
@@ -598,12 +578,6 @@ impl CanvasSession {
         self.cache.update_canvas_mask(&self.state);
     }
 
-    pub fn press_up(&mut self) -> String {
-        let outcome = self.state.press_up();
-        self.cache.refresh(&self.state);
-        format!("{outcome:?}")
-    }
-
     pub fn lightens_white(&self) -> bool {
         self.state.lightens_white()
     }
@@ -619,32 +593,6 @@ impl CanvasSession {
             .filter_map(|(index, item)| item.bounding_box().map(|rect| [index as f64, rect.min_x(), rect.min_y(), rect.max_x(), rect.max_y()]))
             .flatten()
             .collect()
-    }
-
-    pub fn hits(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
-        self.hit_report(x, y, tolerance)
-    }
-
-    pub fn hover(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
-        let custom = custom_painting(&self.state, &self.fonts);
-        let measure = BundledTagFont(&self.fonts);
-        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
-        let found = hover_target(&mut self.state, &sources, MapPoint::new(x, y), tolerance)
-            .map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))?;
-        Ok(format!("{found:?}"))
-    }
-
-    pub fn hover_without_hits(&mut self, x: f64, y: f64, tolerance: f64) -> String {
-        format!("{:?}", self.state.hover_target(&PressInput::new(MapPoint::new(x, y), tolerance)))
-    }
-
-    pub fn click(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
-        let hits = self.hit_report(x, y, tolerance)?;
-        let input = self.press_input(x, y, tolerance)?;
-        self.state.press_down(&input);
-        let outcome = self.state.press_up();
-        self.cache.refresh(&self.state);
-        Ok(format!("hits {hits}\noutcome {outcome:?}\nselection {:?}", self.state.selection()))
     }
 
     pub fn window_tags(&self, points_per_mm: f64) -> Result<String, JsError> {

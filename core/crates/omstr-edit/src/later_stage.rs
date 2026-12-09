@@ -2,8 +2,7 @@ use omstr_model::event::{Correspondence, UnderlayID};
 use omstr_model::primitives::MapPoint;
 
 use crate::document_state::pages::PageRequest;
-use crate::map_menu::MapMenuCommand;
-use crate::press_rules::{PressAction, SectionCardButton};
+use crate::press_rules::PressAction;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LaterStage {
@@ -28,10 +27,7 @@ pub enum LaterTrigger {
     Click(PressAction),
     Drag(PressAction),
     Release,
-    Menu(MapMenuCommand),
-    DeleteKey,
     ReturnKey,
-    SectionCard(SectionCardButton),
 }
 
 #[derive(Clone, Debug, PartialEq)]

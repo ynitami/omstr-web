@@ -66,7 +66,7 @@ impl Canvas {
         PressInput::new(at, self.tolerance())
     }
 
-    pub fn hits(&self, at: MapPoint) -> omstr_edit::map_press::LaterStageHits {
+    pub fn hits(&self, at: MapPoint) -> omstr_edit::map_press::CanvasHits {
         let custom = custom_painting(&self.model, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
         let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: self.description_table };

@@ -1,4 +1,4 @@
-import init, { area_triangles_of_rings, CanvasSession } from "../pkg/omstr_wasm.js";
+import init, { area_triangles_of_rings, CanvasProbe, CanvasSession } from "../pkg/omstr_wasm.js";
 import { textureTileLimit, UnderlayRenderer } from "../bench/underlayRenderer";
 import { openUnderlay } from "../heavy/underlays";
 import type { AffineFields } from "../heavy/protocol";
@@ -73,7 +73,7 @@ function current() {
 
 async function open(request: OpenRequest) {
   session?.free();
-  session = request.randomIds ? new CanvasSession(fromBase64(request.project)) : CanvasSession.with_counting_ids(fromBase64(request.project));
+  session = request.randomIds ? new CanvasSession(fromBase64(request.project)) : CanvasProbe.session_with_counting_ids(fromBase64(request.project));
   scene = new LayerScene(compositor, underlayRenderer);
   ocadBytes = new Map();
   scenesBuilt = 0;
@@ -125,7 +125,7 @@ function lacksGlyphs(session: CanvasSession) {
   try {
     session.window_tags(1);
     session.split_tags(1);
-    session.hits(0, 0, 1);
+    CanvasProbe.hits(session, 0, 0, 1);
     for (const layer of JSON.parse(session.layers()) as LayerJson[]) if (layer.content.kind === "marks") session.layer_marks(layer.id, false).free();
     return session.custom_missing_glyphs() > 0;
   } catch (error) {
@@ -266,7 +266,7 @@ async function renderOverlay(view: CanvasView, options: OverlayOptions = {}) {
 
 async function pressAtMap(point: MapPoint, tolerance: number, kind: PressKind) {
   const { session } = current();
-  const report = kind === "click" ? session.click(point.x, point.y, tolerance) : kind === "hover" ? session.hover(point.x, point.y, tolerance) : session.hits(point.x, point.y, tolerance);
+  const report = kind === "click" ? CanvasProbe.click(session, point.x, point.y, tolerance) : kind === "hover" ? CanvasProbe.hover(session, point.x, point.y, tolerance) : CanvasProbe.hits(session, point.x, point.y, tolerance);
   if (kind === "click") await relayer();
   return report;
 }
@@ -287,7 +287,7 @@ async function dragAtScreen(view: CanvasView, from: ScreenPoint, to: ScreenPoint
     compositor.setWhite(whiteOf(session));
     seen.push(await during(step));
   }
-  const outcome = session.press_up();
+  const outcome = CanvasProbe.press_up(session);
   await relayer();
   return { outcome, seen };
 }
@@ -320,9 +320,9 @@ window.omstrCanvasCheck = {
   setLowerPurplePosition: (underlay: string, position: number | null, reload: boolean) =>
     changeUnderlay((session) => session.set_lower_purple_position(underlay, position ?? undefined), { reload, underlay, forgetScenes: false }),
   setWhiteOpacity: (course: string, percent: number) => edited((session) => session.set_white_opacity(course, percent)),
-  addWhiteRectangle: (course: string, [minX, minY, maxX, maxY]: [number, number, number, number]) => edited((session) => session.add_white_rectangle(course, minX, minY, maxX, maxY)),
-  moveCourseControl: (course: string, index: number, dx: number, dy: number) => edited((session) => session.move_course_control(course, index, dx, dy)),
-  dropNorthLineSymbols: (underlay: string) => edited((session) => session.drop_north_line_symbols(underlay)),
+  addWhiteRectangle: (course: string, [minX, minY, maxX, maxY]: [number, number, number, number]) => edited((session) => CanvasProbe.add_white_rectangle(session, course, minX, minY, maxX, maxY)),
+  moveCourseControl: (course: string, index: number, dx: number, dy: number) => edited((session) => CanvasProbe.move_course_control(session, course, index, dx, dy)),
+  dropNorthLineSymbols: (underlay: string) => edited((session) => CanvasProbe.drop_north_line_symbols(session, underlay)),
   relayer,
   render,
   renderHandMade,
@@ -342,10 +342,10 @@ window.omstrCanvasCheck = {
   numberBoxes: () => [...current().session.number_boxes()],
   windowTags: (pointsPerMm: number) => JSON.parse(current().session.window_tags(pointsPerMm)),
   splitTags: (pointsPerMm: number) => JSON.parse(current().session.split_tags(pointsPerMm)),
-  hoverWithoutHits: (point: MapPoint, tolerance: number) => current().session.hover_without_hits(point.x, point.y, tolerance),
+  hoverWithoutHits: (point: MapPoint, tolerance: number) => CanvasProbe.hover_without_hits(current().session, point.x, point.y, tolerance),
   usePrintAreaTool: (on: boolean) => current().session.use_print_area_tool(on),
   useAddTool: (kind: "start" | "control" | "finish") => current().session.use_add_tool(kind),
-  snapshot: () => current().session.snapshot(),
+  snapshot: () => CanvasProbe.snapshot(current().session),
   project: () => toBase64(current().session.project()),
   liveWorkers: () => liveWorkerCount(),
   japaneseFontLoads: () => japaneseFontLoads,

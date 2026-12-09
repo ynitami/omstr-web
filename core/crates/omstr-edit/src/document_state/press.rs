@@ -268,7 +268,7 @@ impl DocumentState {
             PressAction::Place => return self.place_with_tool(pending.point, action),
             PressAction::AddToCourse => self.place(ControlKind::Control, pending.point, pending.picked.clone()),
             PressAction::AddVertex | PressAction::FinishDrawing | PressAction::CloseDrawing => {
-                return self.add_vertex_if_editable(pending.point, pending.tolerance, pending.click_count, LaterTrigger::Click(action));
+                return self.add_vertex_if_editable(pending.point, pending.tolerance, pending.click_count);
             }
             PressAction::SelectAndOpenCard => self.open_card_on_pending(pending),
             PressAction::Select => self.select_without_card(pending),
@@ -338,7 +338,7 @@ impl DocumentState {
             }
             Tool::Special(_) => {
                 self.pending_points = vec![point];
-                self.finish_pending_symbol(LaterTrigger::Click(action));
+                self.finish_pending_symbol();
             }
             Tool::Custom(symbol, _) => self.place_custom_object(&symbol, &[point]),
             Tool::Register => return Outcome::Later(LaterCall::new(LaterTrigger::Click(action), LaterWork::RegistrationClick)),
@@ -356,7 +356,7 @@ impl DocumentState {
         Outcome::Done
     }
 
-    pub fn finish_pending_symbol(&mut self, _trigger: LaterTrigger) -> Outcome {
+    pub fn finish_pending_symbol(&mut self) -> Outcome {
         match self.tool.clone() {
             Tool::MaskEdit(operation, MaskShapeKind::Polygon) => {
                 if self.pending_points.len() < 3 {
@@ -401,32 +401,32 @@ impl DocumentState {
     }
 
     pub fn return_key(&mut self) -> Outcome {
-        self.in_one_operation(|state| state.finish_pending_symbol(LaterTrigger::ReturnKey))
+        self.in_one_operation(|state| state.finish_pending_symbol())
     }
 
-    pub(super) fn add_vertex_if_editable(&mut self, point: MapPoint, tolerance: f64, click_count: u32, trigger: LaterTrigger) -> Outcome {
+    pub(super) fn add_vertex_if_editable(&mut self, point: MapPoint, tolerance: f64, click_count: u32) -> Outcome {
         if matches!(self.tool, Tool::MaskEdit(_, _)) && self.mask_editable_course_id().is_none() {
             return Outcome::Done;
         }
-        self.add_vertex(point, tolerance, click_count, trigger)
+        self.add_vertex(point, tolerance, click_count)
     }
 
-    pub(super) fn add_vertex(&mut self, point: MapPoint, tolerance: f64, click_count: u32, trigger: LaterTrigger) -> Outcome {
+    pub(super) fn add_vertex(&mut self, point: MapPoint, tolerance: f64, click_count: u32) -> Outcome {
         let closes = self.tool.press_tool() == crate::press_rules::PressTool::VertexArea;
         if closes && self.pending_points.len() >= 3 && self.pending_points[0].distance(&point) <= tolerance {
-            return self.finish_pending_symbol(trigger);
+            return self.finish_pending_symbol();
         }
         if let Some(last) = self.pending_points.last() {
             if last.distance(&point) <= tolerance {
                 if click_count >= 2 || (!closes && self.pending_points.len() >= 2) {
-                    return self.finish_pending_symbol(trigger);
+                    return self.finish_pending_symbol();
                 }
                 return Outcome::Done;
             }
         }
         self.pending_points.push(point);
         if click_count >= 2 {
-            return self.finish_pending_symbol(trigger);
+            return self.finish_pending_symbol();
         }
         Outcome::Done
     }
