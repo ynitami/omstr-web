@@ -1,6 +1,9 @@
+pub mod canvas_hits;
 pub mod canvas_scene;
+pub mod canvas_tags;
 pub mod class_label;
 pub mod composer;
+pub mod core_graphics_rect;
 pub mod course_painter;
 pub mod custom_painting;
 pub mod dashing;
@@ -13,6 +16,8 @@ pub mod mark;
 pub mod mask_painting;
 pub mod north_line_choice;
 pub mod north_line_detector;
+pub mod notice_tag_placement;
 pub mod ocad_fonts;
+pub mod paper_notice_tags;
 pub mod symbol_hiding;
 pub mod text_lines;

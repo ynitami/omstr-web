@@ -1,3 +1,4 @@
+pub mod canvas_marks;
 pub mod canvas_reading;
 pub mod card;
 mod code;

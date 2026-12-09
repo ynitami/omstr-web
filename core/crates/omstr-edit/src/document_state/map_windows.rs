@@ -108,10 +108,10 @@ pub fn edited_print_area(hit: PrintAreaHit, area: &MapRect, start: MapPoint, poi
     }
 }
 
-struct MapWindowMark {
-    sheet: SheetID,
-    layout: SheetWindowLayout<'static>,
-    selected: bool,
+pub(super) struct MapWindowMark {
+    pub(super) sheet: SheetID,
+    pub(super) layout: SheetWindowLayout<'static>,
+    pub(super) selected: bool,
 }
 
 impl DocumentState {
@@ -119,7 +119,7 @@ impl DocumentState {
         self.stage == Stage::Output && !self.is_paper() && self.course_id.is_some()
     }
 
-    fn map_window_marks(&self) -> Vec<MapWindowMark> {
+    pub(super) fn map_window_marks(&self) -> Vec<MapWindowMark> {
         let Some(course) = self.course_id.as_ref().filter(|_| self.shows_map_windows()) else { return Vec::new() };
         self.event
             .sheets
