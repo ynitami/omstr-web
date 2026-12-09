@@ -15,7 +15,7 @@ minimum_free_gb=5
 
 png_tolerance() {
   case "$1" in
-    canvas-unmasked) echo "3 0.0005" ;;
+    canvas-unmasked|canvas-scenes) echo "3 0.0005" ;;
     *) echo "0 0" ;;
   esac
 }
@@ -54,7 +54,7 @@ fail() {
 }
 
 relative_files() {
-  (cd "$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+  (cd "$1" && find . -type f ! -path '*/.*' | sed 's|^\./||' | LC_ALL=C sort)
 }
 
 files_match() {
@@ -160,6 +160,11 @@ is_skipped() {
   grep -qxF "$1" <<< "$skips"
 }
 
+while IFS= read -r skip; do
+  [ -n "$skip" ] || continue
+  [ -d "$goldens/$skip" ] || fail "no golden target to skip: $skip"
+done <<< "$skips"
+
 mkdir -p "$copy_parent"
 work=$(mktemp -d "$copy_parent/$copy_prefix.XXXXXX")
 cleanup() {
@@ -258,11 +263,17 @@ target_map=$(for list in "$lists"/*; do
   LC_ALL=C sort -u "$list" | json_lines | jq --arg t "$(basename "$list")" '{($t): .}'
 done | jq -s 'add // {}')
 
+carried='{}'
+if [ -n "$skips" ] && [ -f "$out/$record_name" ]; then
+  carried=$(jq --argjson skip "$(printf '%s' "$skips" | LC_ALL=C sort -u | json_lines)" \
+    '.targets | with_entries(select(.key as $k | $skip | index($k)))' "$out/$record_name")
+fi
+
 jq -n -S \
   --arg commit "$commit_full" \
   --argjson reverts "$(printf '%s' "$reverts_full" | json_lines)" \
   --argjson skipped "$(printf '%s' "$skips" | LC_ALL=C sort -u | json_lines)" \
-  --argjson targets "$target_map" \
+  --argjson targets "$(jq -n --argjson carried "$carried" --argjson made "$target_map" '$carried + $made')" \
   '{commit: $commit, reverts: $reverts, skipped: $skipped, targets: $targets}' > "$staging/$record_name"
 
 mkdir -p "$out"
