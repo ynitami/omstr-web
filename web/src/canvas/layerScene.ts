@@ -1,0 +1,112 @@
+import type { CanvasSession, MapMesh, MarkMesh } from "../pkg/omstr_wasm.js";
+import { Camera } from "../bench/camera";
+import type { UnderlayRenderer, UploadedUnderlay } from "../bench/underlayRenderer";
+import type { AffineFields } from "../heavy/protocol";
+import type { CanvasCompositor, CompositeLayer, LayerBlend, LayerWhitening, MarkBatch, MeshBand } from "./compositor";
+
+export type UnderlaySceneJson = { kind: "whole" } | { kind: "hidden"; underlay: string; generation: number; codes: string[] } | { kind: "northLines"; generation: number };
+
+export type LayerJson = {
+  id: string;
+  generation: number;
+  extent: [number, number, number, number] | null;
+  opacity: number;
+  blend: LayerBlend;
+  whitening: LayerWhitening;
+  content: { kind: "underlay"; underlay: string; scene: UnderlaySceneJson; positions: [number, number] | null } | { kind: "marks"; count: number };
+};
+
+export type RasterSource = { uploaded: UploadedUnderlay; toReference: AffineFields; display: { dimPercent: number; grayscale: boolean } };
+
+type CachedMarks = { generation: number; batch: MarkBatch };
+
+export type SceneCounters = { markLayersMade: number; meshesMade: number };
+
+export function meshBand(compositor: CanvasCompositor, mesh: MapMesh): MeshBand {
+  const ranges = mesh.layer_ranges();
+  const colors = mesh.layer_colors();
+  const layerChunks = mesh.layer_chunks();
+  const chunkRanges = mesh.chunk_ranges();
+  const chunkOpacities = mesh.chunk_opacities();
+  const layers: MeshBand["layers"] = [];
+  for (let index = 0; index < ranges.length / 2; index++) {
+    const chunks = [];
+    const first = layerChunks[index * 2];
+    for (let chunk = first; chunk < first + layerChunks[index * 2 + 1]; chunk++) {
+      chunks.push({ first: chunkRanges[chunk * 2], count: chunkRanges[chunk * 2 + 1], opacity: colors[index * 4 + 3] * chunkOpacities[chunk] });
+    }
+    layers.push({ rgb: [colors[index * 4], colors[index * 4 + 1], colors[index * 4 + 2]], chunks });
+  }
+  const [x, y] = mesh.origin();
+  return { buffer: compositor.uploadVertices(mesh.vertices_view()), layers, origin: [x, y] };
+}
+
+export function markBatch(compositor: CanvasCompositor, mesh: MarkMesh): MarkBatch {
+  return { buffer: compositor.uploadVertices(mesh.vertices()), ranges: mesh.ranges(), colors: mesh.colors(), multiplies: mesh.multiplies() };
+}
+
+export function sampleBaseLevel(gl: WebGL2RenderingContext, uploaded: UploadedUnderlay) {
+  for (const tile of uploaded.tiles) {
+    gl.bindTexture(gl.TEXTURE_2D, tile.texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  }
+  gl.bindTexture(gl.TEXTURE_2D, null);
+}
+
+export class LayerScene {
+  private marks = new Map<string, CachedMarks>();
+  readonly meshes = new Map<string, MeshBand>();
+  readonly rasters = new Map<string, RasterSource>();
+  counters: SceneCounters = { markLayersMade: 0, meshesMade: 0 };
+
+  constructor(
+    private readonly compositor: CanvasCompositor,
+    private readonly underlayRenderer: UnderlayRenderer,
+  ) {}
+
+  addMesh(underlay: string, mesh: MapMesh) {
+    this.meshes.set(underlay, meshBand(this.compositor, mesh));
+    this.counters.meshesMade++;
+  }
+
+  private marksOf(session: CanvasSession, layer: LayerJson): MarkBatch {
+    const cached = this.marks.get(layer.id);
+    if (cached && cached.generation === layer.generation) return cached.batch;
+    if (cached) this.compositor.gl.deleteBuffer(cached.batch.buffer);
+    const mesh = session.layer_marks(layer.id);
+    const batch = markBatch(this.compositor, mesh);
+    mesh.free();
+    this.marks.set(layer.id, { generation: layer.generation, batch });
+    this.counters.markLayersMade++;
+    return batch;
+  }
+
+  layers(session: CanvasSession, list: readonly LayerJson[]): CompositeLayer[] {
+    return list.map((layer) => ({
+      id: layer.id,
+      opacity: layer.opacity,
+      blend: layer.blend,
+      whitening: layer.whitening,
+      paint: this.painting(session, layer),
+    }));
+  }
+
+  private painting(session: CanvasSession, layer: LayerJson): CompositeLayer["paint"] {
+    const content = layer.content;
+    if (content.kind === "marks") {
+      const batch = this.marksOf(session, layer);
+      return (painter) => painter.marks(batch);
+    }
+    const mesh = this.meshes.get(content.scene.kind === "whole" ? content.underlay : `${content.underlay}:${JSON.stringify(content.scene)}`);
+    if (mesh) return (painter) => painter.meshBand(mesh, content.positions);
+    const raster = this.rasters.get(content.underlay);
+    if (raster) {
+      return (painter) => {
+        const view = painter.view;
+        const camera = Object.assign(new Camera(), { centerX: view.centre.x, centerY: view.centre.y, pxPerMm: view.pixelsPerMm, widthPx: view.width, heightPx: view.height });
+        this.underlayRenderer.draw(camera, [0, 0], { width: view.width, height: view.height }, raster.uploaded, { toReference: raster.toReference, display: raster.display });
+      };
+    }
+    return () => {};
+  }
+}

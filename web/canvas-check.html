@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>omstr 地図の窓の照合</title>
+    <style>
+      html, body { margin: 0; background: #fff; color: #1d1d1f; font: 14px/1.5 -apple-system, "Hiragino Sans", system-ui, sans-serif; }
+      main { padding: 16px; }
+      canvas { display: block; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>地図の窓の照合</h1>
+      <p data-testid="canvas-check-status">準備中です</p>
+      <canvas data-testid="canvas-check-canvas" width="390" height="390"></canvas>
+    </main>
+    <script type="module" src="/src/canvasCheck/main.ts"></script>
+  </body>
+</html>
