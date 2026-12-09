@@ -1,0 +1,469 @@
+{
+  "scenes" : [
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "stage-1",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "82dbcabb2944b76761669983246b188485a32d11d262370c536485ca69a0ddb5",
+      "scene" : "stage-1",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "stage-2",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "82dbcabb2944b76761669983246b188485a32d11d262370c536485ca69a0ddb5",
+      "scene" : "stage-2",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "stage-3",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "82dbcabb2944b76761669983246b188485a32d11d262370c536485ca69a0ddb5",
+      "scene" : "stage-3",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "stage-4",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "82dbcabb2944b76761669983246b188485a32d11d262370c536485ca69a0ddb5",
+      "scene" : "stage-4",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "white-window-100-ocad-insert",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "f87bd6c30e6072e1a2bb36a6c58163bfd1d6ce4da37b5a65d2336c07946167d8",
+      "scene" : "white-window-100-ocad-insert",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "white-corridor-100-ocad-insert",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "bc527c7d20fd8056675a15c4905029bbf5dcc0f7d9744360b67290537f03dccc",
+      "scene" : "white-corridor-100-ocad-insert",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "white-corridor-50-ocad-insert",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "6cfcdc8f2f91e72fc99c4bc6c536589b1df52bd654380f49e64ed58b4d44bb39",
+      "scene" : "white-corridor-50-ocad-insert",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "white-window-100-image",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "7abc3281ebbe586dffc6796a2a1fc31fc8eb2710d7c05561055b7007b22faac6",
+      "scene" : "white-window-100-image",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "white-corridor-100-image",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "51a75a35ee1e2527d6143e848d5b7c6d3b8103e21343354131390465e4536091",
+      "scene" : "white-corridor-100-image",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "white-corridor-50-image",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "fe194bfe755cedecd5d11f165148ad7572043f6740bbd37164f6beec3a25a612",
+      "scene" : "white-corridor-50-image",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "white-variation-RA",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "f7062d558d53e701ddb1a36aa4c6cd54fa40ce2b175ee5dc386094a8f66ca5a2",
+      "scene" : "white-variation-RA",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "hide-everywhere",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "f0822e922a6aab7352e02e51d7446d66950b9bac42efc6cdf116369311bb22e0",
+      "scene" : "hide-everywhere",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "hide-in-white",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "3a9934469d1a3a2325b52bef4f8f18690a5482f09322760d1e76da82a7c9c4d4",
+      "scene" : "hide-in-white",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "hide-reduced-map",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "62948341c2bf54536ed3e061204a29aab9ebd76812e26c381cf49de58fe3a22c",
+      "scene" : "hide-reduced-map",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "hide-north-lines",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "2b68aeeca8673b46ffdccf6d23e157c07b357f3c4fd46e7fc75e2cdcd3ada877",
+      "scene" : "hide-north-lines",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "drawn-whole-below-map-up",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "f7640e558bd217d67efe6ee047d7378bcfe77877fdde203f98bff445f10c96f2",
+      "scene" : "drawn-whole-below-map-up",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "drawn-white-above-map-up",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "86387fda6e4931e4638f893cc06ccebe71709a208199d420b4a927c29bcca5aa",
+      "scene" : "drawn-white-above-map-up",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "drawn-whole-above-true-north",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "c2daf688a53f8874b8f2b557ad05626602157b3e2b962df81efab146bb63cd09",
+      "scene" : "drawn-whole-above-true-north",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "drawn-white-below-true-north",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "0513c5b84d844343abca00aa2b1ef9d4d0c555453f6b2a52ccde7c03656cd4e7",
+      "scene" : "drawn-white-below-true-north",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "custom-insert",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "82dbcabb2944b76761669983246b188485a32d11d262370c536485ca69a0ddb5",
+      "scene" : "custom-insert",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "custom-insert-8px",
+      "pixelsPerMm" : 8,
+      "projectSHA256" : "82dbcabb2944b76761669983246b188485a32d11d262370c536485ca69a0ddb5",
+      "scene" : "custom-insert",
+      "size" : [
+        1040,
+        1040
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "custom-multiply",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "141e3306cdce4314c035dccbb3ace59b8e5def013af2568785fed163a49b3200",
+      "scene" : "custom-multiply",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "special-objects",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "eb26e3a96f170ce32b1fcc824f8023b59736b6fb6bd7001a037822f91d7b64a5",
+      "scene" : "special-objects",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "no-course",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "82dbcabb2944b76761669983246b188485a32d11d262370c536485ca69a0ddb5",
+      "scene" : "no-course",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "image-course-A-8px",
+      "pixelsPerMm" : 8,
+      "projectSHA256" : "0a11fdd97cd1889be9fc612743f7bb0532193c950cf4280bef3617c2032ce3b0",
+      "scene" : "image-course-A",
+      "size" : [
+        1040,
+        1040
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "ocad-insert-course-A-8px",
+      "pixelsPerMm" : 8,
+      "projectSHA256" : "154f9b366ac60bca07a68b5af422b5a567b4440b168a5bf390206764635f20ad",
+      "scene" : "ocad-insert-course-A",
+      "size" : [
+        1040,
+        1040
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "course-paint",
+      "name" : "ocad-multiply-course-A-8px",
+      "pixelsPerMm" : 8,
+      "projectSHA256" : "cab6b7a9054037eaf35278801c76517bf316dad98b19bd2886635ba72df70cdf",
+      "scene" : "ocad-multiply-course-A",
+      "size" : [
+        1040,
+        1040
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "canvas-scenes",
+      "name" : "white-add-edit",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "f6b3c9c8c037b2c3456d7c094abd2560a87ca98a1056c45d1dba2a139fee1d93",
+      "scene" : "white-add-edit",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "canvas-scenes",
+      "name" : "tags-map-windows",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "3618a3e8d78005b8ae1a7dcc67d9ef3bab5103785173780ef451120775b7c848",
+      "scene" : "tags-map-windows",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "canvas-scenes",
+      "name" : "tags-splits",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "3a0f49196e35b98b6802f8d3fd8ba7bf66375a0b8e436bca052b12218d29cfda",
+      "scene" : "tags-splits",
+      "size" : [
+        390,
+        390
+      ]
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "input" : "canvas-scenes",
+      "name" : "tags-paper-notices",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "46275c64b00105cc1f75ece15c39971f4c03eca82e58cd3c28f00c334038a692",
+      "scene" : "tags-paper-notices",
+      "size" : [
+        390,
+        390
+      ]
+    }
+  ]
+}

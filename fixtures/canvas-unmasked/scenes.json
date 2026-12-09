@@ -1,0 +1,139 @@
+{
+  "scenes" : [
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "image-course-A",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "0a11fdd97cd1889be9fc612743f7bb0532193c950cf4280bef3617c2032ce3b0",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "image",
+      "view" : "course-A"
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "image-variation-RA",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "0a11fdd97cd1889be9fc612743f7bb0532193c950cf4280bef3617c2032ce3b0",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "image",
+      "view" : "variation-RA"
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "image-overview-RA",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "0a11fdd97cd1889be9fc612743f7bb0532193c950cf4280bef3617c2032ce3b0",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "image",
+      "view" : "overview-RA"
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "ocad-insert-course-A",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "154f9b366ac60bca07a68b5af422b5a567b4440b168a5bf390206764635f20ad",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "ocad-insert",
+      "view" : "course-A"
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "ocad-insert-variation-RA",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "154f9b366ac60bca07a68b5af422b5a567b4440b168a5bf390206764635f20ad",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "ocad-insert",
+      "view" : "variation-RA"
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "ocad-insert-overview-RA",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "154f9b366ac60bca07a68b5af422b5a567b4440b168a5bf390206764635f20ad",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "ocad-insert",
+      "view" : "overview-RA"
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "ocad-multiply-course-A",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "cab6b7a9054037eaf35278801c76517bf316dad98b19bd2886635ba72df70cdf",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "ocad-multiply",
+      "view" : "course-A"
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "ocad-multiply-variation-RA",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "cab6b7a9054037eaf35278801c76517bf316dad98b19bd2886635ba72df70cdf",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "ocad-multiply",
+      "view" : "variation-RA"
+    },
+    {
+      "centre" : [
+        60,
+        -60
+      ],
+      "name" : "ocad-multiply-overview-RA",
+      "pixelsPerMm" : 3,
+      "projectSHA256" : "cab6b7a9054037eaf35278801c76517bf316dad98b19bd2886635ba72df70cdf",
+      "size" : [
+        390,
+        390
+      ],
+      "underlay" : "ocad-multiply",
+      "view" : "overview-RA"
+    }
+  ]
+}
