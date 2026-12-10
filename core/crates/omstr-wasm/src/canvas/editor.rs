@@ -239,6 +239,10 @@ impl CanvasSession {
         self.state.revision() as f64
     }
 
+    pub fn characters_needing_japanese(&self) -> u32 {
+        crate::every_course::characters_needing_japanese(self.state.event()) as u32
+    }
+
     pub fn committed_project(&self) -> Result<Vec<u8>, JsError> {
         ProjectFormat::encode(self.state.committed_event()).map_err(|error| JsError::new(&format!("文書を書けない: {error:?}")))
     }
@@ -345,6 +349,18 @@ impl CanvasSession {
         self.state.enter(stage_of(stage)?);
         self.after_change();
         Ok(())
+    }
+
+    pub fn restore_place(&mut self, stage: Option<u32>, remembered_course: bool, course: Option<String>) {
+        if remembered_course {
+            let course = course.map(CourseID::new);
+            if course.as_ref().is_none_or(|id| self.state.event().course(id).is_some()) {
+                self.state.set_course_id(course);
+            }
+        }
+        let stage = stage.and_then(|number| stage_of(number).ok()).unwrap_or_else(|| self.state.initial_stage());
+        self.state.enter(stage);
+        self.after_change();
     }
 
     pub fn choose_course(&mut self, course: Option<String>) {

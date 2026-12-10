@@ -20,6 +20,7 @@ export function runInWorker<T extends HeavyTaskName>(
   task: T,
   input: HeavyTaskInput<T>,
   transfer: Transferable[] = [],
+  signal?: AbortSignal,
 ): Promise<HeavyTaskOutput<T>> {
   const worker = new Worker(new URL("../workers/heavyWorker.ts", import.meta.url), {
     type: "module",
@@ -52,6 +53,10 @@ export function runInWorker<T extends HeavyTaskName>(
     worker.addEventListener("error", (event) => {
       event.preventDefault();
       if (discardWorker()) reject(new HeavyTaskError(task, event.message || "Worker が起動できませんでした"));
+    });
+
+    signal?.addEventListener("abort", () => {
+      if (discardWorker()) reject(new HeavyTaskError(task, "止めました"));
     });
 
     const request: HeavyRequest<T> = { task, input };

@@ -96,6 +96,19 @@ export type UnderlaySceneMesh = {
 
 export type BuiltUnderlayScene = { bounds: RectFields; mesh: UnderlaySceneMesh | null };
 
+export type StageProgressReport = { number: number; warnings: number; complete: boolean | null };
+
+export type EveryCourseReport = {
+  findings: number;
+  warnings: number;
+  maskNotices: number;
+  sheetNotices: number;
+  paperNotices: number;
+  stages: StageProgressReport[];
+};
+
+export type EveryCourseRequest = { projectJson: Uint8Array; fonts: { regular: Uint8Array; bold: Uint8Array } | null; holdMs: number };
+
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
   openMap: { input: { bytes: ArrayBuffer }; output: OpenedMap };
@@ -104,6 +117,7 @@ export type HeavyTasks = {
   writeArchive: { input: { projectJson: Uint8Array; maps: MapBytes[] }; output: ProjectFileOutcome<Uint8Array> };
   readSwiftProject: { input: { bytes: ArrayBuffer }; output: ProjectFileOutcome<SwiftProjectRead> };
   underlayScene: { input: UnderlaySceneRequest; output: BuiltUnderlayScene };
+  checkEveryCourse: { input: EveryCourseRequest; output: EveryCourseReport };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;

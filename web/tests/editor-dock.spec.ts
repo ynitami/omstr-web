@@ -105,4 +105,20 @@ test.describe("台と段階の行", () => {
       await projects.close();
     }
   });
+
+  test("TheStageRowsShowTheBadgesAndMarkTheCurrentStage", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "map-stage-rows");
+    try {
+      await expect(pane.getByTestId("stage-badge-2")).toHaveText("2");
+      await expect(pane.getByTestId("stage-badge-4")).toHaveText("✓");
+      await expect(pane.getByTestId("stage-badge-1")).toHaveCount(0);
+      await expect(pane.getByTestId("stage-badge-3")).toHaveCount(0);
+      const current = () => pane.getByTestId("outline").locator("[aria-current=true]").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.testid));
+      expect(await current()).toEqual(["stage-row-1"]);
+      await enterStage(pane, 4);
+      expect(await current()).toEqual(["stage-row-4"]);
+    } finally {
+      await projects.close();
+    }
+  });
 });

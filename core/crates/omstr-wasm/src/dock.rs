@@ -284,7 +284,10 @@ pub fn press_key(key: char, state: &mut DocumentState, choices: &DockChoices) ->
 }
 
 pub fn is_georeferenced(state: &DocumentState) -> bool {
-    let event = state.event();
+    event_is_georeferenced(state.event())
+}
+
+pub fn event_is_georeferenced(event: &omstr_model::event::Event) -> bool {
     match event.georeferencing.mode {
         omstr_model::georeferencing::GeoreferenceMode::Automatic => event.automatic_georeferencer().is_ok(),
         omstr_model::georeferencing::GeoreferenceMode::Manual => event.manual_georeference().is_ok(),

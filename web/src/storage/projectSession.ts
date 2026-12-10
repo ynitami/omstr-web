@@ -6,6 +6,8 @@ import { parseProjectSummary, type ProjectSummary } from "./projectSummary";
 
 export type SessionMode = "writable" | "readOnly";
 
+export type DocumentSource = () => Uint8Array;
+
 export type SessionEvents = {
   onAutosave(state: AutosaveState): void;
   onModeChange(mode: SessionMode): void;
@@ -17,6 +19,7 @@ export class ProjectSession {
   private cancelWaiting: (() => void) | null = null;
   private closed = false;
   private changes = 0;
+  private documentSource: DocumentSource | null = null;
 
   private constructor(
     private readonly store: ProjectStore,
@@ -80,6 +83,15 @@ export class ProjectSession {
 
   relinkUnderlay(underlayId: string, fileName: string): void {
     this.file.relink_underlay(underlayId, fileName);
+    this.changes += 1;
+    this.autosaver?.changed();
+  }
+
+  takeDocumentFrom(source: DocumentSource | null): void {
+    this.documentSource = source;
+  }
+
+  documentChanged(): void {
     this.changes += 1;
     this.autosaver?.changed();
   }
@@ -153,11 +165,27 @@ export class ProjectSession {
   }
 
   private async writeProject(): Promise<void> {
+    if (this.documentSource) return this.writeSourcedProject(this.documentSource());
     const projectJson = this.file.project_json();
     this.currentMeta = await this.store.saveProject(this.id, projectJson, {
       savedAt: new Date().toISOString(),
       changedSinceExport: true,
       summary: this.summary,
+    });
+  }
+
+  private async writeSourcedProject(projectJson: Uint8Array): Promise<void> {
+    const sourced = ProjectFile.from_project_json(projectJson);
+    let summary: ProjectSummary;
+    try {
+      summary = parseProjectSummary(sourced.summary());
+    } finally {
+      sourced.free();
+    }
+    this.currentMeta = await this.store.saveProject(this.id, projectJson, {
+      savedAt: new Date().toISOString(),
+      changedSinceExport: true,
+      summary,
     });
   }
 }

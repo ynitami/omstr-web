@@ -1,6 +1,8 @@
 import init, { CanvasSession } from "../pkg/omstr_wasm.js";
 import { registerServiceWorker } from "../app/serviceWorkerRegistration";
-import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
+import { fetchJapaneseFonts, type FetchedJapaneseFonts } from "../fonts/japaneseFonts";
+import type { EveryCourseReport } from "../heavy/protocol";
+import { liveWorkerCount } from "../heavy/runInWorker";
 import { backingSize, mapPoint, pickTolerance, screenPoint, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
 import { MapRenderer, underlaysOf } from "../canvas/mapRenderer";
 import { paintOverlay } from "../canvas/overlayPainter";
@@ -10,6 +12,8 @@ import { STORAGE_MESSAGES } from "../storage/messages";
 import { projectsUrl, readProjectId } from "../routes";
 import { askToConfirm } from "./confirmDialog";
 import { EditorDocument } from "./editorDocument";
+import { EveryCourseCheck, type CheckFonts, type CheckHold } from "./everyCourseCheck";
+import { rememberedPlace, rememberPlace } from "./placeMemory";
 import { isTextField, keyAction, type KeyAction } from "./keys";
 import { MapMenu } from "./mapMenu";
 import { ACTUAL_SIZE_POINTS_PER_MM, MapView, type MapRect, type Obstructions } from "./mapView";
@@ -40,11 +44,50 @@ const redoButton = element<HTMLButtonElement>("redo");
 const showMapButton = element<HTMLButtonElement>("show-map");
 const showPaperButton = element<HTMLButtonElement>("show-paper");
 const readOnlyBadge = element<HTMLSpanElement>("read-only");
+const saveState = element<HTMLSpanElement>("save-state");
+const editorStatus = element<HTMLParagraphElement>("editor-status");
 const backButton = element<HTMLButtonElement>("back-to-list");
 const confirmDialog = element<HTMLDialogElement>("confirm-dialog");
 const menu = new MapMenu(element<HTMLDivElement>("map-menu"));
 
 const ALL_CONTROLS_TITLE = "すべてのコントロール";
+const LEFT_WITH_WORKERS_KEY = "omstr-editor-left-with-workers";
+
+const SAVE_STATE_TEXTS = { saved: "保存済み", waiting: "保存待ち", saving: "保存中", failed: "保存できませんでした" } as const;
+
+type JapaneseFontLoader = () => Promise<FetchedJapaneseFonts>;
+
+function onceLoader(load: JapaneseFontLoader): JapaneseFontLoader {
+  let loading: Promise<FetchedJapaneseFonts> | null = null;
+  return () => {
+    loading ??= load();
+    loading.catch(() => {
+      loading = null;
+    });
+    return loading;
+  };
+}
+
+type OpenedSession = { session: CanvasSession; missingCharacters: number };
+
+async function openSession(project: ProjectSession, renderer: MapRenderer): Promise<OpenedSession> {
+  const session = new CanvasSession(project.projectJson());
+  renderer.begin();
+  for (const underlay of underlaysOf(session)) {
+    const bytes = await project.readMap(underlay.id);
+    if (!bytes) continue;
+    if (underlay.kind === "ocad") await renderer.addOcadUnderlay(session, underlay.id, bytes);
+    else await renderer.addRasterUnderlay(session, underlay, bytes.slice().buffer);
+  }
+  const needed = session.characters_needing_japanese();
+  try {
+    if (needed > 0) await renderer.useJapaneseFonts(session);
+    else await renderer.useJapaneseFontsIfMissing(session);
+    return { session, missingCharacters: 0 };
+  } catch {
+    return { session, missingCharacters: needed };
+  }
+}
 
 const MISSING_REASONS = {
   missing: "URL にプロジェクトの id がありません。",
@@ -73,13 +116,57 @@ class Editor {
   private relayering: Promise<void> = Promise.resolve();
   private failure: string | null = null;
   private controlClickOpenedMenu = false;
+  private report: EveryCourseReport | null = null;
+  private missingCharacters = 0;
+  private readonly check = new EveryCourseCheck((report) => {
+    this.report = report;
+    this.renderStages(this.state);
+  });
 
   constructor(
     readonly project: ProjectSession,
     readonly document: EditorDocument,
     readonly renderer: MapRenderer,
+    private readonly fonts: JapaneseFontLoader,
   ) {
     this.state = document.state();
+  }
+
+  showMissingCharacters(count: number): void {
+    this.missingCharacters = count;
+    editorStatus.hidden = count === 0;
+    editorStatus.textContent = count === 0 ? "" : `日本語の書体を読めなかったので、欧文の書体だけで描いています。描けない字が ${count} 字あります。`;
+  }
+
+  documentChanged(): void {
+    this.project.documentChanged();
+    this.requestCheck();
+  }
+
+  requestCheck(): void {
+    const projectJson = this.session.committed_project();
+    const needsJapanese = this.session.characters_needing_japanese() > 0 && this.missingCharacters === 0;
+    void this.checkFonts(needsJapanese).then((fonts) => this.check.request(projectJson, fonts));
+  }
+
+  private async checkFonts(needsJapanese: boolean): Promise<CheckFonts> {
+    if (!needsJapanese) return null;
+    try {
+      const fonts = await this.fonts();
+      return { regular: fonts.regular.bytes, bold: fonts.bold.bytes };
+    } catch {
+      return null;
+    }
+  }
+
+  async takeOver(): Promise<void> {
+    const place = { stage: this.state.stage, course: this.state.course };
+    const opened = await openSession(this.project, this.renderer);
+    opened.session.restore_place(place.stage, true, place.course ?? undefined);
+    this.document.replace(opened.session);
+    this.showMissingCharacters(opened.missingCharacters);
+    this.refresh();
+    this.requestCheck();
   }
 
   get session(): CanvasSession {
@@ -119,6 +206,7 @@ class Editor {
 
   refresh(): void {
     this.state = this.document.state();
+    rememberPlace(this.project.id, { stage: this.state.stage, course: this.state.course });
     this.renderChrome();
     this.relayering = this.relayering.then(async () => {
       await this.renderer.relayer(this.session);
@@ -145,7 +233,7 @@ class Editor {
       mapCanvas.height = backing.height;
     }
     this.renderer.draw(this.session, { centre: view.centre, pixelsPerMm: backing.pixelsPerMm, width: backing.width, height: backing.height }, null);
-    const items = await this.renderer.overlayItems(this.session, view, null);
+    const items = await this.renderer.overlayItems(this.session, view, null).catch(() => []);
     if (overlayCanvas.width !== backing.width || overlayCanvas.height !== backing.height) {
       overlayCanvas.width = backing.width;
       overlayCanvas.height = backing.height;
@@ -384,7 +472,9 @@ class Editor {
 
   private async leave(): Promise<void> {
     backButton.disabled = true;
+    this.check.stop();
     await this.project.close();
+    sessionStorage.setItem(LEFT_WITH_WORKERS_KEY, String(liveWorkerCount()));
     window.location.assign(projectsUrl());
   }
 
@@ -404,11 +494,13 @@ class Editor {
     const state = this.state;
     projectName.textContent = this.project.meta.name;
     readOnlyBadge.hidden = this.document.writable;
+    saveState.hidden = !this.document.writable;
     document.body.dataset.mode = this.project.mode;
     this.renderCourses(state);
-    undoButton.disabled = state.undo.count === 0;
+    addCourseButton.disabled = !this.document.writable;
+    undoButton.disabled = !this.document.writable || state.undo.count === 0;
     undoButton.title = state.undo.name ? `取り消す: ${state.undo.name}（⌘Z）` : "取り消す（⌘Z）";
-    redoButton.disabled = state.redo.count === 0;
+    redoButton.disabled = !this.document.writable || state.redo.count === 0;
     redoButton.title = state.redo.name ? `やり直す: ${state.redo.name}（⇧⌘Z）` : "やり直す（⇧⌘Z）";
     showMapButton.setAttribute("aria-pressed", String(!state.paper));
     showPaperButton.setAttribute("aria-pressed", String(state.paper));
@@ -446,6 +538,16 @@ class Editor {
         const title = document.createElement("span");
         title.textContent = stage.title;
         row.append(number, title);
+        const progress = this.report?.stages.find((entry) => entry.number === stage.number);
+        row.dataset.checked = String(progress !== undefined);
+        const badge = progress && progress.warnings > 0 ? String(progress.warnings) : progress?.complete === true ? "✓" : null;
+        if (badge !== null) {
+          const mark = document.createElement("span");
+          mark.className = progress!.warnings > 0 ? "badge warning" : "badge done";
+          mark.dataset.testid = `stage-badge-${stage.number}`;
+          mark.textContent = badge;
+          row.append(mark);
+        }
         row.addEventListener("click", () => {
           this.enterStage(stage.number);
           mapCanvas.focus();
@@ -492,6 +594,11 @@ class Editor {
       },
       fitRect: () => Array.from(this.session.fit_rect()),
       frames: () => Number(document.body.dataset.frames ?? "0"),
+      report: () => this.report,
+      saveNow: () => this.project.saveNow(),
+      holdNextCheck: (hold: CheckHold) => this.check.holdNext(hold),
+      liveWorkers: () => liveWorkerCount(),
+      loadedUnderlays: () => this.renderer.loadedUnderlays,
       drawn: async () => {
         await this.relayering;
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -515,36 +622,41 @@ async function openEditor(): Promise<void> {
   try {
     project = await ProjectSession.open(store, reading.id, {
       onAutosave: (state) => {
-        element<HTMLSpanElement>("save-state").textContent = state.status;
+        saveState.textContent = SAVE_STATE_TEXTS[state.status];
       },
-      onModeChange: () => editor?.refresh(),
+      onModeChange: (mode) => {
+        if (mode === "writable" && editor) void editor.takeOver();
+        else editor?.refresh();
+      },
     });
   } catch {
     return showMissing("unreadable");
   }
-  let session: CanvasSession;
+  const fonts = onceLoader(fetchJapaneseFonts);
+  editorRoot.hidden = false;
+  const renderer = await MapRenderer.start(() => mapCanvas, fonts);
+  let opened: OpenedSession;
   try {
-    session = new CanvasSession(project.projectJson());
+    opened = await openSession(project, renderer);
   } catch {
+    editorRoot.hidden = true;
     project.release();
     return showMissing("unreadable");
   }
-  editorRoot.hidden = false;
-  const renderer = await MapRenderer.start(() => mapCanvas, fetchJapaneseFonts);
-  renderer.begin();
-  for (const underlay of underlaysOf(session)) {
-    const bytes = await project.readMap(underlay.id);
-    if (!bytes) continue;
-    if (underlay.kind === "ocad") await renderer.addOcadUnderlay(session, underlay.id, bytes);
-    else await renderer.addRasterUnderlay(session, underlay, bytes.slice().buffer);
-  }
-  await renderer.useJapaneseFontsIfMissing(session);
-  const document_ = new EditorDocument(session, () => project.mode === "writable", () => undefined);
-  editor = new Editor(project, document_, renderer);
+  const place = rememberedPlace(project.id);
+  opened.session.restore_place(place?.stage, place !== null, place?.course ?? undefined);
+  const document_ = new EditorDocument(opened.session, () => project.mode === "writable", () => editor?.documentChanged());
+  editor = new Editor(project, document_, renderer, fonts);
+  project.takeDocumentFrom(() => document_.session.committed_project());
+  editor.showMissingCharacters(opened.missingCharacters);
   editor.start();
   window.omstrEditorTesting = editor.testing();
-  await renderer.relayer(session);
+  await renderer.relayer(opened.session);
   editor.requestFrame();
+  editor.requestCheck();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload();
+  });
   document.body.dataset.ready = "true";
 }
 

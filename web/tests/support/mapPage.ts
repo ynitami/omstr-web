@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect, type BrowserType, type Page } from "@playwright/test";
-import { expectImported, importArchive, launchProjects, listItems, type ProjectsWindow } from "./projects.ts";
+import { expectImported, importArchive, launchProjects, listItems, storedProjectJson, type ProjectsWindow } from "./projects.ts";
+import { editorUrl, projectIdFromLocation } from "../../src/routes.ts";
 import { manifestOf, storedZip } from "./zipFiles.ts";
 import { sampleProjectPath } from "./projects.ts";
 
 export type Point = { x: number; y: number };
+export type CheckReport = { findings: number; warnings: number; sheetNotices: number; stages: { number: number; warnings: number; complete: boolean | null }[] };
 export type View = { centre: Point; pointsPerMm: number; cssWidth: number; cssHeight: number };
 export type CanvasBox = { left: number; top: number; width: number; height: number; backingWidth: number; backingHeight: number };
 
@@ -198,6 +200,34 @@ declare global {
       fitRect(): number[];
       frames(): number;
       drawn(): Promise<number>;
+      report(): CheckReport | null;
+      saveNow(): Promise<void>;
+      holdNextCheck(hold: { inWorkerMs: number; beforeShowingMs: number }): void;
+      liveWorkers(): number;
+      loadedUnderlays(): string[];
     };
   }
+}
+
+export type StoredEvent = { name: string; controls: { id: string; code: string; position: Point }[]; courses: { id: string; name: string }[] };
+
+export function projectIdOf(page: Page): string {
+  const id = projectIdFromLocation(new URL(page.url()));
+  if (!id) throw new Error(`no project id in ${page.url()}`);
+  return id;
+}
+
+export async function storedEvent(page: Page, id: string): Promise<StoredEvent> {
+  return (JSON.parse(new TextDecoder().decode(await storedProjectJson(page, id))) as { event: StoredEvent }).event;
+}
+
+export async function waitSaved(page: Page): Promise<void> {
+  await expect(page.getByTestId("save-state")).toHaveText("保存済み");
+}
+
+export async function openAnotherPane(window: ProjectsWindow, id: string): Promise<Page> {
+  const page = await window.context.newPage();
+  await page.goto(`${window.server.url}${editorUrl(id)}`);
+  await waitEditorReady(page);
+  return page;
 }

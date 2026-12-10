@@ -1,8 +1,8 @@
-import init, { build_underlay_scene, core_version, MapDocument } from "../pkg/omstr_wasm.js";
+import init, { build_underlay_scene, check_every_course, core_version, MapDocument } from "../pkg/omstr_wasm.js";
 import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
 import { openUnderlay } from "./underlayRaster";
 import { readArchive, readSwiftProject, writeArchive } from "./projectFiles";
-import type { BuiltUnderlayScene, HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, JapaneseFontLoad, OpenedMap, RectFields, UnderlaySceneRequest } from "../heavy/protocol";
+import type { BuiltUnderlayScene, EveryCourseReport, EveryCourseRequest, HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, JapaneseFontLoad, OpenedMap, RectFields, UnderlaySceneRequest } from "../heavy/protocol";
 
 type TaskTable = { [K in HeavyTaskName]: (input: HeavyTasks[K]["input"]) => HeavyTaskResult<K> | Promise<HeavyTaskResult<K>> };
 
@@ -79,6 +79,12 @@ function underlayScene({ project, underlay, ocad, request }: UnderlaySceneReques
   return { output, transfer: [output.mesh!.vertices.buffer] };
 }
 
+async function checkEveryCourse(input: EveryCourseRequest): Promise<HeavyTaskResult<"checkEveryCourse">> {
+  if (input.holdMs > 0) await new Promise((resolve) => setTimeout(resolve, input.holdMs));
+  const report = JSON.parse(check_every_course(input.projectJson, input.fonts?.regular, input.fonts?.bold)) as EveryCourseReport;
+  return { output: report };
+}
+
 const tasks: TaskTable = {
   coreVersion: () => ({ output: core_version() }),
   openMap,
@@ -87,6 +93,7 @@ const tasks: TaskTable = {
   writeArchive,
   readSwiftProject,
   underlayScene,
+  checkEveryCourse,
 };
 
 addEventListener(

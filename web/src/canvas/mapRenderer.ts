@@ -64,6 +64,10 @@ export class MapRenderer {
     return this.layerList;
   }
 
+  get loadedUnderlays(): string[] {
+    return [...this.ocadBytes.keys(), ...this.sceneOf.rasters.keys()].sort();
+  }
+
   begin(): void {
     this.sceneOf = new LayerScene(this.compositor, this.underlayRenderer);
     this.layerList = [];

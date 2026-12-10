@@ -3,10 +3,16 @@ import type { EditorStateJson } from "./wasmTypes";
 
 export class EditorDocument {
   constructor(
-    readonly session: CanvasSession,
+    public session: CanvasSession,
     private readonly isWritable: () => boolean,
     private readonly onRevision: (revision: number) => void,
   ) {}
+
+  replace(session: CanvasSession): void {
+    const previous = this.session;
+    this.session = session;
+    previous.free();
+  }
 
   get writable(): boolean {
     return this.isWritable();
