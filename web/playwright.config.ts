@@ -9,6 +9,7 @@ const vite = "./node_modules/.bin/vite";
 export default defineConfig({
   testDir: "tests",
   outputDir: resolve(testOutDir, "playwright"),
+  globalTeardown: "./tests/support/removeProfiles.ts",
   fullyParallel: true,
   forbidOnly: true,
   retries: 0,
