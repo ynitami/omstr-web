@@ -3,11 +3,12 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { repositoryRoot, screensDir } from "./support/environment.ts";
 import { samplePhoto, syntheticMap } from "./support/projects.ts";
-import { committedProject, COURSE_CONTROLS, drawn, launchWithProject, mapState, openInEditor, photoUnderlay, syntheticEvent, TWO_COURSES, waitSaved } from "./support/mapPage.ts";
+import { canvasBox, committedProject, COURSE_CONTROLS, drawn, launchWithProject, mapState, mapView, openInEditor, photoUnderlay, syntheticEvent, TWO_COURSES, waitSaved, type Point } from "./support/mapPage.ts";
 
 const samplePdf = resolve(repositoryRoot, "fixtures/underlay/pages.pdf");
 
-type StoredUnderlay = { id: string; relativePath: string; extent?: { minX: number; minY: number; maxX: number; maxY: number }; toReference: { tx: number; ty: number }; display: { grayscale: boolean }; purpleBlend: string };
+type Transform = { a: number; b: number; c: number; d: number; tx: number; ty: number };
+type StoredUnderlay = { id: string; relativePath: string; extent?: { minX: number; minY: number; maxX: number; maxY: number }; toReference: Transform; correspondences?: unknown[]; display: { grayscale: boolean }; purpleBlend: string };
 
 function underlaysIn(projectJson: string): { reference: string | null; underlays: StoredUnderlay[] } {
   const event = (JSON.parse(projectJson) as { event: { referenceUnderlayID?: string; underlays: StoredUnderlay[] } }).event;
@@ -34,6 +35,39 @@ async function mapPixels(pane: Page): Promise<Buffer> {
   await drawn(pane);
   return pane.getByTestId("map-canvas").screenshot();
 }
+
+async function clickScreen(pane: Page, screen: Point): Promise<Point> {
+  const view = await mapView(pane);
+  const box = await canvasBox(pane);
+  const page = { x: Math.round(box.left + screen.x), y: Math.round(box.top + screen.y) };
+  await pane.mouse.click(page.x, page.y);
+  await drawn(pane);
+  const on = { x: page.x - box.left, y: page.y - box.top };
+  return { x: view.centre.x + (on.x - view.cssWidth / 2) / view.pointsPerMm, y: view.centre.y - (on.y - view.cssHeight / 2) / view.pointsPerMm };
+}
+
+function inverse(t: Transform, p: Point): Point {
+  const determinant = t.a * t.d - t.b * t.c;
+  const x = p.x - t.tx;
+  const y = p.y - t.ty;
+  return { x: (t.d * x - t.c * y) / determinant, y: (-t.b * x + t.a * y) / determinant };
+}
+
+function similarityOfTwoPairs(u1: Point, r1: Point, u2: Point, r2: Point): Transform {
+  const du = { x: u2.x - u1.x, y: u2.y - u1.y };
+  const dr = { x: r2.x - r1.x, y: r2.y - r1.y };
+  const length = du.x * du.x + du.y * du.y;
+  const p = (dr.x * du.x + dr.y * du.y) / length;
+  const q = (dr.y * du.x - dr.x * du.y) / length;
+  return { a: p, b: q, c: -q, d: p, tx: r1.x - (p * u1.x - q * u1.y), ty: r1.y - (q * u1.x + p * u1.y) };
+}
+
+const REGISTRATION_CLICKS: Point[] = [
+  { x: 180, y: 140 },
+  { x: 260, y: 200 },
+  { x: 420, y: 330 },
+  { x: 470, y: 260 },
+];
 
 test.describe("地図の段階のページ", () => {
   test("AddsAnImageAndAPdfUnderlayAndKeepsThemAfterReopening", async ({ playwright, browserName }) => {
@@ -79,6 +113,57 @@ test.describe("地図の段階のページ", () => {
       expect(state.underlays[1].registering).toBe(true);
       expect(state.underlays[0].registering).toBe(false);
       await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-underlays-registering.png`) });
+    } finally {
+      await projects.close();
+    }
+  });
+
+  test("RegistersAnUnderlayWithTwoClickedPairs", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "underlays-register");
+    try {
+      await addFile(pane, samplePhoto);
+      await addFile(pane, samplePdf);
+      const placed = underlaysIn(await committedProject(pane)).underlays[1];
+      await expect(pane.getByTestId("registration-band")).toBeVisible();
+      await expect(pane.getByTestId("registration-summary")).toHaveText("pages.pdf・対応点 0 組　次: 下絵の点を押し、基準の地図の同じ点を押す");
+      await expect(pane.getByTestId("registration-apply")).toBeDisabled();
+      const pressed: Point[] = [];
+      for (const [index, screen] of REGISTRATION_CLICKS.entries()) {
+        pressed.push(await clickScreen(pane, screen));
+        if (index === 0) await expect(pane.getByTestId("registration-summary")).toHaveText("pages.pdf・対応点 0 組　次: 基準の地図の同じ点を押す");
+        if (index === 2) await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-registration-midway.png`) });
+      }
+      await expect(pane.getByTestId("registration-summary")).toContainText("対応点 2 組・残差 RMS 0.00 mm・倍率");
+      await expect(pane.getByTestId("registration-apply")).toBeEnabled();
+      await pane.getByTestId("registration-apply").click();
+      await expect(pane.getByTestId("registration-band")).toBeHidden();
+      const registered = underlaysIn(await committedProject(pane)).underlays[1];
+      const expected = similarityOfTwoPairs(inverse(placed.toReference, pressed[0]), pressed[1], inverse(placed.toReference, pressed[2]), pressed[3]);
+      for (const key of ["a", "b", "c", "d", "tx", "ty"] as const) expect(Math.abs(registered.toReference[key] - expected[key]), key).toBeLessThan(1e-6);
+      expect(registered.correspondences).toHaveLength(2);
+      expect((await mapState(pane)).underlays[1].registering).toBe(false);
+      await pane.keyboard.press("Meta+z");
+      expect(underlaysIn(await committedProject(pane)).underlays[1].toReference).toEqual(placed.toReference);
+    } finally {
+      await projects.close();
+    }
+  });
+
+  test("TheRegistrationBandUndoesAPairAndCancels", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "underlays-register-cancel");
+    try {
+      await addFile(pane, samplePhoto);
+      await addFile(pane, samplePdf);
+      const placed = underlaysIn(await committedProject(pane)).underlays[1];
+      for (const screen of REGISTRATION_CLICKS.slice(0, 3)) await clickScreen(pane, screen);
+      await expect(pane.getByTestId("registration-summary")).toHaveText("pages.pdf・対応点 1 組　次: 基準の地図の同じ点を押す");
+      await pane.getByTestId("registration-undo-pair").click();
+      await expect(pane.getByTestId("registration-summary")).toHaveText("pages.pdf・対応点 0 組　次: 下絵の点を押し、基準の地図の同じ点を押す");
+      await pane.getByTestId("registration-cancel").click();
+      await expect(pane.getByTestId("registration-band")).toBeHidden();
+      expect(underlaysIn(await committedProject(pane)).underlays[1].toReference).toEqual(placed.toReference);
+      await pane.getByTestId("underlay-register").click();
+      await expect(pane.getByTestId("registration-band")).toBeVisible();
     } finally {
       await projects.close();
     }

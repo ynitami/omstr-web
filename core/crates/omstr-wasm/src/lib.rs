@@ -9,7 +9,7 @@ mod underlay;
 pub use canvas::editor::{dock_json, is_georeferenced, stage_number};
 pub use canvas::status::{canvas_cursor, canvas_status};
 pub use canvas::{counting_ids, mark_mesh, CanvasProbe, CanvasSession, MarkMesh};
-pub use every_course::{check_every_course, every_course_report};
+pub use every_course::{check_every_course, every_course_report, every_course_report_with, CheckUnderlays};
 pub use canvas_scenes::{area_triangles, build_underlay_scene, BuiltUnderlayScene};
 pub use project_file::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError};
 

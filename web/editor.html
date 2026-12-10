@@ -107,6 +107,9 @@
       .dock button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
       .dock button[data-pinned="true"] { font-weight: bold; }
       .hint { position: absolute; left: 12px; top: 10px; max-width: 60%; padding: 4px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+      .registration-band { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 10px; background: rgb(0 0 0 / 0.82); color: #fff; font-size: 12px; }
+      .registration-band strong { white-space: nowrap; }
+      .registration-band button { white-space: nowrap; }
       .menu { position: fixed; z-index: 10; min-width: 220px; padding: 4px 0; background: var(--background); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.2); }
       .menu .title { padding: 4px 12px; color: var(--muted); font-weight: bold; }
       .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
@@ -155,6 +158,13 @@
           <canvas class="map" data-testid="map-canvas" tabindex="0" aria-label="地図"></canvas>
           <canvas class="overlay" data-testid="map-overlay"></canvas>
           <p class="hint" data-testid="map-hint"></p>
+          <div class="registration-band" data-testid="registration-band" hidden>
+            <strong>位置合わせ中</strong>
+            <span data-testid="registration-summary"></span>
+            <button type="button" data-testid="registration-apply">合わせる</button>
+            <button type="button" data-testid="registration-undo-pair">1 組戻す</button>
+            <button type="button" data-testid="registration-cancel">やめる</button>
+          </div>
           <div class="dock-area" data-testid="dock-area">
             <ul class="canvas-status" data-testid="canvas-status" aria-live="polite"></ul>
             <div class="dock" data-testid="dock" role="toolbar" aria-label="道具"></div>

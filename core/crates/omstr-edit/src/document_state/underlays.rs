@@ -1,8 +1,9 @@
-use omstr_model::event::{Underlay, UnderlayID, UnderlayKind};
+use omstr_model::event::{Correspondence, Underlay, UnderlayID, UnderlayKind};
 use omstr_model::primitives::{AffineTransform2D, MapPoint, MapRect};
 
 use super::DocumentState;
-use crate::event_editing::update_underlay;
+use crate::event_editing::{register, update_underlay};
+use omstr_path::registration::{similarity, PointCorrespondence, RegistrationFit, MINIMUM_POINTS};
 use crate::later_stage::RegistrationSession;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -74,5 +75,54 @@ impl DocumentState {
                 Ok(())
             })
         });
+    }
+
+    pub fn start_registration_of(&mut self, id: &UnderlayID) {
+        if self.event.underlay(id).is_some() {
+            self.start_registration(RegistrationSession::new(id.clone()));
+        }
+    }
+
+    pub fn registration_click(&mut self, point: MapPoint) {
+        let Some(session) = self.registration.as_mut() else { return };
+        let Some(underlay) = self.event.underlay(&session.underlay) else { return };
+        match session.pending_underlay_point.take() {
+            None => {
+                let Some(inverse) = underlay.to_reference.affine_transform().inverted() else { return };
+                session.pending_underlay_point = Some(MapPoint::from(inverse.apply(point.point())));
+            }
+            Some(source) => session.pairs.push(Correspondence { underlay: source, reference: point }),
+        }
+    }
+
+    pub fn undo_registration_pair(&mut self) {
+        if let Some(session) = self.registration.as_mut() {
+            session.pending_underlay_point = None;
+            session.pairs.pop();
+        }
+    }
+
+    pub fn registration_fit(&self) -> Option<RegistrationFit> {
+        let session = self.registration.as_ref()?;
+        similarity(&session.pairs.iter().map(|pair| PointCorrespondence::new(pair.underlay.point(), pair.reference.point())).collect::<Vec<_>>())
+    }
+
+    pub fn apply_registration(&mut self, loaded: Option<(MapRect, String)>) {
+        let Some(session) = self.registration.clone() else { return };
+        if session.pairs.len() < MINIMUM_POINTS {
+            return;
+        }
+        self.perform("下絵の位置を合わせる", move |event, _| {
+            register(event, &session.underlay, session.pairs)?;
+            if let Some((extent, hash)) = loaded {
+                update_underlay(event, &session.underlay, |underlay| {
+                    underlay.extent = Some(extent);
+                    underlay.content_hash = Some(hash);
+                    Ok(())
+                })?;
+            }
+            Ok(())
+        });
+        self.cancel_registration();
     }
 }

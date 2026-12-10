@@ -151,4 +151,45 @@ impl CanvasSession {
         self.after_change();
         Ok(())
     }
+
+    pub fn start_registration(&mut self, id: &str) -> Result<(), JsError> {
+        let underlay = self.underlay_id(id)?;
+        self.state.start_registration_of(&underlay);
+        Ok(())
+    }
+
+    pub fn undo_registration_pair(&mut self) {
+        self.state.undo_registration_pair();
+    }
+
+    pub fn cancel_registration(&mut self) {
+        self.state.cancel_registration();
+    }
+
+    pub fn apply_registration(&mut self) {
+        let Some(id) = self.state.registration().map(|session| session.underlay.clone()) else { return };
+        let loaded = match self.underlay_files.get(&id) {
+            Some(UnderlayFileState::Read { native_bounds, hash }) => Some((*native_bounds, hash.clone())),
+            _ => None,
+        };
+        self.state.apply_registration(loaded);
+        self.after_change();
+    }
+
+    pub fn registration_band(&self) -> String {
+        let Some(session) = self.state.registration() else { return Value::Null.to_string() };
+        let name = self.state.event().underlay(&session.underlay).map(|underlay| file_name(&underlay.relative_path).to_string()).unwrap_or_default();
+        let mut parts = vec![name, format!("対応点 {} 組", session.pairs.len())];
+        if let Some(fit) = self.state.registration_fit() {
+            parts.push(format!("残差 RMS {:.2} mm・倍率 {:.4}・回転 {:.2}°", fit.root_mean_square(), fit.scale(), fit.rotation_degrees()));
+        }
+        let next = if session.pending_underlay_point.is_none() { "次: 下絵の点を押し、基準の地図の同じ点を押す" } else { "次: 基準の地図の同じ点を押す" };
+        json!({
+            "text": format!("{}　{}", parts.join("・"), next),
+            "canApply": session.pairs.len() >= omstr_symbolize::omstr_path::registration::MINIMUM_POINTS,
+            "pairs": session.pairs.iter().map(|pair| json!({ "underlay": [pair.underlay.x, pair.underlay.y], "reference": [pair.reference.x, pair.reference.y] })).collect::<Vec<_>>(),
+            "pending": session.pending_underlay_point.map(|point| [point.x, point.y]),
+        })
+        .to_string()
+    }
 }

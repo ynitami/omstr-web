@@ -1,8 +1,13 @@
-import type { EveryCourseReport } from "../heavy/protocol";
+import type { CheckUnderlaySource, EveryCourseReport } from "../heavy/protocol";
 import { runInWorker } from "../heavy/runInWorker";
 
 export type CheckFonts = { regular: Uint8Array; bold: Uint8Array } | null;
 export type CheckHold = { inWorkerMs: number; beforeShowingMs: number };
+export type CheckSources = Map<string, Uint8Array | null>;
+
+export function checkSourcesOf(sources: CheckSources): CheckUnderlaySource[] {
+  return [...sources].map(([id, ocad]) => ({ id, ocad }));
+}
 
 export class EveryCourseCheck {
   private latest = 0;
@@ -12,7 +17,7 @@ export class EveryCourseCheck {
 
   constructor(private readonly show: (report: EveryCourseReport | null) => void) {}
 
-  request(projectJson: Uint8Array, fonts: CheckFonts): void {
+  request(projectJson: Uint8Array, fonts: CheckFonts, underlays: CheckUnderlaySource[]): void {
     if (this.stopped) return;
     this.running?.abort();
     const running = new AbortController();
@@ -20,7 +25,7 @@ export class EveryCourseCheck {
     const ticket = ++this.latest;
     const hold = this.holds.shift() ?? { inWorkerMs: 0, beforeShowingMs: 0 };
     this.show(null);
-    runInWorker("checkEveryCourse", { projectJson, fonts, holdMs: hold.inWorkerMs }, [], running.signal).then(
+    runInWorker("checkEveryCourse", { projectJson, fonts, underlays, holdMs: hold.inWorkerMs }, [], running.signal).then(
       async (report) => {
         if (hold.beforeShowingMs > 0) await new Promise((resolve) => setTimeout(resolve, hold.beforeShowingMs));
         if (ticket === this.latest) this.show(report);

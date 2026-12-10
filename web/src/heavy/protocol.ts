@@ -114,7 +114,8 @@ export type EveryCourseReport = {
   stages: StageProgressReport[];
 };
 
-export type EveryCourseRequest = { projectJson: Uint8Array; fonts: { regular: Uint8Array; bold: Uint8Array } | null; holdMs: number };
+export type CheckUnderlaySource = { id: string; ocad: Uint8Array | null };
+export type EveryCourseRequest = { projectJson: Uint8Array; fonts: { regular: Uint8Array; bold: Uint8Array } | null; underlays: CheckUnderlaySource[]; holdMs: number };
 
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };

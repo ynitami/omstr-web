@@ -1,6 +1,6 @@
 use omstr_edit::document_state::escape::EscapeStep;
 use omstr_edit::document_state::DocumentState;
-use omstr_edit::later_stage::{LaterWork, Outcome};
+use omstr_edit::later_stage::{LaterCall, LaterWork, Outcome};
 use omstr_edit::leg_handles::HandleEnd;
 use omstr_edit::map_menu::{MapMenuCommand, MapMenuEntry, MapMenuItem};
 use omstr_edit::map_press::{CanvasHits, MapWindowHit, PageMessage, PressInput};
@@ -278,7 +278,11 @@ impl CanvasSession {
     }
 
     pub fn release(&mut self) -> String {
+        let pressed_at = self.state.pending_press().map(|press| press.point);
         let outcome = self.state.press_up();
+        if let (Some(LaterCall { work: LaterWork::RegistrationClick, .. }), Some(point)) = (outcome.later(), pressed_at) {
+            self.state.registration_click(point);
+        }
         self.after_change();
         outcome_json(&outcome).to_string()
     }

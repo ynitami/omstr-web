@@ -114,3 +114,10 @@ export type UnderlayRowJson = {
   colors: string[];
   registering: boolean;
 };
+
+export type RegistrationBandJson = {
+  text: string;
+  canApply: boolean;
+  pairs: { underlay: [number, number]; reference: [number, number] }[];
+  pending: [number, number] | null;
+};

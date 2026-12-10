@@ -15,7 +15,7 @@ import { projectsUrl, readProjectId } from "../routes";
 import { askToConfirm } from "./confirmDialog";
 import { ClickCounter } from "./clickCount";
 import { EditorDocument } from "./editorDocument";
-import { EveryCourseCheck, type CheckFonts, type CheckHold } from "./everyCourseCheck";
+import { checkSourcesOf, EveryCourseCheck, type CheckFonts, type CheckHold, type CheckSources } from "./everyCourseCheck";
 import { rememberedPlace, rememberPlace } from "./placeMemory";
 import { isTextField, keyAction, type KeyAction } from "./keys";
 import { MapMenu } from "./mapMenu";
@@ -25,7 +25,7 @@ import { underlaysPageView } from "./underlaysPage";
 import { outlineShown, rememberOutlineShown } from "./outlinePreference";
 import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
 import { ACTUAL_SIZE_POINTS_PER_MM, MapView, type MapRect, type Obstructions } from "./mapView";
-import type { EditorStateJson, HitTestJson, LetterKeyJson, MapMenuJson, MenuItemJson, OutcomeJson, PageMenuJson } from "./wasmTypes";
+import type { EditorStateJson, HitTestJson, RegistrationBandJson, LetterKeyJson, MapMenuJson, MenuItemJson, OutcomeJson, PageMenuJson } from "./wasmTypes";
 
 const PRESS_SHIFT = 1;
 const PRESS_OPTION = 2;
@@ -45,6 +45,11 @@ const mapArea = element<HTMLDivElement>("map-area");
 const mapCanvas = element<HTMLCanvasElement>("map-canvas");
 const overlayCanvas = element<HTMLCanvasElement>("map-overlay");
 const hint = element<HTMLParagraphElement>("map-hint");
+const registrationBand = element<HTMLDivElement>("registration-band");
+const registrationSummary = element<HTMLSpanElement>("registration-summary");
+const registrationApply = element<HTMLButtonElement>("registration-apply");
+const registrationUndoPair = element<HTMLButtonElement>("registration-undo-pair");
+const registrationCancel = element<HTMLButtonElement>("registration-cancel");
 const dock = element<HTMLDivElement>("dock");
 const dockArea = element<HTMLDivElement>("dock-area");
 const canvasStatus = element<HTMLUListElement>("canvas-status");
@@ -85,7 +90,7 @@ function onceLoader(load: JapaneseFontLoader): JapaneseFontLoader {
   };
 }
 
-type OpenedSession = { session: CanvasSession; missingCharacters: number };
+type OpenedSession = { session: CanvasSession; missingCharacters: number; sources: CheckSources };
 
 function ocadFacts(bytes: Uint8Array): { nativeBounds: number[]; mapScale: number | null; lowerPurplePosition: number } {
   const map = new MapDocument(bytes);
@@ -96,37 +101,41 @@ function ocadFacts(bytes: Uint8Array): { nativeBounds: number[]; mapScale: numbe
   }
 }
 
-async function loadUnderlay(session: CanvasSession, renderer: MapRenderer, underlay: UnderlayInfo, bytes: Uint8Array): Promise<void> {
+async function loadUnderlay(session: CanvasSession, renderer: MapRenderer, underlay: UnderlayInfo, bytes: Uint8Array, sources: CheckSources): Promise<void> {
   const hash = await contentHash(bytes.slice().buffer);
   try {
     if (underlay.kind === "ocad") {
       const facts = ocadFacts(bytes);
       await renderer.addOcadUnderlay(session, underlay.id, bytes);
       session.underlay_file_read(underlay.id, Float64Array.from(facts.nativeBounds), hash);
+      sources.set(underlay.id, bytes);
     } else {
       const native = await renderer.addRasterUnderlay(session, underlay, bytes.slice().buffer);
       session.underlay_file_read(underlay.id, Float64Array.from(native), hash);
+      sources.set(underlay.id, null);
     }
   } catch (error) {
+    sources.delete(underlay.id);
     session.underlay_file_unreadable(underlay.id, error instanceof Error ? error.message : String(error));
   }
 }
 
 async function openSession(project: ProjectSession, renderer: MapRenderer): Promise<OpenedSession> {
   const session = new CanvasSession(project.projectJsonAsRead());
+  const sources: CheckSources = new Map();
   renderer.begin();
   for (const underlay of underlaysOf(session)) {
     const bytes = await project.readMap(underlay.id);
-    if (bytes) await loadUnderlay(session, renderer, underlay, bytes);
+    if (bytes) await loadUnderlay(session, renderer, underlay, bytes, sources);
     else session.underlay_file_missing(underlay.id);
   }
   const needed = session.characters_needing_japanese();
   try {
     if (needed > 0) await renderer.useJapaneseFonts(session);
     else await renderer.useJapaneseFontsIfMissing(session);
-    return { session, missingCharacters: 0 };
+    return { session, missingCharacters: 0, sources };
   } catch {
-    return { session, missingCharacters: needed };
+    return { session, missingCharacters: needed, sources };
   }
 }
 
@@ -189,6 +198,7 @@ class Editor {
     readonly document: EditorDocument,
     readonly renderer: MapRenderer,
     private readonly fonts: JapaneseFontLoader,
+    private sources: CheckSources,
     pageViews: Partial<Record<PageName, PageView>>,
   ) {
     this.state = document.state();
@@ -199,7 +209,7 @@ class Editor {
         relinkFile: (id, file) => void this.relinkUnderlayFile(id, file).catch((error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`)),
         remove: (id) => this.changeUnderlays((session) => session.remove_underlay(id)),
         acceptExtent: (id) => this.changeUnderlays((session) => session.accept_changed_extent(id)),
-        startRegistration: () => this.changeUnderlays((session) => session.choose_slot("register")),
+        startRegistration: (id) => this.changeUnderlays((session) => session.start_registration(id)),
         setDisplay: (id, dimPercent, grayscale) => this.changeUnderlays((session) => session.set_display(id, dimPercent, grayscale)),
         setPurpleBlend: (id, multiply) => this.changeUnderlays((session) => session.set_purple_blend(id, multiply)),
         setLowerPurplePosition: (id, position) => this.changeUnderlays((session) => session.set_lower_purple_position(id, position === 0 ? undefined : position)),
@@ -237,7 +247,7 @@ class Editor {
   requestCheck(): void {
     const projectJson = this.session.committed_project();
     const needsJapanese = this.session.characters_needing_japanese() > 0 && this.missingCharacters === 0;
-    void this.checkFonts(needsJapanese).then((fonts) => this.check.request(projectJson, fonts));
+    void this.checkFonts(needsJapanese).then((fonts) => this.check.request(projectJson, fonts, checkSourcesOf(this.sources)));
   }
 
   private async checkFonts(needsJapanese: boolean): Promise<CheckFonts> {
@@ -255,6 +265,7 @@ class Editor {
     const opened = await openSession(this.project, this.renderer);
     opened.session.restore_place(place.stage, true, place.course ?? undefined);
     this.document.replace(opened.session);
+    this.sources = opened.sources;
     this.showMissingCharacters(opened.missingCharacters);
     this.refresh();
     this.requestCheck();
@@ -635,8 +646,9 @@ class Editor {
       session.add_underlay(JSON.stringify({ id, kind, relativePath: file.name, ...facts, contentHash: hash, centre: [centre.x, centre.y] })),
     );
     const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
-    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes);
+    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes, this.sources);
     this.refresh();
+    this.requestCheck();
     if (first) this.fitAll();
   }
 
@@ -646,8 +658,9 @@ class Editor {
     await this.project.putMap(id, bytes);
     this.document.edit((session) => session.relink_underlay(id, file.name));
     const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
-    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes);
+    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes, this.sources);
     this.refresh();
+    this.requestCheck();
   }
 
   goToFinding(destination: FindingDestinationJson): void {
@@ -680,6 +693,18 @@ class Editor {
       const course = coursePicker.value;
       this.document.look((session) => session.choose_course(course === "" ? undefined : course));
       this.refresh();
+      mapCanvas.focus();
+    });
+    registrationApply.addEventListener("click", () => {
+      this.changeUnderlays((session) => session.apply_registration());
+      mapCanvas.focus();
+    });
+    registrationUndoPair.addEventListener("click", () => {
+      this.changeUnderlays((session) => session.undo_registration_pair());
+      mapCanvas.focus();
+    });
+    registrationCancel.addEventListener("click", () => {
+      this.changeUnderlays((session) => session.cancel_registration());
       mapCanvas.focus();
     });
     addCourseButton.addEventListener("click", () => {
@@ -776,9 +801,19 @@ class Editor {
     findingsButton.setAttribute("aria-pressed", String(state.page.name === "findings"));
     this.renderDock(state);
     this.renderStatus(state);
+    this.renderRegistrationBand();
     hint.textContent = this.failure ?? state.message?.text ?? state.pressNote ?? state.tool.modeTitle;
     editorRoot.dataset.stage = String(state.stage);
     editorRoot.dataset.paper = String(state.paper);
+  }
+
+  private renderRegistrationBand(): void {
+    const band = this.document.look((session) => JSON.parse(session.registration_band()) as RegistrationBandJson | null);
+    registrationBand.hidden = band === null;
+    registrationSummary.textContent = band?.text ?? "";
+    registrationApply.disabled = !band?.canApply;
+    registrationBand.dataset.pairs = JSON.stringify(band?.pairs ?? []);
+    registrationBand.dataset.pending = JSON.stringify(band?.pending ?? null);
   }
 
   private renderStatus(state: EditorStateJson): void {
@@ -904,7 +939,7 @@ async function openEditor(): Promise<void> {
   const place = rememberedPlace(project.id);
   opened.session.restore_place(place?.stage, place !== null, place?.course ?? undefined);
   const document_ = new EditorDocument(opened.session, () => project.mode === "writable", () => editor?.documentChanged());
-  editor = new Editor(project, document_, renderer, fonts, {});
+  editor = new Editor(project, document_, renderer, fonts, opened.sources, {});
   project.takeDocumentFrom(() => document_.session.committed_project());
   if (import.meta.env.VITE_OMSTR_TESTING === "1") window.omstrEditorProbe = { refusedWhileSourced: () => refusedWhileSourced(project) };
   editor.showMissingCharacters(opened.missingCharacters);
