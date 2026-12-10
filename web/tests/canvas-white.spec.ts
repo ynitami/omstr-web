@@ -256,8 +256,8 @@ test("ChangingThePurpleSettingRebuildsTheLoadedUnderlay", async ({ page }) => {
   const underlay = underlayOf(opened);
   const order = (layers: Opened["layers"]) => layers.map((layer) => `${layer.id}:${JSON.stringify(layer.content.positions ?? null)}`);
   const before = await render(page, { ...SCENE_VIEW, digest: true });
-  const stale = await page.evaluate((underlay) => window.omstrCanvasCheck.setPurpleBlend(underlay, true, false), underlay);
-  expect(order(stale.layers)).toEqual(order(opened.layers));
+  const followed = await page.evaluate((underlay) => window.omstrCanvasCheck.setPurpleBlend(underlay, true, false), underlay);
+  expect(order(followed.layers)).not.toEqual(order(opened.layers));
   const reloaded = await page.evaluate((underlay) => window.omstrCanvasCheck.setPurpleBlend(underlay, true, true), underlay);
   expect(order(reloaded.layers)).not.toEqual(order(opened.layers));
   expect((await render(page, { ...SCENE_VIEW, digest: true })).digest).not.toBe(before.digest);

@@ -23,6 +23,8 @@ const FONT_FILES = { regular: "BIZUDGothic-Regular.ttf", bold: "BIZUDGothic-Bold
 const outDir = resolve(testOutDir, "fonts");
 const DEV_SERVER_WORKER_REFUSAL = "console.error: The script has an unsupported MIME type ('text/html').";
 
+test.describe.configure({ mode: "default" });
+
 const LATIN_PLAN = syntheticEvent("Latin plan", COURSE_CONTROLS, TWO_COURSES, { competitors: [], teams: [], sheets: [], classes: [], specialSymbols: [], forks: [], custom: { colors: [], objects: [], symbols: [] }, assignments: { competitors: [], teamLegs: [] } });
 
 async function editorAt(playwright: Record<"webkit" | "chromium" | "firefox", BrowserType>, browserName: string, base: string): Promise<ProjectsWindow> {
