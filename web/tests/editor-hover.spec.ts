@@ -103,6 +103,36 @@ test.describe("光らせる物と状態の文", () => {
     }
   });
 
+  test("TheBoxBeingDraggedIsDrawnLastAndGoesOnRelease", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "dragged-box");
+    try {
+      const drags: { stage: number; slot: string; modifier: string | null; kind: string }[] = [
+        { stage: 2, slot: "select", modifier: "Shift", kind: "marquee-draft" },
+        { stage: 4, slot: "printArea", modifier: null, kind: "print-area-draft" },
+      ];
+      for (const drag of drags) {
+        await enterStage(pane, drag.stage);
+        await chooseSlot(pane, drag.slot);
+        await pane.evaluate(() => window.omstrEditorTesting!.setViewport({ x: 50, y: -30 }, 6));
+        await drawn(pane);
+        const start = await pageOf(pane, EMPTY);
+        const end = await pageOf(pane, { x: EMPTY.x + 30, y: EMPTY.y + 25 });
+        await pane.mouse.move(start.x, start.y);
+        if (drag.modifier) await pane.keyboard.down(drag.modifier);
+        await pane.mouse.down();
+        await pane.mouse.move(end.x, end.y, { steps: 8 });
+        await drawn(pane);
+        expect((await overlayKinds(pane)).at(-1), drag.kind).toBe(drag.kind);
+        await pane.mouse.up();
+        if (drag.modifier) await pane.keyboard.up(drag.modifier);
+        await drawn(pane);
+        expect(await overlayKinds(pane), drag.kind).not.toContain(drag.kind);
+      }
+    } finally {
+      await projects.close();
+    }
+  });
+
   test("SpaceShowsTheHandWhileHeld", async ({ playwright, browserName }) => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "status-space");
     try {

@@ -14,7 +14,8 @@ use omstr_export::mark::MarkShape;
 use omstr_model::symbology::PurpleLayer;
 use omstr_model::event::PurpleBlend;
 use omstr_export::canvas_tags::{map_window_tags, split_tags, BundledTagFont};
-use omstr_export::canvas_overlay::{canvas_overlay, FillRule, OverlayInputs, OverlayItem, OverlayPart, Rgba};
+use omstr_edit::map_press::Gesture;
+use omstr_export::canvas_overlay::{canvas_overlay, FillRule, OverlayInputs, OverlayItem, OverlayPart, OverlayStroke, Rgba, HIGHLIGHT, PRINT_AREA_BORDER, PRINT_AREA_DASH};
 use omstr_export::paper_notice_tags::paper_notice_tags;
 use omstr_edit::sheet_notices::{sheet_notices, SheetNotice, SheetNoticeContext};
 use omstr_model::sheet::{SheetID, SheetWindowID};
@@ -102,6 +103,20 @@ fn part_json(part: &OverlayPart) -> Value {
 
 fn rgba_json(color: &Rgba) -> Value {
     json!([color.red, color.green, color.blue, color.alpha])
+}
+
+const MARQUEE_DASH: [f64; 2] = [4.0, 3.0];
+const MARQUEE_FILL: Rgba = HIGHLIGHT.with_alpha(0.08);
+
+fn drag_box(gesture: Option<&Gesture>) -> Option<OverlayItem> {
+    let (kind, start, current, fill, stroke) = match gesture? {
+        Gesture::Marquee { start, current } => ("marquee-draft", start, current, Some((MARQUEE_FILL, FillRule::Winding)), OverlayStroke { color: HIGHLIGHT, width: 1.0, dash: MARQUEE_DASH.to_vec(), round: false }),
+        Gesture::PrintArea { start, current } => ("print-area-draft", start, current, None, OverlayStroke { color: PRINT_AREA_BORDER, width: 1.0, dash: PRINT_AREA_DASH.to_vec(), round: false }),
+        _ => return None,
+    };
+    let mut path = Path::new();
+    path.add_rect(Rect::new(start.x.min(current.x), start.y.min(current.y), (current.x - start.x).abs(), (current.y - start.y).abs()));
+    Some(OverlayItem { kind, parts: vec![OverlayPart::Map(path)], fill, stroke: Some(stroke), clip_out: Vec::new() })
 }
 
 pub fn overlay_json(items: &[OverlayItem]) -> Value {
@@ -632,7 +647,8 @@ impl CanvasSession {
             fonts: &self.fonts,
             sheet_notices: &notices,
         };
-        let items = canvas_overlay(&self.state, &inputs).map_err(glyphs)?;
+        let mut items = canvas_overlay(&self.state, &inputs).map_err(glyphs)?;
+        items.extend(drag_box(self.state.gesture()));
         Ok(overlay_json(&items).to_string())
     }
 
