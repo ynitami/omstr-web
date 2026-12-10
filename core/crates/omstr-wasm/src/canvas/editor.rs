@@ -190,7 +190,8 @@ impl CanvasSession {
         later_stage_hits(&self.state, &sources, point, tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))
     }
 
-    fn after_change(&mut self) {
+    pub(crate) fn after_change(&mut self) {
+        self.follow_page();
         self.cache.refresh(&self.state);
     }
 
@@ -230,6 +231,7 @@ impl CanvasSession {
             "georeferenced": is_georeferenced(state),
             "menuOpen": self.menu.is_some(),
             "status": self.status_json(),
+            "page": self.page_json(),
         })
     }
 }
@@ -322,14 +324,17 @@ impl CanvasSession {
 
     pub fn choose_slot(&mut self, name: &str) -> Result<Option<String>, JsError> {
         let slot = DockSlot::named(name).ok_or_else(|| JsError::new(&format!("台の道具 {name} は無い")))?;
-        let failure = dock::choose(slot, &mut self.state, &self.dock_choices);
+        let failure = self.choosing_tool(|session| dock::choose(slot, &mut session.state, &session.dock_choices));
+        if failure.is_some() && slot == DockSlot::Custom {
+            self.show_entry(omstr_edit::document_state::pages::PageEntry::Outline(omstr_edit::document_state::pages::SidebarPage::Custom));
+        }
         self.after_change();
         Ok(failure.map(str::to_string))
     }
 
     pub fn pin_slot(&mut self, name: &str) -> Result<Option<String>, JsError> {
         let slot = DockSlot::named(name).ok_or_else(|| JsError::new(&format!("台の道具 {name} は無い")))?;
-        let failure = dock::pin(slot, &mut self.state, &self.dock_choices);
+        let failure = self.choosing_tool(|session| dock::pin(slot, &mut session.state, &session.dock_choices));
         self.after_change();
         Ok(failure.map(str::to_string))
     }
@@ -337,7 +342,7 @@ impl CanvasSession {
     pub fn letter_key(&mut self, key: &str) -> String {
         let mut characters = key.chars();
         let (Some(character), None) = (characters.next(), characters.next()) else { return json!({ "taken": false }).to_string() };
-        let result = dock::press_key(character, &mut self.state, &self.dock_choices);
+        let result = self.choosing_tool(|session| dock::press_key(character, &mut session.state, &session.dock_choices));
         self.after_change();
         match result {
             Some(failure) => json!({ "taken": true, "failure": failure }),
@@ -347,7 +352,7 @@ impl CanvasSession {
     }
 
     pub fn enter_stage(&mut self, stage: u32) -> Result<(), JsError> {
-        self.state.enter(stage_of(stage)?);
+        self.show_entry(omstr_edit::document_state::pages::PageEntry::Stage(stage_of(stage)?));
         self.after_change();
         Ok(())
     }
@@ -361,6 +366,7 @@ impl CanvasSession {
         }
         let stage = stage.and_then(|number| stage_of(number).ok()).unwrap_or_else(|| self.state.initial_stage());
         self.state.enter(stage);
+        self.reopen_page();
         self.after_change();
     }
 
@@ -442,6 +448,10 @@ impl CanvasSession {
         };
         self.after_change();
         Ok(outcome_json(&outcome).to_string())
+    }
+
+    pub fn clear_message(&mut self) {
+        self.state.clear_message();
     }
 
     pub fn close_menu(&mut self) {

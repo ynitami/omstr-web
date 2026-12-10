@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 omstr-edit = { path = "../omstr-edit" }
 omstr-export = { path = "../omstr-export" }
+omstr-rules = { path = "../omstr-rules" }
 omstr-ocad.workspace = true
 omstr-symbolize.workspace = true
 omstr-text.workspace = true

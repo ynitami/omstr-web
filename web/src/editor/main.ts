@@ -1,7 +1,7 @@
 import init, { CanvasSession } from "../pkg/omstr_wasm.js";
 import { registerServiceWorker } from "../app/serviceWorkerRegistration";
 import { fetchJapaneseFonts, type FetchedJapaneseFonts } from "../fonts/japaneseFonts";
-import type { EveryCourseReport } from "../heavy/protocol";
+import type { EveryCourseReport, FindingDestinationJson } from "../heavy/protocol";
 import { liveWorkerCount } from "../heavy/runInWorker";
 import { backingSize, mapPoint, pickTolerance, screenPoint, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
 import { MapRenderer, underlaysOf } from "../canvas/mapRenderer";
@@ -17,8 +17,12 @@ import { EveryCourseCheck, type CheckFonts, type CheckHold } from "./everyCourse
 import { rememberedPlace, rememberPlace } from "./placeMemory";
 import { isTextField, keyAction, type KeyAction } from "./keys";
 import { MapMenu } from "./mapMenu";
+import { findingsButtonText, findingsPageView } from "./findingsPage";
+import { Outline } from "./outline";
+import { outlineShown, rememberOutlineShown } from "./outlinePreference";
+import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
 import { ACTUAL_SIZE_POINTS_PER_MM, MapView, type MapRect, type Obstructions } from "./mapView";
-import type { EditorStateJson, HitTestJson, LetterKeyJson, MapMenuJson, MenuItemJson, OutcomeJson, StageRowJson } from "./wasmTypes";
+import type { EditorStateJson, HitTestJson, LetterKeyJson, MapMenuJson, MenuItemJson, OutcomeJson, PageMenuJson } from "./wasmTypes";
 
 const PRESS_SHIFT = 1;
 const PRESS_OPTION = 2;
@@ -42,6 +46,10 @@ const dock = element<HTMLDivElement>("dock");
 const dockArea = element<HTMLDivElement>("dock-area");
 const canvasStatus = element<HTMLUListElement>("canvas-status");
 const outline = element<HTMLElement>("outline");
+const sidebarRoot = element<HTMLElement>("sidebar");
+const findingsButton = element<HTMLButtonElement>("top-findings");
+const pageMenu = element<HTMLSelectElement>("page-menu");
+const outlineToggle = element<HTMLButtonElement>("toggle-outline");
 const projectName = element<HTMLSpanElement>("project-name");
 const coursePicker = element<HTMLSelectElement>("course-picker");
 const addCourseButton = element<HTMLButtonElement>("add-course");
@@ -126,21 +134,53 @@ class Editor {
   private gestureScale = 1;
   private overlayKinds: string[] = [];
   private readonly clicks = new ClickCounter();
-  private readonly stageRows = new Map<number, HTMLButtonElement>();
   private report: EveryCourseReport | null = null;
   private missingCharacters = 0;
   private readonly check = new EveryCourseCheck((report) => {
     this.report = report;
-    this.renderStages(this.state);
+    this.renderOutline(this.state);
+    this.sidebar.render(this.state);
   });
+  private readonly outline = new Outline(outline, {
+    enterStage: (stage) => {
+      this.enterStage(stage);
+      mapCanvas.focus();
+    },
+    showPage: (name) => {
+      this.showPage(name);
+      mapCanvas.focus();
+    },
+    openFindings: () => {
+      this.openFindings();
+      mapCanvas.focus();
+    },
+  });
+  private readonly sidebar: Sidebar;
 
   constructor(
     readonly project: ProjectSession,
     readonly document: EditorDocument,
     readonly renderer: MapRenderer,
     private readonly fonts: JapaneseFontLoader,
+    pageViews: Partial<Record<PageName, PageView>>,
   ) {
     this.state = document.state();
+    const ownViews: Partial<Record<PageName, PageView>> = { findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)), ...pageViews };
+    const views = Object.fromEntries(PAGE_VIEW_NAMES.map((name) => [name, ownViews[name] ?? emptyPageView()])) as Record<PageName, PageView>;
+    this.sidebar = new Sidebar(sidebarRoot, views, {
+      closeMessage: () => {
+        this.document.look((session) => session.clear_message());
+        this.refresh();
+      },
+      addCourse: () => {
+        this.document.edit((session) => session.add_course());
+        this.refresh();
+      },
+      chooseCourse: (id) => {
+        this.document.look((session) => session.choose_course(id));
+        this.refresh();
+      },
+    });
   }
 
   showMissingCharacters(count: number): void {
@@ -429,6 +469,18 @@ class Editor {
 
   private keyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || isTextField(event.target) || confirmDialog.open) return;
+    if (event.ctrlKey && event.metaKey && !event.altKey && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      this.toggleOutline();
+      return;
+    }
+    if (event.target instanceof Node && outline.contains(event.target) && (event.key === "ArrowUp" || event.key === "ArrowDown") && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      this.document.look((session) => session.step_page(event.key === "ArrowUp" ? -1 : 1));
+      this.refresh();
+      outline.querySelector<HTMLElement>('.page-row[aria-current="page"]')?.focus();
+      return;
+    }
     if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
     const action = keyAction(event);
     if (!action) return;
@@ -503,6 +555,36 @@ class Editor {
     this.refresh();
   }
 
+  showPage(name: string): void {
+    this.document.look((session) => session.show_page(name));
+    this.refresh();
+  }
+
+  goToFinding(destination: FindingDestinationJson): void {
+    const arrival = this.document.look((session) => JSON.parse(session.go_to_finding(JSON.stringify(destination))) as { focus: [number, number] | null });
+    if (arrival.focus) this.view.setViewport({ x: arrival.focus[0], y: arrival.focus[1] }, this.view.pointsPerMm);
+    this.refresh();
+    mapCanvas.focus();
+  }
+
+  openFindings(): void {
+    this.document.look((session) => session.open_findings());
+    this.refresh();
+  }
+
+  toggleOutline(): void {
+    const shown = editorRoot.dataset.outline !== "shown";
+    rememberOutlineShown(shown);
+    this.showOutline(shown);
+  }
+
+  showOutline(shown: boolean): void {
+    editorRoot.dataset.outline = shown ? "shown" : "hidden";
+    outline.hidden = !shown;
+    outlineToggle.textContent = shown ? "目次を隠す" : "目次を出す";
+    outlineToggle.setAttribute("aria-pressed", String(!shown));
+  }
+
   private bindChrome(): void {
     coursePicker.addEventListener("change", () => {
       const course = coursePicker.value;
@@ -535,6 +617,32 @@ class Editor {
       this.refresh();
     });
     backButton.addEventListener("click", () => void this.leave());
+    findingsButton.addEventListener("click", () => {
+      this.openFindings();
+      mapCanvas.focus();
+    });
+    outlineToggle.addEventListener("click", () => this.toggleOutline());
+    this.renderPageMenu();
+    pageMenu.addEventListener("change", () => {
+      const name = pageMenu.value;
+      if (name === "") return;
+      if (name === "findings") this.openFindings();
+      else this.showPage(name);
+      mapCanvas.focus();
+    });
+  }
+
+  private renderPageMenu(): void {
+    const menu = JSON.parse(CanvasSession.page_menu()) as PageMenuJson;
+    const groups = menu.map((group) => {
+      const options = group.pages.map(({ name, title }) => Object.assign(document.createElement("option"), { value: name, textContent: title }));
+      if (group.title === null) return options;
+      const optgroup = document.createElement("optgroup");
+      optgroup.label = group.title;
+      optgroup.append(...options);
+      return [optgroup];
+    });
+    pageMenu.replaceChildren(...groups.flat());
   }
 
   private async leave(): Promise<void> {
@@ -572,7 +680,10 @@ class Editor {
     showMapButton.setAttribute("aria-pressed", String(!state.paper));
     showPaperButton.setAttribute("aria-pressed", String(state.paper));
     showPaperButton.disabled = !state.canShowPaper;
-    this.renderStages(state);
+    this.renderOutline(state);
+    this.sidebar.render(state);
+    pageMenu.value = state.page.name;
+    findingsButton.setAttribute("aria-pressed", String(state.page.name === "findings"));
     this.renderDock(state);
     this.renderStatus(state);
     hint.textContent = this.failure ?? state.message?.text ?? state.pressNote ?? state.tool.modeTitle;
@@ -602,47 +713,10 @@ class Editor {
     coursePicker.value = state.course ?? "";
   }
 
-  private renderStages(state: EditorStateJson): void {
-    const rows = state.stages.map((stage) => this.stageRow(stage.number));
-    if (rows.length !== outline.children.length || rows.some((row, index) => outline.children[index] !== row)) outline.replaceChildren(...rows);
-    state.stages.forEach((stage, index) => this.fillStageRow(rows[index], stage, state.stage));
-  }
-
-  private stageRow(stage: number): HTMLButtonElement {
-    const existing = this.stageRows.get(stage);
-    if (existing) return existing;
-    const row = document.createElement("button");
-    row.type = "button";
-    row.className = "stage-row";
-    row.dataset.testid = `stage-row-${stage}`;
-    const number = document.createElement("span");
-    number.className = "number";
-    number.textContent = String(stage);
-    row.append(number, document.createElement("span"));
-    row.addEventListener("click", () => {
-      this.enterStage(stage);
-      mapCanvas.focus();
-    });
-    this.stageRows.set(stage, row);
-    return row;
-  }
-
-  private fillStageRow(row: HTMLButtonElement, stage: StageRowJson, current: number): void {
-    row.title = `${stage.numberedTitle}（${stage.number}）`;
-    row.setAttribute("aria-current", String(current === stage.number));
-    keepText(row.children[1], stage.title);
-    const progress = this.report?.stages.find((entry) => entry.number === stage.number);
-    row.dataset.checked = String(progress !== undefined);
-    const badge = progress && progress.warnings > 0 ? String(progress.warnings) : progress?.complete === true ? "✓" : null;
-    const shown = row.querySelector<HTMLElement>(".badge");
-    if (badge === null) {
-      shown?.remove();
-      return;
-    }
-    const mark = shown ?? row.appendChild(document.createElement("span"));
-    mark.className = progress!.warnings > 0 ? "badge warning" : "badge done";
-    mark.dataset.testid = `stage-badge-${stage.number}`;
-    keepText(mark, badge);
+  private renderOutline(state: EditorStateJson): void {
+    this.outline.render(state, this.report);
+    findingsButton.textContent = findingsButtonText(this.report);
+    outline.dataset.pageTable = CanvasSession.page_table();
   }
 
   private renderDock(state: EditorStateJson): void {
@@ -702,10 +776,6 @@ class Editor {
   }
 }
 
-function keepText(element: Element, text: string): void {
-  if (element.textContent !== text) element.textContent = text;
-}
-
 async function openEditor(): Promise<void> {
   const reading = readProjectId(window.location);
   if (reading.kind !== "found") return showMissing(reading.kind);
@@ -744,9 +814,10 @@ async function openEditor(): Promise<void> {
   const place = rememberedPlace(project.id);
   opened.session.restore_place(place?.stage, place !== null, place?.course ?? undefined);
   const document_ = new EditorDocument(opened.session, () => project.mode === "writable", () => editor?.documentChanged());
-  editor = new Editor(project, document_, renderer, fonts);
+  editor = new Editor(project, document_, renderer, fonts, {});
   project.takeDocumentFrom(() => document_.session.committed_project());
   editor.showMissingCharacters(opened.missingCharacters);
+  editor.showOutline(outlineShown());
   editor.start();
   window.omstrEditorTesting = editor.testing();
   await renderer.relayer(opened.session);

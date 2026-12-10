@@ -44,6 +44,7 @@ use crate::canvas_scenes::{area_triangles, hidden_kind_name};
 use crate::dock::DockChoices;
 
 pub mod editor;
+pub mod pages;
 mod probe;
 pub mod status;
 
@@ -269,12 +270,16 @@ pub struct CanvasSession {
     menu: Option<editor::OpenMenu>,
     dock_choices: DockChoices,
     hover: Option<status::Hover>,
+    pages: pages::PagePlace,
+    open_info: Option<String>,
 }
 
 impl CanvasSession {
     pub fn open(event: Event, ids: RandomBytes) -> CanvasSession {
+        let state = DocumentState::new(event, ids);
+        let pages = pages::PagePlace::new(state.stage(), state.tool().clone());
         CanvasSession {
-            state: DocumentState::new(event, ids),
+            state,
             cache: CanvasCache::default(),
             underlays: Vec::new(),
             files: HashMap::new(),
@@ -286,6 +291,8 @@ impl CanvasSession {
             menu: None,
             dock_choices: DockChoices::default(),
             hover: None,
+            pages,
+            open_info: None,
         }
     }
 

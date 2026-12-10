@@ -98,7 +98,14 @@ export type BuiltUnderlayScene = { bounds: RectFields; mesh: UnderlaySceneMesh |
 
 export type StageProgressReport = { number: number; warnings: number; complete: boolean | null };
 
+export type FindingTargetJson = { kind: string } & Record<string, string | null>;
+
+export type FindingDestinationJson = { stage: number; course: string | null; target: FindingTargetJson; location: [number, number] | null };
+
+export type FindingRowJson = { warning: boolean; text: string; destination: FindingDestinationJson };
+
 export type EveryCourseReport = {
+  rows: FindingRowJson[];
   findings: number;
   warnings: number;
   maskNotices: number;

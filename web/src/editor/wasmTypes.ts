@@ -10,6 +10,23 @@ export type DockSlotJson = { name: string; key: string; label: string; title: st
 
 export type StageRowJson = { number: number; title: string; numberedTitle: string };
 
+export type OutlinePageJson = { name: string; title: string; changed: boolean; allCourses: boolean };
+
+export type PageJson = {
+  name: string;
+  title: string;
+  reach: string | null;
+  panels: string[];
+  emptyCourse: boolean;
+  hasCourses: boolean;
+  outline: { stage: number; pages: OutlinePageJson[] }[];
+  openInfo: string | null;
+};
+
+export type PageTableJson = { stages: { number: number; pages: string[] }[]; outside: string[] };
+
+export type PageMenuJson = { title: string | null; pages: { name: string; title: string }[] }[];
+
 export type PageMessageJson = { kind: "info" | "failure"; text: string } | null;
 
 export type EditorStateJson = {
@@ -38,6 +55,7 @@ export type EditorStateJson = {
   georeferenced: boolean;
   menuOpen: boolean;
   status: CanvasStatusJson;
+  page: PageJson;
 };
 
 export type CanvasCursor = "pointer" | "crosshair" | "default";

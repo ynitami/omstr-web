@@ -13,6 +13,8 @@ use wasm_bindgen::prelude::*;
 
 use crate::canvas::editor::stage_number;
 use crate::dock::event_is_georeferenced;
+use crate::finding_json::destination_json;
+use omstr_rules::Severity;
 
 pub fn every_course_report(event: &Event, fonts: &FontLibrary) -> Value {
     let checks = CourseChecks::new(event, vec![]);
@@ -28,7 +30,16 @@ pub fn every_course_report(event: &Event, fonts: &FontLibrary) -> Value {
             json!({ "number": stage_number(*stage), "warnings": progress.warnings, "complete": progress.is_complete })
         })
         .collect();
+    let row = |warning: bool, text: String, destination: Value| json!({ "warning": warning, "text": text, "destination": destination });
+    let rows: Vec<Value> = findings
+        .iter()
+        .map(|merged| row(merged.finding().severity == Severity::Warning, merged.finding().message.clone(), destination_json(&merged.destination(None))))
+        .chain(mask_notices.iter().map(|notice| row(false, notice.message(), destination_json(&notice.destination()))))
+        .chain(sheet_notices.iter().map(|notice| row(false, notice.message(), destination_json(&notice.destination()))))
+        .chain(paper_notices.iter().map(|notice| row(false, notice.message(), destination_json(&notice.destination()))))
+        .collect();
     json!({
+        "rows": rows,
         "findings": findings.len(),
         "warnings": stage_warnings(&findings).values().sum::<usize>(),
         "maskNotices": mask_notices.len(),
