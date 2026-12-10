@@ -33,7 +33,6 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: resolve(webRoot, "index.html"),
-        vertical: resolve(webRoot, "vertical.html"),
         projects: resolve(webRoot, "projects.html"),
         editor: resolve(webRoot, "editor.html"),
       },

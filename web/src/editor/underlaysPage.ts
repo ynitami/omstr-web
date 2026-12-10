@@ -10,6 +10,7 @@ export type UnderlayActions = {
   setDisplay(id: string, dimPercent: number, grayscale: boolean): void;
   setPurpleBlend(id: string, multiply: boolean): void;
   setLowerPurplePosition(id: string, position: number): void;
+  reducedTo(id: string): [width: number, height: number] | undefined;
 };
 
 const ACCEPTED = ".ocd,.pdf,.png,.jpg,.jpeg,.tif,.tiff,image/png,image/jpeg,image/tiff,application/pdf";
@@ -138,6 +139,14 @@ function underlayRow(row: UnderlayRowJson, actions: UnderlayActions): HTMLElemen
   const parts: HTMLElement[] = [head];
   const status = statusBlock(row, actions);
   if (status) parts.push(status);
+  const reduced = actions.reducedTo(row.id);
+  if (reduced) {
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.dataset.testid = "underlay-reduced";
+    note.textContent = `画素が多すぎるので、${reduced[0]}×${reduced[1]} 画素に縮めて描きました`;
+    parts.push(note);
+  }
   parts.push(formRow("薄く", dim, dimValue), formRow("表示", grayLabel), ...purpleRows(row, actions));
   if (!row.reference) parts.push(formRow("", button("対応点で合わせる", "underlay-register", () => actions.startRegistration(row.id))));
   box.append(...parts);
@@ -147,7 +156,7 @@ function underlayRow(row: UnderlayRowJson, actions: UnderlayActions): HTMLElemen
 export function underlaysPageView(actions: UnderlayActions): PageView {
   let shown = "";
   return (body, state: EditorStateJson) => {
-    const key = JSON.stringify(state.underlays);
+    const key = JSON.stringify([state.underlays, state.underlays.map((row) => actions.reducedTo(row.id) ?? null)]);
     if (key === shown && body.childElementCount > 0) return;
     shown = key;
     const caption = document.createElement("div");

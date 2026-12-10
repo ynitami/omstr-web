@@ -30,7 +30,7 @@ export type ProjectsWindow = {
 
 type BrowserTypes = { webkit: BrowserType; chromium: BrowserType; firefox: BrowserType };
 
-async function launchAt(
+export async function launchAt(
   playwright: BrowserTypes,
   browserName: string,
   userDataDir: string,

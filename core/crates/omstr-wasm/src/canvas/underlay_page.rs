@@ -5,6 +5,8 @@ use omstr_underlay::{UnderlayFileState, UnderlayLoadError, UnderlayStatus};
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
+use omstr_symbolize::text_run::{map_text, missing_characters, needs_japanese_font, TextSetting};
+
 use super::CanvasSession;
 
 fn rect_of(values: &[f64]) -> Result<MapRect, JsError> {
@@ -191,5 +193,24 @@ impl CanvasSession {
             "pending": session.pending_underlay_point.map(|point| [point.x, point.y]),
         })
         .to_string()
+    }
+
+    pub fn underlay_text(&self) -> String {
+        let setting = TextSetting::bundled(&self.fonts);
+        let mut glyphs = 0;
+        let mut missing = 0;
+        let mut needs_japanese = false;
+        for file in self.files.values() {
+            let text = map_text(file, &setting);
+            glyphs += text
+                .objects
+                .iter()
+                .flat_map(|object| &object.runs)
+                .map(|run| run.lines.iter().flat_map(|line| line.chars()).filter(|character| !character.is_whitespace() && self.fonts.glyph_for(*character, run.font.face).is_some()).count())
+                .sum::<usize>();
+            missing += missing_characters(file, &setting);
+            needs_japanese |= needs_japanese_font(file);
+        }
+        json!({ "glyphs": glyphs, "missing": missing, "needsJapanese": needs_japanese, "japaneseFonts": self.fonts.has_japanese() }).to_string()
     }
 }

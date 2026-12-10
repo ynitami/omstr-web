@@ -108,11 +108,18 @@ async function prepareLayout(folder: FileSystemDirectoryHandle): Promise<void> {
   }
 }
 
+const PROTOTYPE_FOLDER = "v-prototype";
+
+async function forgetPrototype(root: FileSystemDirectoryHandle): Promise<void> {
+  await root.removeEntry(PROTOTYPE_FOLDER, { recursive: true }).catch(() => undefined);
+}
+
 export async function openDeviceStore(onWaitingForOtherTabs: () => void): Promise<DeviceStoreOpening> {
   if (!navigator.storage?.getDirectory) return { usable: false, problem: new StorageProblem("deviceStorageUnavailable", "no OPFS") };
   let folder: FileSystemDirectoryHandle;
   try {
     const root = await navigator.storage.getDirectory();
+    await forgetPrototype(root);
     folder = await root.getDirectoryHandle(DEVICE_FOLDER, { create: true });
   } catch (error) {
     return { usable: false, problem: new StorageProblem("deviceStorageUnavailable", error instanceof Error ? `${error.name}: ${error.message}` : String(error)) };

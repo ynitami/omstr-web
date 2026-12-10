@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { collectPageProblems } from "./support/pageProblems.ts";
+import { openInEditor } from "./support/mapPage.ts";
 import {
   acceptDialogs,
   type DialogAnswers,
@@ -263,22 +264,29 @@ test.describe("二つのタブ", () => {
   });
 });
 
-test("v-prototype の試作のデータは、一覧に出ず、取り込んでも変わらない", async ({ playwright, browserName }) => {
-  const window = await launchProjects(playwright, browserName, "prototype-kept");
-  try {
-    await skipWithoutOpfs(window.page, browserName);
-    await writeOpfsFiles(window.page, {
-      "v-prototype/sample.ocd/map.ocd": new Uint8Array(readFileSync(syntheticMap)),
-      "v-prototype/sample.ocd/course.json": new TextEncoder().encode('{"mapName":"sample.ocd"}'),
-    });
-    const prototypeBefore = Object.entries(await opfsSnapshot(window.page)).filter(([path]) => path.startsWith("v-prototype/"));
-    await window.page.reload();
-    await expect(listItems(window.page)).toHaveCount(0);
-    await importSample(window.page, "prototype-kept");
-    await expect(listItems(window.page)).toHaveCount(1);
-    const prototypeAfter = Object.entries(await opfsSnapshot(window.page)).filter(([path]) => path.startsWith("v-prototype/"));
-    expect(prototypeAfter).toEqual(prototypeBefore);
-  } finally {
-    await window.close();
-  }
-});
+for (const opened of ["projects", "editor"] as const) {
+  test(`v-prototype の試作のデータは、${opened === "projects" ? "一覧" : "編集"}のページを開くと黙って消える`, async ({ playwright, browserName }) => {
+    const window = await launchProjects(playwright, browserName, `prototype-forgotten-${opened}`);
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      await importSample(window.page, `prototype-forgotten-${opened}`);
+      await writeOpfsFiles(window.page, {
+        "v-prototype/sample.ocd/map.ocd": new Uint8Array(readFileSync(syntheticMap)),
+        "v-prototype/sample.ocd/course.json": new TextEncoder().encode('{"mapName":"sample.ocd"}'),
+      });
+      expect(Object.keys(await opfsSnapshot(window.page)).filter((path) => path.startsWith("v-prototype/"))).toContain("v-prototype/sample.ocd/map.ocd");
+      const dialogs: string[] = [];
+      window.page.on("dialog", (dialog) => {
+        dialogs.push(dialog.message());
+        void dialog.dismiss();
+      });
+      if (opened === "projects") await window.page.reload();
+      else await openInEditor(window.page, 0);
+      await expect.poll(async () => Object.keys(await opfsSnapshot(window.page)).filter((path) => path.startsWith("v-prototype/"))).toEqual([]);
+      if (opened === "projects") await expect(listItems(window.page)).toHaveCount(1);
+      expect(dialogs).toEqual([]);
+    } finally {
+      await window.close();
+    }
+  });
+}

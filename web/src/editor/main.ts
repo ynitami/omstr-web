@@ -209,6 +209,7 @@ class Editor {
         relinkFile: (id, file) => void this.relinkUnderlayFile(id, file).catch((error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`)),
         remove: (id) => this.changeUnderlays((session) => session.remove_underlay(id)),
         acceptExtent: (id) => this.changeUnderlays((session) => session.accept_changed_extent(id)),
+        reducedTo: (id) => this.renderer.reducedRasters.get(id),
         startRegistration: (id) => this.changeUnderlays((session) => session.start_registration(id)),
         setDisplay: (id, dimPercent, grayscale) => this.changeUnderlays((session) => session.set_display(id, dimPercent, grayscale)),
         setPurpleBlend: (id, multiply) => this.changeUnderlays((session) => session.set_purple_blend(id, multiply)),
@@ -312,8 +313,13 @@ class Editor {
     this.renderChrome();
     this.relayering = this.relayering.then(async () => {
       await this.renderer.relayer(this.session);
+      this.showUnderlayText();
       this.requestFrame();
     });
+  }
+
+  showUnderlayText(): void {
+    mapCanvas.dataset.underlayText = this.session.underlay_text();
   }
 
   requestFrame(): void {
@@ -947,6 +953,7 @@ async function openEditor(): Promise<void> {
   editor.start();
   window.omstrEditorTesting = editor.testing();
   await renderer.relayer(opened.session);
+  editor.showUnderlayText();
   editor.requestFrame();
   editor.requestCheck();
   window.addEventListener("pageshow", (event) => {

@@ -64,6 +64,8 @@ export class MapRenderer {
     return this.layerList;
   }
 
+  readonly reducedRasters = new Map<string, [width: number, height: number]>();
+
   get loadedUnderlays(): string[] {
     return [...this.ocadBytes.keys(), ...this.sceneOf.rasters.keys()].sort();
   }
@@ -105,6 +107,8 @@ export class MapRenderer {
       toReference: underlay.toReference,
       tileLimit: textureTileLimit(this.gl),
     });
+    if (opened.reduced) this.reducedRasters.set(underlay.id, [opened.rasterWidth, opened.rasterHeight]);
+    else this.reducedRasters.delete(underlay.id);
     const [width, height] = opened.imageSize ?? [opened.rasterWidth, opened.rasterHeight];
     session.load_raster_underlay(underlay.id, width, height);
     const uploaded = this.underlayRenderer.upload(opened);
