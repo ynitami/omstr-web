@@ -18,7 +18,7 @@ import { rememberedPlace, rememberPlace } from "./placeMemory";
 import { isTextField, keyAction, type KeyAction } from "./keys";
 import { MapMenu } from "./mapMenu";
 import { ACTUAL_SIZE_POINTS_PER_MM, MapView, type MapRect, type Obstructions } from "./mapView";
-import type { EditorStateJson, HitTestJson, LetterKeyJson, MapMenuJson, MenuItemJson, OutcomeJson } from "./wasmTypes";
+import type { EditorStateJson, HitTestJson, LetterKeyJson, MapMenuJson, MenuItemJson, OutcomeJson, StageRowJson } from "./wasmTypes";
 
 const PRESS_SHIFT = 1;
 const PRESS_OPTION = 2;
@@ -126,6 +126,7 @@ class Editor {
   private gestureScale = 1;
   private overlayKinds: string[] = [];
   private readonly clicks = new ClickCounter();
+  private readonly stageRows = new Map<number, HTMLButtonElement>();
   private report: EveryCourseReport | null = null;
   private missingCharacters = 0;
   private readonly check = new EveryCourseCheck((report) => {
@@ -602,37 +603,46 @@ class Editor {
   }
 
   private renderStages(state: EditorStateJson): void {
-    outline.replaceChildren(
-      ...state.stages.map((stage) => {
-        const row = document.createElement("button");
-        row.type = "button";
-        row.className = "stage-row";
-        row.dataset.testid = `stage-row-${stage.number}`;
-        row.title = `${stage.numberedTitle}（${stage.number}）`;
-        row.setAttribute("aria-current", String(state.stage === stage.number));
-        const number = document.createElement("span");
-        number.className = "number";
-        number.textContent = String(stage.number);
-        const title = document.createElement("span");
-        title.textContent = stage.title;
-        row.append(number, title);
-        const progress = this.report?.stages.find((entry) => entry.number === stage.number);
-        row.dataset.checked = String(progress !== undefined);
-        const badge = progress && progress.warnings > 0 ? String(progress.warnings) : progress?.complete === true ? "✓" : null;
-        if (badge !== null) {
-          const mark = document.createElement("span");
-          mark.className = progress!.warnings > 0 ? "badge warning" : "badge done";
-          mark.dataset.testid = `stage-badge-${stage.number}`;
-          mark.textContent = badge;
-          row.append(mark);
-        }
-        row.addEventListener("click", () => {
-          this.enterStage(stage.number);
-          mapCanvas.focus();
-        });
-        return row;
-      }),
-    );
+    const rows = state.stages.map((stage) => this.stageRow(stage.number));
+    if (rows.length !== outline.children.length || rows.some((row, index) => outline.children[index] !== row)) outline.replaceChildren(...rows);
+    state.stages.forEach((stage, index) => this.fillStageRow(rows[index], stage, state.stage));
+  }
+
+  private stageRow(stage: number): HTMLButtonElement {
+    const existing = this.stageRows.get(stage);
+    if (existing) return existing;
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "stage-row";
+    row.dataset.testid = `stage-row-${stage}`;
+    const number = document.createElement("span");
+    number.className = "number";
+    number.textContent = String(stage);
+    row.append(number, document.createElement("span"));
+    row.addEventListener("click", () => {
+      this.enterStage(stage);
+      mapCanvas.focus();
+    });
+    this.stageRows.set(stage, row);
+    return row;
+  }
+
+  private fillStageRow(row: HTMLButtonElement, stage: StageRowJson, current: number): void {
+    row.title = `${stage.numberedTitle}（${stage.number}）`;
+    row.setAttribute("aria-current", String(current === stage.number));
+    keepText(row.children[1], stage.title);
+    const progress = this.report?.stages.find((entry) => entry.number === stage.number);
+    row.dataset.checked = String(progress !== undefined);
+    const badge = progress && progress.warnings > 0 ? String(progress.warnings) : progress?.complete === true ? "✓" : null;
+    const shown = row.querySelector<HTMLElement>(".badge");
+    if (badge === null) {
+      shown?.remove();
+      return;
+    }
+    const mark = shown ?? row.appendChild(document.createElement("span"));
+    mark.className = progress!.warnings > 0 ? "badge warning" : "badge done";
+    mark.dataset.testid = `stage-badge-${stage.number}`;
+    keepText(mark, badge);
   }
 
   private renderDock(state: EditorStateJson): void {
@@ -690,6 +700,10 @@ class Editor {
       },
     };
   }
+}
+
+function keepText(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
 }
 
 async function openEditor(): Promise<void> {

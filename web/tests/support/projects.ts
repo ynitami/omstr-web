@@ -42,6 +42,7 @@ async function launchAt(
   const projectsUrl = projectsUrlOf(server);
   await page.goto(projectsUrl);
   await waitReady(page);
+  await reloadPastTransientOpfsFailure(page);
   return {
     context,
     page,
@@ -97,6 +98,19 @@ async function emptyOpfsLeftFromEarlierRuns(page: Page): Promise<void> {
   if (!(await emptyOpfsOfThisOrigin(page))) return;
   await page.reload();
   await waitReady(page);
+}
+
+const transientOpfsFailure = "The operation failed for an unknown transient reason";
+const reloadsPastTransientOpfsFailure = 3;
+
+async function reloadPastTransientOpfsFailure(page: Page): Promise<void> {
+  const storageStatus = page.getByTestId("storage-status");
+  for (let reload = 0; reload < reloadsPastTransientOpfsFailure; reload++) {
+    if (!(await storageStatus.textContent())?.includes(transientOpfsFailure)) return;
+    await page.reload();
+    await waitReady(page);
+  }
+  await expect(storageStatus, `${reloadsPastTransientOpfsFailure} 回読み直しても OPFS の一時的な失敗が続いた`).not.toContainText(transientOpfsFailure);
 }
 
 export async function waitReady(page: Page): Promise<void> {

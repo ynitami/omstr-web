@@ -121,4 +121,20 @@ test.describe("台と段階の行", () => {
       await projects.close();
     }
   });
+
+  test("AStageRowPressedWhileThePageRedrawsStillEntersTheStage", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "map-stage-row-redraw");
+    try {
+      const row = (await pane.getByTestId("stage-row-2").boundingBox())!;
+      await pane.mouse.move(row.x + row.width / 2, row.y + row.height / 2);
+      await pane.mouse.down();
+      const course = (await mapState(pane)).course;
+      await pane.evaluate((shown) => window.omstrEditorTesting!.show(shown, false), course);
+      await pane.mouse.up();
+      await drawn(pane);
+      expect((await mapState(pane)).stage).toBe(2);
+    } finally {
+      await projects.close();
+    }
+  });
 });
