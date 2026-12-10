@@ -50,8 +50,11 @@
       .map-area canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
       .map-area canvas.map { touch-action: none; outline: none; }
       .map-area canvas.overlay { pointer-events: none; }
-      .dock { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgb(0 0 0 / 0.15); }
-      .dock button { border: 1px solid transparent; background: none; color: inherit; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+      .dock-area { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+      .dock-area > * { pointer-events: auto; }
+      .canvas-status { margin: 0; padding: 2px 8px; list-style: none; font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; text-align: center; }
+      .dock { display: flex; gap: 4px; padding: 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgb(0 0 0 / 0.15); }
+      .dock button { white-space: nowrap; border: 1px solid transparent; background: none; color: inherit; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
       .dock button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
       .dock button[data-pinned="true"] { font-weight: bold; }
       .hint { position: absolute; left: 12px; top: 10px; max-width: 60%; padding: 4px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
@@ -99,7 +102,10 @@
           <canvas class="map" data-testid="map-canvas" tabindex="0" aria-label="地図"></canvas>
           <canvas class="overlay" data-testid="map-overlay"></canvas>
           <p class="hint" data-testid="map-hint"></p>
-          <div class="dock" data-testid="dock" role="toolbar" aria-label="道具"></div>
+          <div class="dock-area" data-testid="dock-area">
+            <ul class="canvas-status" data-testid="canvas-status" aria-live="polite"></ul>
+            <div class="dock" data-testid="dock" role="toolbar" aria-label="道具"></div>
+          </div>
         </div>
       </div>
     </div>

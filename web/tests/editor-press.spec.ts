@@ -11,6 +11,7 @@ import {
   drawn,
   mapState,
   enterStage,
+  forkedRelayEvent,
   importProject,
   launchWithProject,
   openInEditor,
@@ -33,28 +34,6 @@ async function pressAndMove(page: Page, from: Point, pixels: Point) {
 }
 
 const LEG_MIDDLE = { x: 60, y: -5 };
-
-function forkedRelayEvent() {
-  const kinds: [string, string][] = [["S1", "start"], ["31", "control"], ["32", "control"], ["33", "control"], ["F1", "finish"]];
-  const controls = kinds.map(([code, kind], index) => ({ id: code, code, kind: kind as "start" | "control" | "finish", at: { x: 20 * index, y: -10 * (index % 2) } }));
-  const placed = (id: string, tag: string) => ({ control: { circleGaps: [], controlID: id, id: `${id}-${tag}` } });
-  const project = syntheticEvent("Relay", controls, [], {
-    forks: [{ id: "fork", branches: [{ id: "left", elements: [placed("31", "left")] }, { id: "right", elements: [placed("32", "right")] }] }],
-    classes: [{ id: "relay", name: "Relay", relayLegs: [{ courseID: "R" }, { courseID: "R" }] }],
-  });
-  const event = project.event as Record<string, unknown>;
-  event.courses = [{
-    elements: [placed("S1", "start"), { fork: "fork" }, placed("33", "after"), placed("F1", "finish")],
-    id: "R",
-    kind: "relayLeg",
-    legs: [],
-    name: "R",
-    omitsNorthLines: false,
-    printScale: 10000,
-    symbolHiding: [],
-  }];
-  return project;
-}
 
 test.describe("押す・引く・離す", () => {
   test("ThreePixelsIsAPressAndFivePixelsIsADrag", async ({ playwright, browserName }) => {

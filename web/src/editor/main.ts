@@ -11,6 +11,7 @@ import { ProjectSession } from "../storage/projectSession";
 import { STORAGE_MESSAGES } from "../storage/messages";
 import { projectsUrl, readProjectId } from "../routes";
 import { askToConfirm } from "./confirmDialog";
+import { ClickCounter } from "./clickCount";
 import { EditorDocument } from "./editorDocument";
 import { EveryCourseCheck, type CheckFonts, type CheckHold } from "./everyCourseCheck";
 import { rememberedPlace, rememberPlace } from "./placeMemory";
@@ -23,6 +24,9 @@ const PRESS_SHIFT = 1;
 const PRESS_OPTION = 2;
 const PRESS_SPACE = 4;
 const LEFT_BUTTON = 0;
+const PRECISE_ZOOM_PER_DELTA = 0.01;
+const COARSE_ZOOM_PER_DELTA = 0.1;
+const COARSE_PAN_PER_DELTA = 10;
 
 function element<T extends HTMLElement>(testId: string): T {
   return document.querySelector<T>(`[data-testid="${testId}"]`)!;
@@ -35,6 +39,8 @@ const mapCanvas = element<HTMLCanvasElement>("map-canvas");
 const overlayCanvas = element<HTMLCanvasElement>("map-overlay");
 const hint = element<HTMLParagraphElement>("map-hint");
 const dock = element<HTMLDivElement>("dock");
+const dockArea = element<HTMLDivElement>("dock-area");
+const canvasStatus = element<HTMLUListElement>("canvas-status");
 const outline = element<HTMLElement>("outline");
 const projectName = element<HTMLSpanElement>("project-name");
 const coursePicker = element<HTMLSelectElement>("course-picker");
@@ -116,6 +122,10 @@ class Editor {
   private relayering: Promise<void> = Promise.resolve();
   private failure: string | null = null;
   private controlClickOpenedMenu = false;
+  private hoverAt: MapPoint | null = null;
+  private gestureScale = 1;
+  private overlayKinds: string[] = [];
+  private readonly clicks = new ClickCounter();
   private report: EveryCourseReport | null = null;
   private missingCharacters = 0;
   private readonly check = new EveryCourseCheck((report) => {
@@ -194,7 +204,7 @@ class Editor {
 
   obstructions(): Obstructions {
     const area = mapArea.getBoundingClientRect();
-    const dockBox = dock.getBoundingClientRect();
+    const dockBox = dockArea.getBoundingClientRect();
     const hintBox = hint.getBoundingClientRect();
     return { left: 0, right: 0, top: hint.hidden ? 0 : Math.max(0, hintBox.bottom - area.top), bottom: Math.max(0, area.bottom - dockBox.top) };
   }
@@ -233,12 +243,13 @@ class Editor {
       mapCanvas.height = backing.height;
     }
     this.renderer.draw(this.session, { centre: view.centre, pixelsPerMm: backing.pixelsPerMm, width: backing.width, height: backing.height }, null);
-    const items = await this.renderer.overlayItems(this.session, view, null).catch(() => []);
+    const items = await this.renderer.overlayItems(this.session, view, this.hoverAt).catch(() => []);
     if (overlayCanvas.width !== backing.width || overlayCanvas.height !== backing.height) {
       overlayCanvas.width = backing.width;
       overlayCanvas.height = backing.height;
     }
     paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items);
+    this.overlayKinds = items.map((item) => item.kind);
     document.body.dataset.frames = String(Number(document.body.dataset.frames ?? "0") + 1);
   }
 
@@ -251,6 +262,10 @@ class Editor {
   private bindPointer(): void {
     mapCanvas.addEventListener("pointerdown", (event) => this.pointerDown(event));
     mapCanvas.addEventListener("pointermove", (event) => this.pointerMoved(event));
+    mapCanvas.addEventListener("pointerleave", () => this.hoverLeft());
+    mapCanvas.addEventListener("wheel", (event) => this.wheel(event), { passive: false });
+    mapCanvas.addEventListener("gesturestart", (event) => this.gestureStarted(event as GestureEvent), { passive: false });
+    mapCanvas.addEventListener("gesturechange", (event) => this.gestureChanged(event as GestureEvent), { passive: false });
     mapCanvas.addEventListener("pointerup", () => {
       this.controlClickOpenedMenu = false;
       this.finishPress();
@@ -277,6 +292,7 @@ class Editor {
       if (event.button === LEFT_BUTTON && !event.ctrlKey) return;
     }
     if (event.button !== LEFT_BUTTON) return;
+    const clickCount = this.clicks.count(event);
     if (event.ctrlKey) {
       event.preventDefault();
       this.controlClickOpenedMenu = true;
@@ -292,7 +308,7 @@ class Editor {
     const modifiers = (event.shiftKey ? PRESS_SHIFT : 0) | (event.altKey ? PRESS_OPTION : 0);
     const tolerance = pickTolerance(this.view.canvasView);
     press.inRust = this.document.edit((session) => {
-      session.press_with(map.x, map.y, tolerance, Math.max(1, event.detail), modifiers);
+      session.press_with(map.x, map.y, tolerance, clickCount, modifiers);
       return true;
     }) ?? false;
     this.refresh();
@@ -300,8 +316,9 @@ class Editor {
 
   private pointerMoved(event: PointerEvent): void {
     const press = this.press;
-    if (!press || press.pointerId !== event.pointerId) return;
     const { screen, map } = this.mapAt(event);
+    if (!press) return this.hoverMoved(map);
+    if (press.pointerId !== event.pointerId) return;
     if (!press.panning && press.inRust) {
       press.panning = this.document.edit((session) => session.drag_to(map.x, map.y)) ?? false;
       this.renderer.refreshWhite(this.session);
@@ -314,6 +331,49 @@ class Editor {
       this.view.setViewport({ x: press.origin.x - (screen.x - press.start.x) / this.view.pointsPerMm, y: press.origin.y + (screen.y - press.start.y) / this.view.pointsPerMm }, this.view.pointsPerMm);
       this.requestFrame();
     }
+  }
+
+  private hoverMoved(map: MapPoint): void {
+    if (this.state.paper) return;
+    this.hoverAt = map;
+    const tolerance = pickTolerance(this.view.canvasView);
+    this.document.look((session) => session.hover_moved(map.x, map.y, tolerance));
+    this.renderStatus(this.document.state());
+    this.requestFrame();
+  }
+
+  private hoverLeft(): void {
+    if (this.press) return;
+    this.hoverAt = null;
+    this.document.look((session) => session.hover_left());
+    this.renderStatus(this.document.state());
+    this.requestFrame();
+  }
+
+  private wheel(event: WheelEvent): void {
+    event.preventDefault();
+    const { screen } = this.mapAt(event);
+    if (event.metaKey || event.altKey || event.ctrlKey) {
+      const perDelta = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? PRECISE_ZOOM_PER_DELTA : COARSE_ZOOM_PER_DELTA;
+      this.view.zoomBy(Math.exp(-event.deltaY * perDelta), screen);
+    } else {
+      const scale = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : COARSE_PAN_PER_DELTA;
+      this.view.panByScreen(-event.deltaX * scale, -event.deltaY * scale);
+    }
+    this.requestFrame();
+  }
+
+  private gestureStarted(event: GestureEvent): void {
+    event.preventDefault();
+    this.gestureScale = 1;
+  }
+
+  private gestureChanged(event: GestureEvent): void {
+    event.preventDefault();
+    const { screen } = this.mapAt(event);
+    this.view.zoomBy(event.scale / this.gestureScale, screen);
+    this.gestureScale = event.scale;
+    this.requestFrame();
   }
 
   finishPress(): void {
@@ -361,6 +421,7 @@ class Editor {
       if (event.key === " " && this.spaceHeld) {
         this.spaceHeld = false;
         mapCanvas.dataset.hand = "false";
+        this.renderStatus(this.state);
       }
     });
   }
@@ -379,6 +440,7 @@ class Editor {
       case "space":
         this.spaceHeld = true;
         mapCanvas.dataset.hand = "true";
+        this.renderStatus(this.state);
         return true;
       case "escape":
         if (menu.isOpen) {
@@ -464,7 +526,11 @@ class Editor {
       this.refresh();
     });
     showPaperButton.addEventListener("click", () => {
-      this.document.look((session) => session.show_paper_view());
+      this.hoverAt = null;
+      this.document.look((session) => {
+        session.hover_left();
+        session.show_paper_view();
+      });
       this.refresh();
     });
     backButton.addEventListener("click", () => void this.leave());
@@ -507,9 +573,21 @@ class Editor {
     showPaperButton.disabled = !state.canShowPaper;
     this.renderStages(state);
     this.renderDock(state);
+    this.renderStatus(state);
     hint.textContent = this.failure ?? state.message?.text ?? state.pressNote ?? state.tool.modeTitle;
     editorRoot.dataset.stage = String(state.stage);
     editorRoot.dataset.paper = String(state.paper);
+  }
+
+  private renderStatus(state: EditorStateJson): void {
+    canvasStatus.replaceChildren(
+      ...state.status.lines.map((line) => {
+        const item = document.createElement("li");
+        item.textContent = line;
+        return item;
+      }),
+    );
+    mapCanvas.style.cursor = this.spaceHeld ? "grab" : state.status.cursor;
   }
 
   private renderCourses(state: EditorStateJson): void {
@@ -596,6 +674,12 @@ class Editor {
       frames: () => Number(document.body.dataset.frames ?? "0"),
       report: () => this.report,
       saveNow: () => this.project.saveNow(),
+      hoverAt: () => this.hoverAt,
+      overlayKinds: () => this.overlayKinds,
+      show: (course: string | null, overview: boolean) => {
+        this.document.look((session) => session.show(course ?? undefined, overview));
+        this.refresh();
+      },
       holdNextCheck: (hold: CheckHold) => this.check.holdNext(hold),
       liveWorkers: () => liveWorkerCount(),
       loadedUnderlays: () => this.renderer.loadedUnderlays,
@@ -661,6 +745,11 @@ async function openEditor(): Promise<void> {
 }
 
 declare global {
+  interface GestureEvent extends UIEvent {
+    readonly scale: number;
+    readonly clientX: number;
+    readonly clientY: number;
+  }
   interface Window {
     omstrEditorTesting?: ReturnType<Editor["testing"]>;
   }

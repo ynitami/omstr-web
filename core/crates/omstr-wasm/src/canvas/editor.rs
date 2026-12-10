@@ -229,6 +229,7 @@ impl CanvasSession {
             "dock": dock_json(DockSlot::shown(state)),
             "georeferenced": is_georeferenced(state),
             "menuOpen": self.menu.is_some(),
+            "status": self.status_json(),
         })
     }
 }

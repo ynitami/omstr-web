@@ -44,6 +44,7 @@ use crate::dock::DockChoices;
 
 pub mod editor;
 mod probe;
+pub mod status;
 
 pub use probe::CanvasProbe;
 
@@ -252,6 +253,7 @@ pub struct CanvasSession {
     pending: Vec<HiddenSceneKey>,
     menu: Option<editor::OpenMenu>,
     dock_choices: DockChoices,
+    hover: Option<status::Hover>,
 }
 
 impl CanvasSession {
@@ -268,6 +270,7 @@ impl CanvasSession {
             pending: Vec::new(),
             menu: None,
             dock_choices: DockChoices::default(),
+            hover: None,
         }
     }
 

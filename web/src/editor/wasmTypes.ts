@@ -37,7 +37,12 @@ export type EditorStateJson = {
   dock: DockSlotJson[];
   georeferenced: boolean;
   menuOpen: boolean;
+  status: CanvasStatusJson;
 };
+
+export type CanvasCursor = "pointer" | "crosshair" | "default";
+
+export type CanvasStatusJson = { lines: string[]; cursor: CanvasCursor };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 

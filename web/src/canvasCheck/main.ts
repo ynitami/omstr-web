@@ -1,19 +1,13 @@
 import init, { area_triangles_of_rings, CanvasProbe, CanvasSession } from "../pkg/omstr_wasm.js";
-import { textureTileLimit, UnderlayRenderer } from "../bench/underlayRenderer";
-import { openUnderlay } from "../heavy/underlays";
-import type { AffineFields } from "../heavy/protocol";
 import { liveWorkerCount } from "../heavy/runInWorker";
 import { fetchJapaneseFonts } from "../fonts/japaneseFonts";
-import { CanvasCompositor, OffscreenTarget, readTopDown, type CompositeLayer, type FrameView, type LayerBlend, type LayerWhitening, type WhiteSource } from "../canvas/compositor";
+import { OffscreenTarget, readTopDown, type CompositeLayer, type FrameView, type LayerBlend, type LayerWhitening, type WhiteSource } from "../canvas/compositor";
 import { backingSize, mapPoint, pickTolerance, screenPoint, type CanvasView, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
-import { LayerScene, sampleBaseLevel, type LayerJson } from "../canvas/layerScene";
-import { buildMissingScenes, loadOcadUnderlay } from "../canvas/underlayScenes";
-import { paintOverlay, type OverlayItem } from "../canvas/overlayPainter";
+import { MapRenderer, underlaysOf, type WhiteJson } from "../canvas/mapRenderer";
+import { paintOverlay } from "../canvas/overlayPainter";
 
-type UnderlayInfo = { id: string; kind: "ocad" | "pdf" | "image"; relativePath: string; pixelsPerMillimetre: number | null; toReference: AffineFields; dimPercent: number; grayscale: boolean };
 type OpenRequest = { project: string; files: Record<string, string>; course: string | null; overview: boolean; leavesCourse?: boolean; stage: number | null; randomIds?: boolean };
 type RenderRequest = { centre: MapPoint; pixelsPerMm: number; width: number; height: number; withoutText?: boolean; digest?: boolean };
-type WhiteJson = { opacity: number; generation: number; change: WhiteSource["change"]; bounds: [number, number, number, number] | null } | null;
 type HandMadeWhite = { rings: number[][]; opacity: number; generation: number; change: WhiteSource["change"] };
 type PressKind = "click" | "hover" | "hits";
 type HandMadeShape = { rect: [number, number, number, number]; color: [number, number, number, number]; multiply?: boolean };
@@ -23,28 +17,10 @@ type HandMadeRequest = { width: number; height: number; centre?: MapPoint; pixel
 const status = document.querySelector<HTMLParagraphElement>("[data-testid=canvas-check-status]")!;
 const visible = document.querySelector<HTMLCanvasElement>("[data-testid=canvas-check-canvas]")!;
 const overlayCanvas = document.querySelector<HTMLCanvasElement>("[data-testid=canvas-check-overlay]")!;
-const WEBGL_START_ATTEMPTS = 10;
 
-async function startWebgl() {
-  for (let attempt = 1; ; attempt++) {
-    const gl = document.createElement("canvas").getContext("webgl2", { antialias: false, alpha: false, premultipliedAlpha: true })!;
-    try {
-      return { gl, compositor: new CanvasCompositor(gl), underlayRenderer: new UnderlayRenderer(gl), attempts: attempt };
-    } catch (error) {
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
-      if (attempt >= WEBGL_START_ATTEMPTS) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
-    }
-  }
-}
-
-const { gl, compositor, underlayRenderer, attempts: webglStartAttempts } = await startWebgl();
+const renderer = await MapRenderer.start(() => document.createElement("canvas"), fetchJapaneseFonts);
+const { gl, compositor } = renderer;
 let session: CanvasSession | null = null;
-let scene: LayerScene | null = null;
-let layers: LayerJson[] = [];
-let ocadBytes = new Map<string, Uint8Array>();
-let scenesBuilt = 0;
-let japaneseFontLoads = 0;
 
 await init();
 
@@ -67,91 +43,38 @@ async function digestOf(bytes: Uint8Array) {
 }
 
 function current() {
-  if (!session || !scene) throw new Error("文書を開いていません");
-  return { session, scene };
+  if (!session) throw new Error("文書を開いていません");
+  return { session, scene: renderer.scene };
 }
 
 async function open(request: OpenRequest) {
   session?.free();
   session = request.randomIds ? new CanvasSession(fromBase64(request.project)) : CanvasProbe.session_with_counting_ids(fromBase64(request.project));
-  scene = new LayerScene(compositor, underlayRenderer);
-  ocadBytes = new Map();
-  scenesBuilt = 0;
-  compositor.setWhite(null);
-  const underlays = JSON.parse(session.underlays()) as UnderlayInfo[];
-  for (const underlay of underlays) {
+  renderer.begin();
+  for (const underlay of underlaysOf(session)) {
     const name = underlay.relativePath.split("/").pop()!;
     const base64 = request.files[name];
     if (!base64) throw new Error(`下絵のファイル ${name} がありません`);
-    if (underlay.kind === "ocad") {
-      const bytes = fromBase64(base64);
-      await loadOcadUnderlay(session, scene, underlay.id, bytes);
-      ocadBytes.set(underlay.id, bytes);
-      scenesBuilt++;
-      continue;
-    }
-    const opened = await openUnderlay({
-      bytes: fromBase64(base64).buffer,
-      fileName: name,
-      pdfPage: 0,
-      pixelsPerMillimetre: underlay.pixelsPerMillimetre,
-      toReference: underlay.toReference,
-      tileLimit: textureTileLimit(gl),
-    });
-    const [width, height] = opened.imageSize ?? [opened.rasterWidth, opened.rasterHeight];
-    session.load_raster_underlay(underlay.id, width, height);
-    const uploaded = underlayRenderer.upload(opened);
-    sampleBaseLevel(gl, uploaded);
-    scene.rasters.set(underlay.id, { uploaded, toReference: underlay.toReference, display: { dimPercent: underlay.dimPercent, grayscale: underlay.grayscale } });
+    if (underlay.kind === "ocad") await renderer.addOcadUnderlay(session, underlay.id, fromBase64(base64));
+    else await renderer.addRasterUnderlay(session, underlay, fromBase64(base64).buffer);
   }
   session.show(request.course ?? undefined, request.overview);
   if (request.leavesCourse) session.show(undefined, request.overview);
   if (request.stage !== null) session.set_stage(request.stage);
-  if (lacksGlyphs(session)) await useJapaneseFonts(session);
+  await renderer.useJapaneseFontsIfMissing(session);
   return relayer();
 }
 
-let japaneseFontsInUse: CanvasSession | null = null;
-
-async function useJapaneseFonts(session: CanvasSession) {
-  if (japaneseFontsInUse === session) return;
-  const fonts = await fetchJapaneseFonts();
-  session.use_japanese_fonts(fonts.regular.bytes, fonts.bold.bytes);
-  japaneseFontsInUse = session;
-  japaneseFontLoads++;
-}
-
-function lacksGlyphs(session: CanvasSession) {
-  try {
-    session.window_tags(1);
-    session.split_tags(1);
-    CanvasProbe.hits(session, 0, 0, 1);
-    for (const layer of JSON.parse(session.layers()) as LayerJson[]) if (layer.content.kind === "marks") session.layer_marks(layer.id, false).free();
-    return session.custom_missing_glyphs() > 0;
-  } catch (error) {
-    if (String(error).includes("Missing") || String(error).includes("字形の無い字")) return true;
-    throw error;
-  }
-}
-
-function whiteOf(session: CanvasSession): WhiteSource | null {
-  const white = JSON.parse(session.white()) as WhiteJson;
-  return white ? { opacity: white.opacity, generation: white.generation, change: white.change, triangles: session.white_triangles() } : null;
-}
-
 async function relayer() {
-  const { session, scene } = current();
-  const building = await buildMissingScenes(session, scene, ocadBytes);
-  layers = building.layers;
-  scenesBuilt += building.scenesBuilt;
-  compositor.setWhite(whiteOf(session));
+  const { session } = current();
+  await renderer.relayer(session);
+  const layers = renderer.layers;
   status.textContent = `層 ${layers.length}`;
-  return { layers, requests: session.hidden_scene_requests(), building: session.is_building_hidden_symbols(), scenesBuilt, liveWorkers: liveWorkerCount() };
+  return { layers, requests: session.hidden_scene_requests(), building: session.is_building_hidden_symbols(), scenesBuilt: renderer.scenesBuilt, liveWorkers: liveWorkerCount() };
 }
 
 function draw(view: FrameView, destination: WebGLFramebuffer | null) {
-  const { session, scene } = current();
-  compositor.render(view, scene.layers(session, layers), destination);
+  renderer.draw(current().session, view, destination);
 }
 
 async function render(request: RenderRequest) {
@@ -230,24 +153,8 @@ function renderVisible(view: CanvasView) {
 
 type OverlayOptions = { hover?: MapPoint; findings?: MapPoint[] };
 
-function viewport(view: CanvasView): [number, number, number, number] {
-  const halfWidth = view.cssWidth / 2 / view.pointsPerMm;
-  const halfHeight = view.cssHeight / 2 / view.pointsPerMm;
-  return [view.centre.x - halfWidth, view.centre.y - halfHeight, view.centre.x + halfWidth, view.centre.y + halfHeight];
-}
-
-async function overlayItems(view: CanvasView, options: OverlayOptions = {}) {
-  const { session } = current();
-  const hover = options.hover ? [options.hover.x, options.hover.y] : [];
-  const findings = (options.findings ?? []).flatMap((point) => [point.x, point.y]);
-  const read = () => JSON.parse(session.overlay(view.pointsPerMm, viewport(view), new Float64Array(hover), new Float64Array(findings))) as OverlayItem[];
-  try {
-    return read();
-  } catch (error) {
-    if (!String(error).includes("字形の無い字")) throw error;
-    await useJapaneseFonts(session);
-    return read();
-  }
+function overlayItems(view: CanvasView, options: OverlayOptions = {}) {
+  return renderer.overlayItems(current().session, view, options.hover ?? null, options.findings ?? []);
 }
 
 async function renderOverlay(view: CanvasView, options: OverlayOptions = {}) {
@@ -284,7 +191,7 @@ async function dragAtScreen(view: CanvasView, from: ScreenPoint, to: ScreenPoint
   for (let step = 1; step <= steps; step++) {
     const point = mapPoint(view, { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps });
     session.press_moved(point.x, point.y);
-    compositor.setWhite(whiteOf(session));
+    renderer.refreshWhite(session);
     seen.push(await during(step));
   }
   const outcome = CanvasProbe.press_up(session);
@@ -348,8 +255,8 @@ window.omstrCanvasCheck = {
   snapshot: () => CanvasProbe.snapshot(current().session),
   project: () => toBase64(current().session.project()),
   liveWorkers: () => liveWorkerCount(),
-  japaneseFontLoads: () => japaneseFontLoads,
-  webglStartAttempts: () => webglStartAttempts,
+  japaneseFontLoads: () => renderer.japaneseFontLoads,
+  webglStartAttempts: () => renderer.webglStartAttempts,
 };
 
 declare global {

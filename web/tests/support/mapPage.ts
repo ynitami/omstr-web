@@ -62,6 +62,28 @@ export function courseProject(name = "合成の計画"): SampleEvent {
   return syntheticEvent(name, COURSE_CONTROLS, TWO_COURSES);
 }
 
+export function forkedRelayEvent() {
+  const kinds: [string, string][] = [["S1", "start"], ["31", "control"], ["32", "control"], ["33", "control"], ["F1", "finish"]];
+  const controls = kinds.map(([code, kind], index) => ({ id: code, code, kind: kind as "start" | "control" | "finish", at: { x: 20 * index, y: -10 * (index % 2) } }));
+  const placed = (id: string, tag: string) => ({ control: { circleGaps: [], controlID: id, id: `${id}-${tag}` } });
+  const project = syntheticEvent("Relay", controls, [], {
+    forks: [{ id: "fork", branches: [{ id: "left", elements: [placed("31", "left")] }, { id: "right", elements: [placed("32", "right")] }] }],
+    classes: [{ id: "relay", name: "Relay", relayLegs: [{ courseID: "R" }, { courseID: "R" }] }],
+  });
+  const event = project.event as Record<string, unknown>;
+  event.courses = [{
+    elements: [placed("S1", "start"), { fork: "fork" }, placed("33", "after"), placed("F1", "finish")],
+    id: "R",
+    kind: "relayLeg",
+    legs: [],
+    name: "R",
+    omitsNorthLines: false,
+    printScale: 10000,
+    symbolHiding: [],
+  }];
+  return project;
+}
+
 export function controlPosition(projectJson: string, id: string): Point {
   const controls = (JSON.parse(projectJson) as { event: { controls: { id: string; position: Point }[] } }).event.controls;
   return controls.find((control) => control.id === id)!.position;
@@ -205,6 +227,9 @@ declare global {
       holdNextCheck(hold: { inWorkerMs: number; beforeShowingMs: number }): void;
       liveWorkers(): number;
       loadedUnderlays(): string[];
+      hoverAt(): Point | null;
+      overlayKinds(): string[];
+      show(course: string | null, overview: boolean): void;
     };
   }
 }
