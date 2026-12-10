@@ -56,6 +56,7 @@ export type EditorStateJson = {
   menuOpen: boolean;
   status: CanvasStatusJson;
   page: PageJson;
+  underlays: UnderlayRowJson[];
 };
 
 export type CanvasCursor = "pointer" | "crosshair" | "default";
@@ -99,3 +100,17 @@ export type MenuItemJson = {
 export type MenuEntryJson = MenuItemJson | { kind: "submenu"; title: string; items: MenuItemJson[] } | { kind: "separator" };
 
 export type MapMenuJson = { title: string; entries: MenuEntryJson[] };
+
+export type UnderlayRowJson = {
+  id: string;
+  name: string;
+  kind: "ocad" | "pdf" | "image";
+  reference: boolean;
+  status: { kind: "loaded" | "missing" | "unreadable" | "changedExtent" | "loading"; text: string | null };
+  dimPercent: number;
+  grayscale: boolean;
+  purpleBlend: "multiply" | "insert";
+  lowerPurplePosition: number;
+  colors: string[];
+  registering: boolean;
+};

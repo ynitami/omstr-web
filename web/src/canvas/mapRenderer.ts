@@ -82,7 +82,21 @@ export class MapRenderer {
     this.scenesBuilt++;
   }
 
-  async addRasterUnderlay(session: CanvasSession, underlay: UnderlayInfo, bytes: ArrayBuffer): Promise<void> {
+  syncUnderlays(session: CanvasSession): void {
+    const present = new Map(underlaysOf(session).map((underlay) => [underlay.id, underlay]));
+    for (const id of [...this.ocadBytes.keys()]) if (!present.has(id)) this.ocadBytes.delete(id);
+    for (const [id, raster] of [...this.sceneOf.rasters]) {
+      const underlay = present.get(id);
+      if (!underlay) {
+        this.sceneOf.rasters.delete(id);
+        continue;
+      }
+      raster.toReference = underlay.toReference;
+      raster.display = { dimPercent: underlay.dimPercent, grayscale: underlay.grayscale };
+    }
+  }
+
+  async addRasterUnderlay(session: CanvasSession, underlay: UnderlayInfo, bytes: ArrayBuffer): Promise<number[]> {
     const opened = await openUnderlay({
       bytes,
       fileName: underlay.relativePath.split("/").pop()!,
@@ -96,6 +110,7 @@ export class MapRenderer {
     const uploaded = this.underlayRenderer.upload(opened);
     sampleBaseLevel(this.gl, uploaded);
     this.sceneOf.rasters.set(underlay.id, { uploaded, toReference: underlay.toReference, display: { dimPercent: underlay.dimPercent, grayscale: underlay.grayscale } });
+    return [...opened.nativeBounds];
   }
 
   async useJapaneseFontsIfMissing(session: CanvasSession): Promise<void> {

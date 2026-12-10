@@ -192,6 +192,7 @@ impl CanvasSession {
 
     pub(crate) fn after_change(&mut self) {
         self.follow_page();
+        self.refresh_loaded_underlays();
         self.cache.refresh(&self.state);
     }
 
@@ -232,6 +233,7 @@ impl CanvasSession {
             "menuOpen": self.menu.is_some(),
             "status": self.status_json(),
             "page": self.page_json(),
+            "underlays": self.underlay_rows_json(),
         })
     }
 }
@@ -452,6 +454,14 @@ impl CanvasSession {
 
     pub fn clear_message(&mut self) {
         self.state.clear_message();
+    }
+
+    pub fn show_failure(&mut self, text: &str) {
+        self.state.show_message(omstr_edit::map_press::PageMessage::Failure(text.to_string()));
+    }
+
+    pub fn show_info(&mut self, text: &str) {
+        self.state.show_message(omstr_edit::map_press::PageMessage::Info(text.to_string()));
     }
 
     pub fn close_menu(&mut self) {

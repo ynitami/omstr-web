@@ -45,6 +45,7 @@ use crate::dock::DockChoices;
 
 pub mod editor;
 pub mod pages;
+pub mod underlay_page;
 mod probe;
 pub mod status;
 
@@ -272,6 +273,7 @@ pub struct CanvasSession {
     hover: Option<status::Hover>,
     pages: pages::PagePlace,
     open_info: Option<String>,
+    underlay_files: HashMap<UnderlayID, omstr_underlay::UnderlayFileState>,
 }
 
 impl CanvasSession {
@@ -293,6 +295,7 @@ impl CanvasSession {
             hover: None,
             pages,
             open_info: None,
+            underlay_files: HashMap::new(),
         }
     }
 
@@ -444,21 +447,21 @@ impl CanvasSession {
             display.dim_percent = dim_percent;
             display.grayscale = grayscale;
         });
-        self.cache.refresh(&self.state);
+        self.after_change();
         Ok(())
     }
 
     pub fn set_purple_blend(&mut self, id: &str, multiply: bool) -> Result<(), JsError> {
         let underlay_id = self.underlay_id(id)?;
         self.state.set_purple_blend(&underlay_id, if multiply { PurpleBlend::Multiply } else { PurpleBlend::Insert });
-        self.cache.refresh(&self.state);
+        self.after_change();
         Ok(())
     }
 
     pub fn set_lower_purple_position(&mut self, id: &str, position: Option<i32>) -> Result<(), JsError> {
         let underlay_id = self.underlay_id(id)?;
         self.state.set_lower_purple_position(&underlay_id, position.map(i64::from));
-        self.cache.refresh(&self.state);
+        self.after_change();
         Ok(())
     }
 

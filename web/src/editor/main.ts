@@ -1,10 +1,12 @@
-import init, { CanvasSession } from "../pkg/omstr_wasm.js";
+import init, { CanvasSession, MapDocument, underlay_kind_of } from "../pkg/omstr_wasm.js";
 import { registerServiceWorker } from "../app/serviceWorkerRegistration";
 import { fetchJapaneseFonts, type FetchedJapaneseFonts } from "../fonts/japaneseFonts";
 import type { EveryCourseReport, FindingDestinationJson } from "../heavy/protocol";
 import { liveWorkerCount } from "../heavy/runInWorker";
 import { backingSize, mapPoint, pickTolerance, screenPoint, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
-import { MapRenderer, underlaysOf } from "../canvas/mapRenderer";
+import { MapRenderer, underlaysOf, type UnderlayInfo } from "../canvas/mapRenderer";
+import { contentHash, openUnderlay } from "../heavy/underlays";
+import { textureTileLimit } from "../bench/underlayRenderer";
 import { paintOverlay } from "../canvas/overlayPainter";
 import { openDeviceStore } from "../storage/deviceStore";
 import { ProjectSession } from "../storage/projectSession";
@@ -19,6 +21,7 @@ import { isTextField, keyAction, type KeyAction } from "./keys";
 import { MapMenu } from "./mapMenu";
 import { findingsButtonText, findingsPageView } from "./findingsPage";
 import { Outline } from "./outline";
+import { underlaysPageView } from "./underlaysPage";
 import { outlineShown, rememberOutlineShown } from "./outlinePreference";
 import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
 import { ACTUAL_SIZE_POINTS_PER_MM, MapView, type MapRect, type Obstructions } from "./mapView";
@@ -84,14 +87,38 @@ function onceLoader(load: JapaneseFontLoader): JapaneseFontLoader {
 
 type OpenedSession = { session: CanvasSession; missingCharacters: number };
 
+function ocadFacts(bytes: Uint8Array): { nativeBounds: number[]; mapScale: number | null; lowerPurplePosition: number } {
+  const map = new MapDocument(bytes);
+  try {
+    return JSON.parse(map.underlay_facts()) as { nativeBounds: number[]; mapScale: number | null; lowerPurplePosition: number };
+  } finally {
+    map.free();
+  }
+}
+
+async function loadUnderlay(session: CanvasSession, renderer: MapRenderer, underlay: UnderlayInfo, bytes: Uint8Array): Promise<void> {
+  const hash = await contentHash(bytes.slice().buffer);
+  try {
+    if (underlay.kind === "ocad") {
+      const facts = ocadFacts(bytes);
+      await renderer.addOcadUnderlay(session, underlay.id, bytes);
+      session.underlay_file_read(underlay.id, Float64Array.from(facts.nativeBounds), hash);
+    } else {
+      const native = await renderer.addRasterUnderlay(session, underlay, bytes.slice().buffer);
+      session.underlay_file_read(underlay.id, Float64Array.from(native), hash);
+    }
+  } catch (error) {
+    session.underlay_file_unreadable(underlay.id, error instanceof Error ? error.message : String(error));
+  }
+}
+
 async function openSession(project: ProjectSession, renderer: MapRenderer): Promise<OpenedSession> {
-  const session = new CanvasSession(project.projectJson());
+  const session = new CanvasSession(project.projectJsonAsRead());
   renderer.begin();
   for (const underlay of underlaysOf(session)) {
     const bytes = await project.readMap(underlay.id);
-    if (!bytes) continue;
-    if (underlay.kind === "ocad") await renderer.addOcadUnderlay(session, underlay.id, bytes);
-    else await renderer.addRasterUnderlay(session, underlay, bytes.slice().buffer);
+    if (bytes) await loadUnderlay(session, renderer, underlay, bytes);
+    else session.underlay_file_missing(underlay.id);
   }
   const needed = session.characters_needing_japanese();
   try {
@@ -165,7 +192,20 @@ class Editor {
     pageViews: Partial<Record<PageName, PageView>>,
   ) {
     this.state = document.state();
-    const ownViews: Partial<Record<PageName, PageView>> = { findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)), ...pageViews };
+    const ownViews: Partial<Record<PageName, PageView>> = {
+      findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)),
+      underlays: underlaysPageView({
+        addFile: (file) => void this.addUnderlayFile(file).catch((error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`)),
+        relinkFile: (id, file) => void this.relinkUnderlayFile(id, file).catch((error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`)),
+        remove: (id) => this.changeUnderlays((session) => session.remove_underlay(id)),
+        acceptExtent: (id) => this.changeUnderlays((session) => session.accept_changed_extent(id)),
+        startRegistration: () => this.changeUnderlays((session) => session.choose_slot("register")),
+        setDisplay: (id, dimPercent, grayscale) => this.changeUnderlays((session) => session.set_display(id, dimPercent, grayscale)),
+        setPurpleBlend: (id, multiply) => this.changeUnderlays((session) => session.set_purple_blend(id, multiply)),
+        setLowerPurplePosition: (id, position) => this.changeUnderlays((session) => session.set_lower_purple_position(id, position === 0 ? undefined : position)),
+      }),
+      ...pageViews,
+    };
     const views = Object.fromEntries(PAGE_VIEW_NAMES.map((name) => [name, ownViews[name] ?? emptyPageView()])) as Record<PageName, PageView>;
     this.sidebar = new Sidebar(sidebarRoot, views, {
       closeMessage: () => {
@@ -560,6 +600,56 @@ class Editor {
     this.refresh();
   }
 
+  changeUnderlays(change: (session: CanvasSession) => unknown): void {
+    this.document.edit(change);
+    this.renderer.syncUnderlays(this.session);
+    this.refresh();
+  }
+
+  private failUnderlay(text: string): void {
+    this.document.look((session) => session.show_failure(text));
+    this.refresh();
+  }
+
+  async addUnderlayFile(file: File): Promise<void> {
+    if (!this.document.writable) return;
+    const kind = underlay_kind_of(file.name);
+    if (!kind) return this.failUnderlay(`下絵を読めませんでした: ${file.name}`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const id = crypto.randomUUID().toUpperCase();
+    let facts: { nativeBounds: number[]; pixelsPerMillimetre: number | null; mapScale: number | null; lowerPurplePosition: number | null };
+    try {
+      if (kind === "ocad") facts = { ...ocadFacts(bytes), pixelsPerMillimetre: null };
+      else {
+        const opened = await openUnderlay({ bytes: bytes.slice().buffer, fileName: file.name, pdfPage: 0, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0], placing: { near: null }, tileLimit: textureTileLimit(this.renderer.gl) });
+        facts = { nativeBounds: [...opened.nativeBounds], pixelsPerMillimetre: kind === "image" ? opened.pixelsPerMillimetre : null, mapScale: null, lowerPurplePosition: null };
+      }
+    } catch (error) {
+      return this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const hash = await contentHash(bytes.slice().buffer);
+    await this.project.putMap(id, bytes);
+    const first = this.state.underlays.length === 0;
+    const centre = this.view.centre;
+    this.document.edit((session) =>
+      session.add_underlay(JSON.stringify({ id, kind, relativePath: file.name, ...facts, contentHash: hash, centre: [centre.x, centre.y] })),
+    );
+    const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
+    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes);
+    this.refresh();
+    if (first) this.fitAll();
+  }
+
+  async relinkUnderlayFile(id: string, file: File): Promise<void> {
+    if (!this.document.writable) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await this.project.putMap(id, bytes);
+    this.document.edit((session) => session.relink_underlay(id, file.name));
+    const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
+    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes);
+    this.refresh();
+  }
+
   goToFinding(destination: FindingDestinationJson): void {
     const arrival = this.document.look((session) => JSON.parse(session.go_to_finding(JSON.stringify(destination))) as { focus: [number, number] | null });
     if (arrival.focus) this.view.setViewport({ x: arrival.focus[0], y: arrival.focus[1] }, this.view.pointsPerMm);
@@ -816,6 +906,7 @@ async function openEditor(): Promise<void> {
   const document_ = new EditorDocument(opened.session, () => project.mode === "writable", () => editor?.documentChanged());
   editor = new Editor(project, document_, renderer, fonts, {});
   project.takeDocumentFrom(() => document_.session.committed_project());
+  if (import.meta.env.VITE_OMSTR_TESTING === "1") window.omstrEditorProbe = { refusedWhileSourced: () => refusedWhileSourced(project) };
   editor.showMissingCharacters(opened.missingCharacters);
   editor.showOutline(outlineShown());
   editor.start();
@@ -829,6 +920,23 @@ async function openEditor(): Promise<void> {
   document.body.dataset.ready = "true";
 }
 
+function refusedWhileSourced(project: ProjectSession): string[] {
+  const calls: [string, () => unknown][] = [
+    ["projectJson", () => project.projectJson()],
+    ["summary", () => project.summary],
+    ["changeEventName", () => project.changeEventName("確かめ")],
+    ["relinkUnderlay", () => project.relinkUnderlay("確かめ", "確かめ.jpg")],
+  ];
+  return calls.flatMap(([name, call]) => {
+    try {
+      call();
+      return [];
+    } catch {
+      return [name];
+    }
+  });
+}
+
 declare global {
   interface GestureEvent extends UIEvent {
     readonly scale: number;
@@ -837,6 +945,7 @@ declare global {
   }
   interface Window {
     omstrEditorTesting?: ReturnType<Editor["testing"]>;
+    omstrEditorProbe?: { refusedWhileSourced(): string[] };
   }
 }
 

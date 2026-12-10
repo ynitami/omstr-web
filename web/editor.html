@@ -60,6 +60,21 @@
       .findings-row .flag { font-size: 9px; }
       .findings-row .notices { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--notice); }
       .findings-row[aria-current="page"] .notices { color: #fff; }
+      .section-caption { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0; }
+      .section-caption h3 { margin: 0; font-size: 13px; flex: 1; }
+      .page-box { margin: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+      .underlay-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .underlay-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .row-menu { position: relative; }
+      .row-menu summary { list-style: none; cursor: pointer; padding: 0 6px; }
+      .row-menu[open] > button { position: absolute; right: 0; z-index: 5; white-space: nowrap; }
+      .form-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px; align-items: center; min-width: 0; }
+      .form-label { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+      .form-value { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+      .form-value select, .form-value input[type=range] { min-width: 0; max-width: 100%; }
+      .underlay-status p { margin: 0 0 4px; font-size: 12px; overflow-wrap: anywhere; }
+      .underlay-status.missing p, .underlay-status.unreadable p { color: var(--warn); }
+      .underlay-status.changedExtent p { color: var(--notice); }
       .finding-rows { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
       .finding-rows button { display: flex; gap: 6px; width: 100%; text-align: left; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: var(--text); }
       .finding-rows .kind.warning { color: var(--warn); }

@@ -159,6 +159,16 @@ impl MapDocument {
         MapMesh { mesh: self.scene().triangulate() }
     }
 
+    pub fn underlay_facts(&self) -> String {
+        let extent = self.scene().extent;
+        serde_json::json!({
+            "nativeBounds": [extent.min_x(), extent.min_y(), extent.max_x(), extent.max_y()],
+            "mapScale": self.file.map_scale(),
+            "lowerPurplePosition": PurpleInsertion::estimate(&self.file).split_position,
+        })
+        .to_string()
+    }
+
     pub fn purple_split(&self) -> u32 {
         PurpleInsertion::estimate(&self.file).split_position.max(0) as u32
     }

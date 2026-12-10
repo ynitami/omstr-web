@@ -1,0 +1,154 @@
+use omstr_edit::document_state::underlays::NewUnderlay;
+use omstr_model::event::{PurpleBlend, UnderlayID, UnderlayKind};
+use omstr_model::primitives::{MapPoint, MapRect};
+use omstr_underlay::{UnderlayFileState, UnderlayLoadError, UnderlayStatus};
+use serde_json::{json, Value};
+use wasm_bindgen::prelude::*;
+
+use super::CanvasSession;
+
+fn rect_of(values: &[f64]) -> Result<MapRect, JsError> {
+    let [min_x, min_y, max_x, max_y] = <[f64; 4]>::try_from(values).map_err(|_| JsError::new("範囲は 4 つの数"))?;
+    Ok(MapRect { min_x, min_y, max_x, max_y })
+}
+
+fn kind_named(name: &str) -> Result<UnderlayKind, JsError> {
+    match name {
+        "ocad" => Ok(UnderlayKind::Ocad),
+        "pdf" => Ok(UnderlayKind::Pdf),
+        "image" => Ok(UnderlayKind::Image),
+        other => Err(JsError::new(&format!("下絵の種類 {other} は無い"))),
+    }
+}
+
+fn file_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+impl CanvasSession {
+    pub(crate) fn refresh_loaded_underlays(&mut self) {
+        let event = self.state.event();
+        let gone: Vec<UnderlayID> = self.underlays.iter().filter(|loaded| event.underlay(&loaded.id).is_none()).map(|loaded| loaded.id.clone()).collect();
+        let stale: Vec<String> = self
+            .underlays
+            .iter()
+            .filter_map(|loaded| {
+                let underlay = event.underlay(&loaded.id)?;
+                (underlay.purple_blend != loaded.purple_blend || underlay.lower_purple_position != loaded.lower_purple_position).then(|| loaded.id.raw_value().to_string())
+            })
+            .collect();
+        for id in gone {
+            self.underlays.retain(|loaded| loaded.id != id);
+            self.files.remove(&id);
+            self.bounds.remove(&id);
+        }
+        for id in stale {
+            let _ = self.load(&id);
+        }
+    }
+
+    fn underlay_status(&self, id: &UnderlayID) -> Option<UnderlayStatus> {
+        let underlay = self.state.event().underlay(id)?;
+        Some(UnderlayStatus::after_load(underlay, self.underlay_files.get(id)?).status)
+    }
+
+    pub(crate) fn underlay_rows_json(&self) -> Value {
+        let event = self.state.event();
+        let registering = self.state.registration().map(|session| session.underlay.clone());
+        Value::Array(
+            event
+                .underlays
+                .iter()
+                .map(|underlay| {
+                    let status = match self.underlay_status(&underlay.id) {
+                        Some(UnderlayStatus::Loaded) => json!({ "kind": "loaded", "text": Value::Null }),
+                        Some(UnderlayStatus::Missing(path)) => json!({ "kind": "missing", "text": format!("見つかりません: {path}") }),
+                        Some(UnderlayStatus::Unreadable(reason)) => json!({ "kind": "unreadable", "text": format!("読めません: {reason}") }),
+                        Some(UnderlayStatus::ChangedExtent) => json!({ "kind": "changedExtent", "text": "ファイルが変わり、範囲か原点が前と違います。" }),
+                        None => json!({ "kind": "loading", "text": Value::Null }),
+                    };
+                    let colors: Vec<String> = self.files.get(&underlay.id).map(|file| file.colors.iter().map(|color| color.name.clone()).collect()).unwrap_or_default();
+                    json!({
+                        "id": underlay.id.raw_value(),
+                        "name": file_name(&underlay.relative_path),
+                        "kind": match underlay.kind { UnderlayKind::Ocad => "ocad", UnderlayKind::Pdf => "pdf", UnderlayKind::Image => "image" },
+                        "reference": event.reference_underlay_id.as_ref() == Some(&underlay.id),
+                        "status": status,
+                        "dimPercent": underlay.display.dim_percent,
+                        "grayscale": underlay.display.grayscale,
+                        "purpleBlend": match underlay.purple_blend { PurpleBlend::Multiply => "multiply", PurpleBlend::Insert => "insert" },
+                        "lowerPurplePosition": underlay.lower_purple_position.unwrap_or(0),
+                        "colors": colors,
+                        "registering": registering.as_ref() == Some(&underlay.id),
+                    })
+                })
+                .collect(),
+        )
+    }
+}
+
+#[wasm_bindgen]
+impl CanvasSession {
+    pub fn add_underlay(&mut self, request: &str) -> Result<(), JsError> {
+        let value: Value = serde_json::from_str(request).map_err(|error| JsError::new(&error.to_string()))?;
+        let text = |key: &str| value[key].as_str().map(str::to_string).ok_or_else(|| JsError::new(&format!("下絵の {key} が無い")));
+        let bounds: Vec<f64> = value["nativeBounds"].as_array().map(|items| items.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+        let new = NewUnderlay {
+            id: UnderlayID::new(text("id")?),
+            kind: kind_named(&text("kind")?)?,
+            relative_path: text("relativePath")?,
+            pixels_per_millimetre: value["pixelsPerMillimetre"].as_f64(),
+            native_bounds: rect_of(&bounds)?,
+            content_hash: value["contentHash"].as_str().map(str::to_string),
+            lower_purple_position: value["lowerPurplePosition"].as_i64(),
+            map_scale: value["mapScale"].as_f64().map(|scale| scale.round() as i64),
+        };
+        let centre = match value["centre"].as_array().map(Vec::as_slice) {
+            Some([x, y]) => Some(MapPoint::new(x.as_f64().unwrap_or_default(), y.as_f64().unwrap_or_default())),
+            _ => None,
+        };
+        self.state.add_underlay(new, centre);
+        self.after_change();
+        Ok(())
+    }
+
+    pub fn underlay_file_read(&mut self, id: &str, native_bounds: Vec<f64>, hash: &str) -> Result<(), JsError> {
+        let underlay = self.underlay_id(id)?;
+        self.underlay_files.insert(underlay, UnderlayFileState::Read { native_bounds: rect_of(&native_bounds)?, hash: hash.to_string() });
+        Ok(())
+    }
+
+    pub fn underlay_file_missing(&mut self, id: &str) -> Result<(), JsError> {
+        let underlay = self.underlay_id(id)?;
+        self.underlay_files.insert(underlay, UnderlayFileState::Missing);
+        Ok(())
+    }
+
+    pub fn underlay_file_unreadable(&mut self, id: &str, reason: &str) -> Result<(), JsError> {
+        let underlay = self.underlay_id(id)?;
+        self.underlay_files.insert(underlay, UnderlayFileState::Failed(UnderlayLoadError::Unreadable(reason.to_string())));
+        Ok(())
+    }
+
+    pub fn remove_underlay(&mut self, id: &str) -> Result<(), JsError> {
+        let underlay = self.underlay_id(id)?;
+        self.state.remove_underlay(&underlay);
+        self.after_change();
+        Ok(())
+    }
+
+    pub fn relink_underlay(&mut self, id: &str, relative_path: &str) -> Result<(), JsError> {
+        let underlay = self.underlay_id(id)?;
+        self.state.relink_underlay(&underlay, relative_path);
+        self.after_change();
+        Ok(())
+    }
+
+    pub fn accept_changed_extent(&mut self, id: &str) -> Result<(), JsError> {
+        let underlay = self.underlay_id(id)?;
+        let Some(UnderlayFileState::Read { native_bounds, hash }) = self.underlay_files.get(&underlay).cloned() else { return Ok(()) };
+        self.state.accept_changed_extent(&underlay, native_bounds, &hash);
+        self.after_change();
+        Ok(())
+    }
+}

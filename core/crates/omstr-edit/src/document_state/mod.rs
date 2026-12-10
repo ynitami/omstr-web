@@ -17,6 +17,7 @@ pub mod sheet_rows;
 pub mod sheets;
 pub mod splits;
 pub mod symbol_hiding;
+pub mod underlays;
 pub mod rule_set;
 pub mod settings;
 mod gestures;
@@ -331,6 +332,10 @@ impl DocumentState {
 
     pub fn clear_message(&mut self) {
         self.message = None;
+    }
+
+    pub fn show_message(&mut self, message: PageMessage) {
+        self.message = Some(message);
     }
 
     pub fn course_display(&self) -> CourseDisplay {

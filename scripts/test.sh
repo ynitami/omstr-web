@@ -35,7 +35,7 @@ node "$root/scripts/third-party-list.mjs" --check
 step "実地図の環境変数とダミーの .ocd を渡した配信のビルド（web/dist）"
 mkdir -p "$maps_fixture"
 printf 'omstr dummy map for build isolation test\n' > "$maps_fixture/dummy-map.ocd"
-(cd "$root/web" && OMSTR_MAPS_DIR="$maps_fixture" "$vite" build --logLevel warn)
+(cd "$root/web" && OMSTR_MAPS_DIR="$maps_fixture" VITE_OMSTR_TESTING=1 "$vite" build --logLevel warn)
 
 step "自動更新の確かめに使う二つのビルド"
 (cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_A" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-a")
