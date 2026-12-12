@@ -117,7 +117,7 @@ fn agency_check_points_project_the_same_as_swift() {
                 for (rust, key) in [(grid.easting, "easting"), (grid.northing, "northing")] {
                     let swift = number(point, key);
                     let difference = (rust - swift).abs();
-                    assert!(difference <= 2e-15 * swift.abs().max(1.0), "point {index} {key}: {rust} != {swift}");
+                    assert!(difference <= 1e-14 * swift.abs().max(1.0), "point {index} {key}: {rust} != {swift}");
                     largest.metres = largest.metres.max(difference);
                     largest.metre_ulps = largest.metre_ulps.max(ulps(rust, swift));
                 }

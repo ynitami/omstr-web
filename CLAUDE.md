@@ -2,6 +2,15 @@
 
 Swift 版の omstr を Web 版に移している。進め方の正本は `docs/migration-plan.md`、進み具合は `docs/progress.md`。
 
+## main に入れるとき
+
+- main への変更は、すべて PR を通す。main に直接コミットして push しない
+- main に入れてよいのは、そのコミットで CI（`.github/workflows/ci.yml` の `test`）が通ったものだけ
+- PR の本文は `.github/pull_request_template.md` の形で書く。持ち主はコードを読まず、プレビューの画面と PR の本文で決める
+- マージするのは持ち主。例外は移行の段で、司令塔が `.claude/skills/port-conductor/references/verify.md` の 7 の手順で、CI が通ってから main を早送りで進める
+- 本番は、main で CI が通ったときだけ、CI の `deploy` が Cloudflare Pages にビルドを頼む
+- テストを緩める・消す・例外を足すときは、PR の本文の「足した・変えたテスト」に理由を書く
+
 ## 移行の段のセッション
 
 司令塔（`.claude/skills/port-conductor`）が起こした段のセッション（`tmp/stages/<段>-session.txt` に id があるもの）は、持ち主が見ていない前提で最後まで走る。

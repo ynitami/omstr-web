@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OMSTR_TOOLS_DIR: ${{ github.workspace }}/tmp/tools
+      OMSTR_TEST_OUT: ${{ github.workspace }}/tmp/ci
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - name: Rust のツールチェーン
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - name: 配信と同じビルド
+        run: scripts/build-deploy.sh
+      - name: Playwright のブラウザ
+        run: pnpm --dir web exec playwright install --with-deps chromium webkit
+      - name: 全テスト
+        run: WASM_BINDGEN="$OMSTR_TOOLS_DIR/bin/wasm-bindgen" scripts/test.sh
+      - name: 落ちたときの出力
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: tmp/ci
+          retention-days: 7
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 本番のビルドを頼む
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::CLOUDFLARE_PAGES_DEPLOY_HOOK が無いので、本番のビルドを頼まない"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null

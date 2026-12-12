@@ -59,6 +59,7 @@
 - 第三者の告知: 配信の成果物に入る npm のパッケージは `dependencies` に置き、`THIRD_PARTY_NOTICES.md` に書く（全テストのスクリプトが `node scripts/third-party-list.mjs --check` で照合する）
 - Swift 版の正解: `scripts/swift-goldens.sh --commit <X> [--revert <SHA>]... --out "$PWD/fixtures"` で作り、`--compare <絶対パス>` で比べる。書き出しのテストは `goldens/swift/<ターゲット>/Golden*.swift` に足す。作った元は `fixtures/goldens-source.json`。次にこのスクリプトを直す段は、W0c の確かめで出た小さな穴も埋める: `--skip` したターゲットの記録を前の `goldens-source.json` から引き継ぐ、`--skip` の名前が `goldens/swift/` に無ければ 1 で終える、`.DS_Store` などの隠しファイルを比べない
 - ページを足す段: 配信先（Cloudflare Pages）は `/x.html` を `/x` へ転送する。V で Service Worker を直し、拡張子なしのパスと `/` で終わるパスを `.html`・`index.html` の鍵に引き当てるので、ページを足しても Service Worker を直す必要は無い。足したページは、転送ありのテストのサーバー（`startSwitchableServer(dir, { pagesRedirects: true })`、例は `web/tests/pwa-redirects.spec.ts`）で、開き直しとオフラインを確かめる
+- CI: `.github/workflows/ci.yml`。PR と main への push で、配信のビルド（`scripts/build-deploy.sh`）と全テストのスクリプトを Linux（ubuntu-latest）で流す。main で通ったら `deploy` が secret `CLOUDFLARE_PAGES_DEPLOY_HOOK` の deploy hook で本番のビルドを頼む。Linux の sin・cos は macOS と最後の桁が違うことがあり、Swift 版の正解との突き合わせはその差を許す（測地の点は相対 1e-14、同点の番号の置き場所は `course_layout_golden.rs` の `ROUNDING_TIES`）
 - 配信先の URL: （持ち主が Cloudflare につないだときに書く。`docs/owner-checks.md` の「配信のしかた」）
 
 ## 知られた失敗
