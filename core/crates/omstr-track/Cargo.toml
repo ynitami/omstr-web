@@ -1,6 +1,6 @@
 [package]
 name = "omstr-track"
-description = "GPX の走った跡を区間ごとに調べる（試作）"
+description = "GPX の走った跡を区間ごとに調べ、地図があれば遅れの理由の候補を挙げる（試作）"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,17 +8,22 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-ocad = ["dep:omstr-ocad"]
+ocad = ["dep:omstr-ocad", "dep:omstr-rules"]
 
 [dependencies]
 omstr-model = { workspace = true }
 omstr-ocad = { workspace = true, optional = true }
 omstr-path = { workspace = true }
+omstr-rules = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
 [[bin]]
 name = "track-course"
+required-features = ["ocad"]
+
+[[bin]]
+name = "track-map"
 required-features = ["ocad"]
 
 [lints]

@@ -13,8 +13,8 @@ const crateLayers = [
   ["omstr-path", "omstr-ocad"],
   ["omstr-text"],
   ["omstr-model"],
-  ["omstr-rules", "omstr-symbolize", "omstr-underlay", "omstr-track"],
-  ["omstr-edit"],
+  ["omstr-rules", "omstr-symbolize", "omstr-underlay"],
+  ["omstr-edit", "omstr-track"],
   ["omstr-export"],
   ["omstr-wasm"],
 ];

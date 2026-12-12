@@ -19,6 +19,50 @@ course.variations[].code: string
 course.variations[].name: string
 course.variations[].sequence[]
 course.variations[].sequence[]: number
+map.barriers[]
+map.barriers[][]
+map.barriers[][].x: number
+map.barriers[][].y: number
+map.contourIntervalM: number
+map.contours[]
+map.contours[][]
+map.contours[][].x: number
+map.contours[][].y: number
+map.impassable[]
+map.impassable[][]
+map.impassable[][][]
+map.impassable[][][].x: number
+map.impassable[][][].y: number
+map.paths[]
+map.paths[][]
+map.paths[][].x: number
+map.paths[][].y: number
+map.vegetation[]
+map.vegetation[].class: string
+map.vegetation[].rings[]
+map.vegetation[].rings[][]
+map.vegetation[].rings[][].x: number
+map.vegetation[].rings[][].y: number
+mapSettings.causes.climbGradient: number
+mapSettings.causes.crossingGap: number
+mapSettings.causes.gradientWindowS: number
+mapSettings.causes.nearEasiestM: number
+mapSettings.causes.pathShare: number
+mapSettings.causes.roughShareGap: number
+mapSettings.causes.stopSpeedMps: number
+mapSettings.causes.straightAheadMinM: number
+mapSettings.causes.thinningM: number
+mapSettings.cost.climbPerM: number
+mapSettings.cost.fight: number
+mapSettings.cost.forest: number
+mapSettings.cost.open: number
+mapSettings.cost.path: number
+mapSettings.cost.pathToleranceM: number
+mapSettings.cost.slow: number
+mapSettings.cost.walk: number
+mapSettings.gridCellM: number
+mapSettings.gridMarginM: number
+mapSettings.referenceLegMinM: number
 report.course.controls[]
 report.course.controls[].at.lat: number
 report.course.controls[].at.lon: number
@@ -36,6 +80,20 @@ report.course.variations[].controls[]: string
 report.course.variations[].legKeys[]
 report.course.variations[].legKeys[]: string
 report.course.variations[].name: string
+report.findings[]
+report.findings[].causes[]
+report.findings[].causes[]: string
+report.findings[].estimatedLossS: number
+report.findings[].fromS: number
+report.findings[].group: string
+report.findings[].index: number
+report.findings[].kind: string
+report.findings[].legKey: string
+report.findings[].run: string
+report.findings[].toS: number
+report.findings[].unexplainedByMap: bool
+report.findings[].unexplainedByMap: null
+report.findings[].vocabulary: string
 report.legs[]
 report.legs[].bestRun: string
 report.legs[].bestS: number
@@ -50,6 +108,59 @@ report.legs[].routeGroups[].runs[]: string
 report.legs[].runs[]
 report.legs[].runs[]: string
 report.legs[].to: string
+report.map.features.barriers: number
+report.map.features.contourIntervalM: number
+report.map.features.contours: number
+report.map.features.impassable: number
+report.map.features.paths: number
+report.map.features.vegetation: number
+report.map.legs[]
+report.map.legs[].easiest.contourCrossings: number
+report.map.legs[].easiest.distanceM: number
+report.map.legs[].easiest.equivalentM: number
+report.map.legs[].easiest.openShare: number
+report.map.legs[].easiest.pathShare: number
+report.map.legs[].easiest.roughShare: number
+report.map.legs[].easiestRoute[]
+report.map.legs[].easiestRoute[].lat: number
+report.map.legs[].easiestRoute[].lon: number
+report.map.legs[].easiestRoute[].map.x: number
+report.map.legs[].easiestRoute[].map.y: number
+report.map.legs[].from: string
+report.map.legs[].legKey: string
+report.map.legs[].straight.contourCrossings: number
+report.map.legs[].straight.distanceM: number
+report.map.legs[].straight.equivalentM: number
+report.map.legs[].straight.openShare: number
+report.map.legs[].straight.pathShare: number
+report.map.legs[].straight.roughShare: number
+report.map.legs[].straightBlocked: bool
+report.map.legs[].to: string
+report.map.vocabulary.causes[]
+report.map.vocabulary.causes[].appliesTo[]
+report.map.vocabulary.causes[].appliesTo[]: string
+report.map.vocabulary.causes[].meaning: string
+report.map.vocabulary.causes[].name: string
+report.map.vocabulary.causes[].unexplainedByMap: bool
+report.map.vocabulary.cost.climbPerM: number
+report.map.vocabulary.cost.fight: number
+report.map.vocabulary.cost.forest: number
+report.map.vocabulary.cost.open: number
+report.map.vocabulary.cost.path: number
+report.map.vocabulary.cost.pathToleranceM: number
+report.map.vocabulary.cost.slow: number
+report.map.vocabulary.cost.walk: number
+report.map.vocabulary.thresholds.climbGradient: number
+report.map.vocabulary.thresholds.crossingGap: number
+report.map.vocabulary.thresholds.gradientWindowS: number
+report.map.vocabulary.thresholds.nearEasiestM: number
+report.map.vocabulary.thresholds.pathShare: number
+report.map.vocabulary.thresholds.roughShareGap: number
+report.map.vocabulary.thresholds.stopSpeedMps: number
+report.map.vocabulary.thresholds.straightAheadMinM: number
+report.map.vocabulary.thresholds.thinningM: number
+report.map.vocabulary.version: string
+report.map: null
 report.problems[]
 report.problems[].message: string
 report.problems[].run: string
@@ -71,7 +182,31 @@ report.runs[].legs[].episodes[].at.lat: number
 report.runs[].legs[].episodes[].at.lon: number
 report.runs[].legs[].episodes[].at.map.x: number
 report.runs[].legs[].episodes[].at.map.y: number
+report.runs[].legs[].episodes[].causes[]
+report.runs[].legs[].episodes[].causes[]: string
 report.runs[].legs[].episodes[].estimatedLossS: number
+report.runs[].legs[].episodes[].evidence.direction.actual.contourCrossings: number
+report.runs[].legs[].episodes[].evidence.direction.actual.distanceM: number
+report.runs[].legs[].episodes[].evidence.direction.actual.equivalentM: number
+report.runs[].legs[].episodes[].evidence.direction.actual.openShare: number
+report.runs[].legs[].episodes[].evidence.direction.actual.pathShare: number
+report.runs[].legs[].episodes[].evidence.direction.actual.roughShare: number
+report.runs[].legs[].episodes[].evidence.direction.nearEasiestRouteM: number
+report.runs[].legs[].episodes[].evidence.direction.offStraightM: number
+report.runs[].legs[].episodes[].evidence.direction.pathShare: number
+report.runs[].legs[].episodes[].evidence.direction.straightAhead.contourCrossings: number
+report.runs[].legs[].episodes[].evidence.direction.straightAhead.distanceM: number
+report.runs[].legs[].episodes[].evidence.direction.straightAhead.equivalentM: number
+report.runs[].legs[].episodes[].evidence.direction.straightAhead.openShare: number
+report.runs[].legs[].episodes[].evidence.direction.straightAhead.pathShare: number
+report.runs[].legs[].episodes[].evidence.direction.straightAhead.roughShare: number
+report.runs[].legs[].episodes[].evidence.direction: null
+report.runs[].legs[].episodes[].evidence.slowdown.gradient: number
+report.runs[].legs[].episodes[].evidence.slowdown.meanSpeedMps: number
+report.runs[].legs[].episodes[].evidence.slowdown.onPath: bool
+report.runs[].legs[].episodes[].evidence.slowdown.vegetation: string
+report.runs[].legs[].episodes[].evidence.slowdown: null
+report.runs[].legs[].episodes[].evidence: null
 report.runs[].legs[].episodes[].fromS: number
 report.runs[].legs[].episodes[].kind: string
 report.runs[].legs[].episodes[].meanOffDegrees: null
@@ -80,6 +215,29 @@ report.runs[].legs[].episodes[].minSpeedMps: number
 report.runs[].legs[].episodes[].toS: number
 report.runs[].legs[].from: string
 report.runs[].legs[].legKey: string
+report.runs[].legs[].route.actual.contourCrossings: number
+report.runs[].legs[].route.actual.distanceM: number
+report.runs[].legs[].route.actual.equivalentM: number
+report.runs[].legs[].route.actual.openShare: number
+report.runs[].legs[].route.actual.pathShare: number
+report.runs[].legs[].route.actual.roughShare: number
+report.runs[].legs[].route.easiest.contourCrossings: number
+report.runs[].legs[].route.easiest.distanceM: number
+report.runs[].legs[].route.easiest.equivalentM: number
+report.runs[].legs[].route.easiest.openShare: number
+report.runs[].legs[].route.easiest.pathShare: number
+report.runs[].legs[].route.easiest.roughShare: number
+report.runs[].legs[].route.easiestS: number
+report.runs[].legs[].route.executionLossS: number
+report.runs[].legs[].route.expectedS: number
+report.runs[].legs[].route.routeLossS: number
+report.runs[].legs[].route.straight.contourCrossings: number
+report.runs[].legs[].route.straight.distanceM: number
+report.runs[].legs[].route.straight.equivalentM: number
+report.runs[].legs[].route.straight.openShare: number
+report.runs[].legs[].route.straight.pathShare: number
+report.runs[].legs[].route.straight.roughShare: number
+report.runs[].legs[].route: null
 report.runs[].legs[].summary.approach.entryOffDegrees: number
 report.runs[].legs[].summary.approach.expectedS: number
 report.runs[].legs[].summary.approach.pathM: number
@@ -110,6 +268,14 @@ report.runs[].legs[].summary.turning.turns: number
 report.runs[].legs[].summary.turning: null
 report.runs[].legs[].summary.wideOffS: number
 report.runs[].legs[].summary: null
+report.runs[].legs[].terrain.climbM: number
+report.runs[].legs[].terrain.contourCrossings: number
+report.runs[].legs[].terrain.descentM: number
+report.runs[].legs[].terrain.vegetation[]
+report.runs[].legs[].terrain.vegetation[].class: string
+report.runs[].legs[].terrain.vegetation[].distanceM: number
+report.runs[].legs[].terrain.vegetation[].timeS: number
+report.runs[].legs[].terrain: null
 report.runs[].legs[].to: string
 report.runs[].name: string
 report.runs[].passages[]
@@ -123,6 +289,10 @@ report.runs[].passages[].source: string
 report.runs[].passages[].suspect: bool
 report.runs[].passages[].time: null
 report.runs[].passages[].time: string
+report.runs[].referenceSpeedMps: null
+report.runs[].referenceSpeedMps: number
+report.runs[].referenceSpeedSource: null
+report.runs[].referenceSpeedSource: string
 report.runs[].speedFactor: number
 report.runs[].startTime: string
 report.runs[].totalS: number

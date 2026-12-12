@@ -26,11 +26,11 @@ flowchart TD
     omstr_rules["omstr-rules"]
     omstr_symbolize["omstr-symbolize"]
     omstr_underlay["omstr-underlay"]
-    omstr_track["omstr-track"]
   end
   subgraph layer4[" "]
     direction LR
     omstr_edit["omstr-edit"]
+    omstr_track["omstr-track"]
   end
   subgraph layer5[" "]
     direction LR
@@ -50,8 +50,7 @@ flowchart TD
   omstr_symbolize --> omstr_model
   omstr_symbolize --> omstr_ocad
   omstr_text --> omstr_path
-  omstr_track --> omstr_model
-  omstr_track --> omstr_ocad
+  omstr_track --> omstr_rules
   omstr_underlay --> omstr_model
   omstr_wasm --> omstr_export
 ```
@@ -61,10 +60,10 @@ flowchart TD
 | omstr-wasm | Web から Rust を呼ぶ境目 |
 | omstr-export | 画面と書き出しのための描画 |
 | omstr-edit | 編集の操作と、元に戻せる編集の状態 |
+| omstr-track | GPX の走った跡を区間ごとに調べ、地図があれば遅れの理由の候補を挙げる（試作） |
 | omstr-rules | コースの決まり（交差や分かれ道など）を確かめる |
 | omstr-symbolize | 地図の記号を描ける形にする |
 | omstr-underlay | 下絵（PDF や画像）を扱う |
-| omstr-track | GPX の走った跡を区間ごとに調べる（試作） |
 | omstr-model | 大会・コース・コントロールなどの中身と、その置き方 |
 | omstr-text | 文字の形と並べ方（フォント） |
 | omstr-path | 線や面の形（パス）と、その計算 |
