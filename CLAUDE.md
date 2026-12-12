@@ -24,3 +24,7 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 ## 構成図
 
 `docs/architecture.md` は `node scripts/architecture.mjs` がコードから作る。crate や `web/src` の部品を足す・消す・頼る先を変えたら作り直す。`scripts/test.sh` が食い違いと部品の決まりを確かめる。
+
+## コメント
+
+コードにコメントを書かない。意図は名前・型・テストの名前で表す。`scripts/check-comments.mjs` が確かめ、出どころの表示のような例外は理由と一緒にその中の一覧に置く。
