@@ -1,0 +1,156 @@
+course.controls[]
+course.controls[].code: string
+course.controls[].map.x: number
+course.controls[].map.y: number
+course.controls[].role: string
+course.georeference.paperToGrid[]
+course.georeference.paperToGrid[]: number
+course.georeference.projection.centralMeridian: number
+course.georeference.projection.ellipsoid.inverseFlattening: number
+course.georeference.projection.ellipsoid.semiMajorAxis: number
+course.georeference.projection.falseEasting: number
+course.georeference.projection.falseNorthing: number
+course.georeference.projection.latitudeOfOrigin: number
+course.georeference.projection.scaleFactor: number
+course.name: string
+course.variationsTruncated: bool
+course.variations[]
+course.variations[].code: string
+course.variations[].name: string
+course.variations[].sequence[]
+course.variations[].sequence[]: number
+report.course.controls[]
+report.course.controls[].at.lat: number
+report.course.controls[].at.lon: number
+report.course.controls[].at.map.x: number
+report.course.controls[].at.map.y: number
+report.course.controls[].code: string
+report.course.controls[].role: string
+report.course.name: string
+report.course.radiusM: number
+report.course.variationsTruncated: bool
+report.course.variations[]
+report.course.variations[].code: string
+report.course.variations[].controls[]
+report.course.variations[].controls[]: string
+report.course.variations[].legKeys[]
+report.course.variations[].legKeys[]: string
+report.course.variations[].name: string
+report.legs[]
+report.legs[].bestRun: string
+report.legs[].bestS: number
+report.legs[].from: string
+report.legs[].legKey: string
+report.legs[].referenceS: number
+report.legs[].routeGroups[]
+report.legs[].routeGroups[].bestS: number
+report.legs[].routeGroups[].meanS: number
+report.legs[].routeGroups[].runs[]
+report.legs[].routeGroups[].runs[]: string
+report.legs[].runs[]
+report.legs[].runs[]: string
+report.legs[].to: string
+report.problems[]
+report.problems[].message: string
+report.problems[].run: string
+report.runs[]
+report.runs[].alignment.rightM: number
+report.runs[].alignment.source: string
+report.runs[].alignment.upM: number
+report.runs[].droppedPoints: number
+report.runs[].legs[]
+report.runs[].legs[].comparison.behindBestS: number
+report.runs[].legs[].comparison.estimatedLossS: number
+report.runs[].legs[].comparison.of: number
+report.runs[].legs[].comparison.rank: number
+report.runs[].legs[].comparison.ratio: number
+report.runs[].legs[].comparison.routeGroup: number
+report.runs[].legs[].comparison: null
+report.runs[].legs[].episodes[]
+report.runs[].legs[].episodes[].at.lat: number
+report.runs[].legs[].episodes[].at.lon: number
+report.runs[].legs[].episodes[].at.map.x: number
+report.runs[].legs[].episodes[].at.map.y: number
+report.runs[].legs[].episodes[].estimatedLossS: number
+report.runs[].legs[].episodes[].fromS: number
+report.runs[].legs[].episodes[].kind: string
+report.runs[].legs[].episodes[].meanOffDegrees: null
+report.runs[].legs[].episodes[].meanOffDegrees: number
+report.runs[].legs[].episodes[].minSpeedMps: number
+report.runs[].legs[].episodes[].toS: number
+report.runs[].legs[].from: string
+report.runs[].legs[].legKey: string
+report.runs[].legs[].summary.approach.entryOffDegrees: number
+report.runs[].legs[].summary.approach.expectedS: number
+report.runs[].legs[].summary.approach.pathM: number
+report.runs[].legs[].summary.approach.timeS: number
+report.runs[].legs[].summary.approach.turningDegrees: number
+report.runs[].legs[].summary.ascentM: number
+report.runs[].legs[].summary.cruiseSpeedMps: number
+report.runs[].legs[].summary.descentM: number
+report.runs[].legs[].summary.distanceRatio: number
+report.runs[].legs[].summary.exit.offRouteDegrees: number
+report.runs[].legs[].summary.exit.offStraightDegrees: number
+report.runs[].legs[].summary.exit.suspect: bool
+report.runs[].legs[].summary.heartRate.change: number
+report.runs[].legs[].summary.heartRate.max: number
+report.runs[].legs[].summary.heartRate.mean: number
+report.runs[].legs[].summary.maxLateralM: number
+report.runs[].legs[].summary.meanLateralM: number
+report.runs[].legs[].summary.meanOffDegrees: number
+report.runs[].legs[].summary.runDistanceM: number
+report.runs[].legs[].summary.speedMps: number
+report.runs[].legs[].summary.speedVariation: number
+report.runs[].legs[].summary.stoppedS: number
+report.runs[].legs[].summary.straightDistanceM: number
+report.runs[].legs[].summary.timeS: number
+report.runs[].legs[].summary.turning.per100mDegrees: number
+report.runs[].legs[].summary.turning.reversals: number
+report.runs[].legs[].summary.turning.turns: number
+report.runs[].legs[].summary.turning: null
+report.runs[].legs[].summary.wideOffS: number
+report.runs[].legs[].summary: null
+report.runs[].legs[].to: string
+report.runs[].name: string
+report.runs[].passages[]
+report.runs[].passages[].closestM: null
+report.runs[].passages[].closestM: number
+report.runs[].passages[].code: string
+report.runs[].passages[].elapsedS: null
+report.runs[].passages[].elapsedS: number
+report.runs[].passages[].index: number
+report.runs[].passages[].source: string
+report.runs[].passages[].suspect: bool
+report.runs[].passages[].time: null
+report.runs[].passages[].time: string
+report.runs[].speedFactor: number
+report.runs[].startTime: string
+report.runs[].totalS: number
+report.runs[].variation: string
+report.schema: string
+series[]
+series[].at.lat: number
+series[].at.lon: number
+series[].at.map.x: number
+series[].at.map.y: number
+series[].bearingToNextDegrees: null
+series[].bearingToNextDegrees: number
+series[].cadence: number
+series[].distanceM: number
+series[].elapsedS: number
+series[].elevationM: number
+series[].headingDegrees: null
+series[].headingDegrees: number
+series[].heartRate: number
+series[].lateralM: null
+series[].lateralM: number
+series[].leg: null
+series[].leg: number
+series[].legS: null
+series[].legS: number
+series[].offDegrees: null
+series[].offDegrees: number
+series[].speedMps: number
+series[].stopped: bool
+series[].toNextM: null
+series[].toNextM: number

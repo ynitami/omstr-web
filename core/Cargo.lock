@@ -228,6 +228,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "omstr-track"
+version = "0.1.0"
+dependencies = [
+ "omstr-model",
+ "omstr-ocad",
+ "omstr-path",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "omstr-underlay"
 version = "0.1.0"
 dependencies = [
