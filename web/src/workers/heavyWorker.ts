@@ -103,7 +103,7 @@ addEventListener(
       await init();
       const run = tasks[event.data.task] as (input: unknown) => HeavyTaskResult<HeavyTaskName> | Promise<HeavyTaskResult<HeavyTaskName>>;
       const { output, transfer = [] } = await run(event.data.input);
-      postMessage({ ok: true, output } as HeavyResponse, { transfer });
+      postMessage({ ok: true, output }, { transfer });
     } catch (error) {
       postMessage({ ok: false, error: error instanceof Error ? error.message : String(error) } satisfies HeavyResponse);
     }

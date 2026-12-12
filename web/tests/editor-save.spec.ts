@@ -69,7 +69,7 @@ test.describe("保存", () => {
       await expect(listItems(pane).first()).toContainText("コース 3");
       await openFirstProject(pane);
       const archive = await exportDownload(pane);
-      const project = JSON.parse(new TextDecoder().decode(zipEntries(archive.bytes).get("project.json")!)) as { event: { courses: unknown[] } };
+      const project = JSON.parse(new TextDecoder().decode(zipEntries(archive.bytes).get("project.json"))) as { event: { courses: unknown[] } };
       expect(project.event.courses).toHaveLength(3);
     } finally {
       await projects.close();

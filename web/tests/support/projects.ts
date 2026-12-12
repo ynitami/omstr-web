@@ -226,9 +226,9 @@ export async function opfsSnapshot(page: Page): Promise<Record<string, string>> 
         const path = `${prefix}${name}`;
         if (handle.kind === "directory") {
           found[`${path}/`] = "folder";
-          await walk(handle as FileSystemDirectoryHandle, `${path}/`);
+          await walk(handle, `${path}/`);
         } else {
-          const bytes = new Uint8Array(await (await (handle as FileSystemFileHandle).getFile()).arrayBuffer());
+          const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
           const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
           found[path] = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
         }

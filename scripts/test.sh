@@ -47,6 +47,9 @@ step "npm の依存"
 step "型検査"
 (cd "$root/web" && pnpm run typecheck)
 
+step "TypeScript の lint（oxlint、型を使う規則も）"
+(cd "$root/web" && pnpm run lint)
+
 step "構成図（docs/architecture.md）と部品の決まり"
 node "$root/scripts/architecture.mjs" --check
 

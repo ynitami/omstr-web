@@ -49,8 +49,8 @@ async function savedPrototypeFiles(page: Page) {
     const found: { entry: string; file: string; size: number }[] = [];
     for await (const [entry, handle] of folder.entries()) {
       if (handle.kind !== "directory") continue;
-      for await (const [file, child] of (handle as FileSystemDirectoryHandle).entries()) {
-        if (child.kind === "file") found.push({ entry, file, size: (await (child as FileSystemFileHandle).getFile()).size });
+      for await (const [file, child] of handle.entries()) {
+        if (child.kind === "file") found.push({ entry, file, size: (await child.getFile()).size });
       }
     }
     return found.sort((a, b) => a.file.localeCompare(b.file));

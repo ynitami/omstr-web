@@ -63,11 +63,11 @@ const MSAA_SAMPLE_LIMIT = 4;
 type Surface = { framebuffer: WebGLFramebuffer; renderbuffer: WebGLRenderbuffer };
 
 function multisampled(gl: WebGL2RenderingContext, width: number, height: number): Surface {
-  const renderbuffer = gl.createRenderbuffer()!;
+  const renderbuffer = gl.createRenderbuffer();
   gl.bindRenderbuffer(gl.RENDERBUFFER, renderbuffer);
   const samples = Math.min(MSAA_SAMPLE_LIMIT, gl.getParameter(gl.MAX_SAMPLES) as number);
   gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, width, height);
-  const framebuffer = gl.createFramebuffer()!;
+  const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, renderbuffer);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -89,10 +89,10 @@ export class RenderTarget {
     readonly height: number,
   ) {
     this.samples = multisampled(gl, width, height);
-    const renderbuffer = gl.createRenderbuffer()!;
+    const renderbuffer = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, renderbuffer);
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height);
-    const framebuffer = gl.createFramebuffer()!;
+    const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, renderbuffer);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -346,7 +346,7 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
 }
 
 function link(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
-  const program = gl.createProgram()!;
+  const program = gl.createProgram();
   gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, vs));
   gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(program);

@@ -142,10 +142,15 @@ export function parseGlyphs(stride: number, fields: number[]): Glyph[] {
   return glyphs;
 }
 
-type SwiftValue = Record<string, unknown> & { [key: string]: any };
+type SwiftPlacedGlyph = { stringIndex: number; position: [number, number]; advance: [number, number] };
+type SwiftFontRun = { font: string; glyphs: SwiftPlacedGlyph[] };
+type SwiftLine = { width: number; runs: SwiftFontRun[] };
+type SwiftRun = { origin: [number, number]; horizontalAlignment: number; lineSpacing: number; sizeMm: number; outlineWidth: number; lines: SwiftLine[] };
+type SwiftTextObject = { index: number; text: string; runs: SwiftRun[]; textSymbol: { weight: number; italic: boolean } };
+type SwiftTextMap = { name: string; objects: SwiftTextObject[] };
 
-function swiftMap(name: string): SwiftValue {
-  const runs = JSON.parse(readFileSync(fixture("text/runs.json"), "utf8")) as { maps: SwiftValue[] };
+function swiftMap(name: string): SwiftTextMap {
+  const runs = JSON.parse(readFileSync(fixture("text/runs.json"), "utf8")) as { maps: SwiftTextMap[] };
   const map = runs.maps.find((candidate) => candidate.name === name);
   if (!map) throw new Error(`runs.json に ${name} が無い`);
   return map;
@@ -155,16 +160,16 @@ function alignmentFactor(alignment: number) {
   return alignment === 1 ? 0.5 : alignment === 2 ? 1 : 0;
 }
 
-function swiftGlyphs(object: SwiftValue): SwiftGlyph[] {
+function swiftGlyphs(object: SwiftTextObject): SwiftGlyph[] {
   const glyphs: SwiftGlyph[] = [];
-  const lineTexts = String(object.text).split(/\r\n|\r|\n/);
-  (object.runs as SwiftValue[]).forEach((run) => {
-    (run.lines as SwiftValue[]).forEach((line, lineIndex) => {
+  const lineTexts = object.text.split(/\r\n|\r|\n/);
+  object.runs.forEach((run) => {
+    run.lines.forEach((line, lineIndex) => {
       const start = run.origin[0] - line.width * alignmentFactor(run.horizontalAlignment);
       const y = run.origin[1] - lineIndex * run.lineSpacing;
-      for (const ctRun of line.runs as SwiftValue[]) {
-        const script: Script = String(ctRun.font).startsWith("Hiragino") ? "japanese" : "latin";
-        for (const glyph of ctRun.glyphs as SwiftValue[]) {
+      for (const fontRun of line.runs) {
+        const script: Script = fontRun.font.startsWith("Hiragino") ? "japanese" : "latin";
+        for (const glyph of fontRun.glyphs) {
           const blank = /\s/.test(lineTexts[lineIndex]?.[glyph.stringIndex] ?? "");
           glyphs.push({ line: lineIndex, utf16: glyph.stringIndex, script, x: start + glyph.position[0], y: y + glyph.position[1], advance: glyph.advance[0], size: run.sizeMm, outline: run.outlineWidth, blank });
         }
@@ -181,7 +186,7 @@ export function textObjects(map: TextMap, glyphs: Glyph[]): TextObject[] {
   const objects: TextObject[] = [];
   for (const [index, rust] of [...byObject.entries()].sort((a, b) => a[0] - b[0])) {
     if (rust.every((glyph) => glyph.area === 0)) continue;
-    const swiftObject = swift ? (swift.objects as SwiftValue[]).find((candidate) => candidate.index === index) : undefined;
+    const swiftObject = swift ? swift.objects.find((candidate) => candidate.index === index) : undefined;
     if (swift && !swiftObject) throw new Error(`${map.name} の物 ${index} が runs.json に無い`);
     const features: Feature[] = [];
     const angle = rust[0].angle;
@@ -604,7 +609,6 @@ export function glyphMeasures(object: TextObject, swiftPoints: InkPoints, rustPo
     const partner = rustAt.get(c.key);
     const expected = partner ? c.x - partner.x : 0;
     const swiftGlyph = grid(swiftPoints, (i) => swiftOwners[i] === c.key);
-    const [ex, ey] = localToPixels(object, [expected, 0]);
     const found = glyphOffset(swiftGlyph, rustGrids.get(c.key) ?? grid(NO_INK));
     const [x, y] = found ? pixelsToLocal(object, [found.x, found.y]) : [NaN, NaN];
     return { key: c.key, script: scriptOf.get(c.key) ?? object.script, expected, x, y };
