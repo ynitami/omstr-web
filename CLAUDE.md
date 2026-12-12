@@ -10,3 +10,7 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 - 計画の Decisions と「着手前に持ち主へ確かめること」の決定は、段の範囲の中では持ち主の事前の確認とみなす
 - dev-workflow・unitflow・autocycle など、承認を待つワークフローのスキルを使わない
 - 制約と止まって聞く条件は、ゴールプロンプト（`tmp/stages/<段>-goal-prompt.md`）に従う
+
+## コメント
+
+コードにコメントを書かない。意図は名前・型・テストの名前で表す。`scripts/check-comments.mjs` が確かめ、出どころの表示のような例外は理由と一緒にその中の一覧に置く。
