@@ -2,12 +2,13 @@ use crate::alignment::estimate_translation;
 use crate::course::CourseDefinition;
 use crate::geo::{LocalFrame, Xy};
 use crate::json::Json;
-use crate::legs::{leg_facts, Episode, LegFacts, LegSettings};
+use crate::legs::{leg_facts, Episode, LegFacts, LegInput, LegSettings};
 use crate::passage::{detect, CoursePoint, Passage, PassageSettings};
 use crate::run::Run;
+use crate::terrain::{Terrain, Vegetation};
 use crate::time::format_iso8601;
 
-pub const SCHEMA: &str = "omstr-track/spike-1";
+pub const SCHEMA: &str = "omstr-track/spike-2";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AnalysisSettings {
@@ -37,6 +38,19 @@ pub struct RunAnalysis {
 }
 
 impl RunAnalysis {
+    /// 植生ごとの速さを比べる基準。走りやすい森（地図の白）での、この人の平均の速さ
+    pub fn forest_speed_mps(&self) -> Option<f64> {
+        let (time, distance) = self
+            .legs
+            .iter()
+            .flatten()
+            .filter_map(|leg| leg.terrain.as_ref())
+            .flat_map(|terrain| terrain.vegetation.iter())
+            .filter(|(class, _)| *class == Vegetation::Forest)
+            .fold((0.0, 0.0), |(t, d), (_, share)| (t + share.time_s, d + share.distance_m));
+        (time > 30.0).then(|| distance / time)
+    }
+
     pub fn start_time(&self) -> Option<f64> {
         self.passages.first().copied().flatten().map(|p| p.time)
     }
@@ -52,19 +66,26 @@ pub struct Analysis {
     pub frame: LocalFrame,
     pub settings: AnalysisSettings,
     pub runs: Vec<RunAnalysis>,
+    pub terrain: Option<Terrain>,
 }
 
-pub fn analyze(course: &CourseDefinition, runs: &[Run], frame: LocalFrame, settings: AnalysisSettings) -> Analysis {
+pub fn analyze(
+    course: &CourseDefinition,
+    runs: &[Run],
+    frame: LocalFrame,
+    terrain: Option<Terrain>,
+    settings: AnalysisSettings,
+) -> Analysis {
     let points: Vec<CoursePoint> = course
         .controls
         .iter()
         .map(|control| CoursePoint { role: control.role, position: frame.to_xy(control.position) })
         .collect();
-    let runs = runs.iter().map(|run| analyze_run(&points, run, &settings)).collect();
-    Analysis { course: course.clone(), frame, settings, runs }
+    let runs = runs.iter().map(|run| analyze_run(&points, run, terrain.as_ref(), &settings)).collect();
+    Analysis { course: course.clone(), frame, settings, runs, terrain }
 }
 
-fn analyze_run(points: &[CoursePoint], run: &Run, settings: &AnalysisSettings) -> RunAnalysis {
+fn analyze_run(points: &[CoursePoint], run: &Run, terrain: Option<&Terrain>, settings: &AnalysisSettings) -> RunAnalysis {
     let mut offset = Xy::default();
     for _ in 0..settings.alignment_rounds {
         let samples = run.shifted(offset);
@@ -82,7 +103,17 @@ fn analyze_run(points: &[CoursePoint], run: &Run, settings: &AnalysisSettings) -
         .windows(2)
         .zip(passages.windows(2))
         .map(|(pair, passage_pair)| match (passage_pair[0], passage_pair[1]) {
-            (Some(a), Some(b)) => Some(leg_facts(&samples, pair[0].position, pair[1].position, a.time, b.time, &settings.legs)),
+            (Some(a), Some(b)) => Some(leg_facts(
+                &LegInput {
+                    samples: &samples,
+                    from: pair[0].position,
+                    to: pair[1].position,
+                    start_time: a.time,
+                    end_time: b.time,
+                    terrain,
+                },
+                &settings.legs,
+            )),
             _ => None,
         })
         .collect();
@@ -99,6 +130,13 @@ impl Analysis {
             .collect();
         times.sort_by(|a, b| a.1.total_cmp(&b.1));
         times
+    }
+
+    fn best_attack(&self, leg: usize) -> Option<f64> {
+        self.runs
+            .iter()
+            .filter_map(|run| run.legs[leg].as_ref()?.attack.map(|a| a.time_s))
+            .min_by(f64::total_cmp)
     }
 
     pub fn to_json(&self) -> Json {
@@ -149,6 +187,7 @@ impl Analysis {
                         ])
                     })
                     .collect();
+                let forest_speed = run.forest_speed_mps();
                 let legs = run
                     .legs
                     .iter()
@@ -170,6 +209,9 @@ impl Analysis {
                                 ("estimatedLossS", Json::rounded(e.estimated_loss_s, 1)),
                                 ("at", lat_lon(e.where_)),
                             ];
+                            if let Some(class) = e.vegetation {
+                                fields.push(("vegetation", Json::Text(class.name().to_string())));
+                            }
                             if direction {
                                 fields.push(("meanOffDegrees", Json::rounded(e.mean_off_degrees, 0)));
                             } else {
@@ -191,6 +233,62 @@ impl Analysis {
                             ("heartRateMean", Json::optional(facts.heart_rate_mean, 0)),
                             ("offDirection", Json::Array(facts.off_direction.iter().map(|e| episode(e, true)).collect())),
                             ("slowdowns", Json::Array(facts.slowdowns.iter().map(|e| episode(e, false)).collect())),
+                            (
+                                "turning",
+                                facts.turning.map_or(Json::Null, |t| {
+                                    Json::object(vec![
+                                        ("per100mDegrees", Json::rounded(t.per_100m_degrees, 0)),
+                                        ("reversals", Json::Number(t.reversals as f64)),
+                                    ])
+                                }),
+                            ),
+                            (
+                                "exit",
+                                facts.exit.map_or(Json::Null, |x| {
+                                    Json::object(vec![
+                                        ("offStraightDegrees", Json::rounded(x.off_straight_degrees, 0)),
+                                        ("offRouteDegrees", Json::rounded(x.off_route_degrees, 0)),
+                                        ("suspect", Json::Bool(x.suspect())),
+                                    ])
+                                }),
+                            ),
+                            (
+                                "attack",
+                                facts.attack.map_or(Json::Null, |a| {
+                                    Json::object(vec![
+                                        ("timeS", Json::rounded(a.time_s, 1)),
+                                        ("behindBestS", self.best_attack(leg).map_or(Json::Null, |b| Json::rounded(a.time_s - b, 1))),
+                                        ("entryOffDegrees", Json::rounded(a.entry_off_degrees, 0)),
+                                        ("turningDegrees", Json::rounded(a.turning_degrees, 0)),
+                                        ("pathM", Json::rounded(a.path_m, 0)),
+                                    ])
+                                }),
+                            ),
+                            (
+                                "terrain",
+                                facts.terrain.as_ref().map_or(Json::Null, |t| {
+                                    let vegetation = t
+                                        .vegetation
+                                        .iter()
+                                        .map(|(class, share)| {
+                                            let speed = share.distance_m / share.time_s.max(1.0);
+                                            Json::object(vec![
+                                                ("class", Json::Text(class.name().to_string())),
+                                                ("timeS", Json::rounded(share.time_s, 0)),
+                                                ("distanceM", Json::rounded(share.distance_m, 0)),
+                                                ("speedMps", Json::rounded(speed, 2)),
+                                                ("speedVsForest", forest_speed.map_or(Json::Null, |f| Json::rounded(speed / f, 2))),
+                                            ])
+                                        })
+                                        .collect();
+                                    Json::object(vec![
+                                        ("climbM", Json::optional(t.climb_m, 0)),
+                                        ("descentM", Json::optional(t.descent_m, 0)),
+                                        ("contourCrossings", Json::Number(t.contour_crossings as f64)),
+                                        ("vegetation", Json::Array(vegetation)),
+                                    ])
+                                }),
+                            ),
                         ]);
                         Json::object(fields)
                     })
@@ -239,6 +337,16 @@ impl Analysis {
                 Json::object(vec![
                     ("name", Json::Text(self.course.name.clone())),
                     ("radiusM", Json::rounded(self.settings.passage.radius_m, 1)),
+                    (
+                        "map",
+                        self.terrain.as_ref().map_or(Json::Null, |t| {
+                            Json::object(vec![
+                                ("contourIntervalM", Json::rounded(t.contour_interval_m, 1)),
+                                ("contours", Json::Number(t.contour_count() as f64)),
+                                ("vegetationAreas", Json::Number(t.area_count() as f64)),
+                            ])
+                        }),
+                    ),
                     ("controls", Json::Array(controls)),
                 ]),
             ),

@@ -2,6 +2,7 @@ use omstr_track::course::CourseDefinition;
 use omstr_track::geo::LocalFrame;
 use omstr_track::gpx::parse_gpx;
 use omstr_track::run::Run;
+use omstr_track::terrain::Vegetation;
 use omstr_track::{analyze, synth, AnalysisSettings};
 
 fn analysis() -> omstr_track::Analysis {
@@ -11,7 +12,7 @@ fn analysis() -> omstr_track::Analysis {
         .iter()
         .map(|runner| Run::from_gpx(runner.name, &parse_gpx(&synth::gpx(runner, &frame)).unwrap(), &frame).unwrap())
         .collect();
-    analyze(&course, &runs, frame, AnalysisSettings::default())
+    analyze(&course, &runs, frame, Some(synth::terrain()), AnalysisSettings::default())
 }
 
 #[test]
@@ -66,6 +67,57 @@ fn a_longer_route_choice_is_not_yet_told_apart_from_a_wobble() {
 #[test]
 fn json_has_the_schema_and_one_entry_per_run() {
     let json = analysis().to_json().pretty();
-    assert!(json.contains("\"schema\": \"omstr-track/spike-1\""));
+    assert!(json.contains("\"schema\": \"omstr-track/spike-2\""));
     assert_eq!(json.matches("\"alignment\"").count(), 3);
+}
+
+fn walk_share(analysis: &omstr_track::Analysis, run: usize, leg: usize) -> f64 {
+    let terrain = analysis.runs[run].legs[leg].as_ref().unwrap().terrain.as_ref().unwrap();
+    terrain.vegetation.iter().filter(|(class, _)| *class == Vegetation::Walk).map(|(_, share)| share.time_s).sum()
+}
+
+#[test]
+fn time_in_the_thicket_is_attributed_to_vegetation_not_to_a_stop() {
+    let analysis = analysis();
+    for run in [0, 1] {
+        assert!(walk_share(&analysis, run, 1) > 30.0, "{}", analysis.runs[run].name);
+        assert!(analysis.runs[run].legs[1].as_ref().unwrap().slowdowns.is_empty());
+    }
+    assert_eq!(walk_share(&analysis, 2, 1), 0.0, "Bさん goes round the thicket");
+}
+
+#[test]
+fn climb_over_the_hill_comes_from_the_contours() {
+    for run in analysis().runs {
+        let terrain = run.legs[3].as_ref().unwrap().terrain.clone().unwrap();
+        assert_eq!(terrain.contour_crossings, 4, "{}", run.name);
+        assert_eq!(terrain.climb_m, Some(10.0), "{}", run.name);
+        assert_eq!(terrain.descent_m, Some(10.0), "{}", run.name);
+    }
+}
+
+#[test]
+fn fumbling_at_the_control_shows_in_the_attack() {
+    let analysis = analysis();
+    let attack = |run: usize| analysis.runs[run].legs[3].as_ref().unwrap().attack.unwrap();
+    assert!(attack(0).time_s > attack(1).time_s + 15.0);
+    assert!(attack(0).turning_degrees > attack(1).turning_degrees + 180.0);
+}
+
+#[test]
+fn only_the_planted_wrong_exit_is_suspect() {
+    let analysis = analysis();
+    for (run_index, run) in analysis.runs.iter().enumerate() {
+        for (leg, facts) in run.legs.iter().enumerate() {
+            let suspect = facts.as_ref().unwrap().exit.is_some_and(|exit| exit.suspect());
+            assert_eq!(suspect, run_index == 1 && leg == 3, "{} leg {leg}", run.name);
+        }
+    }
+}
+
+#[test]
+fn a_zigzag_turns_far_more_than_a_straight_run() {
+    let analysis = analysis();
+    let turning = |run: usize| analysis.runs[run].legs[4].as_ref().unwrap().turning.unwrap().per_100m_degrees;
+    assert!(turning(1) > 2.0 * turning(0).max(10.0), "zigzag {} vs {}", turning(1), turning(0));
 }

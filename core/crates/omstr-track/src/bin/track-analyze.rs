@@ -7,7 +7,7 @@ use omstr_track::gpx::parse_gpx;
 use omstr_track::run::Run;
 use omstr_track::{analyze, AnalysisSettings};
 
-const USAGE: &str = "使い方: track-analyze [--radius 30] course.csv run1.gpx [run2.gpx ...]";
+const USAGE: &str = "使い方: track-analyze [--radius 30] [--map map.ocd] [--interval 5] course.csv run1.gpx [run2.gpx ...]";
 
 fn main() -> ExitCode {
     match run() {
@@ -25,10 +25,16 @@ fn main() -> ExitCode {
 fn run() -> Result<String, String> {
     let mut settings = AnalysisSettings::default();
     let mut paths = Vec::new();
+    let mut map_path: Option<String> = None;
+    let mut contour_interval_m = 5.0;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--radius" {
             settings.passage.radius_m = args.next().and_then(|v| v.parse().ok()).ok_or(USAGE)?;
+        } else if arg == "--map" {
+            map_path = Some(args.next().ok_or(USAGE)?);
+        } else if arg == "--interval" {
+            contour_interval_m = args.next().and_then(|v| v.parse().ok()).ok_or(USAGE)?;
         } else {
             paths.push(arg);
         }
@@ -49,5 +55,17 @@ fn run() -> Result<String, String> {
             Run::from_gpx(&stem(path), &track, &frame).map_err(|e| format!("{path}: {e}"))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(analyze(&course, &runs, frame, settings).to_json().pretty())
+    let terrain = map_path.map(|path| load_map(&path, &frame, contour_interval_m)).transpose()?;
+    Ok(analyze(&course, &runs, frame, terrain, settings).to_json().pretty())
+}
+
+#[cfg(feature = "ocad")]
+fn load_map(path: &str, frame: &LocalFrame, contour_interval_m: f64) -> Result<omstr_track::terrain::Terrain, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    omstr_track::ocad_map::terrain_from_ocad(&bytes, frame, contour_interval_m).map_err(|e| format!("{path}: {e}"))
+}
+
+#[cfg(not(feature = "ocad"))]
+fn load_map(_: &str, _: &LocalFrame, _: f64) -> Result<omstr_track::terrain::Terrain, String> {
+    Err("地図を読むには ocad の機能を有効にしてビルドしてください".to_string())
 }

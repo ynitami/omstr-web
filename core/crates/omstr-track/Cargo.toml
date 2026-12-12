@@ -6,4 +6,16 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = ["ocad"]
+ocad = ["dep:omstr-model", "dep:omstr-ocad", "dep:omstr-path", "dep:omstr-rules"]
+
 [dependencies]
+omstr-model = { workspace = true, optional = true }
+omstr-ocad = { workspace = true, optional = true }
+omstr-path = { workspace = true, optional = true }
+omstr-rules = { path = "../omstr-rules", optional = true }
+
+[[bin]]
+name = "track-course"
+required-features = ["ocad"]
