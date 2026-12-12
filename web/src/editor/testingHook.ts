@@ -1,0 +1,51 @@
+import { liveWorkerCount } from "../heavy/runInWorker";
+import { pickTolerance, screenPoint, type MapPoint } from "../canvas/coordinates";
+import type { Editor } from "./editor";
+import { elements } from "./editorElements";
+import type { CheckHold } from "./everyCourseCheck";
+import { dockTableOf, hitTestAt } from "./sessionAnswers";
+
+export function editorTesting(editor: Editor) {
+  return {
+    state: () => editor.document.state(),
+    view: () => editor.view.canvasView,
+    canvasBox: () => {
+      const { mapCanvas } = elements;
+      const box = mapCanvas.getBoundingClientRect();
+      return { left: box.left, top: box.top, width: box.width, height: box.height, backingWidth: mapCanvas.width, backingHeight: mapCanvas.height };
+    },
+    screenPointOf: (point: MapPoint) => screenPoint(editor.view.canvasView, point),
+    hitTest: (point: MapPoint) => hitTestAt(editor.session, point.x, point.y, pickTolerance(editor.view.canvasView)),
+    committedProject: () => new TextDecoder().decode(editor.session.committed_project()),
+    revision: () => editor.session.revision(),
+    dockTable: dockTableOf,
+    setViewport: (centre: MapPoint, pointsPerMm: number) => {
+      editor.view.setViewport(centre, pointsPerMm);
+      editor.requestFrame();
+    },
+    fitRect: () => Array.from(editor.session.fit_rect()),
+    frames: () => Number(document.body.dataset.frames ?? "0"),
+    report: () => editor.report,
+    saveNow: () => editor.project.saveNow(),
+    hoverAt: () => editor.hoverAt,
+    overlayKinds: () => editor.overlayKinds,
+    show: (course: string | null, overview: boolean) => {
+      editor.document.look((session) => session.show(course ?? undefined, overview));
+      editor.refresh();
+    },
+    holdNextCheck: (hold: CheckHold) => editor.check.holdNext(hold),
+    liveWorkers: () => liveWorkerCount(),
+    loadedUnderlays: () => editor.renderer.loadedUnderlays,
+    drawn: async () => {
+      await editor.relayering;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return Number(document.body.dataset.frames ?? "0");
+    },
+  };
+}
+
+declare global {
+  interface Window {
+    omstrEditorTesting?: ReturnType<typeof editorTesting>;
+  }
+}
