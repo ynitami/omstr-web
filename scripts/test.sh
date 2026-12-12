@@ -59,6 +59,9 @@ node "$root/scripts/check-comments.mjs"
 step "第三者の告知の一覧"
 node "$root/scripts/third-party-list.mjs" --check
 
+step "リポジトリの決まり（依存のライセンスと版、地図のファイル、.ocd の例外、Purple Pen の表示）"
+node "$root/scripts/check-repository-rules.mjs"
+
 step "実地図の環境変数とダミーの .ocd を渡した配信のビルド（web/dist）"
 mkdir -p "$maps_fixture"
 printf 'omstr dummy map for build isolation test\n' > "$maps_fixture/dummy-map.ocd"

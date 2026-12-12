@@ -1,0 +1,36 @@
+name: Repository rules
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: repository-rules-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - name: Rust のツールチェーン
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+          cache-on-failure: true
+      - name: npm の依存
+        run: pnpm --dir web install --frozen-lockfile
+      - name: リポジトリの決まり（依存のライセンスと版、地図のファイル、.ocd の例外、Purple Pen の表示）
+        run: node scripts/check-repository-rules.mjs
