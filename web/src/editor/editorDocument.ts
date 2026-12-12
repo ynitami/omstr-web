@@ -1,4 +1,5 @@
 import type { CanvasSession } from "../pkg/omstr_wasm.js";
+import { editorStateOf } from "./sessionAnswers";
 import type { EditorStateJson } from "./wasmTypes";
 
 export class EditorDocument {
@@ -32,6 +33,6 @@ export class EditorDocument {
   }
 
   state(): EditorStateJson {
-    return JSON.parse(this.session.editor_state()) as EditorStateJson;
+    return editorStateOf(this.session);
   }
 }
