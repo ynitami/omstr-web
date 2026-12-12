@@ -2,7 +2,15 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/scripts/lib/jobs.sh"
-jobs=$(half_of_cores)
+jobs=${OMSTR_JOBS:-$(half_of_cores)}
+part=${1:-all}
+case "$part" in
+  all | rust | web) ;;
+  *)
+    echo "使い方: scripts/test.sh [all|rust|web]" >&2
+    exit 2
+    ;;
+esac
 
 export OMSTR_TEST_OUT="${OMSTR_TEST_OUT:-$root/tmp/W0a}"
 export OMSTR_UPDATE_MARK_A=aaaaaaa0000000000000000000000000000000a
@@ -14,8 +22,15 @@ step() {
   printf '\n==> %s\n' "$1"
 }
 
-step "cargo test（並列 $jobs）"
-cargo test --manifest-path "$root/core/Cargo.toml" --workspace --locked -j "$jobs" -- --test-threads="$jobs"
+if [ "$part" != web ]; then
+  step "cargo test（並列 $jobs）"
+  cargo test --manifest-path "$root/core/Cargo.toml" --workspace --locked -j "$jobs" -- --test-threads="$jobs"
+fi
+
+if [ "$part" = rust ]; then
+  step "すべて通った（Rust）"
+  exit 0
+fi
 
 step "cargo build（wasm32-unknown-unknown、ワークスペースの全部）"
 cargo build --manifest-path "$root/core/Cargo.toml" --workspace --locked --target wasm32-unknown-unknown -j "$jobs"
