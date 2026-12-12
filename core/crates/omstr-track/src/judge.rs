@@ -483,11 +483,11 @@ fn judge_leg(
     mistakes.extend(attack_rows(&attack_points, input.to, &attack, speed, settings));
 
     if let Some((arrived, left)) = judgment.at_control {
-        let stayed = left - arrived;
-        if stayed >= settings.at_control_min_s {
-            let crossing = 2.0 * p.radii.control_m / input.facts.cruise_speed_mps.max(0.1);
+        let crossing = 2.0 * p.radii.control_m / input.facts.cruise_speed_mps.max(0.1);
+        let lingered = left - arrived - crossing;
+        if lingered >= settings.at_control_min_s {
             let timing = PhaseTiming { start: arrived, end: left, expected_s: None };
-            mistakes.push(row(MistakeKind::AtControl, None, &timing, smoothed[cut.arrival], (stayed - crossing).max(0.0)));
+            mistakes.push(row(MistakeKind::AtControl, None, &timing, smoothed[cut.arrival], lingered));
         }
     }
     for mistake in &mut mistakes {
@@ -720,11 +720,13 @@ fn fine_line(track: &Track, from_time: f64, to_time: f64, half_s: f64, step_m: f
     resample_timed(&positions, &times, step_m)
 }
 
+/// 端では左右が同じ数になるまで幅を狭める。片側だけでならすと端の線が縮んで、ふくらみが大きく出る
 fn coarse_line(fine: &[(f64, Xy)], half_m: f64, step_m: f64) -> Vec<Xy> {
     let reach = (half_m / step_m).round() as usize;
     (0..fine.len())
         .map(|i| {
-            let (lo, hi) = (i.saturating_sub(reach), (i + reach).min(fine.len() - 1));
+            let reach = reach.min(i).min(fine.len() - 1 - i);
+            let (lo, hi) = (i - reach, i + reach);
             fine[lo..=hi].iter().fold(Xy::default(), |sum, (_, p)| sum + *p).scale(1.0 / (hi - lo + 1) as f64)
         })
         .collect()

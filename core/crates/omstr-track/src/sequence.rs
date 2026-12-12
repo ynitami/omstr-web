@@ -98,26 +98,20 @@ fn visits(track: &Track, known: &[(String, Xy)], radius: f64) -> Vec<(usize, usi
 }
 
 fn stops(track: &Track, first: usize, last: usize, settings: &ProposalSettings) -> Vec<ProposedControl> {
-    let end = track.smoothed.len() - 1;
-    let still = |index: usize| {
-        let (a, b) = (index.saturating_sub(2), (index + 2).min(end));
-        let elapsed = (track.samples[b].time - track.samples[a].time).max(1.0);
-        track.smoothed[a].distance(track.smoothed[b]) / elapsed < settings.stop_speed_mps
-    };
+    let radius = settings.stop_speed_mps * settings.stop_s;
     let mut result = Vec::new();
     let mut index = first;
     while index <= last {
-        if !still(index) {
+        let anchor = track.smoothed[index];
+        let stop_end = (index..=last).take_while(|&i| track.smoothed[i].distance(anchor) <= radius).last().unwrap_or(index);
+        if track.samples[stop_end].time - track.samples[index].time < settings.stop_s {
             index += 1;
             continue;
         }
-        let stop_end = (index..=last).take_while(|&i| still(i)).last().unwrap_or(index);
-        if track.samples[stop_end].time - track.samples[index].time >= settings.stop_s {
-            let span = &track.smoothed[index..=stop_end];
-            let center = span.iter().fold(Xy::default(), |sum, p| sum + *p).scale(1.0 / span.len() as f64);
-            let time = (track.samples[index].time + track.samples[stop_end].time) / 2.0;
-            result.push(ProposedControl { how: ProposedHow::Stop, code: String::new(), position: center, time });
-        }
+        let span = &track.smoothed[index..=stop_end];
+        let center = span.iter().fold(Xy::default(), |sum, p| sum + *p).scale(1.0 / span.len() as f64);
+        let time = (track.samples[index].time + track.samples[stop_end].time) / 2.0;
+        result.push(ProposedControl { how: ProposedHow::Stop, code: String::new(), position: center, time });
         index = stop_end + 1;
     }
     result

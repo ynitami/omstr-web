@@ -8,10 +8,13 @@ use omstr_model::forking::{Branch, BranchID, Fork, ForkID, Loop, LoopID};
 use omstr_model::geodesy::GridReference;
 use omstr_model::primitives::MapPoint;
 
-use crate::course::PublishedCourse;
+use crate::candidates::CandidateKind;
+use crate::course::{ControlRole, PublishedControl, PublishedCourse, PublishedVariation};
 use crate::frame::{MapFrame, MapGeoreference};
 use crate::geo::Xy;
 use crate::map::{MapFeatures, Vegetation, VegetationArea};
+use crate::plan::{Plan, PlanControl, PlanHow, PlanLeg, PlanWhen, PLAN_SCHEMA};
+use crate::report::MapMillimetres;
 use crate::time::format_iso8601;
 
 pub const MAP_SCALE: i64 = 10_000;
@@ -509,4 +512,73 @@ impl Lcg {
     fn gaussian(&mut self) -> f64 {
         (0..4).map(|_| self.uniform()).sum::<f64>() - 2.0
     }
+}
+
+pub const JUDGED: &str = "judged";
+
+/// 判定を確かめるコース（m）。どの区間も地物の無い所を通るので、プランの線はどれも直線でよい
+pub const JUDGED_CONTROLS: [(&str, ControlRole, Xy); 7] = [
+    ("JS", ControlRole::Start, Xy::new(0.0, -1000.0)),
+    ("71", ControlRole::Control, Xy::new(500.0, -1000.0)),
+    ("72", ControlRole::Control, Xy::new(500.0, -500.0)),
+    ("73", ControlRole::Control, Xy::new(1000.0, -500.0)),
+    ("74", ControlRole::Control, Xy::new(1000.0, -1100.0)),
+    ("75", ControlRole::Control, Xy::new(1900.0, -1100.0)),
+    ("JF", ControlRole::Finish, Xy::new(1900.0, -700.0)),
+];
+
+pub fn judged_control(code: &str) -> Xy {
+    JUDGED_CONTROLS.iter().find(|(c, _, _)| *c == code).map(|(_, _, xy)| *xy).expect("a judged control")
+}
+
+pub fn judged_course() -> PublishedCourse {
+    PublishedCourse {
+        name: JUDGED.to_string(),
+        georeference: MapGeoreference::from(&event().georeferencer().expect("the synthetic event has a georeference")),
+        controls: JUDGED_CONTROLS.iter().map(|(code, role, xy)| PublishedControl { code: code.to_string(), role: *role, map: paper(xy.x, xy.y) }).collect(),
+        variations: vec![PublishedVariation { code: JUDGED.to_string(), name: JUDGED.to_string(), sequence: (0..JUDGED_CONTROLS.len()).collect() }],
+        variations_truncated: false,
+    }
+}
+
+pub fn plan_point(xy: Xy) -> MapMillimetres {
+    MapMillimetres { x: xy.x / 10.0, y: xy.y / 10.0 }
+}
+
+/// 候補を選んだ走った後のプランの区間。points は m
+pub fn plan_leg(from: &str, to: &str, points: &[Xy], candidate: CandidateKind) -> PlanLeg {
+    PlanLeg {
+        from: from.to_string(),
+        to: to.to_string(),
+        how: PlanHow::Chosen,
+        candidate: Some(candidate),
+        when: PlanWhen::After,
+        track_hidden: Some(true),
+        points: points.iter().map(|p| plan_point(*p)).collect(),
+    }
+}
+
+/// 判定のコースの並びを確かめ、すべての区間を直線で決めたプラン
+pub fn judged_plan() -> Plan {
+    let codes: Vec<&str> = JUDGED_CONTROLS.iter().map(|(code, _, _)| *code).collect();
+    Plan {
+        schema: PLAN_SCHEMA.to_string(),
+        sequence: codes.iter().map(|code| PlanControl { code: code.to_string(), map: None, how: None }).collect(),
+        legs: codes.windows(2).map(|pair| plan_leg(pair[0], pair[1], &[judged_control(pair[0]), judged_control(pair[1])], CandidateKind::Easiest)).collect(),
+    }
+}
+
+/// 判定のコースの区間ごとの動き。区間 i は i 番目のコントロールを出て i + 1 番目で終わる
+pub fn judged_legs(speed: f64) -> Vec<Vec<Move>> {
+    JUDGED_CONTROLS.windows(2).map(|pair| vec![Move::To(pair[1].2, speed), Move::Punch(pair[1].0)]).collect()
+}
+
+/// 判定のコースを、区間ごとの動きで走る。最後に円から歩いて離れる
+pub fn judged_runner(name: &'static str, noise_m: f64, legs: Vec<Vec<Move>>) -> Runner {
+    let start = judged_control("JS");
+    let finish = judged_control("JF");
+    let mut moves = vec![Move::To(start + Xy::new(-150.0, 100.0), 4.0), Move::To(start, 1.2), Move::Wait(20.0), Move::Punch("JS")];
+    moves.extend(legs.into_iter().flatten());
+    moves.push(Move::To(finish + Xy::new(60.0, 80.0), 1.0));
+    Runner { name, start_delay_s: 0.0, gps_offset: Xy::default(), noise_m, moves }
 }

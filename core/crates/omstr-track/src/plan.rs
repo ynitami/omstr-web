@@ -1,11 +1,12 @@
 use omstr_model::primitives::MapPoint;
 use serde::{Deserialize, Serialize};
 
+use crate::analysis::Analysis;
 use crate::candidates::CandidateKind;
 use crate::course::{ControlRole, PublishedControl, PublishedCourse, PublishedVariation};
 use crate::frame::MapFrame;
 use crate::geo::Xy;
-use crate::report::MapMillimetres;
+use crate::report::{round, MapMillimetres};
 
 pub const PLAN_SCHEMA: &str = "omstr-plan/1";
 
@@ -151,4 +152,53 @@ pub fn add_sequence(course: &mut PublishedCourse, sequence: Vec<usize>, first_ad
     let code = if number == 1 { "plan".to_string() } else { format!("plan-{number}") };
     course.variations.push(PublishedVariation { name: code.clone(), code, sequence });
     course.variations.len() - 1
+}
+
+/// 並びを確かめた変化として足したコースと、その変化の添字
+pub fn with_sequence(course: &PublishedCourse, sequence: &[PlanControl]) -> Result<(PublishedCourse, usize), String> {
+    let plan = Plan { schema: PLAN_SCHEMA.to_string(), sequence: sequence.to_vec(), legs: Vec::new() };
+    let mut course = course.clone();
+    let first_added = course.variations.len();
+    let resolved = plan.resolve_sequence(&mut course)?;
+    let variation = add_sequence(&mut course, resolved, first_added);
+    Ok((course, variation))
+}
+
+/// 区間ごとに選んだ種類の候補をそのままプランにする（how は chosen、trackHidden は省く）。choice が None の区間はプランに入れない
+pub fn plan_from_candidates(
+    analysis: &Analysis,
+    variation: usize,
+    sequence: Vec<PlanControl>,
+    choice: impl Fn(&str, &str) -> Option<CandidateKind>,
+    when: PlanWhen,
+) -> Result<Plan, String> {
+    let course = &analysis.course;
+    let map = analysis.map.as_ref().ok_or("候補を出すには地図が要ります")?;
+    let mut legs = Vec::new();
+    for pair in course.variations[variation].sequence.windows(2) {
+        let (from, to) = (course.controls[pair[0]].code.as_str(), course.controls[pair[1]].code.as_str());
+        let Some(kind) = choice(from, to) else { continue };
+        let leg = map.leg(pair[0], pair[1]).ok_or_else(|| format!("区間 {from}-{to} が地図の区間にありません"))?;
+        let candidate = leg.candidates.iter().find(|c| c.covers(kind)).ok_or_else(|| {
+            let kinds: Vec<&str> = leg.candidates.iter().flat_map(|c| std::iter::once(c.kind).chain(c.same_as.iter().copied())).map(CandidateKind::name).collect();
+            format!("区間 {from}-{to} に候補 {} はありません（ある候補: {}）", kind.name(), kinds.join(", "))
+        })?;
+        legs.push(PlanLeg {
+            from: from.to_string(),
+            to: to.to_string(),
+            how: PlanHow::Chosen,
+            candidate: Some(kind),
+            when,
+            track_hidden: None,
+            points: candidate
+                .line
+                .iter()
+                .map(|p| {
+                    let paper = analysis.frame.to_paper(*p);
+                    MapMillimetres { x: round(paper.x, 2), y: round(paper.y, 2) }
+                })
+                .collect(),
+        });
+    }
+    Ok(Plan { schema: PLAN_SCHEMA.to_string(), sequence, legs })
 }
