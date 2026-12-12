@@ -6,7 +6,8 @@ use omstr_edit::tool::Tool;
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
-use super::editor::stage_number;
+use super::editor::{stage_number, to_json};
+use super::views::{FindingArrivalView, OutlinePageView, OutlineStageView, PageMenuEntryView, PageMenuGroupView, PageView};
 use super::CanvasSession;
 
 pub struct PagePlace {
@@ -123,27 +124,33 @@ impl CanvasSession {
         }
     }
 
-    pub fn page_json(&self) -> Value {
+    pub fn page_view(&self) -> PageView {
         let state = &self.state;
         let page = self.pages.page;
-        json!({
-            "name": page.name(),
-            "title": page.title(),
-            "reach": self.reach_title(),
-            "panels": state.sidebar_panels(page).into_iter().map(|panel| panel.name()).collect::<Vec<_>>(),
-            "emptyCourse": state.shows_empty_course_page(page),
-            "hasCourses": !state.event().courses.is_empty(),
-            "outline": Stage::ALL.iter().map(|stage| json!({
-                "stage": stage_number(*stage),
-                "pages": SidebarPage::pages_of(*stage).into_iter().map(|item| json!({
-                    "name": item.name(),
-                    "title": item.title(),
-                    "changed": state.is_page_changed_from_default(item),
-                    "allCourses": item.reach() == PageReach::AllCourses,
-                })).collect::<Vec<_>>(),
-            })).collect::<Vec<_>>(),
-            "openInfo": self.open_info,
-        })
+        PageView {
+            name: page.name(),
+            title: page.title(),
+            reach: self.reach_title(),
+            panels: state.sidebar_panels(page).into_iter().map(|panel| panel.name()).collect(),
+            empty_course: state.shows_empty_course_page(page),
+            has_courses: !state.event().courses.is_empty(),
+            outline: Stage::ALL
+                .iter()
+                .map(|stage| OutlineStageView {
+                    stage: stage_number(*stage),
+                    pages: SidebarPage::pages_of(*stage)
+                        .into_iter()
+                        .map(|item| OutlinePageView {
+                            name: item.name(),
+                            title: item.title(),
+                            changed: state.is_page_changed_from_default(item),
+                            all_courses: item.reach() == PageReach::AllCourses,
+                        })
+                        .collect(),
+                })
+                .collect(),
+            open_info: self.open_info.clone(),
+        }
     }
 }
 
@@ -176,7 +183,7 @@ impl CanvasSession {
         let arrival = self.state.go_to(&destination);
         self.open_page(arrival.destination_page);
         self.after_change();
-        Ok(json!({ "focus": arrival.focus.map(|point| [point.x, point.y]) }).to_string())
+        Ok(to_json(&FindingArrivalView { focus: arrival.focus.map(|point| [point.x, point.y]) }))
     }
 
     pub fn open_findings(&mut self) {
@@ -185,11 +192,12 @@ impl CanvasSession {
     }
 
     pub fn page_menu() -> String {
-        json!(Stage::ALL
+        let entry = |page: SidebarPage| PageMenuEntryView { name: page.name(), title: page.title() };
+        let groups: Vec<PageMenuGroupView> = Stage::ALL
             .iter()
-            .map(|stage| json!({ "title": stage.numbered_title(), "pages": SidebarPage::pages_of(*stage).into_iter().map(|page| json!({ "name": page.name(), "title": page.title() })).collect::<Vec<_>>() }))
-            .chain(std::iter::once(json!({ "title": Value::Null, "pages": [{ "name": SidebarPage::Findings.name(), "title": SidebarPage::Findings.title() }] })))
-            .collect::<Vec<_>>())
-        .to_string()
+            .map(|stage| PageMenuGroupView { title: Some(stage.numbered_title()), pages: SidebarPage::pages_of(*stage).into_iter().map(entry).collect() })
+            .chain(std::iter::once(PageMenuGroupView { title: None, pages: vec![entry(SidebarPage::Findings)] }))
+            .collect();
+        to_json(&groups)
     }
 }

@@ -1,5 +1,6 @@
 [package]
 name = "omstr-wasm"
+description = "Web から Rust を呼ぶ境目"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,6 +19,13 @@ omstr-symbolize.workspace = true
 omstr-text.workspace = true
 omstr-model.workspace = true
 omstr-underlay.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true
 js-sys.workspace = true
+
+[dev-dependencies]
+ts-rs.workspace = true
+
+[lints]
+workspace = true

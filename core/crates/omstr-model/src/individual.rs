@@ -127,7 +127,7 @@ impl Event {
         let start = first_number
             .or_else(|| self.competitors_of(class_id).iter().filter_map(|found| found.number).max().unwrap_or(0).checked_add(1));
         (0..count)
-            .map_while(|offset| Some(start?.checked_add(i64::try_from(offset).ok()?)?))
+            .map_while(|offset| start?.checked_add(i64::try_from(offset).ok()?))
             .map(|number| {
                 let competitor = Competitor {
                     id: CompetitorID::from_random_bytes(random_bytes()),

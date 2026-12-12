@@ -303,7 +303,7 @@ impl OcadFixture {
             w.u8(0);
             w.i16(0);
             w.zeros(4 + 2 + 2 + 4 + 4 + 8 + 4 + 8);
-            let text_units = if o.text.is_empty() { 0 } else { (o.text.encode_utf16().count() + 1 + 3) / 4 };
+            let text_units = if o.text.is_empty() { 0 } else { (o.text.encode_utf16().count() + 1).div_ceil(4) };
             w.i32(o.coordinates.len() as i64);
             w.u16(text_units as u16);
             w.u16(0);
@@ -319,8 +319,9 @@ impl OcadFixture {
         }
         w.patch_i32(w.count() as i64, index_block_field);
         w.i32(0);
-        for slot in 0..256 {
-            let Some(o) = self.objects.get(slot) else {
+        let mut entries = self.objects.iter().zip(&object_positions);
+        for _ in 0..256 {
+            let Some((o, &position)) = entries.next() else {
                 w.zeros(OcadIndexEntry::BYTE_SIZE as usize);
                 continue;
             };
@@ -328,7 +329,7 @@ impl OcadFixture {
             let ys = o.coordinates.iter().map(|c| c.y_hundredths());
             w.coordinate(coordinate(xs.clone().min().unwrap_or(0), ys.clone().min().unwrap_or(0)));
             w.coordinate(coordinate(xs.max().unwrap_or(0), ys.max().unwrap_or(0)));
-            w.i32(object_positions[slot] as i64);
+            w.i32(position as i64);
             w.i32(o.coordinates.len() as i64);
             w.i32(o.symbol);
             w.u8(o.object_type.raw() as u8);

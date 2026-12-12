@@ -125,7 +125,7 @@ pub fn is_smooth_bend(event: &Event, from: &ControlID, to: &ControlID, course: &
     LegAnchors::new(leg, event).is_some_and(|anchors| anchors.is_smooth(index + 1))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "区間・取っ手・新しい位置・滑らかさの保ち方を呼ぶ側がそれぞれ持っている")]
 pub fn move_handle(
     event: &mut Event,
     from: &ControlID,

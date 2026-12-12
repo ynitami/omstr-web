@@ -16,6 +16,7 @@ struct Expected {
     places_on_click: bool,
 }
 
+#[expect(clippy::too_many_arguments, reason = "道具の表の一行を、どの行も同じ列の並びで書く")]
 fn row(tool: Tool, stage: Option<Stage>, press_tool: PressTool, label: &'static str, destination: &'static str, one_shot: bool, vertices: bool, places_on_click: bool) -> Expected {
     Expected { tool, stage, press_tool, label, destination, one_shot, vertices, places_on_click }
 }

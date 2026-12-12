@@ -6,8 +6,9 @@ mod finding_json;
 mod project_file;
 mod underlay;
 
-pub use canvas::editor::{dock_json, is_georeferenced, stage_number};
+pub use canvas::editor::{dock_view, is_georeferenced, stage_number};
 pub use canvas::status::{canvas_cursor, canvas_status};
+pub use canvas::views::CanvasCursor;
 pub use canvas::{counting_ids, mark_mesh, CanvasProbe, CanvasSession, MarkMesh};
 pub use every_course::{check_every_course, every_course_report, every_course_report_with, CheckUnderlays};
 pub use canvas_scenes::{area_triangles, build_underlay_scene, BuiltUnderlayScene};
@@ -161,12 +162,11 @@ impl MapDocument {
 
     pub fn underlay_facts(&self) -> String {
         let extent = self.scene().extent;
-        serde_json::json!({
-            "nativeBounds": [extent.min_x(), extent.min_y(), extent.max_x(), extent.max_y()],
-            "mapScale": self.file.map_scale(),
-            "lowerPurplePosition": PurpleInsertion::estimate(&self.file).split_position,
+        canvas::editor::to_json(&canvas::views::UnderlayFactsView {
+            native_bounds: [extent.min_x(), extent.min_y(), extent.max_x(), extent.max_y()],
+            map_scale: self.file.map_scale(),
+            lower_purple_position: PurpleInsertion::estimate(&self.file).split_position,
         })
-        .to_string()
     }
 
     pub fn purple_split(&self) -> u32 {
@@ -201,6 +201,7 @@ impl MapMesh {
         self.mesh.vertex_count()
     }
 
+    #[expect(unsafe_code, reason = "Rust の頂点の列を写さずに JS へ見せる。見せた配列は WASM のメモリが伸びる前に使い終える")]
     pub fn vertices_view(&self) -> js_sys::Float32Array {
         unsafe { js_sys::Float32Array::view(&self.mesh.vertices) }
     }

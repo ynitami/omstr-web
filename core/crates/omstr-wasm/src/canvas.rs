@@ -48,6 +48,7 @@ pub mod pages;
 pub mod underlay_page;
 mod probe;
 pub mod status;
+pub mod views;
 
 pub use probe::CanvasProbe;
 

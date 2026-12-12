@@ -2,6 +2,15 @@
 
 Swift 版の omstr を Web 版に移している。進め方の正本は `docs/migration-plan.md`、進み具合は `docs/progress.md`。
 
+## main に入れるとき
+
+- main への変更は、すべて PR を通す。main に直接コミットして push しない
+- main に入れてよいのは、そのコミットで CI（`.github/workflows/ci.yml` の `test`）が通ったものだけ。`docs/`・`.claude/`・`CLAUDE.md`・`README.md` だけを変えるときは CI が流れないので、PR のまま持ち主がマージする
+- PR の本文は `.github/pull_request_template.md` の形で書く。持ち主はコードを読まず、プレビューの画面と PR の本文で決める
+- マージするのは持ち主。例外は移行の段で、司令塔が `.claude/skills/port-conductor/references/verify.md` の 7 の手順で、CI が通ってから main を早送りで進める
+- 本番は、main で CI が通ったときだけ、CI の `deploy` が Cloudflare Pages にビルドを頼む
+- テストを緩める・消す・例外を足すときは、PR の本文の「足した・変えたテスト」に理由を書く
+
 ## 移行の段のセッション
 
 司令塔（`.claude/skills/port-conductor`）が起こした段のセッション（`tmp/stages/<段>-session.txt` に id があるもの）は、持ち主が見ていない前提で最後まで走る。
@@ -10,3 +19,26 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 - 計画の Decisions と「着手前に持ち主へ確かめること」の決定は、段の範囲の中では持ち主の事前の確認とみなす
 - dev-workflow・unitflow・autocycle など、承認を待つワークフローのスキルを使わない
 - 制約と止まって聞く条件は、ゴールプロンプト（`tmp/stages/<段>-goal-prompt.md`）に従う
+
+## コードの決まり
+
+コードそのものを決まりの見本にする。決まりは lint とテストで守らせ、コメントで説明しない。
+
+- Rust の lint はワークスペースの `[workspace.lints]`（`core/Cargo.toml`）で決める。新しい crate は `[lints] workspace = true` を持つ
+- `scripts/test.sh` は `cargo clippy -- -D warnings` を通す。警告を残したまま終えない
+- lint を外すときは `#[expect(…, reason = "…")]` に理由を書く。`#[allow]` は、テストの共有部品のように外れ方が束ごとに変わるときだけ使い、これも理由を書く
+- `!(a > b)` は NaN を弾くための書き方なので、`a <= b` に直さない
+- コメントは書かない。名前・型・テストの名前で意図を表す
+
+## 構成図
+
+`docs/architecture.md` は `node scripts/architecture.mjs` がコードから作る。crate や `web/src` の部品を足す・消す・頼る先を変えたら作り直す。`scripts/test.sh` が食い違いと部品の決まりを確かめる。
+
+## コメント
+
+コードにコメントを書かない。意図は名前・型・テストの名前で表す。`scripts/check-comments.mjs` が確かめ、出どころの表示のような例外は理由と一緒にその中の一覧に置く。
+
+## Rust と TS の境目
+
+- `web/src/editor/wasmTypes.ts` は Rust の `omstr-wasm/src/canvas/views.rs` から作る。手で直さない。型を変えたら `OMSTR_WRITE_WASM_TYPES=1 cargo test -p omstr-wasm --lib`（`core/` で）で作り直す。食い違うと `cargo test` が落ちる
+- 編集画面が wasm の JSON を読むのは `web/src/editor/sessionAnswers.ts` だけ。`JSON.parse(...) as 型` を他に書かない

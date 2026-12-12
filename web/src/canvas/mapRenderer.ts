@@ -84,10 +84,14 @@ export class MapRenderer {
     this.scenesBuilt++;
   }
 
+  get tileLimit(): number {
+    return textureTileLimit(this.gl);
+  }
+
   syncUnderlays(session: CanvasSession): void {
     const present = new Map(underlaysOf(session).map((underlay) => [underlay.id, underlay]));
-    for (const id of [...this.ocadBytes.keys()]) if (!present.has(id)) this.ocadBytes.delete(id);
-    for (const [id, raster] of [...this.sceneOf.rasters]) {
+    for (const id of this.ocadBytes.keys()) if (!present.has(id)) this.ocadBytes.delete(id);
+    for (const [id, raster] of this.sceneOf.rasters) {
       const underlay = present.get(id);
       if (!underlay) {
         this.sceneOf.rasters.delete(id);
@@ -105,7 +109,7 @@ export class MapRenderer {
       pdfPage: 0,
       pixelsPerMillimetre: underlay.pixelsPerMillimetre,
       toReference: underlay.toReference,
-      tileLimit: textureTileLimit(this.gl),
+      tileLimit: this.tileLimit,
     });
     if (opened.reduced) this.reducedRasters.set(underlay.id, [opened.rasterWidth, opened.rasterHeight]);
     else this.reducedRasters.delete(underlay.id);

@@ -1,5 +1,6 @@
 [package]
 name = "omstr-rules"
+description = "コースの決まり（交差や分かれ道など）を確かめる"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,3 +14,6 @@ omstr-path = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 unicode-normalization = { workspace = true }
+
+[lints]
+workspace = true

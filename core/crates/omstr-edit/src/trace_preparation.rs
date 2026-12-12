@@ -137,7 +137,7 @@ impl UsedTrace {
         }
         let root = f64::max(0.0, qb * qb - 4.0 * qa * qc).sqrt();
         let candidates: Vec<f64> =
-            [(-qb - root) / (2.0 * qa), (-qb + root) / (2.0 * qa)].into_iter().filter(|&t| t >= 0.0 && t <= 1.0).collect();
+            [(-qb - root) / (2.0 * qa), (-qb + root) / (2.0 * qa)].into_iter().filter(|&t| (0.0..=1.0).contains(&t)).collect();
         let t = first_least(&candidates, |a, b| (a - 0.5).abs() < (b - 0.5).abs()).unwrap_or(0.5);
         a + d * t
     }
@@ -264,6 +264,7 @@ impl PreparedTrace {
     pub(crate) fn distance(p: TraceVector, a: TraceVector, b: TraceVector) -> f64 {
         let ab = b - a;
         let len2 = ab.dot(ab);
+        #[expect(clippy::manual_clamp, reason = "clamp は NaN をそのまま返すが、ここでは max と min で NaN を範囲の端に寄せる")]
         let t = if len2 > 0.0 { f64::min(f64::max((p - a).dot(ab) / len2, 0.0), 1.0) } else { 0.0 };
         p.distance(a + ab * t)
     }
@@ -359,6 +360,7 @@ impl PreparedTrace {
         Line { centroid, direction }
     }
 
+    #[expect(clippy::manual_clamp, reason = "clamp は NaN をそのまま返すが、ここでは max と min で NaN を範囲の端に寄せる")]
     fn turn(path: &[TraceVector], index: usize, arm: usize) -> f64 {
         let back = PreparedTrace::line_direction(&path[(index - arm)..=index]).direction;
         let forward = PreparedTrace::line_direction(&path[index..=(index + arm)]).direction;

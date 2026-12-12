@@ -79,9 +79,9 @@ fn a_control_circle_under_a_plus_wins_and_a_number_counts_as_the_control() {
 fn a_plus_comes_before_the_leg_line() {
     let f = LegCourseFixture::new();
     let plus = LegPlus::new(0, point(150.0, 0.0));
-    let selected = Some(leg(&f, &f.one, &f.two));
-    assert_eq!(pick(&f, point(151.0, 0.0), context(selected.clone(), vec![plus], None, false)), Some(MapPick::Plus(plus)));
-    assert_eq!(pick(&f, point(160.0, 0.0), context(selected.clone(), vec![plus], None, false)), Some(MapPick::Picked(selected.unwrap())));
+    let selected = leg(&f, &f.one, &f.two);
+    assert_eq!(pick(&f, point(151.0, 0.0), context(Some(selected.clone()), vec![plus], None, false)), Some(MapPick::Plus(plus)));
+    assert_eq!(pick(&f, point(160.0, 0.0), context(Some(selected.clone()), vec![plus], None, false)), Some(MapPick::Picked(selected)));
 }
 
 #[test]

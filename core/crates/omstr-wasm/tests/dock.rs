@@ -1,3 +1,5 @@
+#![allow(clippy::type_complexity, reason = "期待の表の一行をタプルで並べ、ループの頭で名前を付ける")]
+
 use omstr_wasm::CanvasSession;
 use serde_json::Value;
 

@@ -1,0 +1,328 @@
+import { underlay_kind_of, type CanvasSession } from "../pkg/omstr_wasm.js";
+import type { EveryCourseReport, FindingDestinationJson } from "../heavy/protocol";
+import { liveWorkerCount } from "../heavy/runInWorker";
+import { backingSize, mapPoint, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
+import { underlaysOf, type MapRenderer } from "../canvas/mapRenderer";
+import { contentHash, openUnderlay } from "../heavy/underlays";
+import { paintOverlay } from "../canvas/overlayPainter";
+import type { ProjectSession } from "../storage/projectSession";
+import { projectsUrl } from "../routes";
+import { EditorChrome } from "./editorChrome";
+import type { EditorDocument } from "./editorDocument";
+import { elements } from "./editorElements";
+import { EditorMenu } from "./editorMenu";
+import { checkSourcesOf, EveryCourseCheck, type CheckFonts, type CheckSources } from "./everyCourseCheck";
+import { findingsPageView } from "./findingsPage";
+import { KeyInput } from "./keyInput";
+import { MapView, type MapRect, type Obstructions } from "./mapView";
+import { loadUnderlay, openSession, type JapaneseFontLoader } from "./openSession";
+import { Outline } from "./outline";
+import { rememberOutlineShown } from "./outlinePreference";
+import { rememberPlace } from "./placeMemory";
+import { PointerInput } from "./pointerInput";
+import { goToFinding, ocadUnderlayFacts } from "./sessionAnswers";
+import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
+import { underlaysPageView } from "./underlaysPage";
+import type { EditorStateJson } from "./wasmTypes";
+
+const LEFT_WITH_WORKERS_KEY = "omstr-editor-left-with-workers";
+
+export class Editor {
+  readonly view = new MapView();
+  readonly chrome = new EditorChrome(this);
+  readonly menu = new EditorMenu(this);
+  private readonly pointer = new PointerInput(this);
+  private readonly keys = new KeyInput(this);
+  state: EditorStateJson;
+  failure: string | null = null;
+  hoverAt: MapPoint | null = null;
+  spaceHeld = false;
+  report: EveryCourseReport | null = null;
+  overlayKinds: string[] = [];
+  relayering: Promise<void> = Promise.resolve();
+  private frameRequested = false;
+  private missingCharacters = 0;
+  readonly check = new EveryCourseCheck((report) => {
+    this.report = report;
+    this.chrome.renderOutline(this.state);
+    this.sidebar.render(this.state);
+  });
+  readonly outline = new Outline(elements.outline, {
+    enterStage: (stage) => {
+      this.enterStage(stage);
+      elements.mapCanvas.focus();
+    },
+    showPage: (name) => {
+      this.showPage(name);
+      elements.mapCanvas.focus();
+    },
+    openFindings: () => {
+      this.openFindings();
+      elements.mapCanvas.focus();
+    },
+  });
+  readonly sidebar: Sidebar;
+
+  constructor(
+    readonly project: ProjectSession,
+    readonly document: EditorDocument,
+    readonly renderer: MapRenderer,
+    private readonly fonts: JapaneseFontLoader,
+    private sources: CheckSources,
+    pageViews: Partial<Record<PageName, PageView>>,
+  ) {
+    this.state = document.state();
+    const unreadable = (error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
+    const ownViews: Partial<Record<PageName, PageView>> = {
+      findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)),
+      underlays: underlaysPageView({
+        addFile: (file) => void this.addUnderlayFile(file).catch(unreadable),
+        relinkFile: (id, file) => void this.relinkUnderlayFile(id, file).catch(unreadable),
+        remove: (id) => this.changeUnderlays((session) => session.remove_underlay(id)),
+        acceptExtent: (id) => this.changeUnderlays((session) => session.accept_changed_extent(id)),
+        reducedTo: (id) => this.renderer.reducedRasters.get(id),
+        startRegistration: (id) => this.changeUnderlays((session) => session.start_registration(id)),
+        setDisplay: (id, dimPercent, grayscale) => this.changeUnderlays((session) => session.set_display(id, dimPercent, grayscale)),
+        setPurpleBlend: (id, multiply) => this.changeUnderlays((session) => session.set_purple_blend(id, multiply)),
+        setLowerPurplePosition: (id, position) => this.changeUnderlays((session) => session.set_lower_purple_position(id, position === 0 ? undefined : position)),
+      }),
+      ...pageViews,
+    };
+    const views = Object.fromEntries(PAGE_VIEW_NAMES.map((name) => [name, ownViews[name] ?? emptyPageView()])) as Record<PageName, PageView>;
+    this.sidebar = new Sidebar(elements.sidebar, views, {
+      closeMessage: () => {
+        this.document.look((session) => session.clear_message());
+        this.refresh();
+      },
+      addCourse: () => {
+        this.document.edit((session) => session.add_course());
+        this.refresh();
+      },
+      chooseCourse: (id) => {
+        this.document.look((session) => session.choose_course(id));
+        this.refresh();
+      },
+    });
+  }
+
+  get session(): CanvasSession {
+    return this.document.session;
+  }
+
+  showMissingCharacters(count: number): void {
+    this.missingCharacters = count;
+    elements.editorStatus.hidden = count === 0;
+    elements.editorStatus.textContent = count === 0 ? "" : `日本語の書体を読めなかったので、欧文の書体だけで描いています。描けない字が ${count} 字あります。`;
+  }
+
+  documentChanged(): void {
+    this.project.documentChanged();
+    this.requestCheck();
+  }
+
+  requestCheck(): void {
+    const projectJson = this.session.committed_project();
+    const needsJapanese = this.session.characters_needing_japanese() > 0 && this.missingCharacters === 0;
+    void this.checkFonts(needsJapanese).then((fonts) => this.check.request(projectJson, fonts, checkSourcesOf(this.sources)));
+  }
+
+  private async checkFonts(needsJapanese: boolean): Promise<CheckFonts> {
+    if (!needsJapanese) return null;
+    try {
+      const fonts = await this.fonts();
+      return { regular: fonts.regular.bytes, bold: fonts.bold.bytes };
+    } catch {
+      return null;
+    }
+  }
+
+  async takeOver(): Promise<void> {
+    const place = { stage: this.state.stage, course: this.state.course };
+    const opened = await openSession(this.project, this.renderer);
+    opened.session.restore_place(place.stage, true, place.course ?? undefined);
+    this.document.replace(opened.session);
+    this.sources = opened.sources;
+    this.showMissingCharacters(opened.missingCharacters);
+    this.refresh();
+    this.requestCheck();
+  }
+
+  start(): void {
+    const box = elements.mapArea.getBoundingClientRect();
+    this.view.resize(box.width, box.height);
+    this.chrome.render();
+    this.fitAll();
+    this.pointer.bind();
+    this.keys.bind();
+    this.chrome.bind();
+    new ResizeObserver(() => this.resized()).observe(elements.mapArea);
+    this.refresh();
+  }
+
+  private resized(): void {
+    const box = elements.mapArea.getBoundingClientRect();
+    if (box.width === this.view.cssWidth && box.height === this.view.cssHeight) return;
+    this.view.resize(box.width, box.height);
+    this.requestFrame();
+  }
+
+  private obstructions(): Obstructions {
+    const { mapArea, dockArea, hint } = elements;
+    const area = mapArea.getBoundingClientRect();
+    const dockBox = dockArea.getBoundingClientRect();
+    const hintBox = hint.getBoundingClientRect();
+    return { left: 0, right: 0, top: hint.hidden ? 0 : Math.max(0, hintBox.bottom - area.top), bottom: Math.max(0, area.bottom - dockBox.top) };
+  }
+
+  fitAll(): void {
+    this.view.fit(Array.from(this.session.fit_rect()) as MapRect, this.obstructions());
+    this.requestFrame();
+  }
+
+  refresh(): void {
+    this.state = this.document.state();
+    rememberPlace(this.project.id, { stage: this.state.stage, course: this.state.course });
+    this.chrome.render();
+    this.relayering = this.relayering.then(async () => {
+      await this.renderer.relayer(this.session);
+      this.showUnderlayText();
+      this.requestFrame();
+    });
+  }
+
+  showUnderlayText(): void {
+    elements.mapCanvas.dataset.underlayText = this.session.underlay_text();
+  }
+
+  requestFrame(): void {
+    if (this.frameRequested) return;
+    this.frameRequested = true;
+    requestAnimationFrame(() => {
+      this.frameRequested = false;
+      void this.drawFrame();
+    });
+  }
+
+  private async drawFrame(): Promise<void> {
+    const { mapCanvas, overlayCanvas } = elements;
+    const view = this.view.canvasView;
+    if (view.cssWidth <= 0 || view.cssHeight <= 0) return;
+    const ratio = window.devicePixelRatio;
+    const backing = backingSize(view, ratio);
+    if (mapCanvas.width !== backing.width || mapCanvas.height !== backing.height) {
+      mapCanvas.width = backing.width;
+      mapCanvas.height = backing.height;
+    }
+    this.renderer.draw(this.session, { centre: view.centre, pixelsPerMm: backing.pixelsPerMm, width: backing.width, height: backing.height }, null);
+    const items = await this.renderer.overlayItems(this.session, view, this.hoverAt).catch(() => []);
+    if (overlayCanvas.width !== backing.width || overlayCanvas.height !== backing.height) {
+      overlayCanvas.width = backing.width;
+      overlayCanvas.height = backing.height;
+    }
+    paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items);
+    this.overlayKinds = items.map((item) => item.kind);
+    document.body.dataset.frames = String(Number(document.body.dataset.frames ?? "0") + 1);
+  }
+
+  mapAt(event: { clientX: number; clientY: number }): { screen: ScreenPoint; map: MapPoint } {
+    const box = elements.mapCanvas.getBoundingClientRect();
+    const screen = { x: event.clientX - box.left, y: event.clientY - box.top };
+    return { screen, map: mapPoint(this.view.canvasView, screen) };
+  }
+
+  enterStage(stage: number): void {
+    this.document.look((session) => session.enter_stage(stage));
+    this.failure = null;
+    this.refresh();
+  }
+
+  showPage(name: string): void {
+    this.document.look((session) => session.show_page(name));
+    this.refresh();
+  }
+
+  changeUnderlays(change: (session: CanvasSession) => unknown): void {
+    this.document.edit(change);
+    this.renderer.syncUnderlays(this.session);
+    this.refresh();
+  }
+
+  private failUnderlay(text: string): void {
+    this.document.look((session) => session.show_failure(text));
+    this.refresh();
+  }
+
+  async addUnderlayFile(file: File): Promise<void> {
+    if (!this.document.writable) return;
+    const kind = underlay_kind_of(file.name);
+    if (!kind) return this.failUnderlay(`下絵を読めませんでした: ${file.name}`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const id = crypto.randomUUID().toUpperCase();
+    let facts: { nativeBounds: number[]; pixelsPerMillimetre: number | null; mapScale: number | null; lowerPurplePosition: number | null };
+    try {
+      if (kind === "ocad") facts = { ...ocadUnderlayFacts(bytes), pixelsPerMillimetre: null };
+      else {
+        const opened = await openUnderlay({ bytes: bytes.slice().buffer, fileName: file.name, pdfPage: 0, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0], placing: { near: null }, tileLimit: this.renderer.tileLimit });
+        facts = { nativeBounds: [...opened.nativeBounds], pixelsPerMillimetre: kind === "image" ? opened.pixelsPerMillimetre : null, mapScale: null, lowerPurplePosition: null };
+      }
+    } catch (error) {
+      return this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const hash = await contentHash(bytes.slice().buffer);
+    await this.project.putMap(id, bytes);
+    const first = this.state.underlays.length === 0;
+    const centre = this.view.centre;
+    this.document.edit((session) =>
+      session.add_underlay(JSON.stringify({ id, kind, relativePath: file.name, ...facts, contentHash: hash, centre: [centre.x, centre.y] })),
+    );
+    const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
+    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes, this.sources);
+    this.refresh();
+    this.requestCheck();
+    if (first) this.fitAll();
+  }
+
+  async relinkUnderlayFile(id: string, file: File): Promise<void> {
+    if (!this.document.writable) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await this.project.putMap(id, bytes);
+    this.document.edit((session) => session.relink_underlay(id, file.name));
+    const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
+    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes, this.sources);
+    this.refresh();
+    this.requestCheck();
+  }
+
+  goToFinding(destination: FindingDestinationJson): void {
+    const arrival = this.document.look((session) => goToFinding(session, destination));
+    if (arrival.focus) this.view.setViewport({ x: arrival.focus[0], y: arrival.focus[1] }, this.view.pointsPerMm);
+    this.refresh();
+    elements.mapCanvas.focus();
+  }
+
+  openFindings(): void {
+    this.document.look((session) => session.open_findings());
+    this.refresh();
+  }
+
+  toggleOutline(): void {
+    const shown = elements.editorRoot.dataset.outline !== "shown";
+    rememberOutlineShown(shown);
+    this.showOutline(shown);
+  }
+
+  showOutline(shown: boolean): void {
+    const { editorRoot, outline, outlineToggle } = elements;
+    editorRoot.dataset.outline = shown ? "shown" : "hidden";
+    outline.hidden = !shown;
+    outlineToggle.textContent = shown ? "目次を隠す" : "目次を出す";
+    outlineToggle.setAttribute("aria-pressed", String(!shown));
+  }
+
+  async leave(): Promise<void> {
+    this.check.stop();
+    await this.project.close();
+    sessionStorage.setItem(LEFT_WITH_WORKERS_KEY, String(liveWorkerCount()));
+    window.location.assign(projectsUrl());
+  }
+}

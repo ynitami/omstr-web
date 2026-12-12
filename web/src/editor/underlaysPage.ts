@@ -52,12 +52,13 @@ function formRow(label: string, ...content: HTMLElement[]): HTMLElement {
 }
 
 function statusBlock(row: UnderlayRowJson, actions: UnderlayActions): HTMLElement | null {
-  if (row.status.text === null) return null;
+  const { status } = row;
+  if (status.kind === "loaded" || status.kind === "loading") return null;
   const block = document.createElement("div");
-  block.className = `underlay-status ${row.status.kind}`;
+  block.className = `underlay-status ${status.kind}`;
   block.dataset.testid = "underlay-status";
   const text = document.createElement("p");
-  text.textContent = row.status.text;
+  text.textContent = status.text;
   block.append(text);
   if (row.status.kind === "missing") {
     const picker = filePicker("underlay-relink-file", (file) => actions.relinkFile(row.id, file));

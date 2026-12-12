@@ -96,10 +96,12 @@ impl DocumentState {
             .sheets
             .iter()
             .flat_map(|sheet| {
-                sheet.windows.iter().enumerate().filter_map(move |(index, window)| {
-                    (&window.course == course && window.range.as_ref() == Some(&range.reference))
-                        .then(|| SplitPrintTarget { sheet: sheet.id.clone(), window: window.id.clone(), title: format!("{}・窓 {}", sheet.name, index + 1) })
-                })
+                sheet
+                    .windows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, window)| &window.course == course && window.range.as_ref() == Some(&range.reference))
+                    .map(|(index, window)| SplitPrintTarget { sheet: sheet.id.clone(), window: window.id.clone(), title: format!("{}・窓 {}", sheet.name, index + 1) })
             })
             .collect()
     }

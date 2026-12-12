@@ -33,7 +33,7 @@ fn assert_shape_rules(shape: &TraceShape, fits: &TraceFits, clean: &TraceShape, 
             }
             "ゆるい弧" => assert!(fit.bends.len() <= 1, "{context}"),
             "S 字" => {
-                assert!(fit.bends.len() >= 1, "{context}");
+                assert!(!fit.bends.is_empty(), "{context}");
                 let inflection = clean.inflections[0];
                 let positions = bend_positions(fit);
                 assert!(positions.iter().any(|position| position.distance(inflection) <= 12.0), "{context} {positions:?}");

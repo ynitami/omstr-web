@@ -1,0 +1,327 @@
+//! テストと試しの走りに使う作例。
+//! 合成の大会（omstr-model の Event）と、ねらった癖を入れた軌跡と、その本当の通過時刻を作る
+use omstr_model::event::{
+    Control, ControlID, ControlKind, Course, CourseControl, CourseControlID, CourseElement, CourseID, Event, Underlay, UnderlayID,
+    UnderlayKind,
+};
+use omstr_model::forking::{Branch, BranchID, Fork, ForkID, Loop, LoopID};
+use omstr_model::geodesy::GridReference;
+use omstr_model::primitives::MapPoint;
+
+use crate::course::PublishedCourse;
+use crate::frame::{MapFrame, MapGeoreference};
+use crate::geo::Xy;
+use crate::time::format_iso8601;
+
+pub const MAP_SCALE: i64 = 10_000;
+pub const START_EPOCH: f64 = 1_794_445_200.0;
+pub const STRAIGHT: &str = "straight";
+pub const FORKED: &str = "forked";
+pub const BUTTERFLY: &str = "butterfly";
+
+/// 地図の上での位置（m）。1:10000 なので地図の mm はこの 1/10
+pub fn controls() -> Vec<(&'static str, ControlKind, Xy)> {
+    vec![
+        ("S", ControlKind::Start, Xy::new(0.0, 0.0)),
+        ("31", ControlKind::Control, Xy::new(250.0, 180.0)),
+        ("32", ControlKind::Control, Xy::new(520.0, 60.0)),
+        ("33", ControlKind::Control, Xy::new(430.0, -320.0)),
+        ("34", ControlKind::Control, Xy::new(120.0, -260.0)),
+        ("35", ControlKind::Control, Xy::new(-150.0, -60.0)),
+        ("36", ControlKind::Control, Xy::new(250.0, -80.0)),
+        ("37", ControlKind::Control, Xy::new(450.0, -150.0)),
+        ("38", ControlKind::Control, Xy::new(60.0, -200.0)),
+        ("41", ControlKind::Control, Xy::new(380.0, 250.0)),
+        ("42", ControlKind::Control, Xy::new(400.0, -10.0)),
+        ("F", ControlKind::Finish, Xy::new(-40.0, 40.0)),
+    ]
+}
+
+pub fn control(code: &str) -> Xy {
+    controls().into_iter().find(|(c, _, _)| *c == code).map(|(_, _, xy)| xy).expect("a synthetic control")
+}
+
+/// 直線（S 31 32 33 34 35 F）、分岐（31 の後に 41 か 42）、蝶（36 を中心に 37 と 38 の輪）
+pub fn event() -> Event {
+    let mut event = Event::new("合成の大会", MAP_SCALE);
+    let mut underlay = Underlay::new(UnderlayID::new("map"), UnderlayKind::Ocad, "map.ocd");
+    underlay.grid_reference = Some(GridReference { epsg: Some(6674), ..GridReference::new(-91_000.0, -110_000.0, 0.0, MAP_SCALE as f64) });
+    event.reference_underlay_id = Some(underlay.id.clone());
+    event.underlays.push(underlay);
+    for (code, kind, xy) in controls() {
+        event.controls.push(Control::new(ControlID::new(code), code, kind, MapPoint::new(xy.x / 10.0, xy.y / 10.0)));
+    }
+
+    let mut placements = 0;
+    let mut c = |code: &str| {
+        placements += 1;
+        CourseControl::new(CourseControlID::new(format!("{code}@{placements}")), ControlID::new(code))
+    };
+    let mut cs = |codes: &str| codes.split(' ').map(|code| CourseElement::Control(c(code))).collect::<Vec<_>>();
+
+    let straight = cs("S 31 32 33 34 35 F");
+    let fork = Fork {
+        id: ForkID::new("fork"),
+        branches: vec![
+            Branch { id: BranchID::new("fork-a"), elements: cs("41") },
+            Branch { id: BranchID::new("fork-b"), elements: cs("42") },
+        ],
+    };
+    let forked = [cs("S 31"), vec![CourseElement::Fork(fork.id.clone())], cs("32 F")].concat();
+    let center = cs("36").remove(0);
+    let CourseElement::Control(center) = center else { unreachable!() };
+    let butterfly = Loop {
+        id: LoopID::new("loop"),
+        center,
+        branches: vec![
+            Branch { id: BranchID::new("loop-a"), elements: cs("37") },
+            Branch { id: BranchID::new("loop-b"), elements: cs("38") },
+        ],
+    };
+    let butterfly = [cs("S 31"), vec![CourseElement::Loop(butterfly)], cs("F")].concat();
+
+    event.set_fork(fork).expect("a valid fork");
+    for (id, elements) in [(STRAIGHT, straight), (FORKED, forked), (BUTTERFLY, butterfly)] {
+        let mut course = Course::new(CourseID::new(id), id, MAP_SCALE);
+        course.elements = elements;
+        event.courses.push(course);
+    }
+    event
+}
+
+pub fn course(id: &str) -> PublishedCourse {
+    PublishedCourse::from_event(&event(), &CourseID::new(id)).expect("a synthetic course publishes")
+}
+
+pub fn frame() -> MapFrame {
+    let event = event();
+    MapFrame::new(&MapGeoreference::from(&event.georeferencer().unwrap())).unwrap()
+}
+
+#[derive(Clone, Debug)]
+pub enum Move {
+    To(Xy, f64),
+    Wait(f64),
+    /// 着いた（スタートでは出た）時刻を本当の通過として残す
+    Punch(&'static str),
+}
+
+#[derive(Clone, Debug)]
+pub struct Runner {
+    pub name: &'static str,
+    pub start_delay_s: f64,
+    pub gps_offset: Xy,
+    pub noise_m: f64,
+    pub moves: Vec<Move>,
+}
+
+/// 走り、本当の通過時刻（スタートからの秒ではなく GPX と同じ時刻）
+pub struct Synthetic {
+    pub gpx: String,
+    pub punches: Vec<(&'static str, f64)>,
+}
+
+fn to(code: &'static str, speed: f64) -> [Move; 2] {
+    [Move::To(control(code), speed), Move::Punch(code)]
+}
+
+fn approach() -> Vec<Move> {
+    vec![Move::To(Xy::new(-150.0, 120.0), 1.2), Move::To(Xy::new(0.0, 0.0), 1.2), Move::Wait(20.0), Move::Punch("S")]
+}
+
+fn leave() -> Move {
+    Move::To(Xy::new(-40.0, 160.0), 1.0)
+}
+
+fn along(from: &str, to: &str, distance: f64, aside: f64) -> Xy {
+    let (a, b) = (control(from), control(to));
+    let direction = (b - a).normalized().unwrap();
+    let normal = Xy::new(direction.y, -direction.x);
+    a + direction.scale(distance) + normal.scale(aside)
+}
+
+fn route(parts: &[&[Move]]) -> Vec<Move> {
+    parts.concat()
+}
+
+/// 直線のコースの 4 人。
+/// 自分は 32→33 で大きくそれ、34→35 で 25 秒止まる。A さんは 34→35 でジグザグ。
+/// B さんは 31→32 を回り込み、34→35 の途中で引き返す。C さんは 33 を飛ばす
+pub fn straight_runners() -> Vec<Runner> {
+    let a = approach();
+    vec![
+        Runner {
+            name: "自分",
+            start_delay_s: 0.0,
+            gps_offset: Xy::new(6.0, -4.0),
+            noise_m: 2.0,
+            moves: route(&[
+                &a,
+                &to("31", 3.2),
+                &to("32", 3.2),
+                &[Move::To(Xy::new(700.0, 0.0), 3.2)],
+                &to("33", 3.2),
+                &to("34", 3.2),
+                &[Move::To(along("34", "35", 130.0, 0.0), 3.0), Move::Wait(25.0)],
+                &to("35", 3.0),
+                &to("F", 3.6),
+                &[leave()],
+            ]),
+        },
+        Runner {
+            name: "Aさん",
+            start_delay_s: 240.0,
+            gps_offset: Xy::new(14.0, -9.0),
+            noise_m: 2.0,
+            moves: route(&[
+                &a,
+                &to("31", 3.6),
+                &to("32", 3.6),
+                &to("33", 3.6),
+                &to("34", 3.6),
+                &[
+                    Move::To(along("34", "35", 80.0, 25.0), 3.6),
+                    Move::To(along("34", "35", 130.0, -25.0), 3.6),
+                    Move::To(along("34", "35", 180.0, 25.0), 3.6),
+                    Move::To(along("34", "35", 230.0, -25.0), 3.6),
+                ],
+                &to("35", 3.6),
+                &to("F", 3.9),
+                &[leave()],
+            ]),
+        },
+        Runner {
+            name: "Bさん",
+            start_delay_s: 480.0,
+            gps_offset: Xy::new(-5.0, 3.0),
+            noise_m: 4.0,
+            moves: route(&[
+                &a,
+                &to("31", 3.4),
+                &[Move::To(Xy::new(400.0, 250.0), 3.8)],
+                &to("32", 3.8),
+                &to("33", 3.4),
+                &[Move::Wait(8.0)],
+                &to("34", 3.4),
+                &[Move::To(along("34", "35", 160.0, 0.0), 3.4), Move::To(along("34", "35", 100.0, 0.0), 3.0)],
+                &to("35", 3.4),
+                &to("F", 3.8),
+                &[leave()],
+            ]),
+        },
+        Runner {
+            name: "Cさん",
+            start_delay_s: 720.0,
+            gps_offset: Xy::new(3.0, 8.0),
+            noise_m: 2.0,
+            moves: route(&[&a, &to("31", 3.3), &to("32", 3.3), &to("34", 3.3), &to("35", 3.3), &to("F", 3.6), &[leave()]]),
+        },
+    ]
+}
+
+/// 分岐のコースの 2 人。D さんは 41、E さんは 42 を通る
+pub fn forked_runners() -> Vec<Runner> {
+    let a = approach();
+    let runner = |name, delay, via: &'static str, offset| Runner {
+        name,
+        start_delay_s: delay,
+        gps_offset: offset,
+        noise_m: 2.0,
+        moves: route(&[&a, &to("31", 3.4), &to(via, 3.4), &to("32", 3.4), &to("F", 3.6), &[leave()]]),
+    };
+    vec![runner("Dさん", 0.0, "41", Xy::new(-8.0, 5.0)), runner("Eさん", 120.0, "42", Xy::new(10.0, 4.0))]
+}
+
+/// 蝶のコースの 1 人。38 の輪を先に回る
+pub fn butterfly_runners() -> Vec<Runner> {
+    vec![Runner {
+        name: "Gさん",
+        start_delay_s: 0.0,
+        gps_offset: Xy::new(12.0, -7.0),
+        noise_m: 2.0,
+        moves: route(&[
+            &approach(),
+            &to("31", 3.4),
+            &to("36", 3.4),
+            &to("38", 3.4),
+            &to("36", 3.4),
+            &to("37", 3.4),
+            &to("36", 3.4),
+            &to("F", 3.6),
+            &[leave()],
+        ]),
+    }]
+}
+
+/// 時刻を連続に進めて折れ点と着いた時刻を求め、1 秒ごとの位置はその間を補う
+fn truth(runner: &Runner) -> (Vec<Xy>, Vec<(&'static str, f64)>) {
+    let mut position = Xy::new(-300.0, 200.0);
+    let mut clock = 0.0;
+    let mut corners = vec![(0.0, position)];
+    let mut punches = Vec::new();
+    for step in &runner.moves {
+        match *step {
+            Move::To(target, speed) => {
+                clock += position.distance(target) / speed;
+                position = target;
+            }
+            Move::Wait(duration) => clock += duration,
+            Move::Punch(code) => punches.push((code, clock)),
+        }
+        corners.push((clock, position));
+    }
+    let seconds = (0..=clock.ceil() as usize)
+        .map(|second| {
+            let time = second as f64;
+            let after = corners.partition_point(|(t, _)| *t < time).min(corners.len() - 1);
+            let (t1, p1) = corners[after];
+            let (t0, p0) = corners[after.saturating_sub(1)];
+            if t1 <= t0 {
+                return p1;
+            }
+            p0 + (p1 - p0).scale(((time - t0) / (t1 - t0)).clamp(0.0, 1.0))
+        })
+        .collect();
+    (seconds, punches)
+}
+
+pub fn synthesize(runner: &Runner, frame: &MapFrame) -> Synthetic {
+    let mut random = Lcg(runner.name.bytes().fold(17u64, |h, b| h.wrapping_mul(31).wrapping_add(b as u64)));
+    let start = START_EPOCH + runner.start_delay_s;
+    let (seconds, punches) = truth(runner);
+    let mut points = String::new();
+    for (second, truth) in seconds.iter().enumerate() {
+        let noise = Xy::new(random.gaussian(), random.gaussian()).scale(runner.noise_m);
+        let p = frame.to_geographic(*truth + runner.gps_offset + noise);
+        let elevation = 50.0 + 0.02 * truth.y;
+        points.push_str(&format!(
+            "<trkpt lat=\"{:.8}\" lon=\"{:.8}\"><ele>{elevation:.1}</ele><time>{}</time>\
+<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>{}</gpxtpx:hr><gpxtpx:cad>88</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>\n",
+            p.latitude,
+            p.longitude,
+            format_iso8601(start + second as f64),
+            140 + second % 20
+        ));
+    }
+    let gpx = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+<gpx version=\"1.1\" creator=\"omstr-track synth\" xmlns=\"http://www.topografix.com/GPX/1/1\" \
+xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\">\n\
+<trk><name>{}</name><trkseg>\n{points}</trkseg></trk></gpx>\n",
+        runner.name
+    );
+    Synthetic { gpx, punches: punches.into_iter().map(|(code, s)| (code, start + s)).collect() }
+}
+
+struct Lcg(u64);
+
+impl Lcg {
+    fn uniform(&mut self) -> f64 {
+        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn gaussian(&mut self) -> f64 {
+        (0..4).map(|_| self.uniform()).sum::<f64>() - 2.0
+    }
+}

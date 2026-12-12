@@ -2,7 +2,15 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/scripts/lib/jobs.sh"
-jobs=$(half_of_cores)
+jobs=${OMSTR_JOBS:-$(half_of_cores)}
+part=${1:-all}
+case "$part" in
+  all | rust | web) ;;
+  *)
+    echo "使い方: scripts/test.sh [all|rust|web]" >&2
+    exit 2
+    ;;
+esac
 
 export OMSTR_TEST_OUT="${OMSTR_TEST_OUT:-$root/tmp/W0a}"
 export OMSTR_UPDATE_MARK_A=aaaaaaa0000000000000000000000000000000a
@@ -14,8 +22,18 @@ step() {
   printf '\n==> %s\n' "$1"
 }
 
-step "cargo test（並列 $jobs）"
-cargo test --manifest-path "$root/core/Cargo.toml" --workspace --locked -j "$jobs" -- --test-threads="$jobs"
+if [ "$part" != web ]; then
+  step "cargo test（並列 $jobs）"
+  cargo test --manifest-path "$root/core/Cargo.toml" --workspace --locked -j "$jobs" -- --test-threads="$jobs"
+
+  step "cargo clippy（警告を失敗として扱う）"
+  cargo clippy --manifest-path "$root/core/Cargo.toml" --workspace --all-targets --locked -j "$jobs" -- -D warnings
+fi
+
+if [ "$part" = rust ]; then
+  step "すべて通った（Rust）"
+  exit 0
+fi
 
 step "cargo build（wasm32-unknown-unknown、ワークスペースの全部）"
 cargo build --manifest-path "$root/core/Cargo.toml" --workspace --locked --target wasm32-unknown-unknown -j "$jobs"
@@ -29,6 +47,15 @@ step "npm の依存"
 step "型検査"
 (cd "$root/web" && pnpm run typecheck)
 
+step "TypeScript の lint（oxlint、型を使う規則も）"
+(cd "$root/web" && pnpm run lint)
+
+step "構成図（docs/architecture.md）と部品の決まり"
+node "$root/scripts/architecture.mjs" --check
+
+step "コードにコメントが無いこと"
+node "$root/scripts/check-comments.mjs"
+
 step "第三者の告知の一覧"
 node "$root/scripts/third-party-list.mjs" --check
 
@@ -41,7 +68,7 @@ step "自動更新の確かめに使う二つのビルド"
 (cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_A" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-a")
 (cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_B" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-b")
 
-for project in webkit chromium; do
+for project in ${OMSTR_BROWSERS:-webkit chromium}; do
   step "Playwright $project（並列 $jobs）"
   (cd "$root/web" && ./node_modules/.bin/playwright test --project="$project" --workers="$jobs")
 done

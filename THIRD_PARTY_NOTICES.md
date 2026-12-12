@@ -97,15 +97,15 @@ These crates are compiled into the WebAssembly module built from `omstr-wasm`. T
 |---|---|---|---|---|---|
 | `cfg-if` | 1.0.5 | MIT OR Apache-2.0 | MIT | Copyright (c) 2014 Alex Crichton | https://github.com/rust-lang/cfg-if |
 | `clipper2-rust` | 1.3.0 | BSL-1.0 | BSL-1.0 | Copyright (c) Angus Johnson 2010-2026 (Clipper2); Copyright 2025 Clipper2 Rust port | https://github.com/larsbrubaker/clipper2-rust |
-| `earcutr` | 0.4.3 | ISC | ISC | Copyright (c) 2016, Mapbox; Copyright (c) 2018, Tree Cricket | https://github.com/frewsxcv/earcutr |
+| `earcutr` | 0.5.0 | ISC | ISC | Copyright (c) 2016, Mapbox; Copyright (c) 2018, Tree Cricket | https://github.com/frewsxcv/earcutr |
 | `either` | 1.19.0 | MIT OR Apache-2.0 | MIT | Copyright (c) 2015 | https://github.com/rayon-rs/either |
 | `futures-core` | 0.3.34 | MIT OR Apache-2.0 | MIT | Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors | https://github.com/rust-lang/futures-rs |
 | `futures-task` | 0.3.34 | MIT OR Apache-2.0 | MIT | Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors | https://github.com/rust-lang/futures-rs |
 | `futures-util` | 0.3.34 | MIT OR Apache-2.0 | MIT | Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors | https://github.com/rust-lang/futures-rs |
-| `itertools` | 0.11.0 | MIT OR Apache-2.0 | MIT | Copyright (c) 2015 | https://github.com/rust-itertools/itertools |
+| `itertools` | 0.14.0 | MIT OR Apache-2.0 | MIT | Copyright (c) 2015 | https://github.com/rust-itertools/itertools |
 | `js-sys` | 0.3.107 | MIT OR Apache-2.0 | MIT | Copyright (c) 2014 Alex Crichton | https://github.com/wasm-bindgen/wasm-bindgen |
 | `num-traits` | 0.2.19 | MIT OR Apache-2.0 | MIT | Copyright (c) 2014 The Rust Project Developers | https://github.com/rust-num/num-traits |
-| `pin-project-lite` | 0.2.18 | Apache-2.0 OR MIT | MIT | (no copyright line in LICENSE-MIT) | https://github.com/taiki-e/pin-project-lite |
+| `pin-project-lite` | 0.2.19 | Apache-2.0 OR MIT | MIT | (no copyright line in LICENSE-MIT) | https://github.com/taiki-e/pin-project-lite |
 | `slab` | 0.4.12 | MIT | MIT | Copyright (c) 2019 Carl Lerche | https://github.com/tokio-rs/slab |
 | `ttf-parser` | 0.25.1 | MIT OR Apache-2.0 | MIT | Copyright (c) 2018 Yevhenii Reizner | https://github.com/harfbuzz/ttf-parser |
 | `unicode-ident` | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | MIT and Unicode-3.0 | Copyright © 1991-2023 Unicode, Inc. (Unicode-3.0 data); no copyright line in LICENSE-MIT | https://github.com/dtolnay/unicode-ident |
@@ -144,7 +144,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### ISC: earcutr 0.4.3
+#### ISC: earcutr 0.5.0
 
 ```
 ISC License
@@ -165,7 +165,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-#### MIT: either 1.19.0, itertools 0.11.0
+#### MIT: either 1.19.0, itertools 0.14.0
 
 ```
 Copyright (c) 2015
@@ -256,7 +256,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### MIT: pin-project-lite 0.2.18, unicode-ident 1.0.27
+#### MIT: pin-project-lite 0.2.19, unicode-ident 1.0.27
 
 ```
 Permission is hereby granted, free of charge, to any
@@ -458,21 +458,21 @@ These crates are dependencies of the `omstr-model` crate, which holds the event 
 | Crate | Version | License | Used under | Copyright | Source |
 |---|---|---|---|---|---|
 | `adler2` | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | MIT | (no copyright line in LICENSE-MIT) | https://github.com/oyvindln/adler2 |
-| `base64` | 0.22.1 | MIT OR Apache-2.0 | MIT | Copyright (c) 2015 Alice Maz | https://github.com/marshallpierce/rust-base64 |
-| `crc32fast` | 1.5.3 | MIT OR Apache-2.0 | MIT | Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors | https://github.com/srijs/rust-crc32fast |
+| `base64` | 0.23.1 | MIT OR Apache-2.0 | MIT | Copyright (c) 2025 Alice Maz, Marshall Pierce | https://github.com/marshallpierce/rust-base64 |
+| `crc32fast` | 1.5.6 | MIT OR Apache-2.0 | MIT | Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors | https://github.com/srijs/rust-crc32fast |
 | `itoa` | 1.0.19 | MIT OR Apache-2.0 | MIT | (no copyright line in LICENSE-MIT) | https://github.com/dtolnay/itoa |
-| `memchr` | 2.8.3 | Unlicense OR MIT | MIT | Copyright (c) 2015 Andrew Gallant | https://github.com/BurntSushi/memchr |
+| `memchr` | 2.8.4 | Unlicense OR MIT | MIT | Copyright (c) 2015 Andrew Gallant | https://github.com/BurntSushi/memchr |
 | `miniz_oxide` | 0.9.1 | MIT OR Zlib OR Apache-2.0 | MIT | Copyright 2013-2014 RAD Game Tools and Valve Software; Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC; Copyright (c) 2017 Frommi | https://github.com/Frommi/miniz_oxide |
-| `serde` | 1.0.228 | MIT OR Apache-2.0 | MIT | (no copyright line in LICENSE-MIT) | https://github.com/serde-rs/serde |
-| `serde_core` | 1.0.228 | MIT OR Apache-2.0 | MIT | (no copyright line in LICENSE-MIT) | https://github.com/serde-rs/serde |
-| `serde_json` | 1.0.149 | MIT OR Apache-2.0 | MIT | (no copyright line in LICENSE-MIT) | https://github.com/serde-rs/json |
+| `serde` | 1.0.230 | MIT OR Apache-2.0 | MIT | (no copyright line in LICENSE-MIT) | https://github.com/serde-rs/serde |
+| `serde_core` | 1.0.230 | MIT OR Apache-2.0 | MIT | (no copyright line in LICENSE-MIT) | https://github.com/serde-rs/serde |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 | MIT | (no copyright line in LICENSE-MIT) | https://github.com/serde-rs/json |
 | `tinyvec` | 1.13.3 | Zlib OR Apache-2.0 OR MIT | Zlib | Copyright (c) 2019 Daniel "Lokathor" Gee. | https://github.com/Lokathor/tinyvec |
 | `unicode-normalization` | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | MIT and Unicode-3.0 | Copyright (c) 2015 The Rust Project Developers; Copyright © 1991-2023 Unicode, Inc. (Unicode-3.0 data) | https://github.com/unicode-rs/unicode-normalization |
 | `zmij` | 1.0.23 | MIT | MIT | (no copyright line in LICENSE-MIT) | https://github.com/dtolnay/zmij |
 
 ### License texts
 
-#### MIT: adler2 2.0.1, itoa 1.0.19, serde 1.0.228, serde_core 1.0.228, serde_json 1.0.149, zmij 1.0.23
+#### MIT: adler2 2.0.1, itoa 1.0.19, serde 1.0.230, serde_core 1.0.230, serde_json 1.0.157, zmij 1.0.23
 
 ```
 Permission is hereby granted, free of charge, to any
@@ -500,12 +500,12 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-#### MIT: base64 0.22.1
+#### MIT: base64 0.23.1
 
 ```
 The MIT License (MIT)
 
-Copyright (c) 2015 Alice Maz
+Copyright (c) 2025 Alice Maz, Marshall Pierce
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -526,7 +526,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-#### MIT: crc32fast 1.5.3
+#### MIT: crc32fast 1.5.6
 
 ```
 MIT License
@@ -552,7 +552,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### MIT: memchr 2.8.3
+#### MIT: memchr 2.8.4
 
 ```
 The MIT License (MIT)

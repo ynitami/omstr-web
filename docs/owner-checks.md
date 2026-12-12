@@ -6,13 +6,16 @@
 
 ## 配信のしかた
 
-司令塔は段が完了するたびに、GitHub の非公開リポジトリ `ynitami/omstr-web` の main と、段の名前のブランチ（例: `w1`）に push する。Cloudflare Pages の Git 連携が、それを受けてビルドし、main を本番、ブランチをプレビューとして配る。持ち主の作業は、下の「持ち主の作業」の接続を一度するだけ。
+司令塔は段が完了するたびに、段の名前のブランチ（例: `w1`）を GitHub の非公開リポジトリ `ynitami/omstr-web` に push して PR を作り、CI（`.github/workflows/ci.yml`）が通ったら main を進める。Cloudflare Pages はブランチをプレビューとして配る。本番は、main で CI が通ったときだけ、CI が deploy hook で Cloudflare にビルドを頼む。持ち主の作業は、下の「持ち主の作業」の行を一度ずつするだけ。
 
 ## 持ち主の作業
 
 | 作業 | なぜ要るか | 結果 |
 |---|---|---|
 | W0a が完了したら、Cloudflare のダッシュボードで Workers & Pages → Pages → Git に接続、を選ぶ。Cloudflare の GitHub アプリは「選んだリポジトリだけ」で `ynitami/omstr-web` だけを許可する。プロジェクト名は `omstr`、本番のブランチは `main`、ビルドのコマンドと出力先は `docs/progress.md` の「全体の決まり」のもの。済んだら本番の URL を上の「開く場所」に書く | 配信を Cloudflare が行うため。済むまでは push だけが進み、配信は始まらない | |
+| Cloudflare のダッシュボードで、Pages のプロジェクトの Settings → Builds → Deploy hooks から、ブランチ `main` の deploy hook を作る（名前は自由）。出た URL は誰にも見せず、どこにも貼らず、次の行の secret にだけ入れる | main で CI が通ったときだけ本番をビルドするため。URL を知っている人は誰でも本番のビルドを始められる | |
+| GitHub の `ynitami/omstr-web` の Settings → Secrets and variables → Actions → New repository secret で、名前を `CLOUDFLARE_PAGES_DEPLOY_HOOK`、値を上の URL にする | CI の `deploy` が本番のビルドを頼むため。無いあいだは `deploy` が警告を出して何もしない | |
+| 上の 2 行のあと、main に CI が通ったコミットが入ったら、Cloudflare の Deployments に deploy hook からの本番のビルドが出たことを見る。出ていたら、Settings → Builds → Branch control の「Enable automatic production branch deployments」を切る（プレビューのビルドはそのまま）。次に main が進んだとき、本番のビルドが一つだけ出ることをもう一度見る | main に入っただけで、CI を待たずに本番が変わらないようにするため | |
 
 ## 実機の確認
 

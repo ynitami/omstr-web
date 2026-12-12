@@ -21,7 +21,11 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } } },
+    {
+      name: "webkit",
+      timeout: process.platform === "linux" ? 120_000 : 60_000,
+      use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } },
+    },
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: [

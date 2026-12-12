@@ -7,6 +7,8 @@ use wasm_bindgen::prelude::*;
 
 use omstr_symbolize::text_run::{map_text, missing_characters, needs_japanese_font, TextSetting};
 
+use super::editor::to_json;
+use super::views::{PurpleBlendName, RegistrationBandView, RegistrationPairView, UnderlayKindName, UnderlayRowView, UnderlayStatusView};
 use super::CanvasSession;
 
 fn rect_of(values: &[f64]) -> Result<MapRect, JsError> {
@@ -54,38 +56,42 @@ impl CanvasSession {
         Some(UnderlayStatus::after_load(underlay, self.underlay_files.get(id)?).status)
     }
 
-    pub(crate) fn underlay_rows_json(&self) -> Value {
+    pub(crate) fn underlay_rows(&self) -> Vec<UnderlayRowView> {
         let event = self.state.event();
         let registering = self.state.registration().map(|session| session.underlay.clone());
-        Value::Array(
-            event
-                .underlays
-                .iter()
-                .map(|underlay| {
-                    let status = match self.underlay_status(&underlay.id) {
-                        Some(UnderlayStatus::Loaded) => json!({ "kind": "loaded", "text": Value::Null }),
-                        Some(UnderlayStatus::Missing(path)) => json!({ "kind": "missing", "text": format!("見つかりません: {path}") }),
-                        Some(UnderlayStatus::Unreadable(reason)) => json!({ "kind": "unreadable", "text": format!("読めません: {reason}") }),
-                        Some(UnderlayStatus::ChangedExtent) => json!({ "kind": "changedExtent", "text": "ファイルが変わり、範囲か原点が前と違います。" }),
-                        None => json!({ "kind": "loading", "text": Value::Null }),
-                    };
-                    let colors: Vec<String> = self.files.get(&underlay.id).map(|file| file.colors.iter().map(|color| color.name.clone()).collect()).unwrap_or_default();
-                    json!({
-                        "id": underlay.id.raw_value(),
-                        "name": file_name(&underlay.relative_path),
-                        "kind": match underlay.kind { UnderlayKind::Ocad => "ocad", UnderlayKind::Pdf => "pdf", UnderlayKind::Image => "image" },
-                        "reference": event.reference_underlay_id.as_ref() == Some(&underlay.id),
-                        "status": status,
-                        "dimPercent": underlay.display.dim_percent,
-                        "grayscale": underlay.display.grayscale,
-                        "purpleBlend": match underlay.purple_blend { PurpleBlend::Multiply => "multiply", PurpleBlend::Insert => "insert" },
-                        "lowerPurplePosition": underlay.lower_purple_position.unwrap_or(0),
-                        "colors": colors,
-                        "registering": registering.as_ref() == Some(&underlay.id),
-                    })
-                })
-                .collect(),
-        )
+        event
+            .underlays
+            .iter()
+            .map(|underlay| {
+                let status = match self.underlay_status(&underlay.id) {
+                    Some(UnderlayStatus::Loaded) => UnderlayStatusView::Loaded,
+                    Some(UnderlayStatus::Missing(path)) => UnderlayStatusView::Missing { text: format!("見つかりません: {path}") },
+                    Some(UnderlayStatus::Unreadable(reason)) => UnderlayStatusView::Unreadable { text: format!("読めません: {reason}") },
+                    Some(UnderlayStatus::ChangedExtent) => UnderlayStatusView::ChangedExtent { text: "ファイルが変わり、範囲か原点が前と違います。".to_string() },
+                    None => UnderlayStatusView::Loading,
+                };
+                UnderlayRowView {
+                    id: underlay.id.raw_value().to_owned(),
+                    name: file_name(&underlay.relative_path).to_string(),
+                    kind: match underlay.kind {
+                        UnderlayKind::Ocad => UnderlayKindName::Ocad,
+                        UnderlayKind::Pdf => UnderlayKindName::Pdf,
+                        UnderlayKind::Image => UnderlayKindName::Image,
+                    },
+                    reference: event.reference_underlay_id.as_ref() == Some(&underlay.id),
+                    status,
+                    dim_percent: underlay.display.dim_percent,
+                    grayscale: underlay.display.grayscale,
+                    purple_blend: match underlay.purple_blend {
+                        PurpleBlend::Multiply => PurpleBlendName::Multiply,
+                        PurpleBlend::Insert => PurpleBlendName::Insert,
+                    },
+                    lower_purple_position: underlay.lower_purple_position.unwrap_or(0),
+                    colors: self.files.get(&underlay.id).map(|file| file.colors.iter().map(|color| color.name.clone()).collect()).unwrap_or_default(),
+                    registering: registering.as_ref() == Some(&underlay.id),
+                }
+            })
+            .collect()
     }
 }
 
@@ -186,13 +192,12 @@ impl CanvasSession {
             parts.push(format!("残差 RMS {:.2} mm・倍率 {:.4}・回転 {:.2}°", fit.root_mean_square(), fit.scale(), fit.rotation_degrees()));
         }
         let next = if session.pending_underlay_point.is_none() { "次: 下絵の点を押し、基準の地図の同じ点を押す" } else { "次: 基準の地図の同じ点を押す" };
-        json!({
-            "text": format!("{}　{}", parts.join("・"), next),
-            "canApply": session.pairs.len() >= omstr_symbolize::omstr_path::registration::MINIMUM_POINTS,
-            "pairs": session.pairs.iter().map(|pair| json!({ "underlay": [pair.underlay.x, pair.underlay.y], "reference": [pair.reference.x, pair.reference.y] })).collect::<Vec<_>>(),
-            "pending": session.pending_underlay_point.map(|point| [point.x, point.y]),
+        to_json(&RegistrationBandView {
+            text: format!("{}　{}", parts.join("・"), next),
+            can_apply: session.pairs.len() >= omstr_symbolize::omstr_path::registration::MINIMUM_POINTS,
+            pairs: session.pairs.iter().map(|pair| RegistrationPairView { underlay: [pair.underlay.x, pair.underlay.y], reference: [pair.reference.x, pair.reference.y] }).collect(),
+            pending: session.pending_underlay_point.map(|point| [point.x, point.y]),
         })
-        .to_string()
     }
 
     pub fn underlay_text(&self) -> String {

@@ -49,7 +49,7 @@ impl Holes {
                     }
                 }
                 crossings.sort_by(|p, q| p.0.cmp(&q.0).then(p.1.total_cmp(&q.1)));
-                for pair in crossings.chunks_exact(2) {
+                for pair in crossings.as_chunks::<2>().0 {
                     assert_eq!(pair[0].0, pair[1].0, "a circle crosses each row twice");
                     events[pair[0].0].push((pair[0].1, side, 1));
                     events[pair[0].0].push((pair[1].1, side, -1));

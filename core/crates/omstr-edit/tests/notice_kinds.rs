@@ -84,8 +84,10 @@ fn a_window_too_small_for_the_course_symbols_is_noticed_and_a_large_enough_one_i
 
 fn masked(edit: Option<(MaskEditOperation, MaskShape, bool)>) -> Event {
     let mut event = plain_event();
-    let mut mask = CourseMask::default();
-    mask.sections = vec![MaskSection::new(MaskSectionID::new("w"), CourseControlID::new("c-41"), CourseControlID::new("c-42"), MaskStyle::Window)];
+    let mut mask = CourseMask {
+        sections: vec![MaskSection::new(MaskSectionID::new("w"), CourseControlID::new("c-41"), CourseControlID::new("c-42"), MaskStyle::Window)],
+        ..CourseMask::default()
+    };
     if let Some((operation, shape, is_enabled)) = edit {
         mask.edits = vec![MaskEdit { id: MaskEditID::new("e"), operation, shape, is_enabled }];
     }

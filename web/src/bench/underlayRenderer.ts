@@ -102,7 +102,7 @@ export class UnderlayRenderer {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     let gpuBytes = 0;
     const tiles = opened.tiles.map((tile) => {
-      const texture = gl.createTexture()!;
+      const texture = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       const levels = Math.floor(Math.log2(Math.max(tile.width, tile.height))) + 1;
       gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, tile.width, tile.height);
@@ -163,7 +163,7 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
 }
 
 function link(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
-  const program = gl.createProgram()!;
+  const program = gl.createProgram();
   gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, vs));
   gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(program);

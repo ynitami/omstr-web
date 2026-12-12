@@ -1,123 +1,69 @@
-export type SelectionJson =
-  | { kind: "control" | "number"; id: string; code: string | null }
-  | { kind: "poolControl"; id: string; code: string | null }
-  | { kind: "leg"; from: string; to: string; fromCode: string | null; toCode: string | null }
-  | { kind: "bend"; from: string; to: string; fromCode: string | null; toCode: string | null; index: number }
-  | { kind: "handle"; from: string; to: string; fromCode: string | null; toCode: string | null; segment: number; end: "start" | "end" }
-  | { kind: "special"; id: string };
+export type SelectionJson = { "kind": "control", id: string, code: string | null, } | { "kind": "number", id: string, code: string | null, } | { "kind": "poolControl", id: string, code: string | null, } | { "kind": "leg", from: string, to: string, fromCode: string | null, toCode: string | null, } | { "kind": "bend", from: string, to: string, fromCode: string | null, toCode: string | null, index: number, } | { "kind": "handle", from: string, to: string, fromCode: string | null, toCode: string | null, segment: number, end: HandleEndJson, } | { "kind": "special", id: string, };
 
-export type DockSlotJson = { name: string; key: string; label: string; title: string; hasList: boolean };
+export type HandleEndJson = "start" | "end";
 
-export type StageRowJson = { number: number; title: string; numberedTitle: string };
+export type DockSlotJson = { name: string, key: string, label: string, title: string, hasList: boolean, };
 
-export type OutlinePageJson = { name: string; title: string; changed: boolean; allCourses: boolean };
+export type StageRowJson = { number: number, title: string, numberedTitle: string, };
 
-export type PageJson = {
-  name: string;
-  title: string;
-  reach: string | null;
-  panels: string[];
-  emptyCourse: boolean;
-  hasCourses: boolean;
-  outline: { stage: number; pages: OutlinePageJson[] }[];
-  openInfo: string | null;
-};
+export type PageMessageJson = { "kind": "info", text: string, } | { "kind": "failure", text: string, };
 
-export type PageTableJson = { stages: { number: number; pages: string[] }[]; outside: string[] };
+export type ToolJson = { label: string, modeTitle: string, slot: string | null, placesOnClick: boolean, oneShot: boolean, };
 
-export type PageMenuJson = { title: string | null; pages: { name: string; title: string }[] }[];
+export type CourseRowJson = { id: string, name: string, };
 
-export type PageMessageJson = { kind: "info" | "failure"; text: string } | null;
-
-export type EditorStateJson = {
-  stage: number;
-  stages: StageRowJson[];
-  tool: { label: string; modeTitle: string; slot: string | null; placesOnClick: boolean; oneShot: boolean };
-  pinnedSlot: string | null;
-  paper: boolean;
-  canShowPaper: boolean;
-  course: string | null;
-  overview: boolean;
-  courses: { id: string; name: string }[];
-  undo: { count: number; name: string | null };
-  redo: { count: number; name: string | null };
-  selection: SelectionJson | null;
-  group: SelectionJson[];
-  escapeStep: string;
-  pendingPoints: number;
-  lightensWhite: boolean;
-  previewing: boolean;
-  revision: number;
-  registering: boolean;
-  pressNote: string | null;
-  message: PageMessageJson;
-  dock: DockSlotJson[];
-  georeferenced: boolean;
-  menuOpen: boolean;
-  status: CanvasStatusJson;
-  page: PageJson;
-  underlays: UnderlayRowJson[];
-};
+export type HistoryStepJson = { count: number, name: string | null, };
 
 export type CanvasCursor = "pointer" | "crosshair" | "default";
 
-export type CanvasStatusJson = { lines: string[]; cursor: CanvasCursor };
+export type CanvasStatusJson = { lines: Array<string>, cursor: CanvasCursor, };
+
+export type OutlinePageJson = { name: string, title: string, changed: boolean, allCourses: boolean, };
+
+export type OutlineStageJson = { stage: number, pages: Array<OutlinePageJson>, };
+
+export type PageJson = { name: string, title: string, reach: string | null, panels: Array<string>, emptyCourse: boolean, hasCourses: boolean, outline: Array<OutlineStageJson>, openInfo: string | null, };
+
+export type UnderlayKindName = "ocad" | "pdf" | "image";
+
+export type PurpleBlendName = "multiply" | "insert";
+
+export type UnderlayStatusJson = { "kind": "loaded" } | { "kind": "missing", text: string, } | { "kind": "unreadable", text: string, } | { "kind": "changedExtent", text: string, } | { "kind": "loading" };
+
+export type UnderlayRowJson = { id: string, name: string, kind: UnderlayKindName, reference: boolean, status: UnderlayStatusJson, dimPercent: number, grayscale: boolean, purpleBlend: PurpleBlendName, lowerPurplePosition: number, colors: Array<string>, registering: boolean, };
+
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 
-export type WindowHitJson = { sheet: string; window: string };
+export type WindowHitJson = { sheet: string, window: string, };
 
-export type CanvasHitsJson = {
-  windowTag: WindowHitJson | null;
-  windowLine: WindowHitJson | null;
-  windowHandle: WindowHitJson | null;
-  splitTag: string | null;
-  printArea: boolean;
-  descriptionTable: boolean;
-  customObject: string | null;
-};
+export type CanvasHitsJson = { windowTag: WindowHitJson | null, windowLine: WindowHitJson | null, windowHandle: WindowHitJson | null, splitTag: string | null, printArea: boolean, descriptionTable: boolean, customObject: string | null, };
 
-export type HitTestJson = { kind: HitKind; canvas: CanvasHitsJson; picked: SelectionJson | null };
+export type HitTestJson = { kind: HitKind, canvas: CanvasHitsJson, picked: SelectionJson | null, };
 
-export type OutcomeJson = { kind: "done" } | { kind: "opened" } | { kind: "later"; work: "registrationClick" };
+export type LaterWorkJson = "registrationClick";
 
-export type ClickJson = { kind: HitKind; canvas: CanvasHitsJson; outcome: OutcomeJson; selection: SelectionJson | null };
+export type OutcomeJson = { "kind": "done" } | { "kind": "opened" } | { "kind": "later", work: LaterWorkJson, };
 
-export type LetterKeyJson = { taken: false } | { taken: true; failure: string | null };
+export type ClickJson = { kind: HitKind, canvas: CanvasHitsJson, outcome: OutcomeJson, selection: SelectionJson | null, };
 
-export type MenuItemJson = {
-  kind: "item";
-  index: number;
-  title: string;
-  keys: string | null;
-  enabled: boolean;
-  checked: boolean;
-  destructive: boolean;
-  help: string | null;
-  confirm: string | null;
-};
+export type LetterKeyJson = { taken: boolean, failure: string | null, };
 
-export type MenuEntryJson = MenuItemJson | { kind: "submenu"; title: string; items: MenuItemJson[] } | { kind: "separator" };
+export type MenuItemJson = { index: number, title: string, keys: string | null, enabled: boolean, checked: boolean, destructive: boolean, help: string | null, confirm: string | null, };
 
-export type MapMenuJson = { title: string; entries: MenuEntryJson[] };
+export type MenuEntryJson = { "kind": "item" } & MenuItemJson | { "kind": "submenu", title: string, items: Array<MenuItemJson>, } | { "kind": "separator" };
 
-export type UnderlayRowJson = {
-  id: string;
-  name: string;
-  kind: "ocad" | "pdf" | "image";
-  reference: boolean;
-  status: { kind: "loaded" | "missing" | "unreadable" | "changedExtent" | "loading"; text: string | null };
-  dimPercent: number;
-  grayscale: boolean;
-  purpleBlend: "multiply" | "insert";
-  lowerPurplePosition: number;
-  colors: string[];
-  registering: boolean;
-};
+export type MapMenuJson = { title: string, entries: Array<MenuEntryJson>, };
 
-export type RegistrationBandJson = {
-  text: string;
-  canApply: boolean;
-  pairs: { underlay: [number, number]; reference: [number, number] }[];
-  pending: [number, number] | null;
-};
+export type PageMenuEntryJson = { name: string, title: string, };
+
+export type PageMenuGroupJson = { title: string | null, pages: Array<PageMenuEntryJson>, };
+
+export type FindingArrivalJson = { focus: [number, number] | null, };
+
+export type RegistrationPairJson = { underlay: [number, number], reference: [number, number], };
+
+export type RegistrationBandJson = { text: string, canApply: boolean, pairs: Array<RegistrationPairJson>, pending: [number, number] | null, };
+
+export type UnderlayFactsJson = { nativeBounds: [number, number, number, number], mapScale: number | null, lowerPurplePosition: number, };

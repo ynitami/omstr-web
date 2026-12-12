@@ -201,7 +201,7 @@ fn a_fork_directly_followed_by_a_fork_has_an_ambiguous_successor() {
     let second = f.fork(branches);
     let elements = vec![f.c("S1"), CourseElement::Fork(first.clone()), CourseElement::Fork(second.clone()), f.c("F1")];
     let course = f.course("A", elements);
-    let mut violations = f.event.shape_violations(&[course.clone()]);
+    let mut violations = f.event.shape_violations(std::slice::from_ref(&course));
     violations.sort_by(|a, b| a.fork().raw_value().cmp(b.fork().raw_value()));
     assert_eq!(
         violations,
@@ -252,7 +252,7 @@ fn a_shared_fork_with_different_neighbours_in_two_leg_courses_is_inconsistent() 
     let one = f.course("One", elements);
     let elements = vec![f.c("S1"), f.c("41"), CourseElement::Fork(id.clone()), f.c("50"), f.c("F1")];
     let two = f.course("Two", elements);
-    assert_eq!(f.event.shape_violations(&[one.clone()]), vec![]);
+    assert_eq!(f.event.shape_violations(std::slice::from_ref(&one)), vec![]);
     assert_eq!(
         f.event.shape_violations(&[one, two]),
         vec![ShapeRuleViolation::InconsistentNeighbours { fork: id, occurrences: vec![neighbours(&["40"], &["50"]), neighbours(&["41"], &["50"])] }]
@@ -293,7 +293,7 @@ fn a_fork_in_two_loop_branches_is_passed_twice_by_one_runner() {
     ];
     let elements = vec![f.c("S1"), f.loop_of("40", looped), f.c("F1")];
     let course = f.course("A", elements);
-    assert_eq!(f.event.shape_violations(&[course.clone()]), vec![ShapeRuleViolation::RepeatedOnPath { course, fork: id, times: 2 }]);
+    assert_eq!(f.event.shape_violations(std::slice::from_ref(&course)), vec![ShapeRuleViolation::RepeatedOnPath { course, fork: id, times: 2 }]);
 }
 
 #[test]
@@ -406,7 +406,7 @@ fn known_unfair_assignments_are_judged_unfair() {
             RelayRotation::variations(&legs, &catalog, team_index)
                 .into_iter()
                 .enumerate()
-                .map(|(leg, variation)| assignment(&shared, team_index, leg as i64 + 1, &[&one, &two][leg], variation))
+                .map(|(leg, variation)| assignment(&shared, team_index, leg as i64 + 1, [&one, &two][leg], variation))
                 .collect::<Vec<_>>()
         })
         .collect();

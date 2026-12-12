@@ -7,10 +7,10 @@ use omstr_export::canvas_hits::{canvas_press_input, hover_target, CanvasHitSourc
 use omstr_export::canvas_scene::custom_painting;
 use omstr_export::canvas_tags::BundledTagFont;
 use omstr_model::primitives::MapPoint;
-use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
 use super::CanvasSession;
+use super::views::{CanvasCursor, CanvasStatusView};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hover {
@@ -27,13 +27,13 @@ pub fn canvas_status(state: &DocumentState, hover: Option<&Hover>) -> Vec<String
     [mode, mode_hint(state)].into_iter().chain(notes.into_iter().flatten()).collect()
 }
 
-pub fn canvas_cursor(state: &DocumentState, hover: Option<&Hover>) -> &'static str {
+pub fn canvas_cursor(state: &DocumentState, hover: Option<&Hover>) -> CanvasCursor {
     if hover.is_some() {
-        "pointer"
+        CanvasCursor::Pointer
     } else if state.tool().places_on_click() {
-        "crosshair"
+        CanvasCursor::Crosshair
     } else {
-        "default"
+        CanvasCursor::Default
     }
 }
 
@@ -149,11 +149,8 @@ impl CanvasSession {
         Ok(if reaches(&action) { pending.picked.map(|target| Hover { target, action: Some(action) }) } else { None })
     }
 
-    pub fn status_json(&self) -> Value {
-        json!({
-            "lines": canvas_status(&self.state, self.hover.as_ref()),
-            "cursor": canvas_cursor(&self.state, self.hover.as_ref()),
-        })
+    pub fn status_view(&self) -> CanvasStatusView {
+        CanvasStatusView { lines: canvas_status(&self.state, self.hover.as_ref()), cursor: canvas_cursor(&self.state, self.hover.as_ref()) }
     }
 }
 

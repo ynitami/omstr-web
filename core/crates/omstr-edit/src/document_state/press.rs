@@ -147,10 +147,18 @@ impl DocumentState {
         } else {
             None
         };
+        let mut pending = PendingPress::new(input, PressTarget::Empty);
+        pending.picked = picked;
+        pending.custom_object = custom_object;
+        pending.custom_vertex = custom_vertex;
+        pending.other_branch = other_branch;
+        pending.print_area_hit = print_area_hit;
+        pending.editable_print_area = hits.editable_print_area;
+        pending.plus = plus;
         let mut target = match print_area_hit {
             Some(hit) => press_target_of(hit),
             None if on_description_table => PressTarget::DescriptionTable,
-            None => self.press_target(input.point, input.tolerance, picked.as_ref(), plus.is_some(), custom_object.is_some(), custom_vertex.is_some(), other_branch.is_some()),
+            None => self.press_target(&pending),
         };
         let window_line = if target == PressTarget::Empty && self.stage == Stage::Output { hits.window_line.clone() } else { None };
         if window_line.is_some() {
@@ -161,28 +169,14 @@ impl DocumentState {
         } else if !quietly && !input.modifiers.contains(PressModifiers::SPACE) {
             self.kept_trace = None;
         }
-        let mut pending = PendingPress::new(input, target);
-        pending.picked = picked;
-        pending.custom_object = custom_object;
-        pending.custom_vertex = custom_vertex;
-        pending.other_branch = other_branch;
-        pending.print_area_hit = print_area_hit;
-        pending.editable_print_area = hits.editable_print_area;
+        pending.target = target;
         pending.window = window_line;
-        pending.plus = plus;
         pending
     }
 
-    fn press_target(
-        &self,
-        point: MapPoint,
-        tolerance: f64,
-        picked: Option<&Selection>,
-        plus: bool,
-        custom_object: bool,
-        custom_vertex: bool,
-        other_branch: bool,
-    ) -> PressTarget {
+    fn press_target(&self, pending: &PendingPress) -> PressTarget {
+        let point = pending.point;
+        let tolerance = pending.tolerance;
         if self.is_drawing() {
             if self.pending_points.len() >= 2 && self.pending_points.last().is_some_and(|last| last.distance(&point) <= tolerance) {
                 return PressTarget::LastVertex;
@@ -192,13 +186,13 @@ impl DocumentState {
             }
             return PressTarget::Empty;
         }
-        if custom_vertex {
+        if pending.custom_vertex.is_some() {
             return PressTarget::CustomVertex;
         }
-        if plus {
+        if pending.plus.is_some() {
             return PressTarget::LegPlus;
         }
-        match picked {
+        match &pending.picked {
             Some(Selection::Control(_)) => PressTarget::Control,
             Some(Selection::Number(_)) => PressTarget::Number,
             Some(Selection::PoolControl(_)) => PressTarget::PoolControl,
@@ -206,8 +200,8 @@ impl DocumentState {
             Some(Selection::Bend { .. }) => PressTarget::Bend,
             Some(Selection::Handle { .. }) => PressTarget::Handle,
             Some(Selection::Special(_)) => PressTarget::Special,
-            None if custom_object => PressTarget::CustomObject,
-            None if other_branch => PressTarget::OtherBranch,
+            None if pending.custom_object.is_some() => PressTarget::CustomObject,
+            None if pending.other_branch.is_some() => PressTarget::OtherBranch,
             None => PressTarget::Empty,
         }
     }

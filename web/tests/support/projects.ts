@@ -89,8 +89,8 @@ async function emptyOpfsOfThisOrigin(page: Page): Promise<boolean> {
 }
 
 async function leaveOpfsEmptyForTheNextServerOnThisPort(context: BrowserContext, projectsUrl: string): Promise<void> {
-  for (const page of context.pages()) await page.close();
   const page = await context.newPage();
+  for (const other of context.pages()) if (other !== page) await other.close();
   await page.goto(new URL("/favicon.png", projectsUrl).href);
   await emptyOpfsOfThisOrigin(page);
 }
@@ -227,9 +227,9 @@ export async function opfsSnapshot(page: Page): Promise<Record<string, string>> 
         const path = `${prefix}${name}`;
         if (handle.kind === "directory") {
           found[`${path}/`] = "folder";
-          await walk(handle as FileSystemDirectoryHandle, `${path}/`);
+          await walk(handle, `${path}/`);
         } else {
-          const bytes = new Uint8Array(await (await (handle as FileSystemFileHandle).getFile()).arrayBuffer());
+          const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
           const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
           found[path] = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
         }

@@ -32,7 +32,7 @@ function residentMegabytes(pids: number[]): number {
 async function mainHeapMegabytes(page: Page) {
   const session = await page.context().newCDPSession(page);
   await session.send("Performance.enable");
-  const { metrics } = (await session.send("Performance.getMetrics")) as { metrics: { name: string; value: number }[] };
+  const { metrics } = await session.send("Performance.getMetrics");
   await session.detach();
   return (metrics.find((metric) => metric.name === "JSHeapUsedSize")?.value ?? 0) / 1024 / 1024;
 }

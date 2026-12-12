@@ -1,5 +1,6 @@
 [package]
 name = "omstr-export"
+description = "画面と書き出しのための描画"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,3 +20,6 @@ omstr-underlay = { workspace = true }
 omstr-edit = { path = "../omstr-edit", features = ["testing"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+[lints]
+workspace = true

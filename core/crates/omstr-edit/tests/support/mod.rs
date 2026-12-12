@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![allow(dead_code, reason = "テストの束ごとに使う関数が違う共有のテスト部品")]
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

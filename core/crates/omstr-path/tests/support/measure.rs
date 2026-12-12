@@ -161,7 +161,7 @@ pub fn scanline_area(contours: &[Vec<Point>], rows_per_unit: f64) -> f64 {
         .iter_mut()
         .map(|xs| {
             xs.sort_by(f64::total_cmp);
-            xs.chunks_exact(2).map(|pair| pair[1] - pair[0]).sum::<f64>()
+            xs.as_chunks::<2>().0.iter().map(|pair| pair[1] - pair[0]).sum::<f64>()
         })
         .sum::<f64>()
         / rows_per_unit

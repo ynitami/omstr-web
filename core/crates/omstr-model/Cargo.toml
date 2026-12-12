@@ -1,5 +1,6 @@
 [package]
 name = "omstr-model"
+description = "大会・コース・コントロールなどの中身と、その置き方"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,3 +17,5 @@ base64 = { workspace = true }
 miniz_oxide = { workspace = true }
 crc32fast = { workspace = true }
 
+[lints]
+workspace = true
