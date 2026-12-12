@@ -1,0 +1,91 @@
+import type { Editor } from "./editor";
+import { elements } from "./editorElements";
+import { isTextField, keyAction, type KeyAction } from "./keys";
+import { ACTUAL_SIZE_POINTS_PER_MM } from "./mapView";
+import { pressLetterKey } from "./sessionAnswers";
+
+export class KeyInput {
+  constructor(private readonly editor: Editor) {}
+
+  bind(): void {
+    window.addEventListener("keydown", (event) => this.keyDown(event));
+    window.addEventListener("keyup", (event) => {
+      if (event.key === " " && this.editor.spaceHeld) this.holdSpace(false);
+    });
+  }
+
+  private keyDown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || isTextField(event.target) || elements.confirmDialog.open) return;
+    if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
+    const action = keyAction(event);
+    if (!action) return;
+    if (this.run(action)) event.preventDefault();
+  }
+
+  private holdSpace(held: boolean): void {
+    this.editor.spaceHeld = held;
+    elements.mapCanvas.dataset.hand = String(held);
+    this.editor.chrome.renderStatus(this.editor.state);
+  }
+
+  private run(action: KeyAction): boolean {
+    const { editor } = this;
+    const onMap = !editor.state.paper;
+    switch (action.kind) {
+      case "space":
+        this.holdSpace(true);
+        return true;
+      case "escape":
+        if (editor.menu.isOpen) {
+          editor.menu.close();
+          return true;
+        }
+        editor.document.look((session) => session.escape());
+        break;
+      case "delete":
+        if (onMap) editor.document.edit((session) => session.delete_key());
+        break;
+      case "return":
+        if (onMap) editor.document.edit((session) => session.return_key());
+        break;
+      case "arrow":
+        if (onMap) editor.document.edit((session) => session.arrow_key(action.dx, action.dy));
+        break;
+      case "courseStep":
+        editor.document.look((session) => session.step_course(action.offset));
+        break;
+      case "undo":
+        editor.document.edit((session) => session.undo());
+        break;
+      case "redo":
+        editor.document.edit((session) => session.redo());
+        break;
+      case "save":
+        void editor.project.saveNow();
+        return true;
+      case "zoom":
+        editor.view.zoomBy(action.factor, { x: editor.view.cssWidth / 2, y: editor.view.cssHeight / 2 });
+        editor.requestFrame();
+        return true;
+      case "actualSize":
+        editor.view.setViewport(editor.view.centre, ACTUAL_SIZE_POINTS_PER_MM);
+        editor.requestFrame();
+        return true;
+      case "stage":
+        editor.enterStage(action.stage);
+        return true;
+      case "fit":
+        editor.fitAll();
+        return true;
+      case "letter": {
+        if (!onMap) return false;
+        const result = editor.document.edit((session) => pressLetterKey(session, action.key));
+        if (!result?.taken) return false;
+        editor.failure = result.failure;
+        break;
+      }
+    }
+    editor.refresh();
+    return true;
+  }
+}
