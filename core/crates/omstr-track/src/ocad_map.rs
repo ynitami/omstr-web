@@ -11,7 +11,7 @@ use omstr_rules::{FeatureOrigin, FeatureShape, RuleSet, UnderlayFeatures};
 
 use crate::frame::MapGeoreference;
 use crate::map::{
-    check_contour_interval, MapFeatures, Relief, ReliefContour, Vegetation, BARRIER_ISOMS, CONTOUR_ISOMS, FORM_LINE_ISOMS,
+    check_contour_interval, MapFeatures, Relief, ReliefContour, Vegetation, BARRIER_ISOMS, CONTOUR_ISOMS, CONTROL_ISOMS, FORM_LINE_ISOMS,
     HEIGHT_TEXT_ISOMS, HOLLOW_ISOMS, IMPASSABLE_ISOMS, INDEX_CONTOUR_ISOMS, KNOLL_ISOMS, PATH_ISOMS, SLOPE_LINE_ISOMS, WATER_ISOMS,
 };
 
@@ -125,6 +125,9 @@ impl MapFeatures {
         writer.colors.push(OcadColor::new(1, "Green", Cmyk::new(76.0, 0.0, 91.0, 0.0)));
         writer.colors.push(OcadColor::new(2, "Black", Cmyk::new(0.0, 0.0, 0.0, 100.0)));
         writer.colors.push(OcadColor::new(3, "Blue", Cmyk::new(100.0, 0.0, 0.0, 0.0)));
+        if !self.controls.is_empty() {
+            writer.colors.push(OcadColor::new(4, "Purple", Cmyk::new(0.0, 100.0, 0.0, 0.0)));
+        }
         let line_symbol = |isom: i64, name: &str, color: i64| OcadSymbol::new(isom * 1000, name, OcadSymbolKind::Line(OcadLineSymbol::plain(color, 14)));
         let area_symbol = |isom: i64, name: &str, color: i64| OcadSymbol::new(isom * 1000, name, OcadSymbolKind::Area(OcadAreaSymbol::filled(color)));
         writer.symbols.push(line_symbol(CONTOUR_ISOMS[0], "Contour", 0));
@@ -161,6 +164,7 @@ impl MapFeatures {
             ),
             (!self.knolls.is_empty(), OcadSymbol::new(KNOLL_ISOMS[0] * 1000, "Small knoll", dot(0))),
             (!self.hollows.is_empty(), OcadSymbol::new(HOLLOW_ISOMS[0] * 1000, "Small depression", dot(0))),
+            (!self.controls.is_empty(), OcadSymbol::new(CONTROL_ISOMS[0] * 1000, "Control point", dot(4))),
             (!water_only.is_empty(), area_symbol(SHALLOW_WATER_ISOM, "Shallow water", 3)),
             (
                 !self.spot_heights.is_empty(),
@@ -201,7 +205,7 @@ impl MapFeatures {
                 .collect();
             writer.add(OcadObject::new(isom * 1000, OcadObjectType::Area, coordinates), None);
         }
-        for (isom, points) in [(KNOLL_ISOMS[0], &self.knolls), (HOLLOW_ISOMS[0], &self.hollows)] {
+        for (isom, points) in [(KNOLL_ISOMS[0], &self.knolls), (HOLLOW_ISOMS[0], &self.hollows), (CONTROL_ISOMS[0], &self.controls)] {
             for p in points {
                 writer.add(OcadObject::new(isom * 1000, OcadObjectType::Point, vec![coordinate(*p, 0)]), None);
             }

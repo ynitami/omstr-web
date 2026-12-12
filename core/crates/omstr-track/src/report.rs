@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::analysis::{Analysis, LegRoute, MapAnalysis, OffsetSource, ReferenceSpeedSource, RunAnalysis};
+use crate::analysis::{Analysis, BarometricSource, LegRoute, MapAnalysis, OffsetSource, ReferenceSpeedSource, RunAnalysis};
 use crate::candidates::CandidateKind;
 use crate::causes::{Cause, CauseGroup, CauseThresholds, Diagnosis, Evidence, TerrainFacts, VOCABULARY};
 use crate::course::ControlRole;
@@ -12,7 +12,7 @@ use crate::map::Vegetation;
 use crate::passage::PassageSource;
 use crate::plan::{PlanHow, PlanWhen};
 use crate::route::{CostModel, RouteProfile};
-use crate::sequence::ProposedHow;
+use crate::sequence::{KnownSource, ProposedHow};
 use crate::time::format_iso8601;
 
 pub const SCHEMA: &str = "omstr-track/1";
@@ -295,6 +295,7 @@ pub struct RunReport {
     pub pace_factor_source: Option<PaceSourceReport>,
     pub meander: Option<MeanderBasisReport>,
     pub sequence_proposal: Vec<ProposedControlReport>,
+    pub elevation: Option<ElevationReport>,
     pub plan: Option<RunPlanReport>,
     pub passages: Vec<PassageReport>,
     pub legs: Vec<RunLegReport>,
@@ -318,11 +319,29 @@ pub struct MeanderBasisReport {
 #[serde(rename_all = "camelCase")]
 pub enum ProposedHowReport {
     Known,
+    MapSymbol,
+    OtherCourse,
     Stop,
     Turn,
 }
 
-/// コントロールの並びの案。知らない所の code は u1、u2 … で、at は止まりの真ん中か向きを変えた所
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BarometricSourceReport {
+    Given,
+    Judged,
+}
+
+/// 走りの GPX の標高。barometric は気圧計の標高とみたか（barometricSource は与えられたか軌跡から決めたか）、heightClue は等高線から高さを作る手がかりに使ったか
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ElevationReport {
+    pub barometric: bool,
+    pub barometric_source: BarometricSourceReport,
+    pub height_clue: bool,
+}
+
+/// コントロールの並びの案。how の known はこのコースのファイル、mapSymbol は地図に刷られた記号（code は m1、m2 …）、otherCourse は足したほかのコースのファイルのコントロール。知らない所の code は u1、u2 … で、at は止まりの真ん中か向きを変えた所
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProposedControlReport {
@@ -911,7 +930,9 @@ impl Analysis {
                 .map(|p| ProposedControlReport {
                     code: p.code.clone(),
                     how: match p.how {
-                        ProposedHow::Known(_) => ProposedHowReport::Known,
+                        ProposedHow::Known(KnownSource::Course) => ProposedHowReport::Known,
+                        ProposedHow::Known(KnownSource::Map) => ProposedHowReport::MapSymbol,
+                        ProposedHow::Known(KnownSource::OtherCourse) => ProposedHowReport::OtherCourse,
                         ProposedHow::Stop => ProposedHowReport::Stop,
                         ProposedHow::Turn => ProposedHowReport::Turn,
                     },
@@ -920,6 +941,14 @@ impl Analysis {
                     elapsed_s: round(p.time - origin_time, 1),
                 })
                 .collect(),
+            elevation: run.elevation.map(|elevation| ElevationReport {
+                barometric: elevation.barometric,
+                barometric_source: match elevation.source {
+                    BarometricSource::Given => BarometricSourceReport::Given,
+                    BarometricSource::Judged => BarometricSourceReport::Judged,
+                },
+                height_clue: elevation.clue,
+            }),
             plan: run.plan.as_ref().map(|state| RunPlanReport { sequence_confirmed: state.sequence_confirmed, warnings: state.warnings.clone() }),
             passages,
             legs,

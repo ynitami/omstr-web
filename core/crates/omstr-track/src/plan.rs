@@ -122,15 +122,21 @@ impl Plan {
 
     /// 並びをコースのコントロールの添字に直す。コースに無い記号は map の位置で足す
     pub fn resolve_sequence(&self, course: &mut PublishedCourse) -> Result<Vec<usize>, String> {
+        self.resolve_sequence_with(course, &[])
+    }
+
+    /// resolve_sequence と同じだが、コースに無く map の無い記号は known（地図に刷られた記号やほかのコースのコントロールの、コースの地図の mm）の位置で足す
+    pub fn resolve_sequence_with(&self, course: &mut PublishedCourse, known: &[(String, MapPoint)]) -> Result<Vec<usize>, String> {
         let mut sequence = Vec::with_capacity(self.sequence.len());
         for control in &self.sequence {
             let index = match course.controls.iter().position(|c| c.code == control.code) {
                 Some(index) => index,
                 None => {
-                    let Some(map) = control.map else {
+                    let known_at = known.iter().find(|(code, _)| *code == control.code).map(|(_, at)| *at);
+                    let Some(map) = control.map.map(|map| MapPoint::new(map.x, map.y)).or(known_at) else {
                         return Err(format!("並びの {} はコースに無く、位置もありません", control.code));
                     };
-                    course.controls.push(PublishedControl { code: control.code.clone(), role: ControlRole::Control, map: MapPoint::new(map.x, map.y) });
+                    course.controls.push(PublishedControl { code: control.code.clone(), role: ControlRole::Control, map });
                     course.controls.len() - 1
                 }
             };

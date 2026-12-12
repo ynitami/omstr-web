@@ -57,6 +57,7 @@ pub const HEIGHT_TEXT_ISOMS: [i64; 1] = [105];
 pub const KNOLL_ISOMS: [i64; 2] = [111, 112];
 pub const HOLLOW_ISOMS: [i64; 3] = [113, 114, 303];
 pub const WATER_ISOMS: [i64; 2] = [301, 302];
+pub const CONTROL_ISOMS: [i64; 1] = [703];
 pub const VEGETATION_ISOMS: [i64; 9] = [401, 402, 403, 404, 406, 407, 408, 409, 410];
 pub const PATH_ISOMS: [i64; 7] = [502, 503, 504, 505, 506, 507, 508];
 pub const BARRIER_ISOMS: [i64; 1] = [201];
@@ -141,6 +142,8 @@ pub struct MapFeatures {
     pub water: Vec<MapRings>,
     #[serde(default)]
     pub spot_heights: Vec<SpotHeight>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub controls: Vec<MapPoint>,
 }
 
 impl MapFeatures {
@@ -160,6 +163,7 @@ impl MapFeatures {
             hollows: Vec::new(),
             water: Vec::new(),
             spot_heights: Vec::new(),
+            controls: Vec::new(),
         }
     }
 
@@ -181,7 +185,7 @@ impl MapFeatures {
     }
 
     pub fn point_isoms() -> impl Iterator<Item = i64> {
-        KNOLL_ISOMS.into_iter().chain(HOLLOW_ISOMS)
+        KNOLL_ISOMS.into_iter().chain(HOLLOW_ISOMS).chain(CONTROL_ISOMS)
     }
 
     pub fn add_line(&mut self, isom: i64, line: MapLine) {
@@ -216,6 +220,8 @@ impl MapFeatures {
             self.knolls.push(at);
         } else if HOLLOW_ISOMS.contains(&isom) {
             self.hollows.push(at);
+        } else if CONTROL_ISOMS.contains(&isom) {
+            self.controls.push(at);
         }
     }
 
@@ -269,5 +275,19 @@ mod tests {
         assert_eq!((features.knolls.len(), features.hollows.len()), (1, 3));
         assert_eq!(features.spot_heights, [SpotHeight { at: MapPoint::new(0.0, 0.0), height_m: 125.5 }]);
         assert_eq!(features.all_contours().count(), 2);
+    }
+
+    #[test]
+    fn printed_control_circles_are_kept_and_written_only_when_present() {
+        let mut features = MapFeatures::new(5.0);
+        let without = serde_json::to_string(&features).unwrap();
+        assert!(!without.contains("controls"), "{without}");
+        features.add_point(703, MapPoint::new(12.0, -4.0));
+        assert_eq!(features.controls, [MapPoint::new(12.0, -4.0)]);
+        assert!(MapFeatures::point_isoms().any(|isom| isom == 703));
+        let back: MapFeatures = serde_json::from_str(&serde_json::to_string(&features).unwrap()).unwrap();
+        assert_eq!(back, features);
+        let old: MapFeatures = serde_json::from_str(&without).unwrap();
+        assert!(old.controls.is_empty());
     }
 }

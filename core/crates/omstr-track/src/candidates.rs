@@ -173,3 +173,38 @@ pub fn separation(line: &[Xy], other: &[Xy], sample_m: f64) -> (f64, f64) {
     let max = distances.iter().copied().fold(0.0, f64::max);
     (distances.iter().sum::<f64>() / distances.len() as f64, max)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map::MapFeatures;
+    use crate::synth;
+
+    fn bent(from: Xy, to: Xy, aside_m: f64) -> Vec<Xy> {
+        vec![from, (from + to).scale(0.5) + Xy::new(0.0, aside_m), to]
+    }
+
+    #[test]
+    fn a_candidate_dearer_than_1_3_times_the_easiest_is_dropped_and_a_cheaper_one_is_kept() {
+        let terrain = Terrain::new(&MapFeatures::new(5.0), &synth::frame());
+        let model = CostModel::default();
+        let settings = CandidateSettings::default();
+        let (from, to) = (Xy::new(0.0, 0.0), Xy::new(200.0, 0.0));
+        let kept_aside = 70.0;
+        let dropped_aside = 95.0;
+        let found = vec![
+            (CandidateKind::Easiest, vec![from, to]),
+            (CandidateKind::Paths, bent(from, to, kept_aside)),
+            (CandidateKind::LowClimb, bent(from, to, -dropped_aside)),
+        ];
+        let cost = |line: &[Xy]| profile(&terrain, &model, line).equivalent_m;
+        let easiest = cost(&[from, to]);
+        assert!(cost(&bent(from, to, kept_aside)) < 1.3 * easiest && cost(&bent(from, to, kept_aside)) > 1.15 * easiest);
+        assert!(cost(&bent(from, to, -dropped_aside)) > 1.3 * easiest && cost(&bent(from, to, -dropped_aside)) < 1.45 * easiest);
+
+        let chosen = choose(found, &terrain, &model, &settings, from.distance(to));
+        let kinds: Vec<CandidateKind> = chosen.iter().map(|c| c.kind).collect();
+        assert_eq!(kinds, [CandidateKind::Easiest, CandidateKind::Paths]);
+        assert!(chosen.iter().all(|c| c.same_as.is_empty()), "{chosen:?}");
+    }
+}

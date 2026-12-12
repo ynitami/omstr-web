@@ -1,3 +1,4 @@
+use omstr_model::primitives::MapPoint;
 use serde::{Deserialize, Serialize};
 
 use crate::alignment::estimate_translation;
@@ -14,10 +15,10 @@ use crate::map::{MapFeatures, UnusableContourInterval};
 use crate::passage::{detect, CoursePoint, Detection, PassageSettings};
 use crate::plan::{add_sequence, Plan, PLAN_END_LIMIT_M};
 use crate::route::{profile, CostGrid, CostModel, RouteProfile, MAX_GRID_CELLS};
-use crate::sequence::{propose, ProposalSettings, ProposedControl};
+use crate::sequence::{known_controls, propose, KnownControl, KnownSource, ProposalSettings, ProposedControl};
 use crate::terrain::Terrain;
 use crate::time::parse_iso8601;
-use crate::track::{Track, TrackSettings};
+use crate::track::{looks_barometric, BarometricSettings, Track, TrackSettings};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AnalysisSettings {
@@ -28,6 +29,7 @@ pub struct AnalysisSettings {
     pub map: MapSettings,
     pub judge: JudgeSettings,
     pub proposal: ProposalSettings,
+    pub barometric: BarometricSettings,
     pub alignment_rounds: usize,
     pub first_round_radius_factor: f64,
     pub max_offset_m: f64,
@@ -43,6 +45,7 @@ impl Default for AnalysisSettings {
             map: MapSettings::default(),
             judge: JudgeSettings::default(),
             proposal: ProposalSettings::default(),
+            barometric: BarometricSettings::default(),
             alignment_rounds: 3,
             first_round_radius_factor: 2.0,
             max_offset_m: 40.0,
@@ -142,6 +145,7 @@ pub enum AnalysisError {
     ContourInterval(UnusableContourInterval),
     ReferenceSpeed { run: usize, value: f64 },
     PaceFactor { run: usize, value: f64 },
+    OtherCourseGeoreference { run: usize, course: usize },
 }
 
 impl std::fmt::Display for AnalysisError {
@@ -155,6 +159,9 @@ impl std::fmt::Display for AnalysisError {
             }
             AnalysisError::PaceFactor { run, value } => {
                 write!(f, "{} 本目の走りの速さの係数 {value} は使えません（0 より大きい有限の数にします）", run + 1)
+            }
+            AnalysisError::OtherCourseGeoreference { run, course } => {
+                write!(f, "{} 本目の走りに足した {} 番目のコースの座標設定が縮退しています", run + 1, course + 1)
             }
         }
     }
@@ -193,6 +200,10 @@ pub struct RunInput {
     pub plan: Option<Plan>,
     #[serde(default)]
     pub pace_factor: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other_courses: Vec<PublishedCourse>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub barometric_elevation: Option<bool>,
 }
 
 impl RunInput {
@@ -206,8 +217,24 @@ impl RunInput {
             reference_speed_mps: None,
             plan: None,
             pace_factor: None,
+            other_courses: Vec::new(),
+            barometric_elevation: None,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BarometricSource {
+    Given,
+    Judged,
+}
+
+/// 走りの GPX の標高を、等高線から高さを作る手がかりに使ったか。clue は気圧計らしく、地図があって標高が 2 点以上あったとき
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ElevationUse {
+    pub barometric: bool,
+    pub source: BarometricSource,
+    pub clue: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -265,6 +292,7 @@ pub struct RunAnalysis {
     pub reference_speed: Option<(f64, ReferenceSpeedSource)>,
     pub recording_interval_s: Option<f64>,
     pub proposal: Vec<ProposedControl>,
+    pub elevation: Option<ElevationUse>,
     pub plan: Option<RunPlan>,
     pub judgment: Option<RunJudgment>,
 }
@@ -349,25 +377,29 @@ pub fn analyze_on_map(
         return Err(AnalysisError::PaceFactor { run, value });
     }
     let original_variations = course.variations.len();
-    let (course, plans) = with_plans(course, runs);
-    let course = &course;
     let frame = MapFrame::new(&course.georeference).map_err(AnalysisError::Georeference)?;
+    let extras: Vec<Vec<KnownControl>> =
+        runs.iter().enumerate().map(|(run, input)| extra_known(input, map, &frame).map_err(|course| AnalysisError::OtherCourseGeoreference { run, course })).collect::<Result<_, _>>()?;
+    let (course, plans) = with_plans(course, runs, &extras, &frame);
+    let course = &course;
     let positions: Vec<CoursePoint> = course
         .controls
         .iter()
         .map(|control| CoursePoint { role: control.role, position: frame.from_paper(control.map.point()) })
         .collect();
-    let analyzed: Vec<Result<RunAnalysis, (String, RunProblem)>> = runs
+    let mut analyzed: Vec<Result<RunAnalysis, (String, RunProblem)>> = runs
         .iter()
         .zip(plans)
-        .map(|(input, (plan, forced))| {
-            let mut run = analyze_run(course, &positions, &frame, input, (forced, original_variations), settings).map_err(|problem| (input.name.clone(), problem))?;
+        .zip(&extras)
+        .map(|((input, (plan, forced)), extra)| {
+            let mut run =
+                analyze_run(course, &positions, &frame, input, (forced, original_variations), extra, settings).map_err(|problem| (input.name.clone(), problem))?;
             run.plan = plan;
             Ok(run)
         })
         .collect();
     let map = map
-        .map(|features| map_analysis(course, &positions, &Terrain::with_height_traces(features, &frame, &height_traces(&analyzed)), &settings.map))
+        .map(|features| map_analysis(course, &positions, &Terrain::with_height_traces(features, &frame, &height_traces(&mut analyzed)), &settings.map))
         .transpose()?;
     let runs: Vec<_> = analyzed
         .into_iter()
@@ -391,12 +423,13 @@ pub fn analyze_on_map(
 type PlanForRun = (Option<RunPlan>, Option<usize>);
 
 /// 確かめた並びのあるプランごとに、コースに無いコントロールと並びの変化を足したコースを作る
-fn with_plans(course: &PublishedCourse, runs: &[RunInput]) -> (PublishedCourse, Vec<PlanForRun>) {
+fn with_plans(course: &PublishedCourse, runs: &[RunInput], extras: &[Vec<KnownControl>], frame: &MapFrame) -> (PublishedCourse, Vec<PlanForRun>) {
     let mut course = course.clone();
     let first_added = course.variations.len();
     let plans = runs
         .iter()
-        .map(|input| {
+        .zip(extras)
+        .map(|(input, extra)| {
             let Some(plan) = &input.plan else { return (None, None) };
             let mut state = RunPlan { plan: plan.clone(), usable: true, sequence_confirmed: false, warnings: Vec::new() };
             if let Err(problem) = plan.check_schema() {
@@ -409,7 +442,8 @@ fn with_plans(course: &PublishedCourse, runs: &[RunInput]) -> (PublishedCourse, 
                 return (Some(state), None);
             }
             let mut trial = course.clone();
-            match plan.resolve_sequence(&mut trial) {
+            let placed: Vec<(String, MapPoint)> = extra.iter().map(|k| (k.code.clone(), paper_point(frame, k.position))).collect();
+            match plan.resolve_sequence_with(&mut trial, &placed) {
                 Ok(sequence) => {
                     course = trial;
                     state.sequence_confirmed = true;
@@ -426,12 +460,43 @@ fn with_plans(course: &PublishedCourse, runs: &[RunInput]) -> (PublishedCourse, 
     (course, plans)
 }
 
-fn height_traces(runs: &[Result<RunAnalysis, (String, RunProblem)>]) -> Vec<Vec<(Xy, f64)>> {
-    runs.iter()
-        .flatten()
-        .map(|run| run.track.smoothed.iter().zip(&run.track.samples).filter_map(|(at, sample)| sample.elevation.map(|elevation| (*at, elevation))).collect::<Vec<_>>())
-        .filter(|trace| trace.len() >= 2)
-        .collect()
+fn paper_point(frame: &MapFrame, xy: Xy) -> MapPoint {
+    let paper = frame.to_paper(xy);
+    MapPoint::new(paper.x, paper.y)
+}
+
+/// 地図に刷られたコントロールの記号（記号は m1、m2 …）と、走りに足したほかのコースのコントロール。座標設定の縮退したコースはその番号を返す
+fn extra_known(input: &RunInput, map: Option<&MapFeatures>, frame: &MapFrame) -> Result<Vec<KnownControl>, usize> {
+    let mut extra: Vec<KnownControl> = map
+        .into_iter()
+        .flat_map(|features| &features.controls)
+        .enumerate()
+        .map(|(index, at)| KnownControl { code: format!("m{}", index + 1), position: frame.from_paper(at.point()), source: KnownSource::Map })
+        .collect();
+    for (index, other) in input.other_courses.iter().enumerate() {
+        let other_frame = MapFrame::new(&other.georeference).map_err(|_| index)?;
+        extra.extend(other.controls.iter().filter(|control| control.role == ControlRole::Control).map(|control| KnownControl {
+            code: control.code.clone(),
+            position: frame.from_geographic(other_frame.to_geographic(other_frame.from_paper(control.map.point()))),
+            source: KnownSource::OtherCourse,
+        }));
+    }
+    Ok(extra)
+}
+
+/// 標高を手がかりに使う走りの (位置, 標高)。使ったかどうかを走りに書き込む
+fn height_traces(runs: &mut [Result<RunAnalysis, (String, RunProblem)>]) -> Vec<Vec<(Xy, f64)>> {
+    let mut traces = Vec::new();
+    for run in runs.iter_mut().flatten() {
+        let Some(elevation) = &mut run.elevation else { continue };
+        let trace: Vec<(Xy, f64)> =
+            run.track.smoothed.iter().zip(&run.track.samples).filter_map(|(at, sample)| sample.elevation.map(|elevation| (*at, elevation))).collect();
+        if elevation.barometric && trace.len() >= 2 {
+            elevation.clue = true;
+            traces.push(trace);
+        }
+    }
+    traces
 }
 
 fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &Terrain, settings: &MapSettings) -> Result<MapAnalysis, AnalysisError> {
@@ -561,9 +626,17 @@ fn analyze_run(
     frame: &MapFrame,
     input: &RunInput,
     (forced, original_variations): (Option<usize>, usize),
+    extra: &[KnownControl],
     settings: &AnalysisSettings,
 ) -> Result<RunAnalysis, RunProblem> {
     let gpx = parse_gpx(&input.gpx).map_err(RunProblem::Gpx)?;
+    let mut timed_elevations: Vec<(f64, f64)> = gpx.points.iter().filter_map(|p| Some((p.time?, p.elevation?))).collect();
+    timed_elevations.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let elevations: Vec<f64> = timed_elevations.iter().map(|(_, e)| *e).collect();
+    let elevation = (!elevations.is_empty()).then(|| match input.barometric_elevation {
+        Some(barometric) => ElevationUse { barometric, source: BarometricSource::Given, clue: false },
+        None => ElevationUse { barometric: looks_barometric(&elevations, &settings.barometric), source: BarometricSource::Judged, clue: false },
+    });
     let mut raw_times: Vec<f64> = gpx.points.iter().filter_map(|p| p.time).collect();
     raw_times.sort_by(f64::total_cmp);
     raw_times.dedup();
@@ -613,7 +686,8 @@ fn analyze_run(
         })
         .collect();
     let routes = vec![None; sequence.len() - 1];
-    let known: Vec<(String, Xy)> = course.controls.iter().zip(positions).map(|(control, point)| (control.code.clone(), point.position)).collect();
+    let course_known: Vec<(String, Xy)> = course.controls.iter().zip(positions).map(|(control, point)| (control.code.clone(), point.position)).collect();
+    let known = known_controls(&course_known, extra.iter().cloned(), settings.proposal.same_control_m);
     let proposal = propose(&track, &known, &settings.proposal);
     Ok(RunAnalysis {
         name: input.name.clone(),
@@ -627,6 +701,7 @@ fn analyze_run(
         reference_speed: None,
         recording_interval_s,
         proposal,
+        elevation,
         plan: None,
         judgment: None,
     })

@@ -306,6 +306,9 @@ report.runs[].alignment.rightM: number
 report.runs[].alignment.source: string
 report.runs[].alignment.upM: number
 report.runs[].droppedPoints: number
+report.runs[].elevation.barometric: bool
+report.runs[].elevation.barometricSource: string
+report.runs[].elevation.heightClue: bool
 report.runs[].legs[]
 report.runs[].legs[].comparison.behindBestS: number
 report.runs[].legs[].comparison.estimatedLossS: number

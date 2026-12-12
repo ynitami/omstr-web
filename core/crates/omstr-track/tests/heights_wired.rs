@@ -5,7 +5,8 @@ use omstr_track::causes::{Cause, Evidence};
 use omstr_track::geo::Xy;
 use omstr_track::route::CostModel;
 use omstr_track::synth::{self, judged_control as c, Move};
-use omstr_track::{analyze_on_map, Analysis, AnalysisSettings, MapFeatures, RunInput};
+use omstr_track::report::BarometricSourceReport;
+use omstr_track::{analyze_on_map, Analysis, AnalysisSettings, MapFeatures, Report, RunInput};
 
 const HILL: Xy = Xy::new(1450.0, -1100.0);
 const HILL_RADIUS_M: f64 = 400.0;
@@ -119,16 +120,83 @@ fn walking_up_the_hill_is_a_climb_by_the_map_heights_without_any_gps_elevation()
     }
 }
 
+fn mapped_runs(elevation: impl Fn(usize, f64) -> String) -> Vec<RunInput> {
+    let frame = synth::frame();
+    synth::mapped_runners().iter().map(|runner| RunInput::new(runner.name, with_elevation(&synth::synthesize(runner, &frame).gpx, &elevation))).collect()
+}
+
+fn with_elevation(gpx: &str, elevation: &impl Fn(usize, f64) -> String) -> String {
+    let mut out = String::with_capacity(gpx.len());
+    let mut rest = gpx;
+    let mut index = 0;
+    while let Some(start) = rest.find("<ele>") {
+        let end = rest[start..].find("</ele>").expect("a closed ele") + start;
+        let value: f64 = rest[start + "<ele>".len()..end].parse().unwrap();
+        out.push_str(&rest[..start]);
+        out.push_str(&format!("<ele>{}</ele>", elevation(index, value)));
+        index += 1;
+        rest = &rest[end + "</ele>".len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn as_written(_: usize, value: f64) -> String {
+    format!("{value:.1}")
+}
+
+fn jumpy_whole_metres_upside_down(index: usize, value: f64) -> String {
+    let jitter = ((index as u64).wrapping_mul(6_364_136_223_846_793_005) >> 33) % 7;
+    format!("{:.0}", 100.0 - value + jitter as f64 - 3.0)
+}
+
+fn known_on_the_hill(runs: &[RunInput]) -> (bool, Report) {
+    let analysis = analyze_on_map(&synth::course(synth::MAPPED), Some(&synth::map_features()), runs, &AnalysisSettings::default()).unwrap();
+    let known = analysis.map.as_ref().unwrap().terrain.heights().direction_known_at(synth::HILL + Xy::new(40.0, 0.0));
+    (known, analysis.report())
+}
+
+fn elevation_use(report: &Report) -> Vec<Option<(bool, BarometricSourceReport, bool)>> {
+    report.runs.iter().map(|run| run.elevation.map(|e| (e.barometric, e.barometric_source, e.height_clue))).collect()
+}
+
 #[test]
 fn gps_elevation_of_the_runs_tells_which_way_is_up_on_a_hill_without_other_clues() {
-    let frame = synth::frame();
-    let course = synth::course(synth::MAPPED);
-    let map = synth::map_features();
-    let runs: Vec<RunInput> = synth::mapped_runners().iter().map(|runner| RunInput::new(runner.name, synth::synthesize(runner, &frame).gpx)).collect();
-    let known_on_the_hill = |runs: &[RunInput]| {
-        let analysis = analyze_on_map(&course, Some(&map), runs, &AnalysisSettings::default()).unwrap();
-        analysis.map.as_ref().unwrap().terrain.heights().direction_known_at(synth::HILL + Xy::new(40.0, 0.0))
-    };
-    assert!(!known_on_the_hill(&[]));
-    assert!(known_on_the_hill(&runs));
+    assert!(!known_on_the_hill(&[]).0);
+    let runs = mapped_runs(as_written);
+    let (known, report) = known_on_the_hill(&runs);
+    assert!(known);
+    assert!(elevation_use(&report).iter().all(|e| *e == Some((true, BarometricSourceReport::Judged, true))), "{:?}", elevation_use(&report));
+}
+
+#[test]
+fn jumpy_whole_metre_elevation_from_gps_is_not_used_as_a_height_clue() {
+    let runs = mapped_runs(jumpy_whole_metres_upside_down);
+    let (known, report) = known_on_the_hill(&runs);
+    assert!(!known);
+    assert!(elevation_use(&report).iter().all(|e| *e == Some((false, BarometricSourceReport::Judged, false))), "{:?}", elevation_use(&report));
+}
+
+#[test]
+fn elevation_said_to_be_barometric_is_used_even_when_it_looks_jumpy() {
+    let mut runs = mapped_runs(jumpy_whole_metres_upside_down);
+    runs.iter_mut().for_each(|run| run.barometric_elevation = Some(true));
+    let (known, report) = known_on_the_hill(&runs);
+    assert!(known);
+    assert!(elevation_use(&report).iter().all(|e| *e == Some((true, BarometricSourceReport::Given, true))), "{:?}", elevation_use(&report));
+
+    let mut runs = mapped_runs(as_written);
+    runs.iter_mut().for_each(|run| run.barometric_elevation = Some(false));
+    let (known, report) = known_on_the_hill(&runs);
+    assert!(!known);
+    assert!(elevation_use(&report).iter().all(|e| *e == Some((false, BarometricSourceReport::Given, false))), "{:?}", elevation_use(&report));
+}
+
+#[test]
+fn a_run_without_elevation_reports_none_and_without_a_map_no_elevation_is_a_clue() {
+    let (_, report) = known_on_the_hill(&[over_the_hill_on_foot()]);
+    assert_eq!(elevation_use(&report), [None]);
+    let runs = mapped_runs(as_written);
+    let report = omstr_track::analyze(&synth::course(synth::MAPPED), &runs, &AnalysisSettings::default()).unwrap().report();
+    assert!(elevation_use(&report).iter().all(|e| *e == Some((true, BarometricSourceReport::Judged, false))), "{:?}", elevation_use(&report));
 }

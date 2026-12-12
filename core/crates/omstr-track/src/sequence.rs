@@ -14,6 +14,7 @@ pub struct ProposalSettings {
     pub turn_span_m: f64,
     pub turn_step_m: f64,
     pub merge_m: f64,
+    pub same_control_m: f64,
 }
 
 impl Default for ProposalSettings {
@@ -27,15 +28,44 @@ impl Default for ProposalSettings {
             turn_span_m: 20.0,
             turn_step_m: 5.0,
             merge_m: 30.0,
+            same_control_m: 10.0,
         }
     }
 }
 
+/// 知っているコントロールの出どころ。Course はこのコースのファイル、Map は地図に刷られた記号、OtherCourse は本人が足したほかのコースのファイル
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KnownSource {
+    Course,
+    Map,
+    OtherCourse,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct KnownControl {
+    pub code: String,
+    pub position: Xy,
+    pub source: KnownSource,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProposedHow {
-    Known(usize),
+    Known(KnownSource),
     Stop,
     Turn,
+}
+
+/// コースのコントロールに、地図の記号とほかのコースのコントロールを足す。コースにある記号か、すでにあるコントロールから same_m 未満の所は同じコントロールとして足さない
+pub fn known_controls(course: &[(String, Xy)], extra: impl IntoIterator<Item = KnownControl>, same_m: f64) -> Vec<KnownControl> {
+    let mut known: Vec<KnownControl> =
+        course.iter().map(|(code, position)| KnownControl { code: code.clone(), position: *position, source: KnownSource::Course }).collect();
+    for control in extra {
+        if known.iter().any(|k| k.code == control.code || k.position.distance(control.position) < same_m) {
+            continue;
+        }
+        known.push(control);
+    }
+    known
 }
 
 /// 並びの案の 1 つ。知らない所の position は止まりの真ん中か、向きを変えた所
@@ -48,19 +78,19 @@ pub struct ProposedControl {
 }
 
 /// 知っているコントロールを半径の中を通った順に並べ、その間の離れた所で止まったか大きく向きを変えた所を候補として挟む
-pub fn propose(track: &Track, known: &[(String, Xy)], settings: &ProposalSettings) -> Vec<ProposedControl> {
+pub fn propose(track: &Track, known: &[KnownControl], settings: &ProposalSettings) -> Vec<ProposedControl> {
     let visits = visits(track, known, settings.visit_radius_m);
     let (Some(&(first, _)), Some(&(last, _))) = (visits.first(), visits.last()) else { return Vec::new() };
-    let far = |p: Xy| known.iter().all(|(_, k)| p.distance(*k) >= settings.unknown_min_m);
+    let far = |p: Xy| known.iter().all(|k| p.distance(k.position) >= settings.unknown_min_m);
     let mut unknown: Vec<ProposedControl> = stops(track, first, last, settings).into_iter().chain(turns(track, first, last, settings)).filter(|c| far(c.position)).collect();
     unknown.sort_by(|a, b| a.time.total_cmp(&b.time));
     let unknown = merged(unknown, settings.merge_m);
     let mut all: Vec<ProposedControl> = visits
         .into_iter()
         .map(|(index, control)| ProposedControl {
-            how: ProposedHow::Known(control),
-            code: known[control].0.clone(),
-            position: known[control].1,
+            how: ProposedHow::Known(known[control].source),
+            code: known[control].code.clone(),
+            position: known[control].position,
             time: track.samples[index].time,
         })
         .chain(unknown)
@@ -74,9 +104,9 @@ pub fn propose(track: &Track, known: &[(String, Xy)], settings: &ProposalSetting
     all
 }
 
-fn visits(track: &Track, known: &[(String, Xy)], radius: f64) -> Vec<(usize, usize)> {
+fn visits(track: &Track, known: &[KnownControl], radius: f64) -> Vec<(usize, usize)> {
     let mut visits: Vec<(usize, usize)> = Vec::new();
-    for (control, (_, center)) in known.iter().enumerate() {
+    for (control, center) in known.iter().map(|k| &k.position).enumerate() {
         let mut best: Option<(usize, f64)> = None;
         for (index, point) in track.smoothed.iter().enumerate() {
             let distance = point.distance(*center);

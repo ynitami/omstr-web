@@ -470,7 +470,7 @@ fn judge_leg(
     };
     let classified = classify(&points, &p.parts.line, settings);
     if let Some(classified) = &classified {
-        judgment.breakdown = Some(classified.breakdown(settings.step_m));
+        judgment.breakdown = Some(classified.breakdown());
         let speed = planned_speed(&p.parts.en_route, &en_route);
         mistakes.extend(drifts(&points, classified, &p.parts.line, speed, input, settings));
         if let Some(basis) = meander {
@@ -535,25 +535,57 @@ fn window_mean(values: &[f64], i: usize, reach: usize) -> f64 {
     values[lo..=hi].iter().sum::<f64>() / (hi - lo + 1) as f64
 }
 
+/// 点の並びに沿って、始めの点から各点までの道のり
+fn walked(points: &[(f64, Xy)]) -> Vec<f64> {
+    let mut total = 0.0;
+    let mut result = Vec::with_capacity(points.len());
+    for (i, (_, p)) in points.iter().enumerate() {
+        if i > 0 {
+            total += points[i - 1].1.distance(*p);
+        }
+        result.push(total);
+    }
+    result
+}
+
+/// 各点の進む向き。前後 reach 点の間の方角で、端では片側を縮める
+fn smoothed_headings(points: &[(f64, Xy)], reach: usize) -> Vec<Option<f64>> {
+    let n = points.len();
+    (0..n)
+        .map(|i| {
+            let (lo, hi) = (i.saturating_sub(reach), (i + reach).min(n - 1));
+            (hi > lo).then(|| points[lo].1.bearing_to(points[hi].1))
+        })
+        .collect()
+}
+
 struct Classified {
     lateral: Vec<f64>,
+    walked: Vec<f64>,
     relation: Vec<Relation>,
     segments: Vec<(Relation, usize, usize)>,
 }
 
 impl Classified {
-    fn breakdown(&self, step_m: f64) -> Breakdown {
+    /// 隣の点どうしの道のりを、両端が同じ分けならその分けに、違えば半分ずつに入れる
+    fn breakdown(&self) -> Breakdown {
         let mut result = Breakdown::default();
-        for &(relation, a, b) in &self.segments {
-            let length = (b - a + 1) as f64 * step_m;
-            match relation {
-                Relation::OnPlan => result.on_plan_m += length,
-                Relation::Maintain => result.maintain_m += length,
-                Relation::Drift => result.drift_m += length,
-                Relation::Recovery => result.recovery_m += length,
-            }
+        let mut add = |relation: Relation, length: f64| match relation {
+            Relation::OnPlan => result.on_plan_m += length,
+            Relation::Maintain => result.maintain_m += length,
+            Relation::Drift => result.drift_m += length,
+            Relation::Recovery => result.recovery_m += length,
+        };
+        for i in 1..self.relation.len() {
+            let length = self.walked[i] - self.walked[i - 1];
+            add(self.relation[i - 1], length / 2.0);
+            add(self.relation[i], length / 2.0);
         }
         result
+    }
+
+    fn length(&self, a: usize, b: usize) -> f64 {
+        self.walked[b] - self.walked[a]
     }
 }
 
@@ -565,14 +597,16 @@ fn classify(points: &[(f64, Xy)], reference: &[Xy], settings: &JudgeSettings) ->
     let reach = settings.smoothing_points;
     let raw: Vec<f64> = points.iter().map(|(_, p)| distance_to_line(*p, reference)).collect();
     let lateral: Vec<f64> = (0..raw.len()).map(|i| window_mean(&raw, i, reach)).collect();
+    let walked = walked(points);
     let n = lateral.len();
     let rate: Vec<f64> = (0..n)
         .map(|i| {
             let (lo, hi) = (i.saturating_sub(reach), (i + reach).min(n - 1));
-            if hi == lo {
+            let distance = walked[hi] - walked[lo];
+            if distance <= 1e-9 {
                 0.0
             } else {
-                (lateral[hi] - lateral[lo]) / ((hi - lo) as f64 * settings.step_m)
+                (lateral[hi] - lateral[lo]) / distance
             }
         })
         .collect();
@@ -610,7 +644,7 @@ fn classify(points: &[(f64, Xy)], reference: &[Xy], settings: &JudgeSettings) ->
             _ => segments.push((*r, i, i)),
         }
     }
-    let length = |s: &(Relation, usize, usize)| (s.2 - s.1 + 1) as f64 * settings.step_m;
+    let length = |s: &(Relation, usize, usize)| walked[s.2] - walked[s.1];
     while segments.len() > 1 {
         let Some(short) = (0..segments.len()).filter(|&i| length(&segments[i]) < settings.min_segment_m).min_by(|a, b| length(&segments[*a]).total_cmp(&length(&segments[*b])))
         else {
@@ -641,7 +675,7 @@ fn classify(points: &[(f64, Xy)], reference: &[Xy], settings: &JudgeSettings) ->
     for &(r, a, b) in &segments {
         relation[a..=b].iter_mut().for_each(|x| *x = r);
     }
-    Some(Classified { lateral, relation, segments })
+    Some(Classified { lateral, walked, relation, segments })
 }
 
 /// 線の始まりから、p に最も近い線の上の点までの道のり
@@ -668,7 +702,7 @@ fn drifts(points: &[(f64, Xy)], classified: &Classified, reference: &[Xy], plann
         if relation != Relation::Drift {
             continue;
         }
-        let distance_m = (b - a + 1) as f64 * settings.step_m;
+        let distance_m = classified.length(a, b);
         let gain = classified.lateral[b] - classified.lateral[a];
         if distance_m < settings.drift_min_m || gain < settings.drift_gain_m {
             continue;
@@ -846,13 +880,12 @@ fn attack_rows(points: &[(f64, Xy)], to: Xy, timing: &PhaseTiming, planned_speed
     let n = points.len();
     let reach = settings.smoothing_points;
     let distance: Vec<f64> = points.iter().map(|(_, p)| p.distance(to)).collect();
+    let walked = walked(points);
+    let headings = smoothed_headings(points, reach);
     let away: Vec<bool> = (0..n)
-        .map(|i| {
-            let (lo, hi) = (i.saturating_sub(reach), (i + reach).min(n - 1));
-            if hi == lo || distance[i] <= settings.phases.control_radius_m {
-                return false;
-            }
-            angle_difference(points[lo].1.bearing_to(points[hi].1), points[i].1.bearing_to(to)) > settings.attack_off_degrees
+        .map(|i| match headings[i] {
+            Some(heading) if distance[i] > settings.phases.control_radius_m => angle_difference(heading, points[i].1.bearing_to(to)) > settings.attack_off_degrees,
+            _ => false,
         })
         .collect();
     let mut result = Vec::new();
@@ -863,7 +896,7 @@ fn attack_rows(points: &[(f64, Xy)], to: Xy, timing: &PhaseTiming, planned_speed
             continue;
         }
         let end = (i..n).take_while(|&j| away[j]).last().unwrap_or(i);
-        let off_m = (end - i + 1) as f64 * settings.step_m;
+        let off_m = walked[end] - walked[i];
         if off_m >= settings.attack_off_min_m {
             let closest = (i..=end).find_map(|j| {
                 let nearest = distance[..=j].iter().copied().fold(f64::INFINITY, f64::min);
@@ -887,11 +920,98 @@ fn attack_rows(points: &[(f64, Xy)], to: Xy, timing: &PhaseTiming, planned_speed
         i = end + 1;
     }
     if result.is_empty() && timing.delayed(settings) {
-        let bearings: Vec<f64> = points.windows(2).map(|pair| pair[0].1.bearing_to(pair[1].1)).collect();
+        let bearings: Vec<f64> = headings.iter().flatten().copied().collect();
         let turned: f64 = bearings.windows(2).map(|pair| signed_turn(pair[0], pair[1]).abs()).sum();
         let detail = if turned >= settings.search_turning_degrees { MistakeDetail::Searching } else { MistakeDetail::Overcautious };
         let at = points.first().map_or(to, |(_, p)| *p);
         result.push(row(MistakeKind::Attack, Some(detail), timing, at, timing.delay_s().unwrap_or(0.0)));
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plan::{PlanHow, PlanWhen};
+
+    fn timed_points(points: &[Xy]) -> Vec<(f64, Xy)> {
+        points.iter().enumerate().map(|(i, p)| (i as f64 * 1.5, *p)).collect()
+    }
+
+    fn walk(from: Xy, legs: &[(f64, usize)]) -> Vec<Xy> {
+        let mut points = vec![from];
+        for &(degrees, steps) in legs {
+            let direction = Xy::new(degrees.to_radians().cos(), degrees.to_radians().sin());
+            for _ in 0..steps {
+                let last = *points.last().unwrap();
+                points.push(last + direction.scale(5.0));
+            }
+        }
+        points
+    }
+
+    fn facts() -> LegFacts {
+        LegFacts {
+            time_s: 100.0,
+            run_distance_m: 300.0,
+            straight_distance_m: 300.0,
+            speed_mps: 3.0,
+            cruise_speed_mps: 3.0,
+            speed_variation: None,
+            stopped_s: 0.0,
+            max_lateral_m: 0.0,
+            mean_lateral_m: 0.0,
+            mean_off_degrees: None,
+            wide_off_s: 0.0,
+            ascent_m: None,
+            descent_m: None,
+            heart_rate: None,
+            turning: None,
+            exit: None,
+            approach: None,
+            episodes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn heading_off_over_four_points_5_metres_apart_is_15_metres_and_too_short_for_an_attack_row() {
+        let settings = JudgeSettings::default();
+        let timing = PhaseTiming { start: 0.0, end: 10.0, expected_s: None };
+        let control = Xy::new(0.0, 200.0);
+        let east = |steps: usize| timed_points(&walk(Xy::default(), &[(0.0, steps)]));
+        assert!(attack_rows(&east(3), control, &timing, 3.0, &settings).is_empty());
+        let rows = attack_rows(&east(4), control, &timing, 3.0, &settings);
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert!((rows[0].attack.unwrap().off_m - 20.0).abs() < 1e-9, "{rows:?}");
+    }
+
+    #[test]
+    fn a_drift_is_as_long_as_the_way_between_its_ends_and_the_breakdown_adds_up_to_the_way_run() {
+        let settings = JudgeSettings::default();
+        let points = timed_points(&walk(Xy::default(), &[(0.0, 20), (30.0, 16), (0.0, 20)]));
+        let reference = vec![Xy::new(0.0, 0.0), Xy::new(400.0, 0.0)];
+        let classified = classify(&points, &reference, &settings).unwrap();
+        let breakdown = classified.breakdown();
+        let total = breakdown.on_plan_m + breakdown.maintain_m + breakdown.drift_m + breakdown.recovery_m;
+        assert!((total - 5.0 * (points.len() - 1) as f64).abs() < 1e-6, "{breakdown:?}");
+
+        let facts = facts();
+        let meta = PlanMeta { how: PlanHow::Chosen, candidate: None, when: PlanWhen::After, track_hidden: None };
+        let input = LegInput {
+            from: reference[0],
+            to: reference[1],
+            to_is_control: true,
+            start_time: 0.0,
+            end_time: 100.0,
+            facts: &facts,
+            reference: Ok((reference.clone(), meta)),
+            easiest: reference.clone(),
+        };
+        let rows = drifts(&points, &classified, &reference, 3.0, &input, &settings);
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        let index = |time: f64| (time / 1.5).round() as usize;
+        let between = 5.0 * (index(rows[0].to_time) - index(rows[0].from_time)) as f64;
+        let drift = rows[0].drift.unwrap();
+        assert!((drift.distance_m - between).abs() < 1e-6, "{drift:?} against {between}");
+    }
 }

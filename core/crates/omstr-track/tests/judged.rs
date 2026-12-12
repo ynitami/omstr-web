@@ -1,12 +1,13 @@
 use omstr_model::primitives::MapPoint;
 use omstr_track::candidates::CandidateKind;
+use omstr_track::course::{ControlRole, PublishedControl, PublishedVariation};
 use omstr_track::geo::Xy;
 use omstr_track::judge::{MistakeDetail, MistakeKind};
 use omstr_track::map::{Vegetation, VegetationArea};
 use omstr_track::plan::{plan_from_candidates, PlacedHow, Plan, PlanControl, PlanWhen};
 use omstr_track::report::{PaceSourceReport, PendingReasonReport, ProposedHowReport, Report, RunLegReport};
 use omstr_track::synth::{self, judged_control as c, Move, Runner};
-use omstr_track::{analyze, analyze_on_map, Analysis, AnalysisSettings, MapFeatures, RunInput};
+use omstr_track::{analyze, analyze_on_map, Analysis, AnalysisSettings, MapFeatures, PublishedCourse, RunInput};
 
 type Row = (&'static str, MistakeKind, Option<MistakeDetail>);
 
@@ -249,9 +250,17 @@ fn attack_of_75_jf(moves: Vec<Move>) -> Runner {
 
 #[test]
 fn zigzagging_towards_the_control_is_searching() {
-    let zigzag: Vec<Xy> = (1..=11).map(|i| Xy::new(1900.0 + if i % 2 == 1 { 4.0 } else { -4.0 }, -760.0 + 4.0 * i as f64)).collect();
+    let zigzag: Vec<Xy> = (1..=9).map(|i| Xy::new(1900.0 + if i % 2 == 1 { 8.0 } else { -8.0 }, -760.0 + 6.0 * i as f64)).collect();
     let report = planned(&attack_of_75_jf(by(&zigzag, 1.0)));
     assert_rows(&report, &[("75-JF", MistakeKind::Attack, Some(MistakeDetail::Searching))]);
+}
+
+#[test]
+fn gps_jitter_on_a_slow_straight_attack_is_not_searching() {
+    let mut legs = synth::judged_legs(3.4);
+    legs[5] = [vec![Move::To(Xy::new(1900.0, -760.0), 3.4)], ending("JF", 0.5)].concat();
+    let report = planned(&synth::judged_runner("jittery attack", 5.0, legs));
+    assert_rows(&report, &[("75-JF", MistakeKind::Attack, Some(MistakeDetail::Overcautious))]);
 }
 
 #[test]
@@ -338,6 +347,64 @@ fn a_plan_file_reads_back_as_written() {
     let report = analysed(&synth::judged_runner("clean", 2.0, synth::judged_legs(3.4)), Some(other)).report();
     assert_rows(&report, &[]);
     assert!(report.pending.iter().all(|p| p.reason == PendingReasonReport::SequenceUnconfirmed));
+}
+
+const PASSED_BY: Xy = Xy::new(1400.0, -1080.0);
+
+fn on_paper(p: Xy) -> MapPoint {
+    MapPoint::new(p.x / 10.0, p.y / 10.0)
+}
+
+fn proposal_of(report: &Report) -> Vec<(String, ProposedHowReport)> {
+    report.runs[0].sequence_proposal.iter().map(|p| (p.code.clone(), p.how)).collect()
+}
+
+fn expected_proposal(items: &[(&str, ProposedHowReport)]) -> Vec<(String, ProposedHowReport)> {
+    items.iter().map(|(code, how)| (code.to_string(), *how)).collect()
+}
+
+#[test]
+fn control_circles_printed_on_the_map_are_known_controls_in_the_sequence() {
+    let mut map = MapFeatures::new(synth::CONTOUR_INTERVAL_M);
+    map.controls = vec![on_paper(UNKNOWN), on_paper(PASSED_BY), on_paper(c("72"))];
+    let report = analyze_on_map(&synth::judged_course(), Some(&map), &[input(&via_unknown(), None)], &AnalysisSettings::default()).unwrap().report();
+    use ProposedHowReport::{Known, MapSymbol};
+    assert_eq!(
+        proposal_of(&report),
+        expected_proposal(&[("JS", Known), ("71", Known), ("72", Known), ("73", Known), ("m1", MapSymbol), ("74", Known), ("m2", MapSymbol), ("75", Known), ("JF", Known)])
+    );
+}
+
+fn other_course() -> PublishedCourse {
+    let mut other = synth::judged_course();
+    other.name = "other".into();
+    other.controls = vec![
+        PublishedControl { code: "S9".into(), role: ControlRole::Start, map: on_paper(PASSED_BY) },
+        PublishedControl { code: "201".into(), role: ControlRole::Control, map: on_paper(UNKNOWN) },
+        PublishedControl { code: "72".into(), role: ControlRole::Control, map: on_paper(c("72") + Xy::new(0.0, 25.0)) },
+    ];
+    other.variations = vec![PublishedVariation { code: "other".into(), name: "other".into(), sequence: vec![0, 1, 2] }];
+    other
+}
+
+#[test]
+fn controls_of_another_course_file_the_person_adds_are_known_and_can_be_confirmed_without_a_position() {
+    let mut run = input(&via_unknown(), None);
+    run.other_courses = vec![other_course()];
+    let report = analyze(&synth::judged_course(), &[run.clone()], &AnalysisSettings::default()).unwrap().report();
+    use ProposedHowReport::{Known, OtherCourse};
+    assert_eq!(
+        proposal_of(&report),
+        expected_proposal(&[("JS", Known), ("71", Known), ("72", Known), ("73", Known), ("201", OtherCourse), ("74", Known), ("75", Known), ("JF", Known)])
+    );
+
+    let mut plan = synth::judged_plan();
+    plan.sequence.insert(4, PlanControl { code: "201".into(), map: None, how: None });
+    run.plan = Some(plan);
+    let report = analyze(&synth::judged_course(), &[run], &AnalysisSettings::default()).unwrap().report();
+    assert!(report.runs[0].plan.as_ref().unwrap().sequence_confirmed, "{:?}", report.runs[0].plan);
+    let keys: Vec<&str> = report.runs[0].legs.iter().map(|l| l.leg_key.as_str()).collect();
+    assert_eq!(keys, ["JS-71", "71-72", "72-73", "73-201", "201-74", "74-75", "75-JF"]);
 }
 
 const PATH_APEX: Xy = Xy::new(750.0, -255.0);
