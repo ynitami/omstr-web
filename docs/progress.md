@@ -50,7 +50,7 @@
 
 詳しくは `docs/reports/W0a.md` の「全体の決まり」。
 
-- 全テストのスクリプト: `scripts/test.sh`。出力は `tmp/W0a/`（`OMSTR_TEST_OUT` で変えられる。変えるときは `OMSTR_TEST_OUT="$PWD/tmp/<段>"` のように絶対パスで渡す。相対だと Playwright が `web/` からの相対で解いて落ちる）。並列はコア数の半分。Playwright が立てるサーバーのポートは、開発サーバー 5273（実地図なし）・5274（ダミーの実地図あり）、`vite preview` 4273
+- 全テストのスクリプト: `scripts/test.sh`（`rust` か `web` を渡すとその半分だけ。並列は `OMSTR_JOBS`、ブラウザは `OMSTR_BROWSERS` で変えられる）。出力は `tmp/W0a/`（`OMSTR_TEST_OUT` で変えられる。変えるときは `OMSTR_TEST_OUT="$PWD/tmp/<段>"` のように絶対パスで渡す。相対だと Playwright が `web/` からの相対で解いて落ちる）。並列はコア数の半分。Playwright が立てるサーバーのポートは、開発サーバー 5273（実地図なし）・5274（ダミーの実地図あり）、`vite preview` 4273
 - 開発サーバーの起動のコマンドとポート: `pnpm --dir web dev`、ポート 5173、入口は `http://localhost:5173/`。計測ページは開発サーバーだけで `/bench.html`（記録は `docs/bench.md`）
 - 配信のビルドのコマンドと出力先: `scripts/build-deploy.sh`、出力先は `web/dist`。Cloudflare Pages の設定は、ルートのディレクトリが空、環境変数が `NODE_VERSION` = `24`。成果物の中の manifest は `manifest.webmanifest`、Service Worker は `sw.js`、第三者の告知は `third-party-notices.txt`
 - 実地図を渡す環境変数: `OMSTR_MAPS_DIR`（`OMSTR_MAPS_DIR=/path/to/maps pnpm --dir web dev`）。開発サーバーだけが `/maps/<ファイル名>` で配り、ビルドには入らない。`web/public/maps/` は使わない
@@ -59,6 +59,7 @@
 - 第三者の告知: 配信の成果物に入る npm のパッケージは `dependencies` に置き、`THIRD_PARTY_NOTICES.md` に書く（全テストのスクリプトが `node scripts/third-party-list.mjs --check` で照合する）
 - Swift 版の正解: `scripts/swift-goldens.sh --commit <X> [--revert <SHA>]... --out "$PWD/fixtures"` で作り、`--compare <絶対パス>` で比べる。書き出しのテストは `goldens/swift/<ターゲット>/Golden*.swift` に足す。作った元は `fixtures/goldens-source.json`。次にこのスクリプトを直す段は、W0c の確かめで出た小さな穴も埋める: `--skip` したターゲットの記録を前の `goldens-source.json` から引き継ぐ、`--skip` の名前が `goldens/swift/` に無ければ 1 で終える、`.DS_Store` などの隠しファイルを比べない
 - ページを足す段: 配信先（Cloudflare Pages）は `/x.html` を `/x` へ転送する。V で Service Worker を直し、拡張子なしのパスと `/` で終わるパスを `.html`・`index.html` の鍵に引き当てるので、ページを足しても Service Worker を直す必要は無い。足したページは、転送ありのテストのサーバー（`startSwitchableServer(dir, { pagesRedirects: true })`、例は `web/tests/pwa-redirects.spec.ts`）で、開き直しとオフラインを確かめる
+- CI: `.github/workflows/ci.yml`。Linux（ubuntu-latest、2 コア）で、`rust`（`cargo nextest run`）と `web`（配信のビルドの `scripts/build-deploy.sh` と `scripts/test.sh web`）を並べて流す。PR では画面のテストを Chromium だけにし、WebKit は main に入ったあとに流す（Linux の WebKit は Mac の 2〜3 倍遅い）。全部が通ると `test` が通り、main では `deploy` が secret `CLOUDFLARE_PAGES_DEPLOY_HOOK` の deploy hook で本番のビルドを頼む。`docs/`・`.claude/`・`CLAUDE.md`・`README.md` だけの変更では流れない。Linux の sin・cos は macOS と最後の桁が違うことがあり、Swift 版の正解との突き合わせはその差を許す（測地の点は相対 1e-14、同点の番号の置き場所は `course_layout_golden.rs` の `ROUNDING_TIES`）
 - 配信先の URL: （持ち主が Cloudflare につないだときに書く。`docs/owner-checks.md` の「配信のしかた」）
 
 ## 知られた失敗

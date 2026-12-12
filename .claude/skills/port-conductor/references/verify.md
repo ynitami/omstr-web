@@ -1,4 +1,4 @@
-# 段が終わったときの確かめ、記録、push
+# 段が終わったときの確かめ、記録、PR と main
 
 段が動いていない（セッションが手を止めた）ことを確かめてから始める。どこかで落ちたら、SKILL.md の手順 7 の直しの流れに移る。テストは一度に一組だけ流し、並列はコア数の半分まで。
 
@@ -25,7 +25,7 @@
 
 ## 5. 配信の前の確かめ（W0a が完了してから）
 
-配信は Cloudflare Pages の Git 連携が行う。司令塔は GitHub の非公開リポジトリ `ynitami/omstr-web` に push するだけで、Cloudflare にはログインしない。`wrangler` も API トークンも使わない。push する前に、Cloudflare が作るのと同じ中身を手元でビルドし、地図が入らないことを確かめる。
+配信は Cloudflare Pages が行う。司令塔は GitHub の非公開リポジトリ `ynitami/omstr-web` に段のブランチを push して PR を作り、CI が通ったら main を進めるだけで、Cloudflare にはログインしない。`wrangler` も API トークンも使わない。push する前に、Cloudflare が作るのと同じ中身を手元でビルドし、地図が入らないことを確かめる。
 
 コマンドが 0 以外で終わったら、そこで止めて push しない。記録のコミットの本文に止まった所と出力の要点を書く。段の完了は妨げない。
 
@@ -52,7 +52,7 @@ du -sh tmp/deploy/web/dist && find tmp/deploy/web/dist -type f | wc -l && find t
 ```
 
 3. 手元で開いて確かめる。`python3 -m http.server <空いたポート> --bind 127.0.0.1 --directory tmp/deploy/web/dist` を Bash の `run_in_background` で起動し、トップ・manifest・Service Worker のファイルが `curl -sS -o /dev/null -w '%{http_code}'` で 200、`/maps/x.ocd` が 404 であること。Playwright（`mcp__plugin_playwright_playwright__browser_navigate` と `browser_console_messages`）でトップを一度開き、コンソールにエラーが出ないこと。終わったらサーバーを止める（`TaskStop`）。落ちたら確かめ役の指摘と同じく直しを頼む
-4. 一つ前の push の配信を確かめる（待たない。push の直後ではなく、次の段のこの手順で見る）。`gh api repos/ynitami/omstr-web/commits/<一つ前の完了のコミット>/check-runs --jq '.check_runs[] | {name, conclusion}'` で Cloudflare Pages の結果を見る。`failure` なら、`gh api` の `details_url` を記録に書き、ビルドのコマンドの直しを頼む段（`W0a-fix`）を起こす。本番の URL が `docs/progress.md` にあれば、`curl -sS -o /dev/null -w '%{http_code}'` でトップ・manifest・Service Worker が 200、`/maps/x.ocd` が 404 か本文がトップの `index.html` と同じであること。Cloudflare のプロジェクトがまだ無いうち（check-runs が空）は飛ばす
+4. 一つ前の push の配信を確かめる（待たない。push の直後ではなく、次の段のこの手順で見る）。`gh api repos/ynitami/omstr-web/commits/<一つ前の完了のコミット>/check-runs --jq '.check_runs[] | {name, conclusion}'` で、CI の `test` と `deploy`、Cloudflare Pages の結果を見る。`deploy` が `success` でなければ、その `details_url` を記録に書いて要対応にする。Cloudflare Pages が `failure` なら、`gh api` の `details_url` を記録に書き、ビルドのコマンドの直しを頼む段（`W0a-fix`）を起こす。本番の URL が `docs/progress.md` にあれば、`curl -sS -o /dev/null -w '%{http_code}'` でトップ・manifest・Service Worker が 200、`/maps/x.ocd` が 404 か本文がトップの `index.html` と同じであること。Cloudflare のプロジェクトがまだ無いうち（check-runs が空）は飛ばす
 
 配信先の URL は、知っている人なら誰でも開ける。実地図を入れないのはそのため。
 
@@ -66,10 +66,27 @@ du -sh tmp/deploy/web/dist && find tmp/deploy/web/dist -type f | wc -l && find t
 - この段の実機の確認の行の「開き方と操作」に、プレビューの URL（`https://<段の小文字>.omstr.pages.dev` の形。実際の形は持ち主が初めて接続したときに `docs/progress.md` に書いたもの）を書く
 - `git commit --only` で、書いたファイルだけを 1 つのコミットにする。件名は「Record <段> as done」の形で、本文に確かめた結果（テスト・確かめ役の件数・ブラウザで開いた結果・ビルドの確かめ）と、直しを頼んだ経緯を書く
 
-## 7. push（W0a が完了してから）
+## 7. PR と CI と main（W0a が完了してから）
 
-5 の 1〜3 がすべて通ったときだけ行う。`git status --short` が空で、HEAD が 6 の記録のコミットであること。main と、段の名前を小文字にしたブランチ（例: `w1`）の両方に送る。ブランチごとに Cloudflare がプレビューの URL（`<段の小文字>.omstr.pages.dev` の形）を作るので、持ち主はその段の時点の版を開ける。force push はしない。拒まれたら止めて要対応にし、持ち主に聞く場面 4 として扱う
+5 の 1〜3 がすべて通ったときだけ行う。`git status --short` が空で、HEAD が 6 の記録のコミットであること。force push はしない。push が拒まれたら止めて要対応にし、持ち主に聞く場面 4 として扱う。
+
+1. 段の名前を小文字にしたブランチ（例: `w1`）に push し、PR が無ければ作る。ブランチごとに Cloudflare がプレビューの URL（`<段の小文字>.omstr.pages.dev` の形）を作るので、持ち主はその段の時点の版を開ける。PR の本文は `.github/pull_request_template.md` の形で `tmp/stages/<段>-pr.md` に書き、「画面で確かめること」には 6 で `docs/owner-checks.md` に足したこの段の行を写す
 
 ```bash
-git push origin main && git push origin HEAD:refs/heads/<段の小文字>
+git push origin HEAD:refs/heads/<段の小文字>
+gh pr view <段の小文字> --json number >/dev/null 2>&1 || gh pr create --base main --head <段の小文字> --title "<段>" --body-file tmp/stages/<段>-pr.md
 ```
+
+2. CI の結果を待つ。Bash の `run_in_background` で流し、終わりの知らせを待つ
+
+```bash
+sleep 30; gh pr checks <段の小文字> --watch --fail-fast
+```
+
+3. すべて通ったら、main を早送りで進める。HEAD は PR の先頭と同じコミットなので、GitHub は PR をマージ済みにする。main で CI がもう一度流れ、通ると `deploy` が本番のビルドを頼む
+
+```bash
+git push origin main
+```
+
+4. 落ちたら main を進めない。`gh run view <実行の id> --log-failed` の要点を記録に控え、SKILL.md の手順 7 の直しの流れで直しを頼む。直しのコミットが入ったら 5 からやり直し、同じブランチに push する（同じ PR で CI が流れ直す）。直しを待つ間に依存しない段を先に進めてよいが、その段の PR も同じ失敗で落ちるので、main は直しが通るまで進まない

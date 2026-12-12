@@ -1,6 +1,6 @@
 ---
 name: port-conductor
-description: 「移行を通しで進めて」「移行の続きを」「続けて」（移行の司令塔として動いているとき）「移行の状況は」で起動。omstr の Swift 版から Web 版（omstr-web）への移行を、docs/migration-plan.md の段の順に、段ごとに別のセッションへ任せて最後まで通す司令塔。段ごとにゴールプロンプトを書き、批判的レビューを通し、セッションを起こし、終わったら自分で確かめ、記録して GitHub に push し（配信は Cloudflare Pages の Git 連携が行う）、次の段を起こす。持ち主に聞くのは「持ち主に聞く場面」の 4 つだけ。司令塔はアプリのコードを書かない。移行計画そのものの書き直しや、1 コミットで済む修正には使わない。
+description: 「移行を通しで進めて」「移行の続きを」「続けて」（移行の司令塔として動いているとき）「移行の状況は」で起動。omstr の Swift 版から Web 版（omstr-web）への移行を、docs/migration-plan.md の段の順に、段ごとに別のセッションへ任せて最後まで通す司令塔。段ごとにゴールプロンプトを書き、批判的レビューを通し、セッションを起こし、終わったら自分で確かめ、記録して段のブランチを push して PR を作り、CI が通ったら main を進め（本番の配信は main の CI が通ったあと Cloudflare Pages が行う）、次の段を起こす。持ち主に聞くのは「持ち主に聞く場面」の 4 つだけ。司令塔はアプリのコードを書かない。移行計画そのものの書き直しや、1 コミットで済む修正には使わない。
 ---
 
 # port-conductor
@@ -144,7 +144,7 @@ description: 「移行を通しで進めて」「移行の続きを」「続け�
 
 ## 7. 確かめて次へ
 
-`references/verify.md` のとおりに確かめ、記録してコミットし、push する。
+`references/verify.md` のとおりに確かめ、記録してコミットし、PR で CI を通してから main を進める。
 
 - 確かめで落ちたら、落ちた項目と証拠を同じセッションに `SendMessage` で渡して直してもらう。2 回直してもらっても落ちるなら、要対応にする。落ちているテストの名前を `docs/progress.md` の「知られた失敗」に書き、後の段の完了条件と確かめは「知られた失敗のほかに落ちるテストが無い」で判定する。それから手順 1 に戻る（その段に依存しない段を先に進める）。要対応の段を直す段（`<段>-fix`）が通ったら、その行を消す
 - 通ったら、利用者に 2〜3 行（終わった段、次に起こす段、持ち主の確認待ちの件数）で言い、同じターンのまま手順 1 に戻って次の段を起こす
@@ -160,7 +160,7 @@ description: 「移行を通しで進めて」「移行の続きを」「続け�
 - 司令塔はアプリのコード（`core/`・`web/`・`scripts/`・`fixtures/`・`goldens/`）を書かない。書くのは `tmp/`、`docs/progress.md`、`docs/owner-checks.md`、計画の持ち込みの表・決定・許容の追記、`docs/reports/summary.md`、このスキルの `references/constraints.md`、`.gitignore` だけ
 - コミットはいつも `git add <パス>` のあと `git commit --only <パス>` で、自分が書いたファイルだけを入れる（新しいファイルは add しないと `--only` で入らない）。段が動いている間は `docs/` を書かない
 - `../omstr` は読むだけ。Swift 版を動かすのは使い捨てのコピーだけ
-- push は `references/verify.md` の 7 の手順でだけ、`origin` の main と段の名前のブランチに行う。force push しない。Cloudflare にログインしない（`wrangler login` や API トークンを使わない）。配信は Cloudflare Pages の Git 連携が行う
+- push と PR は `references/verify.md` の 7 の手順でだけ行う。段の名前のブランチに push して PR を作り、main は CI が通ってから早送りで進める。force push しない。Cloudflare にログインしない（`wrangler login` や API トークンを使わない）。本番の配信は main の CI の `deploy` が頼む
 - `references/constraints.md` の「制約: いつも」を司令塔も守る
 - テストは一度に一組だけ流し、並列はコア数の半分までに抑える
 - 司令塔は画像を読まない（スクリーンショットを撮らず、png を Read で開かない）。見た目は確かめ役に見てもらう。ファイルを丸ごと表示せず、要る行だけを `grep -n` や `sed -n` で出す

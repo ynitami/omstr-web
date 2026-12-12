@@ -88,8 +88,8 @@ async function emptyOpfsOfThisOrigin(page: Page): Promise<boolean> {
 }
 
 async function leaveOpfsEmptyForTheNextServerOnThisPort(context: BrowserContext, projectsUrl: string): Promise<void> {
-  for (const page of context.pages()) await page.close();
   const page = await context.newPage();
+  for (const other of context.pages()) if (other !== page) await other.close();
   await page.goto(new URL("/favicon.png", projectsUrl).href);
   await emptyOpfsOfThisOrigin(page);
 }
