@@ -43,6 +43,17 @@ map.vegetation[].rings[]
 map.vegetation[].rings[][]
 map.vegetation[].rings[][].x: number
 map.vegetation[].rings[][].y: number
+mapSettings.candidates.discardRatio: number
+mapSettings.candidates.lowClimbFactor: number
+mapSettings.candidates.maxCount: number
+mapSettings.candidates.pathsOffPathFactor: number
+mapSettings.candidates.pathsPathFactor: number
+mapSettings.candidates.sameMaxM: number
+mapSettings.candidates.sameMaxShare: number
+mapSettings.candidates.sameMeanM: number
+mapSettings.candidates.sampleM: number
+mapSettings.candidates.straightGain: number
+mapSettings.candidates.straightReachM: number
 mapSettings.causes.climbGradient: number
 mapSettings.causes.crossingGap: number
 mapSettings.causes.gradientWindowS: number
@@ -63,6 +74,19 @@ mapSettings.cost.walk: number
 mapSettings.gridCellM: number
 mapSettings.gridMarginM: number
 mapSettings.referenceLegMinM: number
+plan.legs[]
+plan.legs[].candidate: string
+plan.legs[].from: string
+plan.legs[].how: string
+plan.legs[].points[]
+plan.legs[].points[].x: number
+plan.legs[].points[].y: number
+plan.legs[].to: string
+plan.legs[].trackHidden: bool
+plan.legs[].when: string
+plan.schema: string
+plan.sequence[]
+plan.sequence[].code: string
 report.course.controls[]
 report.course.controls[].at.lat: number
 report.course.controls[].at.lon: number
@@ -115,6 +139,17 @@ report.map.features.impassable: number
 report.map.features.paths: number
 report.map.features.vegetation: number
 report.map.legs[]
+report.map.legs[].candidates[]
+report.map.legs[].candidates[].distanceM: number
+report.map.legs[].candidates[].equivalentM: number
+report.map.legs[].candidates[].kind: string
+report.map.legs[].candidates[].route[]
+report.map.legs[].candidates[].route[].lat: number
+report.map.legs[].candidates[].route[].lon: number
+report.map.legs[].candidates[].route[].map.x: number
+report.map.legs[].candidates[].route[].map.y: number
+report.map.legs[].candidates[].sameAs[]
+report.map.legs[].candidates[].sameAs[]: string
 report.map.legs[].easiest.contourCrossings: number
 report.map.legs[].easiest.distanceM: number
 report.map.legs[].easiest.equivalentM: number
@@ -161,6 +196,96 @@ report.map.vocabulary.thresholds.straightAheadMinM: number
 report.map.vocabulary.thresholds.thinningM: number
 report.map.vocabulary.version: string
 report.map: null
+report.mistakeVocabulary.kinds[]
+report.mistakeVocabulary.kinds[].details[]
+report.mistakeVocabulary.kinds[].details[].meaning: string
+report.mistakeVocabulary.kinds[].details[].name: string
+report.mistakeVocabulary.kinds[].meaning: string
+report.mistakeVocabulary.kinds[].name: string
+report.mistakeVocabulary.settings.atControlMinS: number
+report.mistakeVocabulary.settings.attackOffDegrees: number
+report.mistakeVocabulary.settings.attackOffMinM: number
+report.mistakeVocabulary.settings.delayMinS: number
+report.mistakeVocabulary.settings.delayShare: number
+report.mistakeVocabulary.settings.driftGainM: number
+report.mistakeVocabulary.settings.driftMinM: number
+report.mistakeVocabulary.settings.driftRate: number
+report.mistakeVocabulary.settings.exitOffDegrees: number
+report.mistakeVocabulary.settings.meander.calmShare: number
+report.mistakeVocabulary.settings.meander.coarseHalfM: number
+report.mistakeVocabulary.settings.meander.extraM: number
+report.mistakeVocabulary.settings.meander.fineStepM: number
+report.mistakeVocabulary.settings.meander.maxIntervalS: number
+report.mistakeVocabulary.settings.meander.noiseLimit: number
+report.mistakeVocabulary.settings.meander.ratio: number
+report.mistakeVocabulary.settings.meander.smoothingS[]
+report.mistakeVocabulary.settings.meander.smoothingS[]: number
+report.mistakeVocabulary.settings.meander.windowM: number
+report.mistakeVocabulary.settings.minSegmentM: number
+report.mistakeVocabulary.settings.onPlanM: number
+report.mistakeVocabulary.settings.overshootM: number
+report.mistakeVocabulary.settings.phases.attackRadiusM: number
+report.mistakeVocabulary.settings.phases.controlRadiusM: number
+report.mistakeVocabulary.settings.phases.exitRadiusM: number
+report.mistakeVocabulary.settings.referenceStepM: number
+report.mistakeVocabulary.settings.searchTurningDegrees: number
+report.mistakeVocabulary.settings.smoothingPoints: number
+report.mistakeVocabulary.settings.stepM: number
+report.mistakeVocabulary.version: string
+report.mistakes[]
+report.mistakes[].at.lat: number
+report.mistakes[].at.lon: number
+report.mistakes[].at.map.x: number
+report.mistakes[].at.map.y: number
+report.mistakes[].attack.closestM: number
+report.mistakes[].attack.offM: number
+report.mistakes[].attack: null
+report.mistakes[].delayS: null
+report.mistakes[].delayS: number
+report.mistakes[].detail: null
+report.mistakes[].detail: string
+report.mistakes[].drift.angleDegrees: number
+report.mistakes[].drift.distanceM: number
+report.mistakes[].drift.lateralGainM: number
+report.mistakes[].drift.maxLateralM: number
+report.mistakes[].drift: null
+report.mistakes[].enRoute.driftM: number
+report.mistakes[].enRoute.maintainM: number
+report.mistakes[].enRoute.onPlanM: number
+report.mistakes[].enRoute.recoveryM: number
+report.mistakes[].enRoute: null
+report.mistakes[].entryOffDegrees: number
+report.mistakes[].estimatedLossS: number
+report.mistakes[].evidence[]
+report.mistakes[].evidence[].index: number
+report.mistakes[].evidence[].kind: string
+report.mistakes[].exitOffDegrees: number
+report.mistakes[].fromS: number
+report.mistakes[].index: number
+report.mistakes[].kind: string
+report.mistakes[].legKey: string
+report.mistakes[].meander.distanceM: number
+report.mistakes[].meander.end.lat: number
+report.mistakes[].meander.end.lon: number
+report.mistakes[].meander.end.map.x: number
+report.mistakes[].meander.end.map.y: number
+report.mistakes[].meander.extraM: number
+report.mistakes[].meander.ratio: number
+report.mistakes[].meander: null
+report.mistakes[].planCandidate: string
+report.mistakes[].planHow: string
+report.mistakes[].planWhen: string
+report.mistakes[].run: string
+report.mistakes[].toS: number
+report.mistakes[].trackHidden: bool
+report.mistakes[].vocabulary: string
+report.pending[]
+report.pending[].delayS: number
+report.pending[].expectedS: number
+report.pending[].legKey: string
+report.pending[].reason: string
+report.pending[].run: string
+report.pending[].timeS: number
 report.problems[]
 report.problems[].message: string
 report.problems[].run: string
@@ -215,6 +340,47 @@ report.runs[].legs[].episodes[].minSpeedMps: number
 report.runs[].legs[].episodes[].toS: number
 report.runs[].legs[].from: string
 report.runs[].legs[].legKey: string
+report.runs[].legs[].phases.atControlS: null
+report.runs[].legs[].phases.atControlS: number
+report.runs[].legs[].phases.attack.delayS: number
+report.runs[].legs[].phases.attack.expectedS: number
+report.runs[].legs[].phases.attack.fromS: number
+report.runs[].legs[].phases.attack.timeS: number
+report.runs[].legs[].phases.attack.toS: number
+report.runs[].legs[].phases.attackRadiusM: number
+report.runs[].legs[].phases.enRoute.delayS: number
+report.runs[].legs[].phases.enRoute.expectedS: number
+report.runs[].legs[].phases.enRoute.fromS: number
+report.runs[].legs[].phases.enRoute.timeS: number
+report.runs[].legs[].phases.enRoute.toS: number
+report.runs[].legs[].phases.enRouteBreakdown.driftM: number
+report.runs[].legs[].phases.enRouteBreakdown.maintainM: number
+report.runs[].legs[].phases.enRouteBreakdown.onPlanM: number
+report.runs[].legs[].phases.enRouteBreakdown.recoveryM: number
+report.runs[].legs[].phases.enRouteBreakdown: null
+report.runs[].legs[].phases.entryOffDegrees: null
+report.runs[].legs[].phases.entryOffDegrees: number
+report.runs[].legs[].phases.exit.delayS: number
+report.runs[].legs[].phases.exit.expectedS: number
+report.runs[].legs[].phases.exit.fromS: number
+report.runs[].legs[].phases.exit.timeS: number
+report.runs[].legs[].phases.exit.toS: number
+report.runs[].legs[].phases.exitOffDegrees: null
+report.runs[].legs[].phases.exitOffDegrees: number
+report.runs[].legs[].phases.exitRadiusM: number
+report.runs[].legs[].phases.plan.candidate: null
+report.runs[].legs[].phases.plan.candidate: string
+report.runs[].legs[].phases.plan.how: null
+report.runs[].legs[].phases.plan.how: string
+report.runs[].legs[].phases.plan.pendingReason: null
+report.runs[].legs[].phases.plan.pendingReason: string
+report.runs[].legs[].phases.plan.planned: bool
+report.runs[].legs[].phases.plan.trackHidden: bool
+report.runs[].legs[].phases.plan.trackHidden: null
+report.runs[].legs[].phases.plan.when: null
+report.runs[].legs[].phases.plan.when: string
+report.runs[].legs[].phases.referenceS: number
+report.runs[].legs[].phases: null
 report.runs[].legs[].route.actual.contourCrossings: number
 report.runs[].legs[].route.actual.distanceM: number
 report.runs[].legs[].route.actual.equivalentM: number
@@ -230,6 +396,7 @@ report.runs[].legs[].route.easiest.roughShare: number
 report.runs[].legs[].route.easiestS: number
 report.runs[].legs[].route.executionLossS: number
 report.runs[].legs[].route.expectedS: number
+report.runs[].legs[].route.lossBasis: string
 report.runs[].legs[].route.routeLossS: number
 report.runs[].legs[].route.straight.contourCrossings: number
 report.runs[].legs[].route.straight.distanceM: number
@@ -277,7 +444,11 @@ report.runs[].legs[].terrain.vegetation[].distanceM: number
 report.runs[].legs[].terrain.vegetation[].timeS: number
 report.runs[].legs[].terrain: null
 report.runs[].legs[].to: string
+report.runs[].meander.smoothingS: number
+report.runs[].meander.typical: number
 report.runs[].name: string
+report.runs[].paceFactor: number
+report.runs[].paceFactorSource: string
 report.runs[].passages[]
 report.runs[].passages[].closestM: null
 report.runs[].passages[].closestM: number
@@ -289,10 +460,24 @@ report.runs[].passages[].source: string
 report.runs[].passages[].suspect: bool
 report.runs[].passages[].time: null
 report.runs[].passages[].time: string
+report.runs[].plan.sequenceConfirmed: bool
+report.runs[].plan.warnings[]
+report.runs[].plan: null
+report.runs[].recordingIntervalS: number
 report.runs[].referenceSpeedMps: null
 report.runs[].referenceSpeedMps: number
 report.runs[].referenceSpeedSource: null
 report.runs[].referenceSpeedSource: string
+report.runs[].sequenceProposal[]
+report.runs[].sequenceProposal[].at.lat: number
+report.runs[].sequenceProposal[].at.lon: number
+report.runs[].sequenceProposal[].at.map.x: number
+report.runs[].sequenceProposal[].at.map.y: number
+report.runs[].sequenceProposal[].code: string
+report.runs[].sequenceProposal[].elapsedS: number
+report.runs[].sequenceProposal[].how: string
+report.runs[].sequenceProposal[].time: string
+report.runs[].speedFactor: null
 report.runs[].speedFactor: number
 report.runs[].startTime: string
 report.runs[].totalS: number

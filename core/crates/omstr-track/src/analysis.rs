@@ -376,8 +376,11 @@ pub fn analyze_on_map(
     Ok(analysis)
 }
 
+/// 走りのプランの具合と、走りを決め打ちするプランの variation
+type PlanForRun = (Option<RunPlan>, Option<usize>);
+
 /// 確かめた並びのあるプランごとに、コースに無いコントロールと並びの変化を足したコースを作る
-fn with_plans(course: &PublishedCourse, runs: &[RunInput]) -> (PublishedCourse, Vec<(Option<RunPlan>, Option<usize>)>) {
+fn with_plans(course: &PublishedCourse, runs: &[RunInput]) -> (PublishedCourse, Vec<PlanForRun>) {
     let mut course = course.clone();
     let first_added = course.variations.len();
     let plans = runs
