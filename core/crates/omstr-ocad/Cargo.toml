@@ -1,5 +1,6 @@
 [package]
 name = "omstr-ocad"
+description = "OCAD の地図ファイルを読み書きする"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

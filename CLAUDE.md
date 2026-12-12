@@ -29,3 +29,7 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 - lint を外すときは `#[expect(…, reason = "…")]` に理由を書く。`#[allow]` は、テストの共有部品のように外れ方が束ごとに変わるときだけ使い、これも理由を書く
 - `!(a > b)` は NaN を弾くための書き方なので、`a <= b` に直さない
 - コメントは書かない。名前・型・テストの名前で意図を表す
+
+## 構成図
+
+`docs/architecture.md` は `node scripts/architecture.mjs` がコードから作る。crate や `web/src` の部品を足す・消す・頼る先を変えたら作り直す。`scripts/test.sh` が食い違いと部品の決まりを確かめる。
