@@ -121,7 +121,7 @@ pub struct ForkDivision {
 
 impl ForkDivision {
     pub fn is_divisible(&self) -> bool {
-        self.branches != 0 && self.runners % self.branches == 0
+        self.branches != 0 && self.runners.is_multiple_of(self.branches)
     }
 }
 

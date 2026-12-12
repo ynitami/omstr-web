@@ -213,7 +213,7 @@ impl CustomObjectPainting {
     }
 }
 
-fn first_by_id<'a, T, K: std::hash::Hash + Eq>(items: &'a [T], key: impl Fn(&T) -> K) -> HashMap<K, &'a T> {
+fn first_by_id<T, K: std::hash::Hash + Eq>(items: &[T], key: impl Fn(&T) -> K) -> HashMap<K, &T> {
     let mut found = HashMap::new();
     for item in items {
         found.entry(key(item)).or_insert(item);

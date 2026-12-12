@@ -41,6 +41,7 @@ impl FeaturePolyline {
         let abx = b.x - a.x;
         let aby = b.y - a.y;
         let len2 = abx * abx + aby * aby;
+        #[expect(clippy::manual_clamp, reason = "clamp は NaN をそのまま返すが、ここでは max と min で NaN を範囲の端に寄せる")]
         let u = if len2 > 0.0 { (((p.x - a.x) * abx + (p.y - a.y) * aby) / len2).max(0.0).min(1.0) } else { 0.0 };
         (a.x + u * abx - p.x).hypot(a.y + u * aby - p.y)
     }

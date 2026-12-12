@@ -89,7 +89,7 @@ fn raster_underlays_always_take_the_purple_by_multiplying() {
     assert!((hundred_dpi.width() - 100.0).abs() < 0.5);
     let image = underlay("image", UnderlayKind::Image, PurpleBlend::Insert);
     let ocad = underlay("ocad", UnderlayKind::Ocad, PurpleBlend::Multiply);
-    let order = underlay_layer_order(&[image.clone()], None);
+    let order = underlay_layer_order(std::slice::from_ref(&image), None);
     assert_eq!(order.mode, PurpleMode::MultiplyOnTop);
     let order = underlay_layer_order(&[ocad.clone(), image.clone()], None);
     assert_eq!(order.mode, PurpleMode::MultiplyOnTop);

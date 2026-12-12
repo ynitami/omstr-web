@@ -101,7 +101,7 @@ mod tests {
     use super::*;
 
     fn line(from: Xy, to: Xy, count: usize) -> Vec<Xy> {
-        (0..=count).map(|i| from.add(to.sub(from).scale(i as f64 / count as f64))).collect()
+        (0..=count).map(|i| from + (to - from).scale(i as f64 / count as f64)).collect()
     }
 
     #[test]

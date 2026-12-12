@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![allow(dead_code, reason = "テストの束ごとに使う関数が違う共有のテスト部品")]
 
 use omstr_path::region::subtract;
 use omstr_path::{Fill, Path, Point, Polyline};
@@ -51,7 +51,7 @@ fn pieces(path: &Path) -> Vec<Piece> {
     let contours: Vec<Vec<Point>> = outline(path).into_iter().map(|line| line.points).filter(|c| c.len() > 2).collect();
     let inside = |i: usize, j: usize| j != i && contains(sample_point(&contours[i], &contours[j]), &contours[j]);
     let depth: Vec<usize> = (0..contours.len()).map(|i| (0..contours.len()).filter(|&j| inside(i, j)).count()).collect();
-    let outers: Vec<usize> = (0..contours.len()).filter(|&i| depth[i] % 2 == 0).collect();
+    let outers: Vec<usize> = (0..contours.len()).filter(|&i| depth[i].is_multiple_of(2)).collect();
     let mut pieces: Vec<Piece> =
         outers.iter().map(|&i| Piece { area: signed_area(&contours[i]).abs(), boundary: length(&contours[i]) }).collect();
     for hole in (0..contours.len()).filter(|&i| depth[i] % 2 == 1) {

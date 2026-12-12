@@ -603,7 +603,7 @@ impl OcadParameterString {
     fn encoded(&self) -> Vec<u8> {
         let mut body = self.text().into_bytes();
         body.push(0);
-        if body.len() % 2 != 0 {
+        if !body.len().is_multiple_of(2) {
             body.push(0);
         }
         body

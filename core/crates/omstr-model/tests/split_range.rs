@@ -2,7 +2,7 @@
 mod golden_shapes;
 
 #[path = "../../omstr-path/tests/support"]
-#[allow(dead_code)]
+#[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない関数がある")]
 mod path_support {
     pub mod hausdorff;
     pub mod measure;
@@ -190,7 +190,8 @@ fn close(a: f64, b: f64, accuracy: f64) -> bool {
 
 #[test]
 fn ranges_run_from_split_to_split_including_both_ends() {
-    let cases: [(&str, &[&str], &[usize], &[(usize, usize)]); 5] = [
+    type Case<'a> = (&'a str, &'a [&'a str], &'a [usize], &'a [(usize, usize)]);
+    let cases: [Case; 5] = [
         ("no split", &["S", "31", "32", "F"], &[], &[]),
         ("one split", &["S", "31", "32", "F"], &[2], &[(0, 2), (2, 3)]),
         ("two splits", &["S", "31", "32", "33", "F"], &[1, 3], &[(0, 1), (1, 3), (3, 4)]),
@@ -622,7 +623,8 @@ fn cut(subject: &SplitSubject, number: usize) -> Vec<String> {
 
 #[test]
 fn only_the_ranges_sections_whiten_and_sections_across_a_split_are_cut_there() {
-    let cases: [(&str, &[(usize, usize)], &[&str], &[&str]); 6] = [
+    type Case<'a> = (&'a str, &'a [(usize, usize)], &'a [&'a str], &'a [&'a str]);
+    let cases: [Case; 6] = [
         ("one section in each range", &[(1, 2), (4, 5)], &["section-0 1-2"], &["section-1 4-5"]),
         ("a section across the split", &[(1, 5)], &["section-0 1-3"], &["section-0 3-5"]),
         ("a section ending at the split", &[(1, 3)], &["section-0 1-3"], &[]),

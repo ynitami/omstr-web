@@ -1,3 +1,5 @@
+use std::ops::{Add, Sub};
+
 /// 地図の上の平面座標。単位は地上の m、y は地図の上向き
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Xy {
@@ -5,17 +7,25 @@ pub struct Xy {
     pub y: f64,
 }
 
+impl Add for Xy {
+    type Output = Xy;
+
+    fn add(self, other: Xy) -> Xy {
+        Xy::new(self.x + other.x, self.y + other.y)
+    }
+}
+
+impl Sub for Xy {
+    type Output = Xy;
+
+    fn sub(self, other: Xy) -> Xy {
+        Xy::new(self.x - other.x, self.y - other.y)
+    }
+}
+
 impl Xy {
     pub const fn new(x: f64, y: f64) -> Self {
         Xy { x, y }
-    }
-
-    pub fn add(self, other: Xy) -> Xy {
-        Xy::new(self.x + other.x, self.y + other.y)
-    }
-
-    pub fn sub(self, other: Xy) -> Xy {
-        Xy::new(self.x - other.x, self.y - other.y)
     }
 
     pub fn scale(self, factor: f64) -> Xy {
@@ -31,12 +41,12 @@ impl Xy {
     }
 
     pub fn distance(self, other: Xy) -> f64 {
-        self.sub(other).length()
+        (self - other).length()
     }
 
     /// 地図の上を 0 度とし、時計回り
     pub fn bearing_to(self, other: Xy) -> f64 {
-        let d = other.sub(self);
+        let d = other - self;
         d.x.atan2(d.y).to_degrees().rem_euclid(360.0)
     }
 
@@ -56,13 +66,13 @@ pub fn signed_turn(from_bearing: f64, to_bearing: f64) -> f64 {
 }
 
 pub fn distance_to_segment(p: Xy, a: Xy, b: Xy) -> f64 {
-    let ab = b.sub(a);
+    let ab = b - a;
     let length_squared = ab.dot(ab);
     if length_squared < 1e-12 {
         return p.distance(a);
     }
-    let t = (p.sub(a).dot(ab) / length_squared).clamp(0.0, 1.0);
-    p.distance(a.add(ab.scale(t)))
+    let t = ((p - a).dot(ab) / length_squared).clamp(0.0, 1.0);
+    p.distance(a + ab.scale(t))
 }
 
 pub fn path_length(path: &[Xy]) -> f64 {
@@ -79,7 +89,7 @@ pub fn resample(path: &[Xy], step_m: f64) -> Vec<Xy> {
         let length = a.distance(b);
         let mut along = step_m - carried;
         while along <= length {
-            result.push(a.add(b.sub(a).scale(along / length)));
+            result.push(a + (b - a).scale(along / length));
             along += step_m;
         }
         carried = (carried + length) % step_m;
@@ -105,7 +115,7 @@ pub fn divide(path: &[Xy], count: usize) -> Vec<Xy> {
         let (a, b) = (path[segment], path[segment + 1]);
         let length = a.distance(b);
         let t = if length < 1e-12 { 0.0 } else { ((target - walked) / length).clamp(0.0, 1.0) };
-        result.push(a.add(b.sub(a).scale(t)));
+        result.push(a + (b - a).scale(t));
     }
     result
 }

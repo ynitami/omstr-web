@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![allow(dead_code, reason = "テストの束ごとに使う関数が違う共有のテスト部品")]
 
 use omstr_model::competition_class::{CompetitionClass, CompetitionClassID};
 use omstr_model::event::{Control, ControlID, ControlKind, Course, CourseControl, CourseControlID, CourseElement, CourseID, CourseKind, Event};

@@ -14,6 +14,8 @@ fn cases() -> Vec<RelayCase> {
     relay_cases::relay_cases().cases
 }
 
+type BoundariesBeforeAndAfter = (BTreeSet<Boundary>, BTreeSet<Boundary>);
+
 #[derive(Default)]
 struct ShapeVerdict {
     rule1: BTreeSet<ForkID>,
@@ -63,7 +65,7 @@ impl<'a> Oracle<'a> {
 
     fn shape(&self, courses: &[&Course]) -> ShapeVerdict {
         let mut verdict = ShapeVerdict::default();
-        let mut occurrences: HashMap<ForkID, HashMap<String, (BTreeSet<Boundary>, BTreeSet<Boundary>)>> = HashMap::new();
+        let mut occurrences: HashMap<ForkID, HashMap<String, BoundariesBeforeAndAfter>> = HashMap::new();
         let mut seen = HashSet::new();
         for course in courses.iter().filter(|course| seen.insert(course.id.clone())) {
             let enumeration = self.event.variations_limited(course, 20_000).expect("valid forks");
@@ -503,7 +505,7 @@ fn teams_below_the_period_get_distinct_assignments_and_each_rank_to_branch_map_i
             assert_eq!(distinct_count(maps), division.branches, "{}", case.context());
         }
         for count in plan.loop_branch_counts.values().copied().filter(|count| *count >= 2) {
-            let branches: Vec<BranchID> = (0..count).map(|index| BranchID::new(&format!("b{index}"))).collect();
+            let branches: Vec<BranchID> = (0..count).map(|index| BranchID::new(format!("b{index}"))).collect();
             let orders: Vec<Vec<BranchID>> = (0..count).map(|team_index| RelayRotation::loop_order(0, team_index, &branches)).collect();
             assert_eq!(distinct_count(orders), count, "{}", case.context());
         }

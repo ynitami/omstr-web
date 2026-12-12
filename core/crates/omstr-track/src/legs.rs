@@ -210,19 +210,20 @@ pub fn leg_facts(track: &Track, span: &LegSpan, settings: &LegSettings) -> LegFa
         Approach { attack, expected_s: entry_distance / (run_distance_m / time_s.max(1.0)).max(0.1) }
     });
 
+    let leg = LegMoments { moments: &moments, start_time, target: to, cruise_speed: cruise_speed_mps };
     let mut episodes = Vec::new();
-    episodes.extend(spells(&moments, start_time, to, settings.min_direction_episode_s, cruise_speed_mps, EpisodeKind::OffDirection, |m| {
+    episodes.extend(spells(&leg, settings.min_direction_episode_s, EpisodeKind::OffDirection, |m| {
         let off = angle_difference(m.heading?, m.position.bearing_to(to));
         (!m.near_control && off > settings.off_direction_degrees).then_some(off)
     }));
-    episodes.extend(spells(&moments, start_time, to, settings.min_slow_episode_s, cruise_speed_mps, EpisodeKind::Slowdown, |m| {
+    episodes.extend(spells(&leg, settings.min_slow_episode_s, EpisodeKind::Slowdown, |m| {
         (!m.near_control && cruise_speed_mps > 0.5 && m.speed < settings.slow_fraction * cruise_speed_mps).then_some(0.0)
     }));
-    episodes.extend(spells(&moments, start_time, to, settings.min_stop_s, cruise_speed_mps, EpisodeKind::Stop, |m| {
+    episodes.extend(spells(&leg, settings.min_stop_s, EpisodeKind::Stop, |m| {
         (!m.near_control && m.still_speed < settings.stop_speed_mps).then_some(0.0)
     }));
-    episodes.extend(reversals(&moments, start_time, to, cruise_speed_mps, settings));
-    episodes.extend(hesitations(&moments, start_time, to, cruise_speed_mps, settings));
+    episodes.extend(reversals(&leg, settings));
+    episodes.extend(hesitations(&leg, settings));
     episodes.sort_by(|a, b| a.from_s.total_cmp(&b.from_s).then(a.kind.cmp(&b.kind)));
 
     let elevations: Vec<f64> = samples.iter().filter_map(|s| s.elevation).collect();
@@ -278,30 +279,33 @@ fn coefficient_of_variation(values: &[f64]) -> Option<f64> {
     Some(variance.sqrt() / mean)
 }
 
-fn episode(moments: &[Moment], a: usize, b: usize, leg_start: f64, target: Xy, cruise_speed: f64, kind: EpisodeKind, offs: Option<f64>) -> Episode {
-    let duration = moments[b].time - moments[a].time;
-    let progress = moments[a].position.distance(target) - moments[b].position.distance(target);
-    Episode {
-        kind,
-        from_s: moments[a].time - leg_start,
-        to_s: moments[b].time - leg_start,
-        at: moments[(a + b) / 2].position,
-        mean_off_degrees: offs,
-        min_speed_mps: moments[a..=b].iter().map(|m| m.speed).fold(f64::INFINITY, f64::min),
-        estimated_loss_s: (duration - progress / cruise_speed.max(0.1)).max(0.0),
+struct LegMoments<'a> {
+    moments: &'a [Moment],
+    start_time: f64,
+    target: Xy,
+    cruise_speed: f64,
+}
+
+impl LegMoments<'_> {
+    fn episode(&self, a: usize, b: usize, kind: EpisodeKind, offs: Option<f64>) -> Episode {
+        let moments = self.moments;
+        let duration = moments[b].time - moments[a].time;
+        let progress = moments[a].position.distance(self.target) - moments[b].position.distance(self.target);
+        Episode {
+            kind,
+            from_s: moments[a].time - self.start_time,
+            to_s: moments[b].time - self.start_time,
+            at: moments[(a + b) / 2].position,
+            mean_off_degrees: offs,
+            min_speed_mps: moments[a..=b].iter().map(|m| m.speed).fold(f64::INFINITY, f64::min),
+            estimated_loss_s: (duration - progress / self.cruise_speed.max(0.1)).max(0.0),
+        }
     }
 }
 
 /// flagged が値を返す瞬間が続いた所を 1 つにまとめる。2.5 秒までの切れ目はつなぐ
-fn spells(
-    moments: &[Moment],
-    leg_start: f64,
-    target: Xy,
-    min_duration: f64,
-    cruise_speed: f64,
-    kind: EpisodeKind,
-    flagged: impl Fn(&Moment) -> Option<f64>,
-) -> Vec<Episode> {
+fn spells(leg: &LegMoments, min_duration: f64, kind: EpisodeKind, flagged: impl Fn(&Moment) -> Option<f64>) -> Vec<Episode> {
+    let moments = leg.moments;
     let mut result = Vec::new();
     let mut current: Vec<(usize, f64)> = Vec::new();
     let mut close = |current: &mut Vec<(usize, f64)>| {
@@ -309,7 +313,7 @@ fn spells(
             if moments[b].time - moments[a].time >= min_duration {
                 let offs = (kind == EpisodeKind::OffDirection)
                     .then(|| current.iter().map(|(_, off)| off).sum::<f64>() / current.len() as f64);
-                result.push(episode(moments, a, b, leg_start, target, cruise_speed, kind, offs));
+                result.push(leg.episode(a, b, kind, offs));
             }
         }
         current.clear();
@@ -328,7 +332,8 @@ fn spells(
 }
 
 /// 進む向きが reversal_span_s 秒のうちに reversal_degrees 以上変わった所
-fn reversals(moments: &[Moment], leg_start: f64, target: Xy, cruise_speed: f64, settings: &LegSettings) -> Vec<Episode> {
+fn reversals(leg: &LegMoments, settings: &LegSettings) -> Vec<Episode> {
+    let moments = leg.moments;
     let span = settings.reversal_span_s as usize;
     let mut result: Vec<Episode> = Vec::new();
     let mut index = 0;
@@ -339,7 +344,7 @@ fn reversals(moments: &[Moment], leg_start: f64, target: Xy, cruise_speed: f64, 
             _ => false,
         };
         if turned && !a.near_control && !b.near_control {
-            result.push(episode(moments, index, index + span, leg_start, target, cruise_speed, EpisodeKind::Reversal, None));
+            result.push(leg.episode(index, index + span, EpisodeKind::Reversal, None));
             index += span + 1;
             continue;
         }
@@ -350,7 +355,8 @@ fn reversals(moments: &[Moment], leg_start: f64, target: Xy, cruise_speed: f64, 
 
 /// hesitation_s 秒のあいだ hesitation_box_m 四方に収まり、そのあいだに向きを何度も変えた所。
 /// 立ち止まっているだけの所は除く
-fn hesitations(moments: &[Moment], leg_start: f64, target: Xy, cruise_speed: f64, settings: &LegSettings) -> Vec<Episode> {
+fn hesitations(leg: &LegMoments, settings: &LegSettings) -> Vec<Episode> {
+    let moments = leg.moments;
     let span = settings.hesitation_s as usize;
     let mut flagged = vec![false; moments.len()];
     for start in 0..moments.len().saturating_sub(span) {
@@ -377,7 +383,7 @@ fn hesitations(moments: &[Moment], leg_start: f64, target: Xy, cruise_speed: f64
             continue;
         }
         let end = (index..flagged.len()).take_while(|i| flagged[*i]).last().unwrap();
-        result.push(episode(moments, index, end, leg_start, target, cruise_speed, EpisodeKind::Hesitation, None));
+        result.push(leg.episode(index, end, EpisodeKind::Hesitation, None));
         index = end + 1;
     }
     result

@@ -116,13 +116,17 @@ impl std::fmt::Display for RunProblem {
     }
 }
 
+pub type RunLeg = (usize, usize);
+
+pub type ComparedLeg = (String, Vec<RunLeg>, LegComparison);
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Analysis {
     pub course: PublishedCourse,
     pub frame: MapFrame,
     pub settings: AnalysisSettings,
     pub runs: Vec<Result<RunAnalysis, (String, RunProblem)>>,
-    pub comparisons: Vec<(String, Vec<(usize, usize)>, LegComparison)>,
+    pub comparisons: Vec<ComparedLeg>,
     pub speed_factors: Vec<Option<f64>>,
 }
 
@@ -206,7 +210,7 @@ fn align(points: &[CoursePoint], track: &Track, settings: &AnalysisSettings, fix
         let shifted = track.shifted(offset);
         let detection = detect(points, &shifted, &passage, fixed);
         let Some(delta) = estimate_translation(points, &shifted, &detection.passages) else { break };
-        let next = offset.add(delta);
+        let next = offset + delta;
         offset = if next.length() > settings.max_offset_m { next.scale(settings.max_offset_m / next.length()) } else { next };
         source = OffsetSource::Estimated;
         if delta.length() < 0.3 {
@@ -285,7 +289,7 @@ impl Analysis {
     }
 
     /// その走りのその区間が、比べる相手の中でどうだったか
-    pub fn leg_comparison(&self, run: usize, leg: usize) -> Option<(&[(usize, usize)], &LegComparison, usize)> {
+    pub fn leg_comparison(&self, run: usize, leg: usize) -> Option<(&[RunLeg], &LegComparison, usize)> {
         self.comparisons.iter().find_map(|(_, members, comparison)| {
             let position = members.iter().position(|m| *m == (run, leg))?;
             Some((members.as_slice(), comparison, position))

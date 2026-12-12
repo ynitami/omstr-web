@@ -56,7 +56,7 @@ fn a_segment_shorter_than28_points_outside_the_circles_gets_no_plus() {
     let mut fixture = LegCourseFixture::new();
     let (one, two) = (fixture.one.clone(), fixture.two.clone());
     fixture.bend(&one, &two, &[point(150.0, 0.0), point(156.0, 0.0)]);
-    assert!(6.0 < LegPlus::MINIMUM_VISIBLE_POINTS * LegCourseFixture::MAP_PER_POINT);
+    const { assert!(6.0 < LegPlus::MINIMUM_VISIBLE_POINTS * LegCourseFixture::MAP_PER_POINT) };
     assert_eq!(segments(&fixture.pluses(&one, &two, 1.0)), vec![0, 2]);
 }
 

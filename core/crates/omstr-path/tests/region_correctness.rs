@@ -81,7 +81,7 @@ fn self_intersecting_leg_encloses_the_loop() {
 #[test]
 fn crossing_zigzag_leg_encloses_the_triangle() {
     let points = vec![p(0.0, 0.0), p(10.0, 10.0), p(10.0, 0.0), p(0.0, 10.0)];
-    let expected = DistanceFieldOracle::new(vec![], &[points.clone()], 0.5).area();
+    let expected = DistanceFieldOracle::new(vec![], std::slice::from_ref(&points), 0.5).area();
     expect_region(&region::corridor(&region::polyline(&points), 1.0), expected, 1, Some(1), 0.003);
 }
 
@@ -94,7 +94,7 @@ fn dogleg_returning_on_itself_is_one_capsule() {
 #[test]
 fn acute_dogleg_leaves_no_sliver() {
     let points = vec![p(0.0, 0.0), p(10.0, 0.0), p(0.0, 0.4)];
-    let expected = DistanceFieldOracle::new(vec![], &[points.clone()], 0.5).area();
+    let expected = DistanceFieldOracle::new(vec![], std::slice::from_ref(&points), 0.5).area();
     expect_region(&region::corridor(&region::polyline(&points), 1.0), expected, 0, Some(1), 0.003);
 }
 

@@ -168,11 +168,13 @@ fn cc(index: usize) -> CourseControlID {
     CourseControlID::new(format!("cc{index}"))
 }
 
+type SectionsAlong = dyn Fn(&[CourseControlID]) -> Vec<MaskSection>;
+
 fn corridor_course(
     positions: &[(f64, f64)],
     visits: &[usize],
     legs: Vec<Leg>,
-    sections: Option<&dyn Fn(&[CourseControlID]) -> Vec<MaskSection>>,
+    sections: Option<&SectionsAlong>,
 ) -> (Event, Course) {
     let mut event = Event::new("E", 10000);
     event.controls = positions
