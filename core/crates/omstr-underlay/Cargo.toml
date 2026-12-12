@@ -1,5 +1,6 @@
 [package]
 name = "omstr-underlay"
+description = "下絵（PDF や画像）を扱う"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

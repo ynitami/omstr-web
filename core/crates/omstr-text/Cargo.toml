@@ -1,5 +1,6 @@
 [package]
 name = "omstr-text"
+description = "文字の形と並べ方（フォント）"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

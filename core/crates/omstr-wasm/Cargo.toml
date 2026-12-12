@@ -1,5 +1,6 @@
 [package]
 name = "omstr-wasm"
+description = "Web から Rust を呼ぶ境目"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

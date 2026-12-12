@@ -1,5 +1,6 @@
 [package]
 name = "omstr-track"
+description = "GPX の走った跡を区間ごとに調べる（試作）"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
