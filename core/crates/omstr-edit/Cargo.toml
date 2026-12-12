@@ -1,5 +1,6 @@
 [package]
 name = "omstr-edit"
+description = "編集の操作と、元に戻せる編集の状態"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
