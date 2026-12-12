@@ -38,22 +38,17 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 
 コードにコメントを書かない。意図は名前・型・テストの名前で表す。`scripts/check-comments.mjs` が確かめ、出どころの表示のような例外は理由と一緒にその中の一覧に置く。
 
-## 依存・地図・Purple Pen の表示
+## リポジトリの決まり
 
-`scripts/check-repository-rules.mjs`（`scripts/test.sh` から流れる）が確かめる。
-
-- 依存に足してよいのは、`allowedLicenses` のライセンスのもの（フォントは `allowedFontLicenses`）。MPL-2.0 は手を加えずに使う。縛るのは直接足す依存と配信の成果物に入る物だけで、ビルドとテストの道具の推移的な依存は縛らない
-- 版を固定する。Rust は `core/Cargo.toml` の `[workspace.dependencies]` に `=x.y.z`、npm は `web/package.json` に `x.y.z`
-- 配信に入る依存とフォントは `THIRD_PARTY_NOTICES.md` に書く（`scripts/third-party-list.mjs --check` も確かめる）
-- 地図のファイル（`mapDataSuffixes`）は、`fixtures/` の下の合成の見本だけをコミットする。`.gitignore` の `*.ocd` と `!fixtures/**/*.ocd` を残す。`web/dist` には .ocd を入れない（`web/tests/maps.spec.ts`）
-- Purple Pen から移植したファイルは、冒頭の著作権表示・ライセンス文・取得元（リポジトリとコミット）を残し、`THIRD_PARTY_NOTICES.md` の「Which notice covers which files」に挙げる
+依存のライセンスと版、地図のファイル、`.gitignore` の .ocd の例外、Purple Pen の表示は `scripts/check-repository-rules.mjs` が確かめ、`.github/workflows/repository-rules.yml` が `docs/` だけの PR でも流す。落ちたら出力に従う。
 
 ## 判断で守る決まり
 
 機械では見分けられないので、ここで守る。
 
 - GPL・LGPL・AGPL のソースコード（OpenOrienteering Mapper、ocad2geojson など）は読まない。wiki やマニュアルなど、コードではない文書は読んでよい
-- 実地図から作ったもの（PNG・PDF・切り出し・写したプロジェクト）もコミットせず、`web/dist` にも入れない。`tmp/` に置き、報告からはパスで指す
+- 実地図とそこから作ったもの（PNG・PDF・切り出し・写したプロジェクト）は、`fixtures/` の下にもコミットせず、`web/dist` にも入れない。`fixtures/` に置くのは合成の見本だけ。実地図の物は `tmp/` に置き、報告からはパスで指す
+- 依存の MPL-2.0 のものは手を加えずに使う
 - 報告・コミット・PR の本文に人名を書かない。入力のファイル名に含まれる人名も書かない
 - 画面の文言は日本語にする
 - 実際に印刷しない

@@ -10,10 +10,11 @@ const allowedLicenses = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "I
 const allowedFontLicenses = ["OFL-1.1", "Apache-2.0"];
 const mapDataSuffixes = [".ocd", ".gpx", ".omap", ".xmap", ".ppen", ".omstr", ".omstrz"];
 const mapDataHome = "fixtures/";
+const allowedLicensesHint = `足してよいのは ${allowedLicenses.join("・")}（OR で選べるならそのどれか。MPL-2.0 は手を加えずに使う）。縛るのは直接の依存と、WebAssembly と npm の本番の依存に入る物だけ`;
 const fontFiles = /^fonts\/[^/]+\.(?:ttf|otf|ttc|woff2?)$/i;
 const exactCargoRequirement = /^=\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 const exactNpmVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const purplePenSource = /https:\/\/github\.com\/petergolde\/PurplePen, commit [0-9a-f]{40}/;
+const purplePenSource = /https:\/\/github\.com\/[^/\s]+\/PurplePen, commit [0-9a-f]{40}/;
 
 function run(command, args, cwd = root) {
   return execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 256 * 1024 * 1024 });
@@ -89,7 +90,7 @@ function cargoDependencyProblems() {
     for (const dependency of nodes.get(memberId).deps) {
       const entry = packages.get(dependency.pkg);
       if (!members.has(entry.id) && !licenseIsAllowed(entry.license, allowedLicenses)) {
-        problems.push(`${member.name} が直接頼る ${describe(entry)} は、足してよいライセンスではない`);
+        problems.push(`${member.name} が直接頼る ${describe(entry)} は、足してよいライセンスではない。${allowedLicensesHint}`);
       }
     }
   }
@@ -114,7 +115,7 @@ function cargoDependencyProblems() {
   for (const id of shipped) {
     const entry = wasmPackages.get(id);
     if (!members.has(id) && !licenseIsAllowed(entry.license, allowedLicenses)) {
-      problems.push(`WebAssembly に入る ${describe(entry)} は、足してよいライセンスではない`);
+      problems.push(`WebAssembly に入る ${describe(entry)} は、足してよいライセンスではない。${allowedLicensesHint}`);
     }
   }
   return problems;
@@ -137,11 +138,11 @@ function npmDependencyProblems() {
   for (const name of Object.keys(direct)) {
     const license = installed.get(name);
     if (license === undefined) problems.push(`web/package.json の ${name} のライセンスを pnpm licenses list で読めない`);
-    else if (!licenseIsAllowed(license, allowedLicenses)) problems.push(`web/package.json が直接頼る ${name}（ライセンス: ${license}）は、足してよいライセンスではない`);
+    else if (!licenseIsAllowed(license, allowedLicenses)) problems.push(`web/package.json が直接頼る ${name}（ライセンス: ${license}）は、足してよいライセンスではない。${allowedLicensesHint}`);
   }
   for (const entry of pnpmLicenses(["--prod"])) {
     if (!licenseIsAllowed(entry.license, allowedLicenses)) {
-      problems.push(`配信に入る npm の ${entry.name} ${entry.versions.join(", ")}（ライセンス: ${entry.license}）は、足してよいライセンスではない`);
+      problems.push(`配信に入る npm の ${entry.name} ${entry.versions.join(", ")}（ライセンス: ${entry.license}）は、足してよいライセンスではない。${allowedLicensesHint}`);
     }
   }
   return problems;
@@ -178,7 +179,7 @@ function fontLicenseProblems(notices, tracked) {
       const name = path.slice("fonts/".length);
       const license = licenseOf.get(name);
       if (license === undefined) return [`${path} が THIRD_PARTY_NOTICES.md の「Bundled fonts」の表に無い`];
-      if (!licenseIsAllowed(license, allowedFontLicenses)) return [`${path} のライセンス（${license}）は、同梱してよいフォントのライセンスではない`];
+      if (!licenseIsAllowed(license, allowedFontLicenses)) return [`${path} のライセンス（${license}）は、同梱してよいフォントのライセンスではない。同梱してよいのは ${allowedFontLicenses.join("・")}`];
       return [];
     });
 }

@@ -10,10 +10,10 @@
 - 権限の設定（`.claude/settings*.json`）を書き換えない
 - 次を書き換えない: `tmp/stages/`、`tmp/owner-inbox.md`、`CLAUDE.md`、`docs/migration-plan.md`、`docs/progress.md`、`docs/owner-checks.md`、`.claude/`、ほかの段の報告。計画に書き足したいこと（変えた許容の値、Swift 版と違えた規則とその理由）は、報告の「計画への追記」の節に書く。司令塔が写す
 - GPL・LGPL・AGPL のソースコードを読まない: `CLAUDE.md` の「判断で守る決まり」に従う
-- 依存のライセンス・版の固定・`THIRD_PARTY_NOTICES.md`: `CLAUDE.md` の「依存・地図・Purple Pen の表示」に従う（足してよいライセンスの一覧は `scripts/check-repository-rules.mjs` の `allowedLicenses` と `allowedFontLicenses`）
-- 地図の実データとそこから作ったもの: `CLAUDE.md` の「依存・地図・Purple Pen の表示」と「判断で守る決まり」に従う。置き場所は `tmp/<段>/`
+- 依存のライセンス・版の固定・`THIRD_PARTY_NOTICES.md`: `CLAUDE.md` の「リポジトリの決まり」に従う（足してよいライセンスの一覧は `scripts/check-repository-rules.mjs` の `allowedLicenses` と `allowedFontLicenses`）
+- 地図の実データとそこから作ったもの: `CLAUDE.md` の「リポジトリの決まり」と「判断で守る決まり」に従う。置き場所は `tmp/<段>/`
 - 人名: `CLAUDE.md` の「判断で守る決まり」に従う
-- コードコメント: `CLAUDE.md` の「コメント」と「依存・地図・Purple Pen の表示」に従う
+- コードコメント: `CLAUDE.md` の「コメント」と「リポジトリの決まり」に従う
 - 画面の文言と印刷: `CLAUDE.md` の「判断で守る決まり」に従う
 - この段の範囲の外に手を付けない。範囲の外で見つけたことは報告の「次の段へ」に書く。ゴールプロンプトの「持ち込み」が範囲に入れた上流の領域は、この段の範囲に含む。上流の型と公開の関数を、その持ち込みのために変えるのはよい（呼んでいる側を全部直し、全テストを通す）
 - ux4（隙間の切り取り）は持ち込まない（計画の確認 3）
@@ -27,12 +27,12 @@
 
 | 当たるとき | 制約 |
 |---|---|
-| Purple Pen から移植する | `CLAUDE.md` の「依存・地図・Purple Pen の表示」と「判断で守る決まり」に従う |
+| Purple Pen から移植する | `CLAUDE.md` の「リポジトリの決まり」と「判断で守る決まり」に従う |
 | フォントを同梱する | `CLAUDE.md` の「判断で守る決まり」に従う |
 | 保存形式に触れる | `CLAUDE.md` の「判断で守る決まり」に従う。Swift 版の版 0〜8 の見本（`../omstr/Tests/CourseModelTests/Fixtures/format-v*`）を変えない |
 | 画面を作る | 操作は Swift 版（マウスとトラックパッド）に合わせる。Swift 版と違えた規則は、理由と一緒に報告の「計画への追記」に書く。WM では計画の確認 6 の決定（iPad でも出力を出す）に従う |
 | 前の段の定義の上に作る | 前の段の型と公開の関数（名指しで）を、持ち込みのため以外に変えない。変えないと完了条件を満たせないなら、止まって聞く |
-| 合成の .ocd を作る（W0c など） | `CLAUDE.md` の「依存・地図・Purple Pen の表示」に従う |
+| 合成の .ocd を作る（W0c など） | `CLAUDE.md` の「リポジトリの決まり」と「判断で守る決まり」に従う |
 | ウェブから原典を取得する | 取得が権限で止められたら、別の道具や経路で取り直さない。報告の「未検証」に書いて進む |
 
 ## 止まって聞く条件
