@@ -32,9 +32,9 @@ omstr（オリエンテーリングのコース設定アプリ）の Web 版で�
 
 ## 必要なもの
 
-- rustup（`rust-toolchain.toml` が Rust 1.100.0 と `wasm32-unknown-unknown` を指定する）
+- rustup（`rust-toolchain.toml` が Rust 1.100.1 と `wasm32-unknown-unknown` を指定する）
 - `wasm-bindgen-cli` 0.2.130（境界の crate の `wasm-bindgen` と同じ版）
-- Node.js 24 と pnpm 10.33.0（`web/package.json` の `packageManager`）
+- Node.js 24 と pnpm 10.34.10（`web/package.json` の `packageManager`）
 
 ```bash
 cargo install wasm-bindgen-cli --version =0.2.130 --locked
