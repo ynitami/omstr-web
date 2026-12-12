@@ -163,6 +163,7 @@ function openByKind(request: UnderlayRasterRequest, started: number): Promise<Op
       return openPdf(request, started);
     case "image":
       return openImage(request, started);
+    case undefined:
     default:
       throw new Error("PDF・PNG・JPEG・TIFF のどれでもありません");
   }

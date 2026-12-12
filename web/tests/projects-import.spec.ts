@@ -11,7 +11,6 @@ import {
   importSwiftFolder,
   launchProjects,
   listItems,
-  openFirstProject,
   pickFileThatMayAsk,
   otherPhoto,
   placeFile,

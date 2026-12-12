@@ -22,7 +22,6 @@ import type { EditorStateJson, HitTestJson, LetterKeyJson, MapMenuJson, MenuItem
 
 const PRESS_SHIFT = 1;
 const PRESS_OPTION = 2;
-const PRESS_SPACE = 4;
 const LEFT_BUTTON = 0;
 const PRECISE_ZOOM_PER_DELTA = 0.01;
 const COARSE_ZOOM_PER_DELTA = 0.1;

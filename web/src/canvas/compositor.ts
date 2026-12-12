@@ -106,7 +106,7 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
 }
 
 export function link(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
-  const program = gl.createProgram()!;
+  const program = gl.createProgram();
   gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, vs));
   gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(program);
@@ -157,12 +157,12 @@ class LayerSurface {
 }
 
 function textureTarget(gl: WebGL2RenderingContext, width: number, height: number, filter: number = gl.NEAREST): [WebGLTexture, WebGLFramebuffer] {
-  const texture = gl.createTexture()!;
+  const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-  const framebuffer = gl.createFramebuffer()!;
+  const framebuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -328,7 +328,7 @@ export class CanvasCompositor {
 
   uploadVertices(vertices: Float32Array): WebGLBuffer {
     const gl = this.gl;
-    const buffer = gl.createBuffer()!;
+    const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
