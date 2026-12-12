@@ -6,6 +6,7 @@ pub mod angles;
 pub mod causes;
 pub mod comparison;
 pub mod course;
+pub mod elevation;
 pub mod frame;
 pub mod geo;
 pub mod gpx;

@@ -11,7 +11,7 @@ use omstr_model::primitives::MapPoint;
 use crate::course::PublishedCourse;
 use crate::frame::{MapFrame, MapGeoreference};
 use crate::geo::Xy;
-use crate::map::{MapFeatures, Vegetation, VegetationArea};
+use crate::map::{MapFeatures, Relief, ReliefContour, SpotHeight, Vegetation, VegetationArea};
 use crate::time::format_iso8601;
 
 pub const MAP_SCALE: i64 = 10_000;
@@ -172,6 +172,95 @@ pub fn map_features() -> MapFeatures {
 #[cfg(feature = "ocad")]
 pub fn map_ocd() -> Vec<u8> {
     map_features().to_ocad_with_obstacle_isoms(&grid_reference(), &BARRIER_ISOMS, &IMPASSABLE_ISOMS).expect("the synthetic map writes")
+}
+
+pub const ELEVATION_PLAIN_M: f64 = 102.5;
+pub const RIDGE: Xy = Xy::new(0.0, 0.0);
+pub const CRAG: Xy = Xy::new(0.0, 360.0);
+pub const SINK: Xy = Xy::new(380.0, 0.0);
+pub const POND: Xy = Xy::new(-380.0, 0.0);
+pub const POND_LEVEL_M: f64 = 93.0;
+pub const POND_RADIUS_M: f64 = 30.0;
+pub const LONE_KNOLL: Xy = Xy::new(1000.0, 0.0);
+
+fn dome(top_contour_m: f64, radius: f64, r: f64, sign: f64) -> f64 {
+    top_contour_m + sign * CONTOUR_INTERVAL_M / 2.0 * (1.0 - (r / radius).powi(2))
+}
+
+pub fn elevation_truth(at: Xy) -> Option<f64> {
+    let (ridge, crag, sink, pond) = (at.distance(RIDGE), at.distance(CRAG), at.distance(SINK), at.distance(POND));
+    let plain = ELEVATION_PLAIN_M;
+    Some(if ridge <= 25.0 {
+        dome(125.0, 25.0, ridge, 1.0)
+    } else if crag <= 12.5 {
+        dome(120.0, 12.5, crag, 1.0)
+    } else if sink <= 25.0 {
+        dome(90.0, 25.0, sink, -1.0)
+    } else if pond <= POND_RADIUS_M {
+        POND_LEVEL_M
+    } else if pond <= 50.0 {
+        POND_LEVEL_M + (pond - POND_RADIUS_M) / 10.0
+    } else if at.distance(LONE_KNOLL) <= 60.0 {
+        return None;
+    } else {
+        let hills = (130.0 - 0.2 * ridge).max(125.0 - 0.4 * crag);
+        let hollows = (85.0 + 0.2 * sink).min(95.0 + (pond - 50.0) / 6.0);
+        plain.max(hills).min(if hills > plain { f64::INFINITY } else { hollows })
+    })
+}
+
+fn arc(center: Xy, radius: f64, from_degrees: f64, to_degrees: f64, sides: usize) -> Vec<MapPoint> {
+    (0..=sides)
+        .map(|i| {
+            let angle = (from_degrees + (to_degrees - from_degrees) * i as f64 / sides as f64).to_radians();
+            paper(center.x + radius * angle.cos(), center.y + radius * angle.sin())
+        })
+        .collect()
+}
+
+fn tick(center: Xy, radius: f64, degrees: f64, outward_m: f64) -> Vec<MapPoint> {
+    let direction = Xy::new(degrees.to_radians().cos(), degrees.to_radians().sin());
+    let on = center + direction.scale(radius);
+    let end = on + direction.scale(outward_m);
+    vec![paper(on.x, on.y), paper(end.x, end.y)]
+}
+
+pub fn elevation_map_features() -> MapFeatures {
+    let mut features = MapFeatures::new(CONTOUR_INTERVAL_M);
+    for radius in [125.0, 100.0, 75.0, 50.0] {
+        features.contours.push(circle(RIDGE, radius, 72));
+    }
+    features.index_contours.push(circle(RIDGE, 25.0, 32));
+    features.form_lines.push(arc(RIDGE, 62.5, 200.0, 340.0, 24));
+    features.knolls.push(paper(RIDGE.x, RIDGE.y));
+
+    for radius in [50.0, 37.5, 25.0, 12.5] {
+        features.contours.push(circle(CRAG, radius, 48));
+    }
+    for degrees in [0.0, 90.0, 180.0, 270.0] {
+        features.slope_lines.push(tick(CRAG, 37.5, degrees, 4.0));
+    }
+
+    features.index_contours.push(circle(SINK, 75.0, 64));
+    features.contours.push(circle(SINK, 50.0, 48));
+    features.relief_contours.push(ReliefContour { relief: Relief::Hollow, line: circle(SINK, 25.0, 32) });
+    for degrees in [45.0, 225.0] {
+        features.slope_lines.push(tick(SINK, 50.0, degrees, -4.0));
+    }
+    features.hollows.push(paper(SINK.x, SINK.y));
+
+    features.index_contours.push(circle(POND, 80.0, 64));
+    features.contours.push(circle(POND, 50.0, 48));
+    let mut pond = circle(POND, POND_RADIUS_M, 24);
+    pond.pop();
+    features.impassable.push(vec![pond.clone()]);
+    features.water.push(vec![pond]);
+    features.spot_heights.push(SpotHeight { at: paper(POND.x, POND.y), height_m: POND_LEVEL_M });
+
+    for radius in [40.0, 20.0] {
+        features.contours.push(circle(LONE_KNOLL, radius, 32));
+    }
+    features
 }
 
 pub fn frame() -> MapFrame {

@@ -28,21 +28,29 @@ map.contours[]
 map.contours[][]
 map.contours[][].x: number
 map.contours[][].y: number
+map.formLines[]
+map.hollows[]
 map.impassable[]
 map.impassable[][]
 map.impassable[][][]
 map.impassable[][][].x: number
 map.impassable[][][].y: number
+map.indexContours[]
+map.knolls[]
 map.paths[]
 map.paths[][]
 map.paths[][].x: number
 map.paths[][].y: number
+map.reliefContours[]
+map.slopeLines[]
+map.spotHeights[]
 map.vegetation[]
 map.vegetation[].class: string
 map.vegetation[].rings[]
 map.vegetation[].rings[][]
 map.vegetation[].rings[][].x: number
 map.vegetation[].rings[][].y: number
+map.water[]
 mapSettings.causes.climbGradient: number
 mapSettings.causes.crossingGap: number
 mapSettings.causes.gradientWindowS: number
