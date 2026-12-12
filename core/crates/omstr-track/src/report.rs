@@ -214,6 +214,8 @@ pub struct RouteProfileReport {
     pub rough_share: f64,
     pub open_share: f64,
     pub contour_crossings: usize,
+    pub climb_m: f64,
+    pub descent_m: f64,
     pub equivalent_m: f64,
 }
 
@@ -1072,6 +1074,8 @@ fn route_profile(profile: &RouteProfile) -> RouteProfileReport {
         rough_share: round(profile.rough_share(), 2),
         open_share: round(profile.open_m / profile.distance_m.max(1.0), 2),
         contour_crossings: profile.contour_crossings,
+        climb_m: round(profile.climb.expected_up_m(), 1),
+        descent_m: round(profile.climb.expected_down_m(), 1),
         equivalent_m: round(profile.equivalent_m, 0),
     }
 }

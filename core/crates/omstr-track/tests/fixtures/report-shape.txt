@@ -62,8 +62,8 @@ mapSettings.candidates.sameMeanM: number
 mapSettings.candidates.sampleM: number
 mapSettings.candidates.straightGain: number
 mapSettings.candidates.straightReachM: number
+mapSettings.causes.climbGapM: number
 mapSettings.causes.climbGradient: number
-mapSettings.causes.crossingGap: number
 mapSettings.causes.gradientWindowS: number
 mapSettings.causes.nearEasiestM: number
 mapSettings.causes.pathShare: number
@@ -158,7 +158,9 @@ report.map.legs[].candidates[].route[].map.x: number
 report.map.legs[].candidates[].route[].map.y: number
 report.map.legs[].candidates[].sameAs[]
 report.map.legs[].candidates[].sameAs[]: string
+report.map.legs[].easiest.climbM: number
 report.map.legs[].easiest.contourCrossings: number
+report.map.legs[].easiest.descentM: number
 report.map.legs[].easiest.distanceM: number
 report.map.legs[].easiest.equivalentM: number
 report.map.legs[].easiest.openShare: number
@@ -171,7 +173,9 @@ report.map.legs[].easiestRoute[].map.x: number
 report.map.legs[].easiestRoute[].map.y: number
 report.map.legs[].from: string
 report.map.legs[].legKey: string
+report.map.legs[].straight.climbM: number
 report.map.legs[].straight.contourCrossings: number
+report.map.legs[].straight.descentM: number
 report.map.legs[].straight.distanceM: number
 report.map.legs[].straight.equivalentM: number
 report.map.legs[].straight.openShare: number
@@ -193,8 +197,8 @@ report.map.vocabulary.cost.path: number
 report.map.vocabulary.cost.pathToleranceM: number
 report.map.vocabulary.cost.slow: number
 report.map.vocabulary.cost.walk: number
+report.map.vocabulary.thresholds.climbGapM: number
 report.map.vocabulary.thresholds.climbGradient: number
-report.map.vocabulary.thresholds.crossingGap: number
 report.map.vocabulary.thresholds.gradientWindowS: number
 report.map.vocabulary.thresholds.nearEasiestM: number
 report.map.vocabulary.thresholds.pathShare: number
@@ -318,7 +322,9 @@ report.runs[].legs[].episodes[].at.map.y: number
 report.runs[].legs[].episodes[].causes[]
 report.runs[].legs[].episodes[].causes[]: string
 report.runs[].legs[].episodes[].estimatedLossS: number
+report.runs[].legs[].episodes[].evidence.direction.actual.climbM: number
 report.runs[].legs[].episodes[].evidence.direction.actual.contourCrossings: number
+report.runs[].legs[].episodes[].evidence.direction.actual.descentM: number
 report.runs[].legs[].episodes[].evidence.direction.actual.distanceM: number
 report.runs[].legs[].episodes[].evidence.direction.actual.equivalentM: number
 report.runs[].legs[].episodes[].evidence.direction.actual.openShare: number
@@ -327,7 +333,9 @@ report.runs[].legs[].episodes[].evidence.direction.actual.roughShare: number
 report.runs[].legs[].episodes[].evidence.direction.nearEasiestRouteM: number
 report.runs[].legs[].episodes[].evidence.direction.offStraightM: number
 report.runs[].legs[].episodes[].evidence.direction.pathShare: number
+report.runs[].legs[].episodes[].evidence.direction.straightAhead.climbM: number
 report.runs[].legs[].episodes[].evidence.direction.straightAhead.contourCrossings: number
+report.runs[].legs[].episodes[].evidence.direction.straightAhead.descentM: number
 report.runs[].legs[].episodes[].evidence.direction.straightAhead.distanceM: number
 report.runs[].legs[].episodes[].evidence.direction.straightAhead.equivalentM: number
 report.runs[].legs[].episodes[].evidence.direction.straightAhead.openShare: number
@@ -389,13 +397,17 @@ report.runs[].legs[].phases.plan.when: null
 report.runs[].legs[].phases.plan.when: string
 report.runs[].legs[].phases.referenceS: number
 report.runs[].legs[].phases: null
+report.runs[].legs[].route.actual.climbM: number
 report.runs[].legs[].route.actual.contourCrossings: number
+report.runs[].legs[].route.actual.descentM: number
 report.runs[].legs[].route.actual.distanceM: number
 report.runs[].legs[].route.actual.equivalentM: number
 report.runs[].legs[].route.actual.openShare: number
 report.runs[].legs[].route.actual.pathShare: number
 report.runs[].legs[].route.actual.roughShare: number
+report.runs[].legs[].route.easiest.climbM: number
 report.runs[].legs[].route.easiest.contourCrossings: number
+report.runs[].legs[].route.easiest.descentM: number
 report.runs[].legs[].route.easiest.distanceM: number
 report.runs[].legs[].route.easiest.equivalentM: number
 report.runs[].legs[].route.easiest.openShare: number
@@ -406,7 +418,9 @@ report.runs[].legs[].route.executionLossS: number
 report.runs[].legs[].route.expectedS: number
 report.runs[].legs[].route.lossBasis: string
 report.runs[].legs[].route.routeLossS: number
+report.runs[].legs[].route.straight.climbM: number
 report.runs[].legs[].route.straight.contourCrossings: number
+report.runs[].legs[].route.straight.descentM: number
 report.runs[].legs[].route.straight.distanceM: number
 report.runs[].legs[].route.straight.equivalentM: number
 report.runs[].legs[].route.straight.openShare: number

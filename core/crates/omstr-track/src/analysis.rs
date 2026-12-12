@@ -104,6 +104,7 @@ impl MapSettings {
             ("causes.roughShareGap", causes.rough_share_gap),
             ("causes.stopSpeedMps", causes.stop_speed_mps),
             ("causes.climbGradient", causes.climb_gradient),
+            ("causes.climbGapM", causes.climb_gap_m),
             ("causes.straightAheadMinM", causes.straight_ahead_min_m),
             ("causes.gradientWindowS", causes.gradient_window_s),
             ("causes.thinningM", causes.thinning_m),
@@ -356,13 +357,23 @@ pub fn analyze_on_map(
         .iter()
         .map(|control| CoursePoint { role: control.role, position: frame.from_paper(control.map.point()) })
         .collect();
-    let map = map.map(|features| map_analysis(course, &positions, &Terrain::new(features, &frame), &settings.map)).transpose()?;
-    let runs: Vec<_> = runs
+    let analyzed: Vec<Result<RunAnalysis, (String, RunProblem)>> = runs
         .iter()
         .zip(plans)
         .map(|(input, (plan, forced))| {
             let mut run = analyze_run(course, &positions, &frame, input, (forced, original_variations), settings).map_err(|problem| (input.name.clone(), problem))?;
             run.plan = plan;
+            Ok(run)
+        })
+        .collect();
+    let map = map
+        .map(|features| map_analysis(course, &positions, &Terrain::with_height_traces(features, &frame, &height_traces(&analyzed)), &settings.map))
+        .transpose()?;
+    let runs: Vec<_> = analyzed
+        .into_iter()
+        .zip(runs)
+        .map(|(analyzed, input)| {
+            let mut run = analyzed?;
             if let Some(map) = &map {
                 read_routes(&mut run, course, &positions, map, input.reference_speed_mps, settings);
             }
@@ -413,6 +424,14 @@ fn with_plans(course: &PublishedCourse, runs: &[RunInput]) -> (PublishedCourse, 
         })
         .collect();
     (course, plans)
+}
+
+fn height_traces(runs: &[Result<RunAnalysis, (String, RunProblem)>]) -> Vec<Vec<(Xy, f64)>> {
+    runs.iter()
+        .flatten()
+        .map(|run| run.track.smoothed.iter().zip(&run.track.samples).filter_map(|(at, sample)| sample.elevation.map(|elevation| (*at, elevation))).collect::<Vec<_>>())
+        .filter(|trace| trace.len() >= 2)
+        .collect()
 }
 
 fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &Terrain, settings: &MapSettings) -> Result<MapAnalysis, AnalysisError> {

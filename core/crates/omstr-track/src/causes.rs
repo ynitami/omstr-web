@@ -69,7 +69,7 @@ impl Cause {
             Cause::EasierRoute => "地図から求めた最も走りやすいルートの近く（意図したルート選択の可能性）",
             Cause::Path => "ずれた区間の半分以上が道の上",
             Cause::AvoidsRough => "目標へまっすぐ進むより藪や走りにくい植生を避けている",
-            Cause::AvoidsClimb => "目標へまっすぐ進むより等高線を横切る数が少ない",
+            Cause::AvoidsClimb => "目標へまっすぐ進むより登りが少ない",
             Cause::Direction => "地図の上で避ける理由が見当たらない方向のずれ",
             Cause::Stop => "ほぼ立ち止まっている",
             Cause::Rough => "道の外の走りにくい植生の中での減速",
@@ -85,7 +85,7 @@ pub struct CauseThresholds {
     pub near_easiest_m: f64,
     pub path_share: f64,
     pub rough_share_gap: f64,
-    pub crossing_gap: usize,
+    pub climb_gap_m: f64,
     pub stop_speed_mps: f64,
     pub climb_gradient: f64,
     pub straight_ahead_min_m: f64,
@@ -99,7 +99,7 @@ impl Default for CauseThresholds {
             near_easiest_m: 20.0,
             path_share: 0.5,
             rough_share_gap: 0.25,
-            crossing_gap: 2,
+            climb_gap_m: 7.5,
             stop_speed_mps: 0.4,
             climb_gradient: 0.08,
             straight_ahead_min_m: 150.0,
@@ -230,7 +230,7 @@ fn diagnose_direction(place: &LegPlace, track: &Track, episode: &Episode, mean_s
     if straight_ahead.rough_share() - actual.rough_share() >= t.rough_share_gap {
         causes.push(Cause::AvoidsRough);
     }
-    if straight_ahead.contour_crossings >= actual.contour_crossings + t.crossing_gap {
+    if straight_ahead.climb.expected_up_m() >= actual.climb.expected_up_m() + t.climb_gap_m {
         causes.push(Cause::AvoidsClimb);
     }
     if causes.is_empty() {
@@ -242,7 +242,11 @@ fn diagnose_direction(place: &LegPlace, track: &Track, episode: &Episode, mean_s
 fn diagnose_slowdown(place: &LegPlace, track: &Track, episode: &Episode, mean_speed_mps: f64) -> Diagnosis {
     let t = place.thresholds;
     let (from, to) = (place.start_time + episode.from_s, place.start_time + episode.to_s);
-    let gradient = gradient(track, from, to).or_else(|| gradient(track, from - t.gradient_window_s, to + t.gradient_window_s));
+    let widened = (from - t.gradient_window_s, to + t.gradient_window_s);
+    let gradient = map_gradient(place.terrain, track, from, to, t.thinning_m)
+        .or_else(|| map_gradient(place.terrain, track, widened.0, widened.1, t.thinning_m))
+        .or_else(|| gradient(track, from, to))
+        .or_else(|| gradient(track, widened.0, widened.1));
     let on_path = place.terrain.distance_to_path(episode.at, place.model.path_tolerance_m).is_some();
     let vegetation = place.terrain.vegetation_at(episode.at);
 
@@ -260,6 +264,17 @@ fn diagnose_slowdown(place: &LegPlace, track: &Track, episode: &Episode, mean_sp
         causes.push(Cause::Hesitation);
     }
     Diagnosis { causes, evidence: Evidence::Slowdown(SlowdownEvidence { mean_speed_mps, on_path, vegetation, gradient }) }
+}
+
+fn map_gradient(terrain: &Terrain, track: &Track, from: f64, to: f64, thinning_m: f64) -> Option<f64> {
+    let (a, b) = (track.smoothed[track.index_at_or_after(from)], track.smoothed[track.index_at_or_after(to)]);
+    let heights = terrain.heights();
+    if !(heights.direction_known_at(a) && heights.direction_known_at(b)) {
+        return None;
+    }
+    let span = a.distance(b);
+    let climb = terrain.climb_along(&track_between(track, from, to, thinning_m));
+    (span >= 10.0 && climb.unsure_m <= climb.up_m + climb.down_m).then(|| (climb.up_m - climb.down_m) / span)
 }
 
 fn gradient(track: &Track, from: f64, to: f64) -> Option<f64> {

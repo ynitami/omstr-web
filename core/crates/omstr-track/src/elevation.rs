@@ -62,6 +62,16 @@ pub struct Climb {
     pub unsure_m: f64,
 }
 
+impl Climb {
+    pub fn expected_up_m(&self) -> f64 {
+        self.up_m + self.unsure_m / 2.0
+    }
+
+    pub fn expected_down_m(&self) -> f64 {
+        self.down_m + self.unsure_m / 2.0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Heights {
     pub interval_m: f64,
