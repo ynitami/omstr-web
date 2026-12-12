@@ -166,6 +166,15 @@ impl CostGrid {
         grid
     }
 
+    pub fn scale_cells(&mut self, by: impl Fn(Xy) -> f64) {
+        for row in 0..self.height {
+            for column in 0..self.width {
+                let cell = row * self.width + column;
+                self.factor[cell] = (self.factor[cell] as f64 * by(self.center(column, row))) as f32;
+            }
+        }
+    }
+
     fn center(&self, column: usize, row: usize) -> Xy {
         Xy::new(self.origin.x + (column as f64 + 0.5) * self.cell_m, self.origin.y + (row as f64 + 0.5) * self.cell_m)
     }
