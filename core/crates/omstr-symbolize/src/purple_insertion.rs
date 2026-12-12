@@ -197,10 +197,8 @@ impl ColorUsage {
                     colors.extend(decorations.map(|e| e.color));
                     strokes(colors);
                 }
-                OcadSymbolKind::Area(area) => {
-                    if area.fill_on {
-                        *usage.area_fill.entry(area.fill_color).or_default() += objects;
-                    }
+                OcadSymbolKind::Area(area) if area.fill_on => {
+                    *usage.area_fill.entry(area.fill_color).or_default() += objects;
                 }
                 _ => {}
             }

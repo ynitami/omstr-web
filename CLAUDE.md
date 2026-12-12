@@ -10,3 +10,13 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 - 計画の Decisions と「着手前に持ち主へ確かめること」の決定は、段の範囲の中では持ち主の事前の確認とみなす
 - dev-workflow・unitflow・autocycle など、承認を待つワークフローのスキルを使わない
 - 制約と止まって聞く条件は、ゴールプロンプト（`tmp/stages/<段>-goal-prompt.md`）に従う
+
+## コードの決まり
+
+コードそのものを決まりの見本にする。決まりは lint とテストで守らせ、コメントで説明しない。
+
+- Rust の lint はワークスペースの `[workspace.lints]`（`core/Cargo.toml`）で決める。新しい crate は `[lints] workspace = true` を持つ
+- `scripts/test.sh` は `cargo clippy -- -D warnings` を通す。警告を残したまま終えない
+- lint を外すときは `#[expect(…, reason = "…")]` に理由を書く。`#[allow]` は、テストの共有部品のように外れ方が束ごとに変わるときだけ使い、これも理由を書く
+- `!(a > b)` は NaN を弾くための書き方なので、`a <= b` に直さない
+- コメントは書かない。名前・型・テストの名前で意図を表す

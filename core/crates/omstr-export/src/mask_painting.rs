@@ -32,6 +32,6 @@ impl MaskPainting {
     }
 
     pub fn underlay_opacity_in_white(&self) -> Option<f64> {
-        (self.hides() && self.opacity < 1.0).then(|| 1.0 - self.opacity)
+        (self.hides() && self.opacity < 1.0).then_some(1.0 - self.opacity)
     }
 }

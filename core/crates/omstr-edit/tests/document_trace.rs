@@ -634,13 +634,13 @@ fn selecting_a_leg_again_drops_only_its_moved_gap_mark() {
     add_one_gap_to_leg_31_32(&mut app);
     trace_leg_31_to_32(&mut app);
     let leg = course_leg(&app);
-    assert_eq!(app.model.moved_gap_legs(), &[leg.clone()]);
+    assert_eq!(app.model.moved_gap_legs(), std::slice::from_ref(&leg));
     app.model.set_selection(Some(leg_selection(&app)));
-    assert_eq!(app.model.moved_gap_legs(), &[leg.clone()]);
+    assert_eq!(app.model.moved_gap_legs(), std::slice::from_ref(&leg));
     app.model.set_selection(None);
-    assert_eq!(app.model.moved_gap_legs(), &[leg.clone()]);
+    assert_eq!(app.model.moved_gap_legs(), std::slice::from_ref(&leg));
     app.model.set_selection(Some(Selection::Leg { from: placed(&app, 2), to: placed(&app, 3) }));
-    assert_eq!(app.model.moved_gap_legs(), &[leg.clone()]);
+    assert_eq!(app.model.moved_gap_legs(), std::slice::from_ref(&leg));
     app.model.set_selection(Some(leg_selection(&app)));
     assert_eq!(app.model.moved_gap_legs(), &[] as &[CourseLeg]);
 }

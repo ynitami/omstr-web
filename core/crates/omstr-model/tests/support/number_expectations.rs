@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![allow(dead_code, reason = "テストの束ごとに使う関数が違う共有のテスト部品")]
 
 pub const NUMBER_MARGIN: f64 = 0.005;
 pub const SYMMETRIC_MARGIN: f64 = 0.005;

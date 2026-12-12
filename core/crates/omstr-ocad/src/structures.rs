@@ -182,7 +182,7 @@ impl OcadCoordinate {
         }
         let body = r.raw(count.saturating_mul(8))?;
         Ok(body
-            .chunks_exact(8)
+            .as_chunks::<8>().0.iter()
             .map(|c| OcadCoordinate {
                 raw_x: i32::from_le_bytes([c[0], c[1], c[2], c[3]]),
                 raw_y: i32::from_le_bytes([c[4], c[5], c[6], c[7]]),

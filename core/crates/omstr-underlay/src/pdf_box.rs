@@ -169,7 +169,7 @@ impl<'a> Document<'a> {
             chunk[start..start + widths[i]].iter().fold(0usize, |value, byte| (value << 8) | usize::from(*byte))
         };
         let mut rows = data.chunks_exact(row);
-        for pair in index.chunks_exact(2) {
+        for pair in index.as_chunks::<2>().0 {
             for number in pair[0]..pair[0] + pair[1] {
                 let Some(chunk) = rows.next() else { break };
                 let kind = if widths[0] == 0 { 1 } else { field(chunk, 0) };

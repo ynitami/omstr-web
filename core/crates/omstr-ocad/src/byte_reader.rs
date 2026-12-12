@@ -115,7 +115,7 @@ impl<'a> ByteReader<'a> {
 
 pub fn decode_utf16(body: &[u8]) -> String {
     let units: Vec<u16> = body
-        .chunks_exact(2)
+        .as_chunks::<2>().0.iter()
         .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
         .take_while(|&unit| unit != 0)
         .collect();

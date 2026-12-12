@@ -71,20 +71,42 @@ fn plan(course: &Course) -> SymbolHidingPlan {
 
 #[test]
 fn an_omitting_course_hides_the_north_line_symbols_inside_and_outside_the_white_and_redraws_none() {
-    let rows: [(&str, Option<WhiteContent>, bool, &[&str], &[&str], &[&str]); 4] = [
-        ("white painted white", Some(WhiteContent::White), false, &["401.0", "601.0", "601.1"], &["401.0", "601.0", "601.1"], &[]),
-        (
-            "reduced map in the white",
-            Some(WhiteContent::MapWithoutHiddenSymbols),
-            false,
-            &["401.0", "601.0", "601.1"],
-            &["401.0", "505.0", "601.0", "601.1"],
-            &[],
-        ),
-        ("no white", None, false, &["401.0", "601.0", "601.1"], &["401.0", "601.0", "601.1"], &[]),
-        ("stage 1 or drawing hidden symbols hides nothing", Some(WhiteContent::MapWithoutHiddenSymbols), true, &[], &[], &["601.0", "601.1"]),
+    struct Row {
+        name: &'static str,
+        white: Option<WhiteContent>,
+        draws_everything: bool,
+        outside: &'static [&'static str],
+        inside: &'static [&'static str],
+        redrawn: &'static [&'static str],
+    }
+    let rows = [
+        Row {
+            name: "white painted white",
+            white: Some(WhiteContent::White),
+            draws_everything: false,
+            outside: &["401.0", "601.0", "601.1"],
+            inside: &["401.0", "601.0", "601.1"],
+            redrawn: &[],
+        },
+        Row {
+            name: "reduced map in the white",
+            white: Some(WhiteContent::MapWithoutHiddenSymbols),
+            draws_everything: false,
+            outside: &["401.0", "601.0", "601.1"],
+            inside: &["401.0", "505.0", "601.0", "601.1"],
+            redrawn: &[],
+        },
+        Row { name: "no white", white: None, draws_everything: false, outside: &["401.0", "601.0", "601.1"], inside: &["401.0", "601.0", "601.1"], redrawn: &[] },
+        Row {
+            name: "stage 1 or drawing hidden symbols hides nothing",
+            white: Some(WhiteContent::MapWithoutHiddenSymbols),
+            draws_everything: true,
+            outside: &[],
+            inside: &[],
+            redrawn: &["601.0", "601.1"],
+        },
     ];
-    for (name, white, draws_everything, outside, inside, redrawn) in rows {
+    for Row { name, white, draws_everything, outside, inside, redrawn } in rows {
         let made = plan_with(&course(white, true), &north(), draws_everything);
         assert_eq!(made.outside_white, codes(outside), "{name}");
         assert_eq!(made.inside_white, codes(inside), "{name}");

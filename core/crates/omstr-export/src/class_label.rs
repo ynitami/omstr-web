@@ -106,7 +106,7 @@ fn overlaps(a: &Rect, b: &Rect) -> bool {
 
 fn inner_area(area: Rect) -> Option<Rect> {
     let (width, height) = (area.width - 2.0 * CLASS_LABEL_MARGIN, area.height - 2.0 * CLASS_LABEL_MARGIN);
-    (width >= 0.0 && height >= 0.0).then(|| Rect { x: area.x + CLASS_LABEL_MARGIN, y: area.y + CLASS_LABEL_MARGIN, width, height })
+    (width >= 0.0 && height >= 0.0).then_some(Rect { x: area.x + CLASS_LABEL_MARGIN, y: area.y + CLASS_LABEL_MARGIN, width, height })
 }
 
 fn spot(origin: Point, size: LabelSize) -> Rect {

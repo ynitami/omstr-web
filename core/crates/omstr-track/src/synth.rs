@@ -135,9 +135,9 @@ fn leave() -> Move {
 
 fn along(from: &str, to: &str, distance: f64, aside: f64) -> Xy {
     let (a, b) = (control(from), control(to));
-    let direction = b.sub(a).normalized().unwrap();
+    let direction = (b - a).normalized().unwrap();
     let normal = Xy::new(direction.y, -direction.x);
-    a.add(direction.scale(distance)).add(normal.scale(aside))
+    a + direction.scale(distance) + normal.scale(aside)
 }
 
 fn route(parts: &[&[Move]]) -> Vec<Move> {
@@ -279,7 +279,7 @@ fn truth(runner: &Runner) -> (Vec<Xy>, Vec<(&'static str, f64)>) {
             if t1 <= t0 {
                 return p1;
             }
-            p0.add(p1.sub(p0).scale(((time - t0) / (t1 - t0)).clamp(0.0, 1.0)))
+            p0 + (p1 - p0).scale(((time - t0) / (t1 - t0)).clamp(0.0, 1.0))
         })
         .collect();
     (seconds, punches)
@@ -292,7 +292,7 @@ pub fn synthesize(runner: &Runner, frame: &MapFrame) -> Synthetic {
     let mut points = String::new();
     for (second, truth) in seconds.iter().enumerate() {
         let noise = Xy::new(random.gaussian(), random.gaussian()).scale(runner.noise_m);
-        let p = frame.to_geographic(truth.add(runner.gps_offset).add(noise));
+        let p = frame.to_geographic(*truth + runner.gps_offset + noise);
         let elevation = 50.0 + 0.02 * truth.y;
         points.push_str(&format!(
             "<trkpt lat=\"{:.8}\" lon=\"{:.8}\"><ele>{elevation:.1}</ele><time>{}</time>\

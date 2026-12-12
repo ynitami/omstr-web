@@ -92,7 +92,7 @@ pub struct DescriptionShape {
 
 impl DescriptionShape {
     pub fn coordinates(&self) -> Vec<(f64, f64)> {
-        self.points.chunks_exact(2).map(|pair| (pair[0], pair[1])).collect()
+        self.points.as_chunks::<2>().0.iter().map(|pair| (pair[0], pair[1])).collect()
     }
 }
 
@@ -207,7 +207,7 @@ impl DescriptionSymbolCatalog {
                 symbol.change_from_2018 = Some(change.clone());
             }
         }
-        merged.sort_by(|a, b| order(&a.id).cmp(&order(&b.id)));
+        merged.sort_by_key(|a| order(&a.id));
         DescriptionSymbolCatalog { symbols: merged, converted }
     }
 

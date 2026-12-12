@@ -70,8 +70,8 @@ impl Track {
 
     pub fn shifted(&self, offset: Xy) -> Track {
         Track {
-            samples: self.samples.iter().map(|s| Sample { position: s.position.add(offset), ..*s }).collect(),
-            smoothed: self.smoothed.iter().map(|p| p.add(offset)).collect(),
+            samples: self.samples.iter().map(|s| Sample { position: s.position + offset, ..*s }).collect(),
+            smoothed: self.smoothed.iter().map(|p| *p + offset).collect(),
             dropped_points: self.dropped_points,
         }
     }
@@ -91,7 +91,7 @@ impl Track {
         }
         let (a, b) = (samples[after - 1], samples[after]);
         let t = (time - a.time) / (b.time - a.time);
-        a.position.add(b.position.sub(a.position).scale(t))
+        a.position + (b.position - a.position).scale(t)
     }
 }
 
@@ -116,7 +116,7 @@ fn every_second(points: &[Sample]) -> Vec<Sample> {
         };
         result.push(Sample {
             time,
-            position: a.position.add(b.position.sub(a.position).scale(t)),
+            position: a.position + (b.position - a.position).scale(t),
             elevation: blend(a.elevation, b.elevation),
             heart_rate: nearer.heart_rate.or(a.heart_rate).or(b.heart_rate),
             cadence: nearer.cadence.or(a.cadence).or(b.cadence),
@@ -143,7 +143,7 @@ fn smoothed_position(samples: &[Sample], index: usize, half_window_s: f64) -> Xy
         .take_while(|s| center - s.time <= half_window_s)
         .chain(samples[index..].iter().take_while(|s| s.time - center <= half_window_s))
     {
-        sum = sum.add(sample.position);
+        sum = sum + sample.position;
         count += 1.0;
     }
     sum.scale(1.0 / count)

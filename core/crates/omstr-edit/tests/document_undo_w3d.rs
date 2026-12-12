@@ -186,7 +186,7 @@ fn every_symbol_hiding_and_north_line_edit_undoes_in_one_step_under_the_swift_na
     app.model.add_course();
     let other = course(&app);
     app.model.set_course_id(Some(id.clone()));
-    undoes_in_one_step(&mut app, "ほかのコースへ写す", |app| app.model.copy_symbol_hiding(&underlay, &[other.clone()]));
+    undoes_in_one_step(&mut app, "ほかのコースへ写す", |app| app.model.copy_symbol_hiding(&underlay, std::slice::from_ref(&other)));
     undoes_in_one_step(&mut app, "隠すのをすべてやめる", |app| app.model.clear_symbol_hiding(&underlay));
     undoes_in_one_step(&mut app, "磁北線の記号を選ぶ", |app| app.model.set_north_line_symbols(NorthLineSymbols::None, &underlay));
     undoes_in_one_step(&mut app, "磁北線を描かない", |app| app.model.set_omits_north_lines(true, &id));

@@ -14,7 +14,7 @@ mod layout_compare;
 mod number_expectations;
 
 #[path = "../../omstr-path/tests/support"]
-#[allow(dead_code)]
+#[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない関数がある")]
 mod path_support {
     pub mod hausdorff;
     pub mod measure;

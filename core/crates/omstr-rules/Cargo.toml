@@ -13,3 +13,6 @@ omstr-path = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 unicode-normalization = { workspace = true }
+
+[lints]
+workspace = true

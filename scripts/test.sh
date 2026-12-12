@@ -17,6 +17,9 @@ step() {
 step "cargo test（並列 $jobs）"
 cargo test --manifest-path "$root/core/Cargo.toml" --workspace --locked -j "$jobs" -- --test-threads="$jobs"
 
+step "cargo clippy（警告を失敗として扱う）"
+cargo clippy --manifest-path "$root/core/Cargo.toml" --workspace --all-targets --locked -j "$jobs" -- -D warnings
+
 step "cargo build（wasm32-unknown-unknown、ワークスペースの全部）"
 cargo build --manifest-path "$root/core/Cargo.toml" --workspace --locked --target wasm32-unknown-unknown -j "$jobs"
 

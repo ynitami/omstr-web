@@ -188,6 +188,7 @@ fn japanese_in_a_tag_makes_it_wider_than_the_same_tag_without_it() {
 }
 
 #[test]
+#[expect(clippy::approx_constant, reason = "Swift 版の awayFromNumber が返す 4 桁の値を期待値にする")]
 fn a_split_tag_points_away_from_the_number_and_lacking_one_down_to_the_right() {
     let fallback = away_from_number(None, Point::new(10.0, 10.0));
     assert_eq!((fallback.x, fallback.y), (0.7071, -0.7071));

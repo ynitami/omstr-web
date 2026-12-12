@@ -211,7 +211,7 @@ pub struct SheetName;
 
 impl SheetName {
     pub fn file_name(name: &str) -> String {
-        name.replace('/', "-").replace(':', "-")
+        name.replace(['/', ':'], "-")
     }
 
     pub fn collision_key(name: &str) -> String {

@@ -190,6 +190,7 @@ impl MapMesh {
         self.mesh.vertex_count()
     }
 
+    #[expect(unsafe_code, reason = "Rust の頂点の列を写さずに JS へ見せる。見せた配列は WASM のメモリが伸びる前に使い終える")]
     pub fn vertices_view(&self) -> js_sys::Float32Array {
         unsafe { js_sys::Float32Array::view(&self.mesh.vertices) }
     }

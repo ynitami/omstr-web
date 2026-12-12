@@ -66,7 +66,7 @@ fn flattening_follows_the_tolerance() {
 
 #[test]
 fn named_steps_and_tolerance_keep_the_swift_values() {
-    assert!(DEFAULT_TOLERANCE <= 0.0005);
+    const { assert!(DEFAULT_TOLERANCE <= 0.0005) };
     assert_eq!(ARC_LENGTH_STEP, 0.05);
     assert_eq!(NEAREST_STEP, 0.02);
     assert_eq!(MINIMUM_POINTS, 2);

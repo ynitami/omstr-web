@@ -40,8 +40,10 @@ fn event(rotations: &[f64], extent: DrawnNorthLineExtent, white: bool) -> Event 
         .collect();
     turned.print_area = Some(MapRect { min_x: 0.0, min_y: -70.0, max_x: 70.0, max_y: 0.0 });
     if white {
-        let mut mask = CourseMask::default();
-        mask.sections = vec![MaskSection::new(MaskSectionID::new("w"), CourseControlID::new("c-41"), CourseControlID::new("c-42"), MaskStyle::Window)];
+        let mask = CourseMask {
+            sections: vec![MaskSection::new(MaskSectionID::new("w"), CourseControlID::new("c-41"), CourseControlID::new("c-42"), MaskStyle::Window)],
+            ..CourseMask::default()
+        };
         turned.mask = Some(mask);
     }
     event.courses = vec![turned];

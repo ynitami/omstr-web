@@ -54,7 +54,7 @@ fn closing_loops(lines: &Path) -> Path {
                 current = None;
             }
         }
-        elements.push(element.clone());
+        elements.push(*element);
     }
     close_if_back_at_start(&mut elements, start, current);
     Path::from_elements(elements)

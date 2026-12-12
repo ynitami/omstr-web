@@ -19,3 +19,6 @@ serde_json = { workspace = true }
 [[bin]]
 name = "track-course"
 required-features = ["ocad"]
+
+[lints]
+workspace = true

@@ -28,7 +28,7 @@ fn empty_version_12_file_has_no_symbols_objects_or_colors() {
 
 #[test]
 fn missing_ocad_mark_is_rejected() {
-    let error = OcadFile::parse(&header(0x1234, 12)).err().expect("wrong mark fails");
+    let error = OcadFile::parse(&header(0x1234, 12)).expect_err("wrong mark fails");
 
     assert_eq!(error, OcadReadError::NotOcadFile);
     assert!(error.to_string().contains("0x0CAD"), "{error}");
@@ -36,7 +36,7 @@ fn missing_ocad_mark_is_rejected() {
 
 #[test]
 fn versions_before_12_are_rejected() {
-    let error = OcadFile::parse(&header(0x0CAD, 11)).err().expect("version 11 fails");
+    let error = OcadFile::parse(&header(0x0CAD, 11)).expect_err("version 11 fails");
 
     assert_eq!(error.to_string(), "unsupported OCAD version 11");
 }
@@ -55,7 +55,7 @@ fn block_pointer_past_the_end_is_rejected() {
     let mut bytes = header(0x0CAD, 12);
     put_u32(&mut bytes, STRING_BLOCK_AT, 1_000_000);
 
-    let error = OcadFile::parse(&bytes).err().expect("dangling block fails");
+    let error = OcadFile::parse(&bytes).expect_err("dangling block fails");
 
     assert_eq!(error.to_string(), "read of 4100 bytes at 1000000 exceeds file size 36");
 }
@@ -68,7 +68,7 @@ fn block_chain_that_loops_is_rejected() {
     put_u32(&mut bytes, STRING_BLOCK_AT, HEADER_LEN as u32);
     put_u32(&mut bytes, HEADER_LEN, HEADER_LEN as u32);
 
-    let error = OcadFile::parse(&bytes).err().expect("looping chain fails");
+    let error = OcadFile::parse(&bytes).expect_err("looping chain fails");
 
     assert_eq!(error.to_string(), "block chain loops back to offset 36");
 }

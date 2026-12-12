@@ -9,3 +9,5 @@ publish.workspace = true
 [dependencies]
 clipper2-rust = { workspace = true }
 
+[lints]
+workspace = true
