@@ -51,6 +51,6 @@ export function keyAction(event: KeyboardEvent): KeyAction | null {
   if (event.altKey) return null;
   if (STAGE_KEYS.includes(event.key)) return { kind: "stage", stage: Number(event.key) };
   if (event.key === FIT_KEY) return { kind: "fit" };
-  if ([...event.key].length === 1) return { kind: "letter", key: event.key };
+  if (/^.$/su.test(event.key)) return { kind: "letter", key: event.key };
   return null;
 }

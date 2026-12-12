@@ -166,7 +166,7 @@ for (const row of upstreamRows) {
     continue;
   }
   const line = source[Number(number) - 1] ?? "";
-  if (destination === "見出し" && !/^#/.test(line) && !(line.startsWith("|") && isSeparator(source[Number(number)]))) {
+  if (destination === "見出し" && !line.startsWith("#") && !(line.startsWith("|") && isSeparator(source[Number(number)]))) {
     fail(`${key}: 見出し, but the line is neither a # heading nor a table header`);
   }
   if (destination === "上流で済み") {

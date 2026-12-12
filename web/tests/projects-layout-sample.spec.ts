@@ -28,7 +28,7 @@ test("置き方の版 1 の見本を書き出す（OMSTR_WRITE_LAYOUT_SAMPLE=1 �
       const found: string[] = [];
       const walk = async (folder: FileSystemDirectoryHandle, prefix: string) => {
         for await (const [name, handle] of folder.entries()) {
-          if (handle.kind === "directory") await walk(handle as FileSystemDirectoryHandle, `${prefix}${name}/`);
+          if (handle.kind === "directory") await walk(handle, `${prefix}${name}/`);
           else found.push(`${prefix}${name}`);
         }
       };

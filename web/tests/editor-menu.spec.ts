@@ -45,7 +45,7 @@ async function openMenu(page: Page, point: Point, how: "right" | "control" = "ri
 async function shownItems(page: Page): Promise<ShownItem[]> {
   return page.getByTestId("map-menu-item").evaluateAll((buttons) =>
     buttons.map((button) => ({
-      title: button.querySelector(".label")!.textContent!,
+      title: button.querySelector(".label")!.textContent,
       enabled: !(button as HTMLButtonElement).disabled,
       checked: button.getAttribute("aria-checked") === "true",
       keys: button.querySelector(".keys")?.textContent ?? null,

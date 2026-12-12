@@ -49,7 +49,7 @@ export class PrototypeStore {
     for await (const [key, handle] of this.folder.entries()) {
       if (handle.kind !== "directory") continue;
       try {
-        const course = parseCourse(await (await readFile(handle as FileSystemDirectoryHandle, COURSE_FILE)).text());
+        const course = parseCourse(await (await readFile(handle, COURSE_FILE)).text());
         entries.push({ key, course });
       } catch {
         continue;

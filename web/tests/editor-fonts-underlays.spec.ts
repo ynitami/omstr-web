@@ -47,7 +47,7 @@ test.describe("日本語の書体と下絵", () => {
       await expect(projects.page.locator("body")).toHaveAttribute("data-ready", "true");
       await projects.page.addInitScript(() => {
         const fetchOf = window.fetch.bind(window);
-        window.fetch = (input, init) => (String(input).includes("BIZUDGothic") ? Promise.reject(new TypeError("書体を止めた")) : fetchOf(input, init));
+        window.fetch = (input, init) => ((input instanceof Request ? input.url : String(input)).includes("BIZUDGothic") ? Promise.reject(new TypeError("書体を止めた")) : fetchOf(input, init));
       });
       await openNamed(projects, "japanese-plan");
       await expect(projects.page.getByTestId("editor-status")).toBeVisible();
