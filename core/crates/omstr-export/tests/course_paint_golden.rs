@@ -1,25 +1,21 @@
 #[path = "../../omstr-model/tests/support/golden_shapes.rs"]
 mod golden_shapes;
 #[path = "../../omstr-model/tests/support/layout_compare.rs"]
-#[allow(dead_code)]
 mod layout_compare;
 #[path = "../../omstr-model/tests/support/mask_ideal.rs"]
-#[allow(dead_code)]
 mod mask_ideal;
 #[path = "../../omstr-model/tests/support/mask_oracle.rs"]
-#[allow(dead_code)]
 mod mask_oracle;
 #[path = "../../omstr-model/tests/support/number_expectations.rs"]
-#[allow(dead_code)]
 mod number_expectations;
 #[path = "support/course_paint_tolerances.rs"]
 mod tolerances;
 #[path = "support/canvas_harness.rs"]
-#[allow(dead_code)]
+#[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない関数がある")]
 mod canvas_harness;
 
 #[path = "../../omstr-path/tests/support"]
-#[allow(dead_code)]
+#[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない関数がある")]
 mod path_support {
     pub mod hausdorff;
     pub mod measure;

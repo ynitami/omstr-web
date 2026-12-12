@@ -72,7 +72,7 @@ pub struct SplitRange {
 
 impl SplitRange {
     pub fn contains_leg(&self, index: usize) -> bool {
-        *self.bounds.start() <= index && index + 1 <= *self.bounds.end()
+        *self.bounds.start() <= index && index < *self.bounds.end()
     }
 }
 

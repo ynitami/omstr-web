@@ -63,7 +63,7 @@ fn on_a_blank_page_the_label_stays_in_the_top_left_corner() {
 
 #[test]
 fn a_frame_across_the_top_and_bottom_pushes_the_label_along_the_side_to_blank_paper() {
-    let frame = grid(|x, y| y >= 80 || y < 20 || (x < 30 && y < 50));
+    let frame = grid(|x, y| !(20..80).contains(&y) || (x < 30 && y < 50));
     let rect = least_inked_edge_spot(SIZE, AREA, |spot| frame.ink(Some(spot)));
     assert_eq!(frame.ink(Some(rect)), 0.0);
     assert_eq!(rect.min_x(), 5.0);

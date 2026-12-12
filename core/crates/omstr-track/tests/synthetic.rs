@@ -99,7 +99,7 @@ fn the_gps_offset_is_recovered_within_two_metres() {
         let (analysis, _) = analysis_of(course, &runners, |_, _| {});
         for (index, runner) in runners.iter().enumerate() {
             let run = run(&analysis, index);
-            let error = run.offset.add(runner.gps_offset).length();
+            let error = (run.offset + runner.gps_offset).length();
             assert!(error < 2.0, "{course} {}: offset {:?} against GPS {:?}", run.name, run.offset, runner.gps_offset);
         }
     }

@@ -94,13 +94,13 @@ fn closest_time(track: &Track, center: Xy, index: usize) -> f64 {
     let mut best = (track.smoothed[index].distance(center), track.samples[index].time);
     for (a, b) in [(index.wrapping_sub(1), index), (index, index + 1)] {
         let (Some(pa), Some(pb)) = (track.smoothed.get(a), track.smoothed.get(b)) else { continue };
-        let segment = pb.sub(*pa);
+        let segment = *pb - *pa;
         let length_squared = segment.dot(segment);
         if length_squared <= 0.0 {
             continue;
         }
-        let t = (center.sub(*pa).dot(segment) / length_squared).clamp(0.0, 1.0);
-        let distance = pa.add(segment.scale(t)).distance(center);
+        let t = ((center - *pa).dot(segment) / length_squared).clamp(0.0, 1.0);
+        let distance = (*pa + segment.scale(t)).distance(center);
         if distance < best.0 {
             let (ta, tb) = (track.samples[a].time, track.samples[b].time);
             best = (distance, ta + (tb - ta) * t);
@@ -178,6 +178,8 @@ fn at(track: &Track, time: f64, distance_m: f64) -> Passage {
 }
 
 /// コース順の動的計画法。時刻が進むこと、直線距離 / 時間が上限速度を超えないことを守り、
+type PointPassage = (usize, usize);
+
 /// 最接近の距離の和と飛ばしの罰の和が最小になる組を選ぶ。同じコントロールを 2 度通る蝶型もそのまま扱える。
 /// fixed にある添字は、その時刻だけを候補にする（本人の手直し）。手直しの前後では速さの上限を見ない
 pub fn detect(course: &[CoursePoint], track: &Track, settings: &PassageSettings, fixed: &[(usize, f64)]) -> Detection {
@@ -200,7 +202,7 @@ pub fn detect(course: &[CoursePoint], track: &Track, settings: &PassageSettings,
     let count = course.len();
     let own_cost = |p: &Passage| if p.source == PassageSource::Manual { 0.0 } else { p.distance_m };
 
-    let mut best: Vec<Vec<(f64, Option<(usize, usize)>)>> = Vec::with_capacity(count);
+    let mut best: Vec<Vec<(f64, Option<PointPassage>)>> = Vec::with_capacity(count);
     for i in 0..count {
         let mut row = Vec::with_capacity(all[i].len());
         for candidate in &all[i] {

@@ -211,8 +211,7 @@ fn in_the_white_stage_a_leg_click_adds_a_section_and_then_offers_to_extend_it() 
     let id = MaskSectionID::new("w");
     let mut event = app.model.event().clone();
     let course = app.course().id;
-    let mut mask = CourseMask::default();
-    mask.sections = vec![MaskSection::new(id.clone(), one.clone(), two.clone(), MaskStyle::Window)];
+    let mask = CourseMask { sections: vec![MaskSection::new(id.clone(), one.clone(), two.clone(), MaskStyle::Window)], ..CourseMask::default() };
     event.courses.iter_mut().find(|found| found.id == course).unwrap().mask = Some(mask);
     app.model.replace_without_undo(event);
     app.model.close_card();

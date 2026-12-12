@@ -25,7 +25,7 @@ pub fn estimate_translation(course: &[CoursePoint], track: &Track, passages: &[O
         for side in sides.into_iter().flatten() {
             let positions: Vec<Xy> = track.samples[side].iter().map(|s| s.position).collect();
             let Some((through, normal)) = fit_line(&positions) else { continue };
-            let along_normal = normal.dot(point.position.sub(through));
+            let along_normal = normal.dot(point.position - through);
             normal_matrix[0][0] += normal.x * normal.x;
             normal_matrix[0][1] += normal.x * normal.y;
             normal_matrix[1][1] += normal.y * normal.y;
@@ -34,7 +34,7 @@ pub fn estimate_translation(course: &[CoursePoint], track: &Track, passages: &[O
             lines += 1;
         }
         if lines > 0 {
-            residual_sum = residual_sum.add(point.position.sub(track.samples[passage.sample].position));
+            residual_sum = residual_sum + (point.position - track.samples[passage.sample].position);
             used += 1;
         }
     }
@@ -58,7 +58,7 @@ fn fit_line(positions: &[Xy]) -> Option<(Xy, Xy)> {
     if first.distance(last) < MIN_SIDE_EXTENT_M {
         return None;
     }
-    let direction = last.sub(first).normalized()?;
-    let centroid = positions.iter().fold(Xy::default(), |sum, p| sum.add(*p)).scale(1.0 / positions.len() as f64);
+    let direction = (last - first).normalized()?;
+    let centroid = positions.iter().fold(Xy::default(), |sum, p| sum + *p).scale(1.0 / positions.len() as f64);
     Some((centroid, Xy::new(-direction.y, direction.x)))
 }

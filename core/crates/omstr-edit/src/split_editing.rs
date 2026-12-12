@@ -89,17 +89,10 @@ fn carry_splits(course: &mut Course, before: &[CourseControl]) -> HashMap<Course
         }
         let backward = before[..p].iter().rev().find_map(|control| position.get(&control.id).copied());
         let forward = before[p + 1..].iter().find_map(|control| position.get(&control.id).copied());
-        let target = if let Some(backward) = backward.filter(|index| split_free(course, *index)) {
-            Some(backward)
-        } else if let Some(forward) = forward.filter(|index| split_free(course, *index)) {
-            Some(forward)
-        } else if let Some(forward) =
-            forward.filter(|index| moved_into.contains(index) && index + 1 < course.elements.len() && split_free(course, index + 1))
-        {
-            Some(forward + 1)
-        } else {
-            None
-        };
+        let target = backward
+            .filter(|index| split_free(course, *index))
+            .or_else(|| forward.filter(|index| split_free(course, *index)))
+            .or_else(|| forward.filter(|index| moved_into.contains(index) && index + 1 < course.elements.len() && split_free(course, index + 1)).map(|forward| forward + 1));
         let Some(target) = target else { continue };
         let CourseElement::Control(control) = &mut course.elements[target] else { continue };
         control.split = Some(split);

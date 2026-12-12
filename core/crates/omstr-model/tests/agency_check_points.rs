@@ -22,7 +22,7 @@ fn assert_close(actual: f64, expected: f64, accuracy: f64, label: &str) {
 
 #[test]
 fn tm35fin_inverse_matches_the_national_land_survey_worked_example() {
-    let geographic = projection(3067).geographic(GridCoordinate::new(214_141.4227, 7_016_196.1450));
+    let geographic = projection(3067).geographic(GridCoordinate::new(214141.4227, 7016196.1450));
     assert_close(geographic.latitude, dms(63.0, 9.0, 39.93272), 1e-5 / 3600.0, "latitude");
     assert_close(geographic.longitude, dms(21.0, 19.0, 10.81444), 1e-5 / 3600.0, "longitude");
 }
@@ -70,10 +70,10 @@ fn japan_plane_rectangular_inverse_matches_the_gsi_calculator() {
 #[test]
 fn japan_plane_rectangular_forward_matches_the_gsi_calculator() {
     let cases = [
-        (6674, 35.0, 135.0, -110_481.7503, -91_280.6398),
-        (6680, 43.0, 141.0, -110_333.1095, -101_916.5961),
-        (6683, 26.5, 127.8, 55_425.3129, 29_904.1200),
-        (6677, dms(36.0, 6.0, 13.58925), dms(140.0, 5.0, 16.27815), 11_543.6883, 22_916.2436),
+        (6674, 35.0, 135.0, -110481.7503, -91280.6398),
+        (6680, 43.0, 141.0, -110333.1095, -101916.5961),
+        (6683, 26.5, 127.8, 55425.3129, 29904.1200),
+        (6677, dms(36.0, 6.0, 13.58925), dms(140.0, 5.0, 16.27815), 11543.6883, 22916.2436),
     ];
     for (epsg, latitude, longitude, x, y) in cases {
         let grid = projection(epsg).grid(GeographicCoordinate::new(latitude, longitude));

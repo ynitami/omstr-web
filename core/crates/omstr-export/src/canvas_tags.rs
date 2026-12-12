@@ -172,6 +172,7 @@ pub fn map_window_tags(state: &DocumentState, measure: &dyn TagTextMeasure, poin
 }
 
 pub fn away_from_number(label: Option<&NumberLabel>, center: Point) -> Point {
+    #[expect(clippy::approx_constant, reason = "Swift 版の awayFromNumber と同じ 4 桁の値にする")]
     let fallback = Point::new(0.7071, -0.7071);
     let Some(label) = label else { return fallback };
     let dx = center.x - label.center.x;

@@ -1,5 +1,5 @@
 #[path = "support/canvas_harness.rs"]
-#[allow(dead_code)]
+#[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない関数がある")]
 mod canvas_harness;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -156,7 +156,7 @@ fn an_underlay_without_north_lines_still_gets_the_reduced_map_layer() {
 fn hiding_every_north_line_symbol_still_counts_as_an_underlay_with_north_lines() {
     let mut canvas = opened(WhiteContent::White);
     let underlay = canvas.underlay_id();
-    let mut settings = canvas.state.event().drawn_north_lines.clone();
+    let mut settings = canvas.state.event().drawn_north_lines;
     settings.extent = DrawnNorthLineExtent::WhiteAreaWhenUnderlayHasNone;
     canvas.state.set_drawn_north_lines(settings);
     canvas.set_symbols_hidden(&["601.0", "601.1"], true, HidingColumn::Everywhere);
@@ -188,10 +188,10 @@ fn north_line_choices_and_drawn_north_lines_reach_the_canvas_layers() {
     canvas.refresh();
     assert!(canvas.ids().iter().any(|id| id.ends_with("-north")));
 
-    let mut settings = canvas.state.event().drawn_north_lines.clone();
+    let mut settings = canvas.state.event().drawn_north_lines;
     settings.extent = DrawnNorthLineExtent::WholeMap;
     settings.purple_side = PurpleSide::AbovePurple;
-    canvas.state.set_drawn_north_lines(settings.clone());
+    canvas.state.set_drawn_north_lines(settings);
     canvas.refresh();
     let layers = canvas.layers();
     let drawn = layers.iter().position(|layer| layer.id == "drawn-north-lines").expect("the drawn north lines");

@@ -153,10 +153,10 @@ impl DocumentState {
                 self.edit_leg_named(leg, course, name, |event, a, b, course, random_bytes| set_marked_route(event, a, b, course, span, random_bytes));
             }
             MapMenuCommand::Straighten => {
-                self.edit_leg_named(leg, course, "直線に戻す", |event, a, b, course, random_bytes| straighten_leg(event, a, b, course, random_bytes));
+                self.edit_leg_named(leg, course, "直線に戻す", straighten_leg);
             }
             MapMenuCommand::ClearGaps => {
-                self.edit_leg_named(leg, course, "切れ目を消す", |event, a, b, course, random_bytes| clear_gaps(event, a, b, course, random_bytes));
+                self.edit_leg_named(leg, course, "切れ目を消す", clear_gaps);
             }
             MapMenuCommand::Corner | MapMenuCommand::Smooth => {
                 let (Selection::Bend { index, .. }, Some((a, b)), Some(course)) = (picked, leg, course) else { return Outcome::Done };

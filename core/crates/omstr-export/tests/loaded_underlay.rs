@@ -1,5 +1,5 @@
 #[path = "support/synthetic_map.rs"]
-#[allow(dead_code)]
+#[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない関数がある")]
 mod synthetic_map;
 
 use std::collections::{BTreeSet, HashSet};

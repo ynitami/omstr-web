@@ -86,7 +86,7 @@ pub fn triangles(shapes: &[Path]) -> Vec<[Point; 3]> {
         }
         let Ok(indices) = earcutr::earcut(&flat, &holes, 2) else { continue };
         let point = |i: usize| Point::new(flat[2 * i], flat[2 * i + 1]);
-        for t in indices.chunks_exact(3) {
+        for t in indices.as_chunks::<3>().0 {
             result.push([point(t[0]), point(t[1]), point(t[2])]);
         }
     }
@@ -163,7 +163,7 @@ impl MapScene {
             let first_vertex = mesh.vertex_count();
             let first_chunk = mesh.chunks.len();
             for chunk in chunks.into_values() {
-                let bounds = chunk.vertices.chunks_exact(2).fold(
+                let bounds = chunk.vertices.as_chunks::<2>().0.iter().fold(
                     [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY],
                     |b, v| [b[0].min(v[0]), b[1].min(v[1]), b[2].max(v[0]), b[3].max(v[1])],
                 );

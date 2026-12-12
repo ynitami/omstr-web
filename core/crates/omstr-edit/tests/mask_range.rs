@@ -1,3 +1,5 @@
+#![allow(clippy::type_complexity, reason = "期待の表の一行をタプルで並べ、ループの頭で名前を付ける")]
+
 use omstr_edit::mask_editing::{add_mask_section, remove_mask_section, set_white_opacity, update_mask_section, MaskEditError};
 use omstr_edit::mask_problems::{mask_problems_added, mask_troubles, MaskTrouble};
 use omstr_edit::mask_ranges::{

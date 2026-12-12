@@ -20,3 +20,6 @@ testing = []
 
 [dev-dependencies]
 omstr-edit = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true
