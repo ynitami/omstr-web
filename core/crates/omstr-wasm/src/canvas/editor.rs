@@ -13,10 +13,13 @@ use omstr_export::canvas_tags::BundledTagFont;
 use omstr_model::event::{CourseControl, CourseControlID, CourseElement, CourseID, Event};
 use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
-use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
 use super::{stage_of, CanvasSession};
+use super::views::{
+    CanvasHitsView, ClickView, CourseRowView, DockSlotView, EditorStateView, HandleEndView, HistoryStepView, HitKind, HitTestView, LaterWorkView, LetterKeyView, MapMenuView,
+    MenuEntryView, MenuItemView, OutcomeView, PageMessageView, SelectionView, StageRowView, ToolView, WindowHitView,
+};
 use crate::dock::{self, DockSlot};
 
 pub struct OpenMenu {
@@ -48,72 +51,73 @@ fn code_of(event: &Event, id: &CourseControlID) -> Option<String> {
     in_courses.or_else(in_forks).and_then(|placed| event.control(&placed.control_id)).map(|control| control.code.clone())
 }
 
-pub fn selection_json(event: &Event, selection: &Selection) -> Value {
-    let course_control = |kind: &str, id: &CourseControlID| json!({ "kind": kind, "id": id.raw_value(), "code": code_of(event, id) });
-    let leg = |kind: &str, from: &CourseControlID, to: &CourseControlID| {
-        json!({ "kind": kind, "from": from.raw_value(), "to": to.raw_value(), "fromCode": code_of(event, from), "toCode": code_of(event, to) })
-    };
+pub fn selection_view(event: &Event, selection: &Selection) -> SelectionView {
+    let code = |id: &CourseControlID| code_of(event, id);
     match selection {
-        Selection::Control(id) => course_control("control", id),
-        Selection::Number(id) => course_control("number", id),
-        Selection::PoolControl(id) => json!({ "kind": "poolControl", "id": id.raw_value(), "code": event.control(id).map(|control| control.code.clone()) }),
-        Selection::Leg { from, to } => leg("leg", from, to),
-        Selection::Bend { from, to, index } => {
-            let mut value = leg("bend", from, to);
-            value["index"] = json!(index);
-            value
-        }
-        Selection::Handle { from, to, segment, end } => {
-            let mut value = leg("handle", from, to);
-            value["segment"] = json!(segment);
-            value["end"] = json!(match end {
-                HandleEnd::Start => "start",
-                HandleEnd::End => "end",
-            });
-            value
-        }
-        Selection::Special(id) => json!({ "kind": "special", "id": id.raw_value() }),
+        Selection::Control(id) => SelectionView::Control { id: id.raw_value().to_owned(), code: code(id) },
+        Selection::Number(id) => SelectionView::Number { id: id.raw_value().to_owned(), code: code(id) },
+        Selection::PoolControl(id) => SelectionView::PoolControl { id: id.raw_value().to_owned(), code: event.control(id).map(|control| control.code.clone()) },
+        Selection::Leg { from, to } => SelectionView::Leg { from: from.raw_value().to_owned(), to: to.raw_value().to_owned(), from_code: code(from), to_code: code(to) },
+        Selection::Bend { from, to, index } => SelectionView::Bend { from: from.raw_value().to_owned(), to: to.raw_value().to_owned(), from_code: code(from), to_code: code(to), index: *index },
+        Selection::Handle { from, to, segment, end } => SelectionView::Handle {
+            from: from.raw_value().to_owned(),
+            to: to.raw_value().to_owned(),
+            from_code: code(from),
+            to_code: code(to),
+            segment: *segment,
+            end: match end {
+                HandleEnd::Start => HandleEndView::Start,
+                HandleEnd::End => HandleEndView::End,
+            },
+        },
+        Selection::Special(id) => SelectionView::Special { id: id.raw_value().to_owned() },
     }
 }
 
-fn window_hit_json(hit: &MapWindowHit) -> Value {
-    json!({ "sheet": hit.sheet.raw_value(), "window": hit.window.raw_value() })
+fn window_hit_view(hit: &MapWindowHit) -> WindowHitView {
+    WindowHitView { sheet: hit.sheet.raw_value().to_owned(), window: hit.window.raw_value().to_owned() }
 }
 
-pub fn canvas_hits_json(hits: &CanvasHits) -> Value {
-    json!({
-        "windowTag": hits.window_tag.as_ref().map(window_hit_json),
-        "windowLine": hits.window_line.as_ref().map(window_hit_json),
-        "windowHandle": hits.window_handle.as_ref().map(|(hit, _)| window_hit_json(hit)),
-        "splitTag": hits.split_tag.as_ref().map(|id| id.raw_value()),
-        "printArea": hits.print_area.is_some(),
-        "descriptionTable": hits.description_table,
-        "customObject": hits.custom_object.as_ref().map(|id| id.raw_value()),
-    })
+pub fn canvas_hits_view(hits: &CanvasHits) -> CanvasHitsView {
+    CanvasHitsView {
+        window_tag: hits.window_tag.as_ref().map(window_hit_view),
+        window_line: hits.window_line.as_ref().map(window_hit_view),
+        window_handle: hits.window_handle.as_ref().map(|(hit, _)| window_hit_view(hit)),
+        split_tag: hits.split_tag.as_ref().map(|id| id.raw_value().to_owned()),
+        print_area: hits.print_area.is_some(),
+        description_table: hits.description_table,
+        custom_object: hits.custom_object.as_ref().map(|id| id.raw_value().to_owned()),
+    }
 }
 
-pub fn hit_kind(hits: &CanvasHits, picked: Option<&Selection>) -> &'static str {
+pub fn hit_kind(hits: &CanvasHits, picked: Option<&Selection>) -> HitKind {
     if hits.window_tag.is_some() {
-        "windowTag"
+        HitKind::WindowTag
     } else if hits.split_tag.is_some() {
-        "splitTag"
+        HitKind::SplitTag
     } else {
         match picked {
-            Some(Selection::Control(_) | Selection::Number(_) | Selection::PoolControl(_)) => "control",
-            Some(_) => "other",
-            None => "empty",
+            Some(Selection::Control(_) | Selection::Number(_) | Selection::PoolControl(_)) => HitKind::Control,
+            Some(_) => HitKind::Other,
+            None => HitKind::Empty,
         }
     }
 }
 
-pub fn outcome_json(outcome: &Outcome) -> Value {
+pub fn outcome_view(outcome: &Outcome) -> OutcomeView {
     match outcome {
-        Outcome::Done => json!({ "kind": "done" }),
-        Outcome::Opened(_) => json!({ "kind": "opened" }),
-        Outcome::Later(call) => json!({ "kind": "later", "work": match call.work {
-            LaterWork::RegistrationClick => "registrationClick",
-        } }),
+        Outcome::Done => OutcomeView::Done,
+        Outcome::Opened(_) => OutcomeView::Opened,
+        Outcome::Later(call) => OutcomeView::Later {
+            work: match call.work {
+                LaterWork::RegistrationClick => LaterWorkView::RegistrationClick,
+            },
+        },
     }
+}
+
+fn to_json(view: &impl serde::Serialize) -> String {
+    serde_json::to_string(view).expect("境目の型は JSON に書ける")
 }
 
 fn escape_step_name(step: EscapeStep) -> &'static str {
@@ -132,49 +136,43 @@ fn escape_step_name(step: EscapeStep) -> &'static str {
     }
 }
 
-fn slot_json(slot: DockSlot) -> Value {
-    json!({ "name": slot.name(), "key": slot.key().to_string(), "label": slot.label(), "title": slot.title(), "hasList": slot.has_list() })
+fn slot_view(slot: DockSlot) -> DockSlotView {
+    DockSlotView { name: slot.name(), key: slot.key().to_string(), label: slot.label(), title: slot.title(), has_list: slot.has_list() }
 }
 
-pub fn dock_json(slots: &[DockSlot]) -> Value {
-    Value::Array(slots.iter().copied().map(slot_json).collect())
+pub fn dock_view(slots: &[DockSlot]) -> Vec<DockSlotView> {
+    slots.iter().copied().map(slot_view).collect()
 }
 
-fn item_json(item: &MapMenuItem, commands: &mut Vec<MapMenuCommand>, question: &dyn Fn(&MapMenuCommand) -> Option<String>) -> Value {
+fn item_view(item: &MapMenuItem, commands: &mut Vec<MapMenuCommand>, question: &dyn Fn(&MapMenuCommand) -> Option<String>) -> MenuItemView {
     commands.push(item.command.clone());
-    json!({
-        "kind": "item",
-        "index": commands.len() - 1,
-        "title": item.title,
-        "keys": item.keys,
-        "enabled": item.is_enabled,
-        "checked": item.is_checked,
-        "destructive": item.is_destructive,
-        "help": item.help,
-        "confirm": question(&item.command),
-    })
+    MenuItemView {
+        index: commands.len() - 1,
+        title: item.title.clone(),
+        keys: item.keys.clone(),
+        enabled: item.is_enabled,
+        checked: item.is_checked,
+        destructive: item.is_destructive,
+        help: item.help.clone(),
+        confirm: question(&item.command),
+    }
 }
 
-fn menu_entries_json(entries: &[MapMenuEntry], commands: &mut Vec<MapMenuCommand>, question: &dyn Fn(&MapMenuCommand) -> Option<String>) -> Value {
-    Value::Array(
-        entries
-            .iter()
-            .map(|entry| match entry {
-                MapMenuEntry::Item(item) => item_json(item, commands, question),
-                MapMenuEntry::Submenu(title, items) => {
-                    json!({ "kind": "submenu", "title": title, "items": items.iter().map(|item| item_json(item, commands, question)).collect::<Vec<_>>() })
-                }
-                MapMenuEntry::Separator => json!({ "kind": "separator" }),
-            })
-            .collect(),
-    )
+fn menu_entry_views(entries: &[MapMenuEntry], commands: &mut Vec<MapMenuCommand>, question: &dyn Fn(&MapMenuCommand) -> Option<String>) -> Vec<MenuEntryView> {
+    entries
+        .iter()
+        .map(|entry| match entry {
+            MapMenuEntry::Item(item) => MenuEntryView::Item(item_view(item, commands, question)),
+            MapMenuEntry::Submenu(title, items) => MenuEntryView::Submenu { title: title.clone(), items: items.iter().map(|item| item_view(item, commands, question)).collect() },
+            MapMenuEntry::Separator => MenuEntryView::Separator,
+        })
+        .collect()
 }
 
-fn message_json(message: Option<&PageMessage>) -> Value {
-    match message {
-        Some(PageMessage::Info(text)) => json!({ "kind": "info", "text": text }),
-        Some(PageMessage::Failure(text)) => json!({ "kind": "failure", "text": text }),
-        None => Value::Null,
+fn message_view(message: Option<&PageMessage>) -> Option<PageMessageView> {
+    match message? {
+        PageMessage::Info(text) => Some(PageMessageView::Info { text: text.clone() }),
+        PageMessage::Failure(text) => Some(PageMessageView::Failure { text: text.clone() }),
     }
 }
 
@@ -194,43 +192,43 @@ impl CanvasSession {
         self.cache.refresh(&self.state);
     }
 
-    pub fn editor_state_json(&self) -> Value {
+    pub fn editor_state_view(&self) -> EditorStateView {
         let state = &self.state;
         let event = state.event();
         let tool = state.tool();
-        json!({
-            "stage": stage_number(state.stage()),
-            "stages": Stage::ALL.iter().map(|stage| json!({ "number": stage_number(*stage), "title": stage.title(), "numberedTitle": stage.numbered_title() })).collect::<Vec<_>>(),
-            "tool": {
-                "label": tool.label(),
-                "modeTitle": tool.mode_title(),
-                "slot": DockSlot::of_tool(tool).map(DockSlot::name),
-                "placesOnClick": tool.places_on_click(),
-                "oneShot": tool.is_one_shot(),
+        EditorStateView {
+            stage: stage_number(state.stage()),
+            stages: Stage::ALL.iter().map(|stage| StageRowView { number: stage_number(*stage), title: stage.title(), numbered_title: stage.numbered_title() }).collect(),
+            tool: ToolView {
+                label: tool.label(),
+                mode_title: tool.mode_title(),
+                slot: DockSlot::of_tool(tool).map(DockSlot::name),
+                places_on_click: tool.places_on_click(),
+                one_shot: tool.is_one_shot(),
             },
-            "pinnedSlot": state.pinned_tool().and_then(DockSlot::of_tool).map(DockSlot::name),
-            "paper": state.is_paper(),
-            "canShowPaper": state.can_show_paper(),
-            "course": state.course_id().map(|id| id.raw_value()),
-            "overview": state.course_display() == CourseDisplay::Overview,
-            "courses": event.courses.iter().map(|course| json!({ "id": course.id.raw_value(), "name": course.name })).collect::<Vec<_>>(),
-            "undo": { "count": state.undo_count(), "name": state.undo_action_name() },
-            "redo": { "count": state.redo_count(), "name": state.redo_action_name() },
-            "selection": state.selection().map(|selection| selection_json(event, selection)),
-            "group": state.group().members().iter().map(|member| selection_json(event, member)).collect::<Vec<_>>(),
-            "escapeStep": escape_step_name(state.escape_step()),
-            "pendingPoints": state.pending_points().len(),
-            "lightensWhite": state.lightens_white(),
-            "previewing": state.is_previewing(),
-            "revision": state.revision(),
-            "registering": state.registration().is_some(),
-            "pressNote": state.press_note(),
-            "message": message_json(state.message()),
-            "dock": dock_json(DockSlot::shown(state)),
-            "georeferenced": is_georeferenced(state),
-            "menuOpen": self.menu.is_some(),
-            "status": self.status_json(),
-        })
+            pinned_slot: state.pinned_tool().and_then(DockSlot::of_tool).map(DockSlot::name),
+            paper: state.is_paper(),
+            can_show_paper: state.can_show_paper(),
+            course: state.course_id().map(|id| id.raw_value().to_owned()),
+            overview: state.course_display() == CourseDisplay::Overview,
+            courses: event.courses.iter().map(|course| CourseRowView { id: course.id.raw_value().to_owned(), name: course.name.clone() }).collect(),
+            undo: HistoryStepView { count: state.undo_count(), name: state.undo_action_name().map(str::to_string) },
+            redo: HistoryStepView { count: state.redo_count(), name: state.redo_action_name().map(str::to_string) },
+            selection: state.selection().map(|selection| selection_view(event, selection)),
+            group: state.group().members().iter().map(|member| selection_view(event, member)).collect(),
+            escape_step: escape_step_name(state.escape_step()),
+            pending_points: state.pending_points().len(),
+            lightens_white: state.lightens_white(),
+            previewing: state.is_previewing(),
+            revision: state.revision(),
+            registering: state.registration().is_some(),
+            press_note: state.press_note().map(str::to_string),
+            message: message_view(state.message()),
+            dock: dock_view(DockSlot::shown(state)),
+            georeferenced: is_georeferenced(state),
+            menu_open: self.menu.is_some(),
+            status: self.status_view(),
+        }
     }
 }
 
@@ -249,12 +247,12 @@ impl CanvasSession {
     }
 
     pub fn editor_state(&self) -> String {
-        self.editor_state_json().to_string()
+        to_json(&self.editor_state_view())
     }
 
     pub fn dock_table(stage: u32, paper: bool) -> Result<String, JsError> {
         let slots = if paper { &dock::PAPER_DOCK_SLOTS[..] } else { DockSlot::of_stage(stage_of(stage)?) };
-        Ok(dock_json(slots).to_string())
+        Ok(to_json(&dock_view(slots)))
     }
 
     pub fn press_with(&mut self, x: f64, y: f64, tolerance: f64, click_count: u32, modifiers: u8) -> Result<(), JsError> {
@@ -276,7 +274,7 @@ impl CanvasSession {
     pub fn release(&mut self) -> String {
         let outcome = self.state.press_up();
         self.after_change();
-        outcome_json(&outcome).to_string()
+        to_json(&outcome_view(&outcome))
     }
 
     pub fn is_pressing(&self) -> bool {
@@ -287,12 +285,11 @@ impl CanvasSession {
         let point = MapPoint::new(x, y);
         let hits = self.sourced_hits(point, tolerance)?;
         let picked = self.state.pick(point, tolerance);
-        Ok(json!({
-            "kind": hit_kind(&hits, picked.as_ref()),
-            "canvas": canvas_hits_json(&hits),
-            "picked": picked.as_ref().map(|selection| selection_json(self.state.event(), selection)),
-        })
-        .to_string())
+        Ok(to_json(&HitTestView {
+            kind: hit_kind(&hits, picked.as_ref()),
+            canvas: canvas_hits_view(&hits),
+            picked: picked.as_ref().map(|selection| selection_view(self.state.event(), selection)),
+        }))
     }
 
     pub fn click_at(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
@@ -303,13 +300,12 @@ impl CanvasSession {
         self.state.press_down(&PressInput::new(point, tolerance).hits(hits.clone()));
         let outcome = self.state.press_up();
         self.after_change();
-        Ok(json!({
-            "kind": kind,
-            "canvas": canvas_hits_json(&hits),
-            "outcome": outcome_json(&outcome),
-            "selection": self.state.selection().map(|selection| selection_json(self.state.event(), selection)),
-        })
-        .to_string())
+        Ok(to_json(&ClickView {
+            kind,
+            canvas: canvas_hits_view(&hits),
+            outcome: outcome_view(&outcome),
+            selection: self.state.selection().map(|selection| selection_view(self.state.event(), selection)),
+        }))
     }
 
     pub fn hover_at(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
@@ -317,7 +313,7 @@ impl CanvasSession {
         let measure = BundledTagFont(&self.fonts);
         let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
         let found = hover_target(&mut self.state, &sources, MapPoint::new(x, y), tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))?;
-        Ok(found.map_or(Value::Null, |selection| selection_json(self.state.event(), &selection)).to_string())
+        Ok(to_json(&found.map(|selection| selection_view(self.state.event(), &selection))))
     }
 
     pub fn choose_slot(&mut self, name: &str) -> Result<Option<String>, JsError> {
@@ -336,14 +332,13 @@ impl CanvasSession {
 
     pub fn letter_key(&mut self, key: &str) -> String {
         let mut characters = key.chars();
-        let (Some(character), None) = (characters.next(), characters.next()) else { return json!({ "taken": false }).to_string() };
+        let (Some(character), None) = (characters.next(), characters.next()) else { return to_json(&LetterKeyView { taken: false, failure: None }) };
         let result = dock::press_key(character, &mut self.state, &self.dock_choices);
         self.after_change();
-        match result {
-            Some(failure) => json!({ "taken": true, "failure": failure }),
-            None => json!({ "taken": false }),
-        }
-        .to_string()
+        to_json(&match result {
+            Some(failure) => LetterKeyView { taken: true, failure: failure.map(str::to_owned) },
+            None => LetterKeyView { taken: false, failure: None },
+        })
     }
 
     pub fn enter_stage(&mut self, stage: u32) -> Result<(), JsError> {
@@ -399,13 +394,13 @@ impl CanvasSession {
     pub fn return_key(&mut self) -> String {
         let outcome = self.state.return_key();
         self.after_change();
-        outcome_json(&outcome).to_string()
+        to_json(&outcome_view(&outcome))
     }
 
     pub fn delete_key(&mut self) -> String {
         let outcome = if self.state.delete_selected_window() { Outcome::Done } else { self.state.delete_key_pressed() };
         self.after_change();
-        outcome_json(&outcome).to_string()
+        to_json(&outcome_view(&outcome))
     }
 
     pub fn arrow_key(&mut self, dx: f64, dy: f64) -> bool {
@@ -417,7 +412,7 @@ impl CanvasSession {
     pub fn open_menu(&mut self, x: f64, y: f64, tolerance: f64) -> String {
         self.menu = None;
         let point = MapPoint::new(x, y);
-        let Some(picked) = self.state.menu_target(point, tolerance) else { return Value::Null.to_string() };
+        let Some(picked) = self.state.menu_target(point, tolerance) else { return to_json(&None::<MapMenuView>) };
         let members = self.state.prepare_menu(&picked);
         let entries = self.state.map_menu(&picked, &members, Some(point));
         let mut commands = Vec::new();
@@ -426,11 +421,11 @@ impl CanvasSession {
             MapMenuCommand::DeleteControl(id) => Some(state.delete_control_question(id)),
             _ => None,
         };
-        let entries = menu_entries_json(&entries, &mut commands, &question);
+        let entries = menu_entry_views(&entries, &mut commands, &question);
         let title = self.state.menu_title(&picked);
         self.menu = Some(OpenMenu { picked, members, commands });
         self.after_change();
-        json!({ "title": title, "entries": entries }).to_string()
+        to_json(&MapMenuView { title, entries })
     }
 
     pub fn choose_menu(&mut self, index: u32) -> Result<String, JsError> {
@@ -441,7 +436,7 @@ impl CanvasSession {
             _ => self.state.run_menu_with_members(command, &menu.picked, &menu.members),
         };
         self.after_change();
-        Ok(outcome_json(&outcome).to_string())
+        Ok(to_json(&outcome_view(&outcome)))
     }
 
     pub fn close_menu(&mut self) {
