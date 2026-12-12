@@ -217,6 +217,9 @@ test.describe("地図の段階のページ", () => {
       await drawn(pane);
       expect((await mapState(pane)).underlays[0].lowerPurplePosition).toBe(0);
       expect((await mapPixels(pane)).equals(inserted)).toBe(false);
+      await reopen(pane, "underlays-purple");
+      const kept = (await mapState(pane)).underlays[0];
+      expect([kept.purpleBlend, kept.lowerPurplePosition]).toEqual(["insert", 0]);
     } finally {
       await projects.close();
     }
