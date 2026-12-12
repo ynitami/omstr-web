@@ -15,6 +15,9 @@ use crate::terrain::{Terrain, Vegetation};
 
 const CONTOUR_ISOMS: [i64; 2] = [101, 102];
 const VEGETATION_ISOMS: [i64; 9] = [401, 402, 403, 404, 406, 407, 408, 409, 410];
+const PATH_ISOMS: [i64; 7] = [502, 503, 504, 505, 506, 507, 508];
+const BARRIER_ISOMS: [i64; 1] = [201];
+const IMPASSABLE_ISOMS: [i64; 2] = [301, 307];
 
 /// OCAD の縮尺の設定（実座標）から位置合わせを作る。下絵として使うときと同じ式
 pub fn georeferencer(file: &OcadFile) -> Result<Georeferencer, String> {
@@ -32,7 +35,7 @@ pub fn georeferencer(file: &OcadFile) -> Result<Georeferencer, String> {
     Georeferencer::from_reference(&reference, CoordinateSystemCatalog::bundled()).map_err(|problem| problem.explanation())
 }
 
-/// 等高線（計曲線を含む、補助曲線は除く）と植生の面を取り出し、軌跡と同じ平面座標に移す
+/// 等高線（計曲線を含む、補助曲線は除く）・植生・道・崖・入れない水域を取り出し、軌跡と同じ平面座標に移す
 pub fn terrain_from_ocad(bytes: &[u8], frame: &LocalFrame, contour_interval_m: f64) -> Result<Terrain, String> {
     let file = OcadFile::parse(bytes).map_err(|error| format!("OCAD を読めません: {error:?}"))?;
     let georeferencer = georeferencer(&file)?;
@@ -40,16 +43,39 @@ pub fn terrain_from_ocad(bytes: &[u8], frame: &LocalFrame, contour_interval_m: f
         let geo = georeferencer.geographic(*p);
         frame.to_xy(LatLon::new(geo.latitude, geo.longitude))
     };
-    let isoms: BTreeSet<i64> = CONTOUR_ISOMS.into_iter().chain(VEGETATION_ISOMS).collect();
+    let isoms: BTreeSet<i64> =
+        CONTOUR_ISOMS.into_iter().chain(VEGETATION_ISOMS).chain(PATH_ISOMS).chain(BARRIER_ISOMS).chain(IMPASSABLE_ISOMS).collect();
     let mut terrain = Terrain::new(contour_interval_m);
     for feature in UnderlayFeatures::extract(&file, &isoms, &AffineTransform2D::IDENTITY) {
         let FeatureOrigin::Underlay { isom, .. } = feature.origin else { continue };
-        match (&feature.shape, Vegetation::from_isom(isom)) {
-            (FeatureShape::Line(line), None) => terrain.add_contour(line.points.iter().map(to_local).collect()),
-            (FeatureShape::Area { rings }, Some(class)) => {
-                terrain.add_area(class, rings.iter().map(|ring| ring.points.iter().map(to_local).collect()).collect())
+        let line = || match &feature.shape {
+            FeatureShape::Line(line) => Some(line.points.iter().map(to_local).collect::<Vec<_>>()),
+            _ => None,
+        };
+        let rings = || match &feature.shape {
+            FeatureShape::Area { rings } => Some(rings.iter().map(|ring| ring.points.iter().map(to_local).collect()).collect::<Vec<_>>()),
+            _ => None,
+        };
+        if CONTOUR_ISOMS.contains(&isom) {
+            if let Some(points) = line() {
+                terrain.add_contour(points);
             }
-            _ => {}
+        } else if PATH_ISOMS.contains(&isom) {
+            if let Some(points) = line() {
+                terrain.add_path(points);
+            }
+        } else if BARRIER_ISOMS.contains(&isom) {
+            if let Some(points) = line() {
+                terrain.add_barrier(points);
+            }
+        } else if IMPASSABLE_ISOMS.contains(&isom) {
+            if let Some(rings) = rings() {
+                terrain.add_impassable(rings);
+            }
+        } else if let Some(class) = Vegetation::from_isom(isom) {
+            if let Some(rings) = rings() {
+                terrain.add_area(class, rings);
+            }
         }
     }
     Ok(terrain)

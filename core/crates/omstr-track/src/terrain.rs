@@ -64,6 +64,9 @@ pub struct Terrain {
     pub contour_interval_m: f64,
     contours: Vec<Bounded<Vec<Xy>>>,
     areas: Vec<Bounded<(Vegetation, Vec<Vec<Xy>>)>>,
+    paths: Vec<Bounded<Vec<Xy>>>,
+    barriers: Vec<Bounded<Vec<Xy>>>,
+    impassable: Vec<Bounded<Vec<Vec<Xy>>>>,
 }
 
 impl Terrain {
@@ -83,6 +86,61 @@ impl Terrain {
             let (min, max) = bounds(rings.iter().flatten());
             self.areas.push(Bounded { value: (class, rings), min, max });
         }
+    }
+
+    /// 道・小径（ISOM 502〜508）。植生より優先して走りやすい所として扱う
+    pub fn add_path(&mut self, points: Vec<Xy>) {
+        if points.len() >= 2 {
+            let (min, max) = bounds(&points);
+            self.paths.push(Bounded { value: points, min, max });
+        }
+    }
+
+    /// 越えられない線（崖など）
+    pub fn add_barrier(&mut self, points: Vec<Xy>) {
+        if points.len() >= 2 {
+            let (min, max) = bounds(&points);
+            self.barriers.push(Bounded { value: points, min, max });
+        }
+    }
+
+    /// 入れない面（深い水域など）
+    pub fn add_impassable(&mut self, rings: Vec<Vec<Xy>>) {
+        if !rings.is_empty() {
+            let (min, max) = bounds(rings.iter().flatten());
+            self.impassable.push(Bounded { value: rings, min, max });
+        }
+    }
+
+    pub fn contours(&self) -> impl Iterator<Item = &[Xy]> {
+        self.contours.iter().map(|c| c.value.as_slice())
+    }
+
+    pub fn paths(&self) -> impl Iterator<Item = &[Xy]> {
+        self.paths.iter().map(|c| c.value.as_slice())
+    }
+
+    pub fn barriers(&self) -> impl Iterator<Item = &[Xy]> {
+        self.barriers.iter().map(|c| c.value.as_slice())
+    }
+
+    pub fn path_count(&self) -> usize {
+        self.paths.len()
+    }
+
+    pub fn distance_to_path(&self, p: Xy, within: f64) -> Option<f64> {
+        self.paths
+            .iter()
+            .filter(|c| p.x >= c.min.x - within && p.x <= c.max.x + within && p.y >= c.min.y - within && p.y <= c.max.y + within)
+            .flat_map(|c| c.value.windows(2).map(move |edge| crate::geo::distance_to_segment(p, edge[0], edge[1])))
+            .filter(|d| *d <= within)
+            .min_by(f64::total_cmp)
+    }
+
+    pub fn is_impassable(&self, p: Xy) -> bool {
+        self.impassable
+            .iter()
+            .any(|area| p.x >= area.min.x && p.x <= area.max.x && p.y >= area.min.y && p.y <= area.max.y && contains(&area.value, p))
     }
 
     pub fn contour_count(&self) -> usize {

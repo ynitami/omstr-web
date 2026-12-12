@@ -210,7 +210,7 @@ fn terrain_facts(samples: &[Sample], slice: &[Sample], smoothed: &[Xy], terrain:
 }
 
 /// 1 秒ごとの GPS の揺れをそのまま足すと走った距離が 1〜5 割増える
-fn smoothed_position(samples: &[Sample], index: usize, half_window_s: f64) -> Xy {
+pub(crate) fn smoothed_position(samples: &[Sample], index: usize, half_window_s: f64) -> Xy {
     let center = samples[index].time;
     let (mut sum, mut count) = (Xy::default(), 0.0);
     for sample in samples[..index].iter().rev().take_while(|s| center - s.time <= half_window_s).chain(

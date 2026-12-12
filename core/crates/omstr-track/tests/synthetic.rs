@@ -1,3 +1,4 @@
+use omstr_track::causes::Cause;
 use omstr_track::course::CourseDefinition;
 use omstr_track::geo::LocalFrame;
 use omstr_track::gpx::parse_gpx;
@@ -56,18 +57,65 @@ fn the_planted_wobble_and_stop_are_reported_on_the_right_legs() {
 
 /// 直線の方位だけを基準にすると、ルートの違いもブレとして出てしまう。
 /// 設計に戻す点としてテストに残す
+fn causes(analysis: &omstr_track::Analysis, run: usize, leg: usize, slowdown: bool) -> Vec<Vec<Cause>> {
+    let route = analysis.runs[run].routes[leg].as_ref().unwrap();
+    let list = if slowdown { &route.slowdowns } else { &route.off_direction };
+    list.iter().map(|d| d.causes.clone()).collect()
+}
+
 #[test]
-fn a_longer_route_choice_is_not_yet_told_apart_from_a_wobble() {
+fn going_round_the_thicket_is_told_apart_from_a_wobble() {
     let analysis = analysis();
-    let other = analysis.runs[2].legs[1].as_ref().unwrap();
-    assert!(other.distance_ratio().unwrap() > 1.1);
-    assert!(!other.off_direction.is_empty());
+    assert_eq!(causes(&analysis, 2, 1, false), vec![vec![Cause::AvoidsRough]]);
+    assert_eq!(causes(&analysis, 0, 2, false), vec![vec![Cause::Direction]]);
+    assert_eq!(causes(&analysis, 1, 3, false), vec![vec![Cause::Direction]]);
+}
+
+#[test]
+fn the_planted_stop_is_a_stop() {
+    assert_eq!(causes(&analysis(), 0, 4, true), vec![vec![Cause::Stop]]);
+}
+
+#[test]
+fn the_wobble_costs_route_loss_and_the_stop_costs_execution_loss() {
+    let analysis = analysis();
+    let json = analysis.to_json().pretty();
+    assert!(json.contains("\"routeLossS\""));
+    let reference = analysis.runs[0].reference_speed_mps().unwrap();
+    let loss = |leg: usize| {
+        let route = analysis.runs[0].routes[leg].as_ref().unwrap();
+        let easiest = analysis.baselines[leg].as_ref().unwrap().easiest.as_ref().unwrap().1.equivalent_m;
+        let time = analysis.runs[0].legs[leg].as_ref().unwrap().time_s;
+        let expected = route.actual.equivalent_m / reference;
+        (expected - easiest / reference, time - expected)
+    };
+    let (route_loss, execution_loss) = loss(2);
+    assert!(route_loss > 40.0 && execution_loss < 25.0, "{route_loss} {execution_loss}");
+    let (route_loss, execution_loss) = loss(4);
+    assert!(route_loss < 5.0 && execution_loss > 25.0, "{route_loss} {execution_loss}");
+}
+
+#[test]
+fn the_easiest_route_is_no_dearer_than_the_straight_line() {
+    let analysis = analysis();
+    for baseline in analysis.baselines.iter().flatten() {
+        let easiest = &baseline.easiest.as_ref().unwrap().1;
+        assert!(easiest.equivalent_m <= baseline.straight.equivalent_m + 2.0, "{} {}", easiest.equivalent_m, baseline.straight.equivalent_m);
+    }
+}
+
+#[test]
+fn findings_carry_a_versioned_vocabulary() {
+    let json = analysis().to_json().pretty();
+    assert!(json.contains("\"version\": \"causes-1\""));
+    assert_eq!(json.matches("\"kind\": \"slowdown\"").count(), 1);
+    assert!(json.contains("\"legKey\": \"31-32\""));
 }
 
 #[test]
 fn json_has_the_schema_and_one_entry_per_run() {
     let json = analysis().to_json().pretty();
-    assert!(json.contains("\"schema\": \"omstr-track/spike-2\""));
+    assert!(json.contains("\"schema\": \"omstr-track/spike-3\""));
     assert_eq!(json.matches("\"alignment\"").count(), 3);
 }
 
