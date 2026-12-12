@@ -56,7 +56,7 @@ step "自動更新の確かめに使う二つのビルド"
 (cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_A" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-a")
 (cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_B" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-b")
 
-for project in webkit chromium; do
+for project in ${OMSTR_BROWSERS:-webkit chromium}; do
   step "Playwright $project（並列 $jobs）"
   (cd "$root/web" && ./node_modules/.bin/playwright test --project="$project" --workers="$jobs")
 done
