@@ -38,6 +38,28 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 
 コードにコメントを書かない。意図は名前・型・テストの名前で表す。`scripts/check-comments.mjs` が確かめ、出どころの表示のような例外は理由と一緒にその中の一覧に置く。
 
+## 依存・地図・Purple Pen の表示
+
+`scripts/check-repository-rules.mjs`（`scripts/test.sh` から流れる）が確かめる。
+
+- 依存に足してよいのは、`allowedLicenses` のライセンスのもの（フォントは `allowedFontLicenses`）。MPL-2.0 は手を加えずに使う。縛るのは直接足す依存と配信の成果物に入る物だけで、ビルドとテストの道具の推移的な依存は縛らない
+- 版を固定する。Rust は `core/Cargo.toml` の `[workspace.dependencies]` に `=x.y.z`、npm は `web/package.json` に `x.y.z`
+- 配信に入る依存とフォントは `THIRD_PARTY_NOTICES.md` に書く（`scripts/third-party-list.mjs --check` も確かめる）
+- 地図のファイル（`mapDataSuffixes`）は、`fixtures/` の下の合成の見本だけをコミットする。`.gitignore` の `*.ocd` と `!fixtures/**/*.ocd` を残す。`web/dist` には .ocd を入れない（`web/tests/maps.spec.ts`）
+- Purple Pen から移植したファイルは、冒頭の著作権表示・ライセンス文・取得元（リポジトリとコミット）を残し、`THIRD_PARTY_NOTICES.md` の「Which notice covers which files」に挙げる
+
+## 判断で守る決まり
+
+機械では見分けられないので、ここで守る。
+
+- GPL・LGPL・AGPL のソースコード（OpenOrienteering Mapper、ocad2geojson など）は読まない。wiki やマニュアルなど、コードではない文書は読んでよい
+- 実地図から作ったもの（PNG・PDF・切り出し・写したプロジェクト）もコミットせず、`web/dist` にも入れない。`tmp/` に置き、報告からはパスで指す
+- 報告・コミット・PR の本文に人名を書かない。入力のファイル名に含まれる人名も書かない
+- 画面の文言は日本語にする
+- 実際に印刷しない
+- 宣伝や画面に Purple Pen の名前と作者名を使わない（`docs/migration-plan.md` の「権利」）
+- フォントを同梱するときは計画の確認 4 の決定に、保存形式に触れるときは確認 2 の決定と Decisions の「zip 形式と版の番号」に従う（`docs/migration-plan.md`）
+
 ## Rust と TS の境目
 
 - `web/src/editor/wasmTypes.ts` は Rust の `omstr-wasm/src/canvas/views.rs` から作る。手で直さない。型を変えたら `OMSTR_WRITE_WASM_TYPES=1 cargo test -p omstr-wasm --lib`（`core/` で）で作り直す。食い違うと `cargo test` が落ちる
