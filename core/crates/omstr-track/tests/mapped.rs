@@ -2,7 +2,13 @@ use omstr_track::analysis::{ReferenceSpeedSource, RunAnalysis};
 use omstr_track::causes::Cause;
 use omstr_track::report::Report;
 use omstr_track::synth::{self, Synthetic};
-use omstr_track::{analyze_on_map, Analysis, AnalysisSettings, MapFeatures, MapSettings, RunInput};
+use omstr_model::primitives::MapPoint;
+use omstr_track::analysis::CourseLeg;
+use omstr_track::map::{Vegetation, VegetationArea};
+use omstr_track::{analyze_on_map, Analysis, AnalysisError, AnalysisSettings, MapFeatures, MapSettings, RunInput};
+
+#[cfg(feature = "ocad")]
+const SYNTHETIC_OCD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/track/mapped/synthetic.ocd");
 
 fn analysis_on(map: &MapFeatures, settings: &AnalysisSettings, adjust: impl Fn(usize, &mut RunInput)) -> (Analysis, Vec<Synthetic>) {
     let frame = synth::frame();
@@ -165,8 +171,7 @@ fn settings_and_features_read_back_from_json() {
 #[cfg(feature = "ocad")]
 #[test]
 fn features_read_from_the_ocad_file_give_the_same_findings() {
-    let course = synth::course(synth::MAPPED);
-    let read = MapFeatures::from_ocad_for_course(&synth::map_ocd(), &course.georeference, synth::CONTOUR_INTERVAL_M).unwrap();
+    let read = features_from_the_fixture_ocd();
     let written = synth::map_features();
     assert_eq!(read.contours.len(), written.contours.len());
     assert_eq!(read.vegetation.len(), written.vegetation.len());
@@ -179,4 +184,109 @@ fn features_read_from_the_ocad_file_give_the_same_findings() {
     let causes = |report: Report| report.findings.into_iter().map(|f| (f.run, f.leg_key, f.causes)).collect::<Vec<_>>();
     let from_ocad = causes(analysis_on(&read, &AnalysisSettings::default(), |_, _| {}).0.report());
     assert_eq!(from_ocad, causes(mapped().0.report()));
+}
+
+#[cfg(feature = "ocad")]
+fn features_from_the_fixture_ocd() -> MapFeatures {
+    let course = synth::course(synth::MAPPED);
+    MapFeatures::from_ocad_for_course(&std::fs::read(SYNTHETIC_OCD).unwrap(), &course.georeference, synth::CONTOUR_INTERVAL_M).unwrap()
+}
+
+#[cfg(feature = "ocad")]
+#[test]
+fn the_fixture_ocd_is_the_synthetic_map_byte_for_byte() {
+    let written = synth::map_ocd();
+    if std::env::var_os("OMSTR_TRACK_BLESS").is_some() {
+        std::fs::write(SYNTHETIC_OCD, &written).unwrap();
+    }
+    let fixed = std::fs::read(SYNTHETIC_OCD).unwrap();
+    assert!(fixed == written, "fixtures/track/mapped/synthetic.ocd differs from synth::map_ocd()");
+}
+
+#[cfg(feature = "ocad")]
+#[test]
+fn a_wall_and_a_forbidden_area_read_from_the_ocad_file_cannot_be_crossed() {
+    use omstr_track::geo::Xy;
+    use omstr_track::route::{CostGrid, CostModel};
+    use omstr_track::terrain::Terrain;
+
+    let read = features_from_the_fixture_ocd();
+    let terrain = Terrain::new(&read, &synth::frame());
+    let grid = CostGrid::build(&terrain, &CostModel::default(), Xy::new(1050.0, -450.0), Xy::new(1900.0, 50.0), 5.0);
+    let [wall_from, wall_to] = synth::WALL;
+    let [low, high] = synth::FORBIDDEN_AREA;
+    let across_wall = [Xy::new((wall_from.x + wall_to.x) / 2.0, wall_from.y + 50.0), Xy::new((wall_from.x + wall_to.x) / 2.0, wall_from.y - 50.0)];
+    let across_area = [Xy::new((low.x + high.x) / 2.0, high.y + 50.0), Xy::new((low.x + high.x) / 2.0, low.y - 50.0)];
+    for line in [across_wall, across_area] {
+        assert!(terrain.crosses_impassable(&line), "{line:?}");
+        let route = grid.easiest_route(line[0], line[1]).unwrap();
+        assert!(!terrain.crosses_impassable(&route), "{route:?}");
+    }
+}
+
+fn leg<'a>(analysis: &'a Analysis, leg_key: &str) -> &'a CourseLeg {
+    analysis.map.as_ref().unwrap().legs.iter().find(|leg| analysis.course.leg_key(leg.from, leg.to) == leg_key).unwrap()
+}
+
+fn paper(x: f64, y: f64) -> MapPoint {
+    MapPoint::new(x / 10.0, y / 10.0)
+}
+
+#[test]
+fn a_pond_on_the_straight_line_blocks_it_and_the_easiest_route_goes_round() {
+    let mut features = synth::map_features();
+    let pond: Vec<MapPoint> = (0..8)
+        .map(|i| {
+            let angle = std::f64::consts::TAU * i as f64 / 8.0;
+            paper(1150.0 + 20.0 * angle.cos(), 2.0 + 20.0 * angle.sin())
+        })
+        .collect();
+    features.impassable.push(vec![pond]);
+    let analysis = analyze_on_map(&synth::course(synth::MAPPED), Some(&features), &[], &AnalysisSettings::default()).unwrap();
+    let leg = leg(&analysis, "S2-61");
+    assert!(leg.straight_blocked);
+    let (line, easiest) = leg.easiest.as_ref().unwrap();
+    assert!(line.len() > 2 && easiest.distance_m > leg.straight.distance_m, "{line:?}");
+    assert!(!analysis.map.as_ref().unwrap().terrain.crosses_impassable(line), "{line:?}");
+}
+
+#[test]
+fn the_straight_line_is_kept_when_the_grid_route_costs_more() {
+    let mut features = MapFeatures::new(synth::CONTOUR_INTERVAL_M);
+    features.vegetation.push(VegetationArea { class: Vegetation::Fight, rings: vec![vec![paper(1120.0, 20.0), paper(1130.0, 20.0), paper(1130.0, 30.0), paper(1120.0, 30.0)]] });
+    let mut settings = AnalysisSettings::default();
+    settings.map.grid_cell_m = 50.0;
+    let analysis = analyze_on_map(&synth::course(synth::MAPPED), Some(&features), &[], &settings).unwrap();
+    let leg = leg(&analysis, "S2-61");
+    assert!(!leg.straight_blocked);
+    assert_eq!(leg.straight.rough_m, 0.0);
+    let (line, easiest) = leg.easiest.as_ref().unwrap();
+    assert_eq!(line.len(), 2, "{line:?}");
+    assert_eq!(easiest, &leg.straight);
+}
+
+#[test]
+fn unusable_map_settings_are_refused() {
+    let course = synth::course(synth::MAPPED);
+    let map = synth::map_features();
+    let refused = |settings: MapSettings| {
+        let settings = AnalysisSettings { map: settings, ..AnalysisSettings::default() };
+        match analyze_on_map(&course, Some(&map), &[], &settings) {
+            Err(AnalysisError::MapSettings(problem)) => problem.field,
+            other => panic!("{:?}", other.map(|_| ())),
+        }
+    };
+    let read = |json: &str| serde_json::from_str::<MapSettings>(json).unwrap();
+    assert_eq!(refused(read(r#"{"gridCellM":0}"#)), "gridCellM");
+    assert_eq!(refused(read(r#"{"gridCellM":-5}"#)), "gridCellM");
+    assert_eq!(refused(read(r#"{"cost":{"fight":-1}}"#)), "cost.fight");
+    assert_eq!(refused(read(r#"{"cost":{"climbPerM":-0.5}}"#)), "cost.climbPerM");
+    assert_eq!(refused(read(r#"{"causes":{"stopSpeedMps":-0.1}}"#)), "causes.stopSpeedMps");
+    let mut settings = MapSettings::default();
+    settings.cost.path = f64::NAN;
+    assert_eq!(refused(settings), "cost.path");
+    settings = MapSettings::default();
+    settings.grid_cell_m = f64::INFINITY;
+    assert_eq!(refused(settings), "gridCellM");
+    assert!(analyze_on_map(&course, Some(&map), &[], &AnalysisSettings::default()).is_ok());
 }

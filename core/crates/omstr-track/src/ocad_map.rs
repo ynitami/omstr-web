@@ -6,7 +6,8 @@ use omstr_ocad::{
     Cmyk, OcadAreaSymbol, OcadColor, OcadCoordinate, OcadFile, OcadLineSymbol, OcadMapWriter, OcadObject, OcadObjectType,
     OcadParameterString, OcadParameterType, OcadSymbol, OcadSymbolKind,
 };
-use omstr_rules::{FeatureOrigin, FeatureShape, UnderlayFeatures};
+use omstr_model::event::RuleSetReference;
+use omstr_rules::{FeatureOrigin, FeatureShape, RuleSet, UnderlayFeatures};
 
 use crate::frame::MapGeoreference;
 use crate::map::{MapFeatures, Vegetation, BARRIER_ISOMS, CONTOUR_ISOMS, IMPASSABLE_ISOMS, PATH_ISOMS};
@@ -15,7 +16,7 @@ const HOLE_FLAG: i32 = 2;
 
 impl MapFeatures {
     pub fn from_ocad(bytes: &[u8], to_reference: &AffineTransform2D, contour_interval_m: f64) -> Result<MapFeatures, String> {
-        Ok(MapFeatures::from_file(&parse(bytes)?, to_reference, contour_interval_m))
+        MapFeatures::from_file(&parse(bytes)?, to_reference, contour_interval_m)
     }
 
     pub fn from_ocad_for_course(bytes: &[u8], course: &MapGeoreference, contour_interval_m: f64) -> Result<MapFeatures, String> {
@@ -38,24 +39,38 @@ impl MapFeatures {
         }
         let grid_to_course = course.paper_to_grid.inverted().ok_or("コースの座標設定が縮退しています")?;
         let to_course = map.paper_to_grid.concatenating(&grid_to_course);
-        Ok(MapFeatures::from_file(&file, &to_course.into(), contour_interval_m))
+        MapFeatures::from_file(&file, &to_course.into(), contour_interval_m)
     }
 
-    fn from_file(file: &OcadFile, to_reference: &AffineTransform2D, contour_interval_m: f64) -> MapFeatures {
-        let isoms: BTreeSet<i64> = MapFeatures::isom_numbers().collect();
+    pub fn obstacle_isoms() -> Result<BTreeSet<i64>, String> {
+        let rules = RuleSet::bundled(&RuleSetReference::current()).map_err(|error| error.message())?;
+        Ok(rules.impassable_crossing.underlay_symbols.iter().chain(&rules.forbidden_crossing.underlay_symbols).copied().collect())
+    }
+
+    fn from_file(file: &OcadFile, to_reference: &AffineTransform2D, contour_interval_m: f64) -> Result<MapFeatures, String> {
+        let obstacles = MapFeatures::obstacle_isoms()?;
+        let isoms: BTreeSet<i64> = MapFeatures::isom_numbers().chain(obstacles.iter().copied()).collect();
         let mut features = MapFeatures::new(contour_interval_m);
         for feature in UnderlayFeatures::extract(file, &isoms, to_reference) {
             let FeatureOrigin::Underlay { isom, .. } = feature.origin else { continue };
             let points = |line: &omstr_rules::FeaturePolyline| line.points.iter().map(|p| MapPoint::new(p.x, p.y)).collect::<Vec<_>>();
-            match &feature.shape {
-                FeatureShape::Line(line) => features.add_line(isom, points(line)),
-                FeatureShape::Area { rings } => features.add_area(isom, rings.iter().map(points).collect()),
+            match (&feature.shape, obstacles.contains(&isom)) {
+                (FeatureShape::Line(line), true) => features.barriers.push(points(line)),
+                (FeatureShape::Area { rings }, true) => features.impassable.push(rings.iter().map(points).collect()),
+                (FeatureShape::Line(line), false) => features.add_line(isom, points(line)),
+                (FeatureShape::Area { rings }, false) => features.add_area(isom, rings.iter().map(points).collect()),
             }
         }
-        features
+        Ok(features)
     }
 
     pub fn to_ocad(&self, reference: &GridReference) -> Result<Vec<u8>, String> {
+        self.to_ocad_with_obstacle_isoms(reference, &[], &[])
+    }
+
+    pub fn to_ocad_with_obstacle_isoms(&self, reference: &GridReference, barrier_isoms: &[i64], impassable_isoms: &[i64]) -> Result<Vec<u8>, String> {
+        let barrier_isom = |index: usize| barrier_isoms.get(index).copied().unwrap_or(BARRIER_ISOMS[0]);
+        let impassable_isom = |index: usize| impassable_isoms.get(index).copied().unwrap_or(IMPASSABLE_ISOMS[0]);
         let mut writer = OcadMapWriter::new();
         writer.colors.push(OcadColor::new(0, "Brown", Cmyk::new(0.0, 56.0, 100.0, 18.0)));
         writer.colors.push(OcadColor::new(1, "Green", Cmyk::new(76.0, 0.0, 91.0, 0.0)));
@@ -65,8 +80,14 @@ impl MapFeatures {
         let area_symbol = |isom: i64, name: &str, color: i64| OcadSymbol::new(isom * 1000, name, OcadSymbolKind::Area(OcadAreaSymbol::filled(color)));
         writer.symbols.push(line_symbol(CONTOUR_ISOMS[0], "Contour", 0));
         writer.symbols.push(line_symbol(PATH_ISOMS[3], "Path", 2));
-        writer.symbols.push(line_symbol(BARRIER_ISOMS[0], "Cliff", 2));
-        writer.symbols.push(area_symbol(IMPASSABLE_ISOMS[0], "Uncrossable water", 3));
+        let barrier_symbols: BTreeSet<i64> = (0..self.barriers.len()).map(barrier_isom).chain([BARRIER_ISOMS[0]]).collect();
+        for isom in barrier_symbols {
+            writer.symbols.push(line_symbol(isom, &format!("Barrier {isom}"), 2));
+        }
+        let impassable_symbols: BTreeSet<i64> = (0..self.impassable.len()).map(impassable_isom).chain([IMPASSABLE_ISOMS[0]]).collect();
+        for isom in impassable_symbols {
+            writer.symbols.push(area_symbol(isom, &format!("Impassable {isom}"), 3));
+        }
         let classes: BTreeSet<Vegetation> = self.vegetation.iter().map(|area| area.class).collect();
         for class in classes {
             writer.symbols.push(area_symbol(class.isom(), &format!("{class:?}"), 1));
@@ -77,11 +98,12 @@ impl MapFeatures {
         };
         self.contours.iter().for_each(|points| line(CONTOUR_ISOMS[0], points));
         self.paths.iter().for_each(|points| line(PATH_ISOMS[3], points));
-        self.barriers.iter().for_each(|points| line(BARRIER_ISOMS[0], points));
+        self.barriers.iter().enumerate().for_each(|(index, points)| line(barrier_isom(index), points));
         let areas = self
             .impassable
             .iter()
-            .map(|rings| (IMPASSABLE_ISOMS[0], rings))
+            .enumerate()
+            .map(|(index, rings)| (impassable_isom(index), rings))
             .chain(self.vegetation.iter().map(|area| (area.class.isom(), &area.rings)));
         for (isom, rings) in areas {
             let coordinates = rings

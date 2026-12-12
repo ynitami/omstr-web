@@ -2,7 +2,8 @@ use omstr_track::analysis::RunAnalysis;
 use omstr_track::legs::EpisodeKind;
 use omstr_track::passage::PassageSource;
 use omstr_track::synth::{self, Runner, Synthetic};
-use omstr_track::{analyze, Analysis, AnalysisSettings, PassageInput, RunInput};
+use omstr_track::causes::{Cause, CauseGroup};
+use omstr_track::{analyze, analyze_on_map, Analysis, AnalysisSettings, PassageInput, RunInput};
 
 fn analysis_of(course: &str, runners: &[Runner], adjust: impl Fn(usize, &mut RunInput)) -> (Analysis, Vec<Synthetic>) {
     let frame = synth::frame();
@@ -18,6 +19,14 @@ fn analysis_of(course: &str, runners: &[Runner], adjust: impl Fn(usize, &mut Run
         })
         .collect();
     (analyze(&synth::course(course), &inputs, &AnalysisSettings::default()).unwrap(), synthetic)
+}
+
+fn analysis_on_the_synthetic_map(course: &str, runners: &[Runner]) -> (Analysis, Vec<Synthetic>) {
+    let frame = synth::frame();
+    let synthetic: Vec<Synthetic> = runners.iter().map(|runner| synth::synthesize(runner, &frame)).collect();
+    let inputs: Vec<RunInput> = runners.iter().zip(&synthetic).map(|(runner, s)| RunInput::new(runner.name, s.gpx.clone())).collect();
+    let map = synth::map_features();
+    (analyze_on_map(&synth::course(course), Some(&map), &inputs, &AnalysisSettings::default()).unwrap(), synthetic)
 }
 
 fn straight() -> (Analysis, Vec<Synthetic>) {
@@ -222,4 +231,63 @@ fn a_broken_gpx_is_reported_and_the_others_still_run() {
     let report = analysis.report();
     assert_eq!(report.problems.len(), 1);
     assert_eq!(report.runs.len(), 1);
+}
+
+#[test]
+fn passages_on_every_course_are_the_same_with_the_map_given() {
+    for (course, runners) in [
+        (synth::STRAIGHT, synth::straight_runners()),
+        (synth::FORKED, synth::forked_runners()),
+        (synth::BUTTERFLY, synth::butterfly_runners()),
+    ] {
+        let (analysis, synthetic) = analysis_on_the_synthetic_map(course, &runners);
+        assert!(analysis.map.is_some(), "{course}");
+        assert_passages_match(&analysis, &synthetic, &runners);
+    }
+    let (analysis, _) = analysis_on_the_synthetic_map(synth::FORKED, &synth::forked_runners());
+    assert_eq!(codes(&analysis, run(&analysis, 0)), ["S", "31", "41", "32", "F"]);
+    assert_eq!(codes(&analysis, run(&analysis, 1)), ["S", "31", "42", "32", "F"]);
+    let (analysis, _) = analysis_on_the_synthetic_map(synth::BUTTERFLY, &synth::butterfly_runners());
+    assert_eq!(analysis.leg_keys(run(&analysis, 0)), ["S-31", "31-36", "36-38", "38-36", "36-37", "37-36", "36-F"]);
+}
+
+#[test]
+fn a_skipped_control_stays_missing_with_the_map_given() {
+    let (analysis, _) = analysis_on_the_synthetic_map(synth::STRAIGHT, &synth::straight_runners());
+    let c = run(&analysis, 3);
+    assert!(c.detection.passages[3].is_none());
+    assert!(c.legs[2].is_none() && c.legs[3].is_none());
+    assert!(c.routes[2].is_none() && c.routes[3].is_none());
+    assert!(c.routes[1].is_some() && c.routes[4].is_some());
+    let report = analysis.report();
+    assert!(report.findings.iter().all(|f| f.run != "Cさん" || !["32-33", "33-34"].contains(&f.leg_key.as_str())));
+}
+
+#[test]
+fn the_planted_habits_come_out_with_causes_with_the_map_given() {
+    let (analysis, _) = analysis_on_the_synthetic_map(synth::STRAIGHT, &synth::straight_runners());
+    let report = analysis.report();
+    let planted = [
+        ("自分", "32-33", "off_direction", Cause::Direction),
+        ("自分", "34-35", "stop", Cause::Stop),
+        ("Bさん", "31-32", "off_direction", Cause::Direction),
+        ("Bさん", "34-35", "reversal", Cause::Direction),
+    ];
+    for (name, leg_key, kind, cause) in planted {
+        assert!(
+            report.findings.iter().any(|f| f.run == name && f.leg_key == leg_key && f.kind == kind && f.causes.contains(&cause)),
+            "{name} {leg_key} should show {kind} with {cause:?}"
+        );
+    }
+    let planted_legs = [("自分", "32-33"), ("自分", "34-35"), ("Aさん", "34-35"), ("Bさん", "31-32"), ("Bさん", "34-35")];
+    for finding in &report.findings {
+        assert!(planted_legs.contains(&(finding.run.as_str(), finding.leg_key.as_str())), "{} {} {} was not planted", finding.run, finding.leg_key, finding.kind);
+        assert!(!finding.causes.is_empty() && finding.unexplained_by_map.is_some(), "{} {} {}", finding.run, finding.leg_key, finding.kind);
+        assert!(finding.causes.iter().all(|cause| cause.applies_to().contains(&finding.group)), "{finding:?}");
+    }
+    assert!(report.findings.iter().any(|f| f.group == CauseGroup::Slowdown));
+    for (course, runners) in [(synth::FORKED, synth::forked_runners()), (synth::BUTTERFLY, synth::butterfly_runners())] {
+        let report = analysis_on_the_synthetic_map(course, &runners).0.report();
+        assert!(report.findings.is_empty(), "{course}: {:?}", report.findings);
+    }
 }

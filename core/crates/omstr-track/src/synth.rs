@@ -23,6 +23,10 @@ pub const MAPPED: &str = "mapped";
 pub const CONTOUR_INTERVAL_M: f64 = 5.0;
 pub const HILL: Xy = Xy::new(1500.0, 300.0);
 pub const HILL_HEIGHT_M: f64 = 20.0;
+pub const BARRIER_ISOMS: [i64; 2] = [201, 518];
+pub const IMPASSABLE_ISOMS: [i64; 2] = [301, 520];
+pub const WALL: [Xy; 2] = [Xy::new(1650.0, -200.0), Xy::new(1750.0, -200.0)];
+pub const FORBIDDEN_AREA: [Xy; 2] = [Xy::new(1200.0, -260.0), Xy::new(1300.0, -190.0)];
 
 /// 地図の上での位置（m）。1:10000 なので地図の mm はこの 1/10
 pub fn controls() -> Vec<(&'static str, ControlKind, Xy)> {
@@ -143,12 +147,15 @@ pub fn map_features() -> MapFeatures {
     let mut lake = circle(Xy::new(1150.0, 120.0), 30.0, 8);
     lake.pop();
     features.impassable.push(vec![lake]);
+    features.barriers.push(WALL.iter().map(|p| paper(p.x, p.y)).collect());
+    let [low, high] = FORBIDDEN_AREA;
+    features.impassable.push(vec![rectangle(low.x, low.y, high.x, high.y)]);
     features
 }
 
 #[cfg(feature = "ocad")]
 pub fn map_ocd() -> Vec<u8> {
-    map_features().to_ocad(&grid_reference()).expect("the synthetic map writes")
+    map_features().to_ocad_with_obstacle_isoms(&grid_reference(), &BARRIER_ISOMS, &IMPASSABLE_ISOMS).expect("the synthetic map writes")
 }
 
 pub fn frame() -> MapFrame {

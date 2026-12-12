@@ -14,7 +14,7 @@ ocad = ["dep:omstr-ocad", "dep:omstr-rules"]
 omstr-model = { workspace = true }
 omstr-ocad = { workspace = true, optional = true }
 omstr-path = { workspace = true }
-omstr-rules = { path = "../omstr-rules", optional = true }
+omstr-rules = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

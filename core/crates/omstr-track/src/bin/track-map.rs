@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use omstr_track::{MapFeatures, PublishedCourse};
 
 const USAGE: &str = "使い方: track-map map.ocd course.json [--interval 5] > map.json\n\
-地図の OCAD から植生・道・等高線・崖・入れない水域を取り出し、course.json の地図の座標に移す。--interval は等高線の間隔（m）";
+地図の OCAD から植生・道・等高線と、規則セットの通れない物・立入禁止の物を取り出し、course.json の地図の座標に移す。--interval は等高線の間隔（m）";
 
 fn main() -> ExitCode {
     match run() {

@@ -90,7 +90,7 @@ fn run() -> Result<String, String> {
         let map_settings: MapSettings = serde_json::from_str(&read(&path)?).map_err(|e| format!("{path}: {e}"))?;
         settings.map = map_settings;
     }
-    let analysis = analyze_on_map(&course, map.as_ref(), &runs, &settings).map_err(|_| "地図の座標設定が縮退しています".to_string())?;
+    let analysis = analyze_on_map(&course, map.as_ref(), &runs, &settings).map_err(|error| error.to_string())?;
     if let Some(directory) = option("--series") {
         std::fs::create_dir_all(&directory).map_err(|e| format!("{directory}: {e}"))?;
         for run in analysis.runs.iter().flatten() {

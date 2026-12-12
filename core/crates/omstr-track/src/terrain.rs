@@ -163,6 +163,16 @@ impl Terrain {
         self.barriers.iter().map(|c| c.value.as_slice())
     }
 
+    pub fn impassable_rings(&self) -> impl Iterator<Item = &[Xy]> {
+        self.impassable.iter().flat_map(|area| area.value.iter().map(Vec::as_slice))
+    }
+
+    pub fn blocking_edges(&self) -> impl Iterator<Item = (Xy, Xy)> + '_ {
+        let barrier_edges = self.barriers().flat_map(|barrier| barrier.windows(2).map(|edge| (edge[0], edge[1])));
+        let ring_edges = self.impassable_rings().flat_map(|ring| (0..ring.len()).map(move |i| (ring[i], ring[(i + 1) % ring.len()])));
+        barrier_edges.chain(ring_edges)
+    }
+
     pub fn distance_to_path(&self, p: Xy, within: f64) -> Option<f64> {
         let around = Bounds { min: p - Xy::new(within, within), max: p + Xy::new(within, within) };
         self.path_buckets
@@ -183,9 +193,7 @@ impl Terrain {
         line.windows(2).any(|pair| {
             let steps = (pair[0].distance(pair[1]) / 2.0).ceil().max(1.0) as usize;
             (0..=steps).any(|step| self.is_impassable(pair[0] + (pair[1] - pair[0]).scale(step as f64 / steps as f64)))
-        }) || self.barriers.iter().any(|barrier| {
-            line.windows(2).any(|pair| barrier.value.windows(2).any(|edge| segments_cross(pair[0], pair[1], edge[0], edge[1])))
-        })
+        }) || self.blocking_edges().any(|(p, q)| line.windows(2).any(|pair| segments_cross(pair[0], pair[1], p, q)))
     }
 
     pub fn vegetation_at(&self, p: Xy) -> Vegetation {

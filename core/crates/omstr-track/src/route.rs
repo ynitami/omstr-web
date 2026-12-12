@@ -101,7 +101,8 @@ pub struct CostGrid {
     factor: Vec<f32>,
     contour: Vec<bool>,
     crossing_cost: f64,
-    barrier_edges: Vec<(Xy, Xy)>,
+    blocking_edges: Vec<(Xy, Xy)>,
+    edges_near_cell: Vec<Vec<u32>>,
 }
 
 impl CostGrid {
@@ -116,7 +117,8 @@ impl CostGrid {
             factor: vec![0.0; width * height],
             contour: vec![false; width * height],
             crossing_cost: model.contour_crossing(terrain.contour_interval_m),
-            barrier_edges: terrain.barriers().flat_map(|barrier| barrier.windows(2).map(|edge| (edge[0], edge[1]))).collect(),
+            blocking_edges: terrain.blocking_edges().collect(),
+            edges_near_cell: vec![Vec::new(); width * height],
         };
         for row in 0..height {
             for column in 0..width {
@@ -137,8 +139,17 @@ impl CostGrid {
                 grid.contour[cell] = true;
             }
         }
-        for barrier in terrain.barriers() {
-            for cell in grid.cells_along(barrier) {
+        for (index, &(p, q)) in grid.blocking_edges.iter().enumerate() {
+            let mut near: Vec<usize> = grid.cells_along(&[p, q]).into_iter().flat_map(|cell| grid.neighbourhood(cell)).collect();
+            near.sort_unstable();
+            near.dedup();
+            for cell in near {
+                grid.edges_near_cell[cell].push(index as u32);
+            }
+        }
+        let outlines: Vec<Vec<Xy>> = terrain.impassable_rings().map(|ring| ring.iter().chain(ring.first()).copied().collect()).collect();
+        for line in terrain.barriers().chain(outlines.iter().map(Vec::as_slice)) {
+            for cell in grid.cells_along(line) {
                 grid.factor[cell] = f32::INFINITY;
             }
         }
@@ -154,6 +165,19 @@ impl CostGrid {
         let row = ((p.y - self.origin.y) / self.cell_m).floor();
         (column >= 0.0 && row >= 0.0 && (column as usize) < self.width && (row as usize) < self.height)
             .then_some((column as usize, row as usize))
+    }
+
+    fn neighbourhood(&self, cell: usize) -> impl Iterator<Item = usize> + '_ {
+        let (column, row) = (cell % self.width, cell / self.width);
+        (row.saturating_sub(1)..=(row + 1).min(self.height - 1))
+            .flat_map(move |r| (column.saturating_sub(1)..=(column + 1).min(self.width - 1)).map(move |c| r * self.width + c))
+    }
+
+    fn crosses_blocking_edge_near(&self, cell: usize, a: Xy, b: Xy) -> bool {
+        self.neighbourhood(cell).flat_map(|near| &self.edges_near_cell[near]).any(|&edge| {
+            let (p, q) = self.blocking_edges[edge as usize];
+            segments_cross(a, b, p, q)
+        })
     }
 
     fn cells_along(&self, line: &[Xy]) -> Vec<usize> {
@@ -261,9 +285,6 @@ impl CostGrid {
     }
 
     fn segment_cost(&self, a: Xy, b: Xy) -> f64 {
-        if self.barrier_edges.iter().any(|&(p, q)| segments_cross(a, b, p, q)) {
-            return f64::INFINITY;
-        }
         let length = a.distance(b);
         let steps = (length / (self.cell_m * 0.5)).ceil().max(1.0) as usize;
         let mut cost = 0.0;
@@ -272,6 +293,9 @@ impl CostGrid {
             let p = a + (b - a).scale((step as f64 - 0.5) / steps as f64);
             let Some((c, r)) = self.cell_of(p) else { return f64::INFINITY };
             let cell = r * self.width + c;
+            if self.crosses_blocking_edge_near(cell, a, b) {
+                return f64::INFINITY;
+            }
             cost += self.factor[cell] as f64 * length / steps as f64;
             if self.contour[cell] && !previous_contour {
                 cost += self.crossing_cost;
@@ -338,6 +362,29 @@ mod tests {
         features.vegetation.push(VegetationArea { class: Vegetation::Slow, rings: vec![rectangle(-50.0, -100.0, 150.0, 100.0)] });
         let (terrain, route) = route_over(&features);
         assert!(profile(&terrain, &CostModel::default(), &route).path_share() > 0.9);
+    }
+
+    #[test]
+    fn a_narrow_river_on_the_straight_line_cannot_be_crossed() {
+        let mut features = MapFeatures::new(5.0);
+        features.impassable.push(vec![rectangle(48.5, -60.0, 52.0, 60.0)]);
+        let (terrain, route) = route_over(&features);
+        assert!(terrain.crosses_impassable(&[Xy::new(0.0, 0.0), Xy::new(100.0, 0.0)]));
+        let reach = route.iter().map(|p| p.y.abs()).fold(0.0, f64::max);
+        assert!(reach >= 60.0, "{route:?}");
+        assert!(!terrain.crosses_impassable(&route), "{route:?}");
+    }
+
+    #[test]
+    fn a_short_cut_that_nicks_water_between_its_samples_is_refused() {
+        let mut features = MapFeatures::new(5.0);
+        features.impassable.push(vec![vec![at(10.2, 10.2), at(11.0, 10.2), at(10.2, 11.0)]]);
+        let terrain = Terrain::new(&features, &synth::frame());
+        let grid = CostGrid::build(&terrain, &CostModel::default(), Xy::new(-50.0, -100.0), Xy::new(150.0, 100.0), 5.0);
+        let (a, b) = (Xy::new(0.0, 20.6), Xy::new(30.0, -9.4));
+        assert!(terrain.crosses_impassable(&[a, b]));
+        assert_eq!(grid.segment_cost(a, b), f64::INFINITY);
+        assert!(grid.segment_cost(Xy::new(0.0, 19.0), Xy::new(30.0, -11.0)).is_finite());
     }
 
     #[test]

@@ -88,6 +88,7 @@ pub struct RouteProfileReport {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
+    pub vocabulary: String,
     pub run: String,
     pub leg_key: String,
     pub kind: String,
@@ -625,6 +626,7 @@ impl Analysis {
                 for (index, episode) in facts.episodes.iter().enumerate() {
                     let diagnosis = diagnoses.and_then(|d| d.get(index));
                     rows.push(Finding {
+                        vocabulary: VOCABULARY.to_string(),
                         run: run.name.clone(),
                         leg_key: key.clone(),
                         kind: episode.kind.name().to_string(),

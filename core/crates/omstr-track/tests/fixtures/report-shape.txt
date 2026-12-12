@@ -93,6 +93,7 @@ report.findings[].run: string
 report.findings[].toS: number
 report.findings[].unexplainedByMap: bool
 report.findings[].unexplainedByMap: null
+report.findings[].vocabulary: string
 report.legs[]
 report.legs[].bestRun: string
 report.legs[].bestS: number

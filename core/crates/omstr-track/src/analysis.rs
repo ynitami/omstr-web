@@ -64,6 +64,69 @@ impl Default for MapSettings {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapSettingsProblem {
+    pub field: &'static str,
+    pub value: f64,
+}
+
+impl std::fmt::Display for MapSettingsProblem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "地図の設定 {} に使えない値 {} があります", self.field, self.value)
+    }
+}
+
+impl MapSettings {
+    pub fn check(&self) -> Result<(), MapSettingsProblem> {
+        let cost = &self.cost;
+        let causes = &self.causes;
+        let at_least_zero = [
+            ("cost.open", cost.open),
+            ("cost.forest", cost.forest),
+            ("cost.slow", cost.slow),
+            ("cost.walk", cost.walk),
+            ("cost.fight", cost.fight),
+            ("cost.path", cost.path),
+            ("cost.climbPerM", cost.climb_per_m),
+            ("cost.pathToleranceM", cost.path_tolerance_m),
+            ("causes.nearEasiestM", causes.near_easiest_m),
+            ("causes.pathShare", causes.path_share),
+            ("causes.roughShareGap", causes.rough_share_gap),
+            ("causes.stopSpeedMps", causes.stop_speed_mps),
+            ("causes.climbGradient", causes.climb_gradient),
+            ("causes.straightAheadMinM", causes.straight_ahead_min_m),
+            ("causes.gradientWindowS", causes.gradient_window_s),
+            ("causes.thinningM", causes.thinning_m),
+            ("gridMarginM", self.grid_margin_m),
+            ("referenceLegMinM", self.reference_leg_min_m),
+        ];
+        let above_zero = [("gridCellM", self.grid_cell_m)];
+        let bad = at_least_zero
+            .into_iter()
+            .find(|(_, value)| !(value.is_finite() && *value >= 0.0))
+            .or_else(|| above_zero.into_iter().find(|(_, value)| !(value.is_finite() && *value > 0.0)));
+        match bad {
+            Some((field, value)) => Err(MapSettingsProblem { field, value }),
+            None => Ok(()),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AnalysisError {
+    Georeference(DegenerateGeoreference),
+    MapSettings(MapSettingsProblem),
+}
+
+impl std::fmt::Display for AnalysisError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AnalysisError::Georeference(_) => write!(f, "地図の座標設定が縮退しています"),
+            AnalysisError::MapSettings(problem) => problem.fmt(f),
+        }
+    }
+}
+
 /// 地図の右と上に向けた m
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -197,7 +260,7 @@ pub struct Analysis {
     pub map: Option<MapAnalysis>,
 }
 
-pub fn analyze(course: &PublishedCourse, runs: &[RunInput], settings: &AnalysisSettings) -> Result<Analysis, DegenerateGeoreference> {
+pub fn analyze(course: &PublishedCourse, runs: &[RunInput], settings: &AnalysisSettings) -> Result<Analysis, AnalysisError> {
     analyze_on_map(course, None, runs, settings)
 }
 
@@ -206,8 +269,11 @@ pub fn analyze_on_map(
     map: Option<&MapFeatures>,
     runs: &[RunInput],
     settings: &AnalysisSettings,
-) -> Result<Analysis, DegenerateGeoreference> {
-    let frame = MapFrame::new(&course.georeference)?;
+) -> Result<Analysis, AnalysisError> {
+    if map.is_some() {
+        settings.map.check().map_err(AnalysisError::MapSettings)?;
+    }
+    let frame = MapFrame::new(&course.georeference).map_err(AnalysisError::Georeference)?;
     let positions: Vec<CoursePoint> = course
         .controls
         .iter()

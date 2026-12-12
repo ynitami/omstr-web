@@ -92,5 +92,7 @@ fn findings_name_the_vocabulary_version_and_leg_key() {
     assert!(keys.iter().any(|leg| leg.leg_key == finding.leg_key));
     let json = serde_json::to_value(&report).unwrap();
     assert!(json["findings"][0]["legKey"].is_string());
+    assert!(!report.findings.is_empty() && report.findings.iter().all(|f| f.vocabulary == "causes-1"));
+    assert!(json["findings"].as_array().unwrap().iter().all(|f| f["vocabulary"] == "causes-1"));
     assert_eq!(json["map"]["vocabulary"]["version"], "causes-1");
 }
