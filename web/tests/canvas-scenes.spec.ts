@@ -8,7 +8,7 @@ import { judge, summary, type Judgement } from "./support/pixelJudge.ts";
 import * as text from "./support/textCheck.ts";
 import { CUSTOM_TEXT_GROW_PIXELS, sceneItemsFailingAgainstSwiftShrunkTiles } from "./support/canvasTolerances.ts";
 import { blankOut, canvasScenes, coursePaint, decodeRendered, numberRects, openCanvasCheck, openScene, showOf, swiftScene, type Rendered, type SceneRecord } from "./support/canvasScenes.ts";
-import { customEntries, customTextRects, numberEntries, pictureFrame, swiftTextPieces, type SwiftSceneWithCustom } from "./support/canvasText.ts";
+import { customEntries, customTextRects, numberEntries, pictureFrame, swiftTextPieces } from "./support/canvasText.ts";
 
 type Record = SceneRecord & { input: "course-paint" | "canvas-scenes"; scene: string };
 type Exclusion = { scene: string; item: string; measured: string; reason: string };
@@ -52,7 +52,7 @@ async function draw(page: Page, record: Record, withoutText = false): Promise<Re
 }
 
 async function textRects(page: Page, record: Record) {
-  const swift = swiftScene(record.scene) as SwiftSceneWithCustom | null;
+  const swift = swiftScene(record.scene);
   const numbers = numberRects(await page.evaluate(() => window.omstrCanvasCheck.numberBoxes()), swift, record);
   const custom = customTextRects(await page.evaluate(() => window.omstrCanvasCheck.customTexts()), swiftTextPieces(swift), record, CUSTOM_TEXT_GROW_PIXELS);
   return { numbers, custom };
@@ -140,7 +140,7 @@ test("TheTextOfTheFinePicturesMatchesSwift", async ({ page }, testInfo) => {
     const picture = decodeRendered((await draw(page, record)).pixels, width, height);
     const background = decodeRendered((await draw(page, record, true)).pixels, width, height);
     const reference = decodePng(readFileSync(resolve(canvasScenes, `${record.name}.png`)));
-    const swift = swiftScene(record.scene) as SwiftSceneWithCustom | null;
+    const swift = swiftScene(record.scene);
     const frame = pictureFrame(record);
     const boxes = await page.evaluate(() => window.omstrCanvasCheck.numberBoxes());
     const customTexts = await page.evaluate(() => window.omstrCanvasCheck.customTexts());

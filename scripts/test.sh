@@ -29,6 +29,9 @@ step "npm の依存"
 step "型検査"
 (cd "$root/web" && pnpm run typecheck)
 
+step "TypeScript の lint（oxlint、型を使う規則も）"
+(cd "$root/web" && pnpm run lint)
+
 step "第三者の告知の一覧"
 node "$root/scripts/third-party-list.mjs" --check
 

@@ -22,9 +22,9 @@ export type HeldProjectLock = { release(): void };
 
 export type ProjectLockClaim =
   | { held: true; lock: HeldProjectLock }
-  | { held: false; waiting: Promise<HeldProjectLock>; cancel(): void };
+  | { held: false; waiting: Promise<HeldProjectLock>; cancel: () => void };
 
-function holdUntilReleased(name: string, options: LockOptions): { acquired: Promise<HeldProjectLock | null>; cancel(): void } {
+function holdUntilReleased(name: string, options: LockOptions): { acquired: Promise<HeldProjectLock | null>; cancel: () => void } {
   const aborter = new AbortController();
   let acquired!: (lock: HeldProjectLock | null) => void;
   const acquiredPromise = new Promise<HeldProjectLock | null>((resolve) => (acquired = resolve));
