@@ -1,5 +1,6 @@
 use std::process::ExitCode;
 
+use omstr_track::map::check_contour_interval;
 use omstr_track::{MapFeatures, PublishedCourse};
 
 const USAGE: &str = "使い方: track-map map.ocd course.json [--interval 5] > map.json\n\
@@ -25,6 +26,7 @@ fn run() -> Result<String, String> {
         Some(value) => value.parse::<f64>().map_err(|_| format!("--interval {value} が数ではありません"))?,
         None => 5.0,
     };
+    check_contour_interval(interval).map_err(|problem| format!("--interval: {problem}"))?;
     let bytes = std::fs::read(map_path).map_err(|e| format!("{map_path}: {e}"))?;
     let course: PublishedCourse =
         serde_json::from_str(&std::fs::read_to_string(course_path).map_err(|e| format!("{course_path}: {e}"))?).map_err(|e| format!("{course_path}: {e}"))?;

@@ -10,16 +10,18 @@ use omstr_model::event::RuleSetReference;
 use omstr_rules::{FeatureOrigin, FeatureShape, RuleSet, UnderlayFeatures};
 
 use crate::frame::MapGeoreference;
-use crate::map::{MapFeatures, Vegetation, BARRIER_ISOMS, CONTOUR_ISOMS, IMPASSABLE_ISOMS, PATH_ISOMS};
+use crate::map::{check_contour_interval, MapFeatures, Vegetation, BARRIER_ISOMS, CONTOUR_ISOMS, IMPASSABLE_ISOMS, PATH_ISOMS};
 
 const HOLE_FLAG: i32 = 2;
 
 impl MapFeatures {
     pub fn from_ocad(bytes: &[u8], to_reference: &AffineTransform2D, contour_interval_m: f64) -> Result<MapFeatures, String> {
+        check_contour_interval(contour_interval_m).map_err(|problem| problem.to_string())?;
         MapFeatures::from_file(&parse(bytes)?, to_reference, contour_interval_m)
     }
 
     pub fn from_ocad_for_course(bytes: &[u8], course: &MapGeoreference, contour_interval_m: f64) -> Result<MapFeatures, String> {
+        check_contour_interval(contour_interval_m).map_err(|problem| problem.to_string())?;
         let file = parse(bytes)?;
         let parameters = file.real_world_scale_parameters().ok_or("地図の OCAD に実座標（縮尺の設定）がありません")?;
         let reference = GridReference {

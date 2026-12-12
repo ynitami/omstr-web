@@ -53,11 +53,28 @@ pub const CONTOUR_ISOMS: [i64; 2] = [101, 102];
 pub const VEGETATION_ISOMS: [i64; 9] = [401, 402, 403, 404, 406, 407, 408, 409, 410];
 pub const PATH_ISOMS: [i64; 7] = [502, 503, 504, 505, 506, 507, 508];
 pub const BARRIER_ISOMS: [i64; 1] = [201];
-pub const IMPASSABLE_ISOMS: [i64; 2] = [301, 307];
+pub const IMPASSABLE_ISOMS: [i64; 3] = [301, 307, 411];
 
 pub type MapLine = Vec<MapPoint>;
 
 pub type MapRings = Vec<Vec<MapPoint>>;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UnusableContourInterval(pub f64);
+
+impl std::fmt::Display for UnusableContourInterval {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "等高線の間隔 {} m は使えません（0 より大きい有限の数にします）", self.0)
+    }
+}
+
+pub fn check_contour_interval(contour_interval_m: f64) -> Result<(), UnusableContourInterval> {
+    if contour_interval_m.is_finite() && contour_interval_m > 0.0 {
+        Ok(())
+    } else {
+        Err(UnusableContourInterval(contour_interval_m))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,6 +111,10 @@ impl MapFeatures {
         }
     }
 
+    pub fn check(&self) -> Result<(), UnusableContourInterval> {
+        check_contour_interval(self.contour_interval_m)
+    }
+
     pub fn isom_numbers() -> impl Iterator<Item = i64> {
         CONTOUR_ISOMS.into_iter().chain(VEGETATION_ISOMS).chain(PATH_ISOMS).chain(BARRIER_ISOMS).chain(IMPASSABLE_ISOMS)
     }
@@ -114,5 +135,21 @@ impl MapFeatures {
         } else if let Some(class) = Vegetation::from_isom(isom) {
             self.vegetation.push(VegetationArea { class, rings });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn impassable_vegetation_is_an_impassable_area() {
+        let mut features = MapFeatures::new(5.0);
+        let ring = vec![MapPoint::new(0.0, 0.0), MapPoint::new(1.0, 0.0), MapPoint::new(1.0, 1.0)];
+        features.add_area(411, vec![ring.clone()]);
+        features.add_area(410, vec![ring]);
+        assert_eq!(features.impassable.len(), 1);
+        assert_eq!(features.vegetation.iter().map(|area| area.class).collect::<Vec<_>>(), [Vegetation::Fight]);
+        assert!(MapFeatures::isom_numbers().any(|isom| isom == 411));
     }
 }

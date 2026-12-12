@@ -3,7 +3,19 @@ use omstr_track::legs::EpisodeKind;
 use omstr_track::passage::PassageSource;
 use omstr_track::synth::{self, Runner, Synthetic};
 use omstr_track::causes::{Cause, CauseGroup};
-use omstr_track::{analyze, analyze_on_map, Analysis, AnalysisSettings, PassageInput, RunInput};
+use omstr_track::{analyze, analyze_on_map, Analysis, AnalysisSettings, MapFeatures, PassageInput, RunInput};
+
+#[cfg(feature = "ocad")]
+fn synthetic_map() -> MapFeatures {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/track/mapped/synthetic.ocd");
+    let course = synth::course(synth::STRAIGHT);
+    MapFeatures::from_ocad_for_course(&std::fs::read(path).unwrap(), &course.georeference, synth::CONTOUR_INTERVAL_M).unwrap()
+}
+
+#[cfg(not(feature = "ocad"))]
+fn synthetic_map() -> MapFeatures {
+    synth::map_features()
+}
 
 fn analysis_of(course: &str, runners: &[Runner], adjust: impl Fn(usize, &mut RunInput)) -> (Analysis, Vec<Synthetic>) {
     let frame = synth::frame();
@@ -25,7 +37,7 @@ fn analysis_on_the_synthetic_map(course: &str, runners: &[Runner]) -> (Analysis,
     let frame = synth::frame();
     let synthetic: Vec<Synthetic> = runners.iter().map(|runner| synth::synthesize(runner, &frame)).collect();
     let inputs: Vec<RunInput> = runners.iter().zip(&synthetic).map(|(runner, s)| RunInput::new(runner.name, s.gpx.clone())).collect();
-    let map = synth::map_features();
+    let map = synthetic_map();
     (analyze_on_map(&synth::course(course), Some(&map), &inputs, &AnalysisSettings::default()).unwrap(), synthetic)
 }
 
@@ -249,6 +261,35 @@ fn passages_on_every_course_are_the_same_with_the_map_given() {
     assert_eq!(codes(&analysis, run(&analysis, 1)), ["S", "31", "42", "32", "F"]);
     let (analysis, _) = analysis_on_the_synthetic_map(synth::BUTTERFLY, &synth::butterfly_runners());
     assert_eq!(analysis.leg_keys(run(&analysis, 0)), ["S-31", "31-36", "36-38", "38-36", "36-37", "37-36", "36-F"]);
+}
+
+#[test]
+fn the_map_reaches_the_legs_of_every_course() {
+    for (course, runners) in [
+        (synth::STRAIGHT, synth::straight_runners()),
+        (synth::FORKED, synth::forked_runners()),
+        (synth::BUTTERFLY, synth::butterfly_runners()),
+    ] {
+        let (analysis, _) = analysis_on_the_synthetic_map(course, &runners);
+        let routes: Vec<_> = analysis
+            .runs
+            .iter()
+            .flatten()
+            .flat_map(|run| run.legs.iter().zip(&run.routes))
+            .filter(|(facts, _)| facts.is_some())
+            .map(|(_, route)| route.as_ref().unwrap_or_else(|| panic!("{course}: a leg with a summary has no route")))
+            .collect();
+        assert!(!routes.is_empty(), "{course}");
+        assert!(routes.iter().all(|route| !route.terrain.vegetation.is_empty()), "{course}");
+        assert!(routes.iter().any(|route| route.terrain.contour_crossings > 0 && route.actual.contour_crossings > 0), "{course}");
+        let map = analysis.map.as_ref().unwrap();
+        assert!(map.legs.iter().any(|leg| leg.straight.contour_crossings > 0), "{course}");
+        let found = match course {
+            synth::STRAIGHT => routes.iter().any(|route| route.actual.path_m > 50.0),
+            _ => routes.iter().any(|route| route.actual.rough_m > 20.0),
+        };
+        assert!(found, "{course}: {:?}", routes.iter().map(|route| route.actual).collect::<Vec<_>>());
+    }
 }
 
 #[test]

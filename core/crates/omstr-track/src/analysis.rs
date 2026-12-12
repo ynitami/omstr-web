@@ -8,9 +8,9 @@ use crate::frame::{MapFrame, DegenerateGeoreference};
 use crate::geo::Xy;
 use crate::gpx::{parse_gpx, GpxError};
 use crate::legs::{leg_facts, LegFacts, LegSettings, LegSpan};
-use crate::map::MapFeatures;
+use crate::map::{MapFeatures, UnusableContourInterval};
 use crate::passage::{detect, CoursePoint, Detection, PassageSettings};
-use crate::route::{profile, CostGrid, CostModel, RouteProfile};
+use crate::route::{profile, CostGrid, CostModel, RouteProfile, MAX_GRID_CELLS};
 use crate::terrain::Terrain;
 use crate::time::parse_iso8601;
 use crate::track::{Track, TrackSettings};
@@ -116,6 +116,8 @@ impl MapSettings {
 pub enum AnalysisError {
     Georeference(DegenerateGeoreference),
     MapSettings(MapSettingsProblem),
+    ContourInterval(UnusableContourInterval),
+    ReferenceSpeed { run: usize, value: f64 },
 }
 
 impl std::fmt::Display for AnalysisError {
@@ -123,6 +125,10 @@ impl std::fmt::Display for AnalysisError {
         match self {
             AnalysisError::Georeference(_) => write!(f, "地図の座標設定が縮退しています"),
             AnalysisError::MapSettings(problem) => problem.fmt(f),
+            AnalysisError::ContourInterval(problem) => problem.fmt(f),
+            AnalysisError::ReferenceSpeed { run, value } => {
+                write!(f, "{} 本目の走りの基準の速さ {value} m/s は使えません（0 より大きい有限の数にします）", run + 1)
+            }
         }
     }
 }
@@ -270,8 +276,16 @@ pub fn analyze_on_map(
     runs: &[RunInput],
     settings: &AnalysisSettings,
 ) -> Result<Analysis, AnalysisError> {
-    if map.is_some() {
+    if let Some(map) = map {
         settings.map.check().map_err(AnalysisError::MapSettings)?;
+        map.check().map_err(AnalysisError::ContourInterval)?;
+    }
+    if let Some((run, value)) = runs
+        .iter()
+        .enumerate()
+        .find_map(|(run, input)| input.reference_speed_mps.filter(|speed| !(speed.is_finite() && *speed > 0.0)).map(|value| (run, value)))
+    {
+        return Err(AnalysisError::ReferenceSpeed { run, value });
     }
     let frame = MapFrame::new(&course.georeference).map_err(AnalysisError::Georeference)?;
     let positions: Vec<CoursePoint> = course
@@ -279,7 +293,7 @@ pub fn analyze_on_map(
         .iter()
         .map(|control| CoursePoint { role: control.role, position: frame.from_paper(control.map.point()) })
         .collect();
-    let map = map.map(|features| map_analysis(course, &positions, &Terrain::new(features, &frame), &settings.map));
+    let map = map.map(|features| map_analysis(course, &positions, &Terrain::new(features, &frame), &settings.map)).transpose()?;
     let runs: Vec<_> = runs
         .iter()
         .map(|input| {
@@ -296,7 +310,7 @@ pub fn analyze_on_map(
     Ok(analysis)
 }
 
-fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &Terrain, settings: &MapSettings) -> MapAnalysis {
+fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &Terrain, settings: &MapSettings) -> Result<MapAnalysis, AnalysisError> {
     let mut pairs: Vec<(usize, usize)> = Vec::new();
     for variation in &course.variations {
         for pair in variation.sequence.windows(2) {
@@ -309,6 +323,14 @@ fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &T
     let margin = Xy::new(settings.grid_margin_m, settings.grid_margin_m);
     let min = used().fold(Xy::new(f64::INFINITY, f64::INFINITY), |m, p| Xy::new(m.x.min(p.x), m.y.min(p.y))) - margin;
     let max = used().fold(Xy::new(f64::NEG_INFINITY, f64::NEG_INFINITY), |m, p| Xy::new(m.x.max(p.x), m.y.max(p.y))) + margin;
+    if CostGrid::cell_count(min, max, settings.grid_cell_m) > MAX_GRID_CELLS {
+        let (field, value) = if CostGrid::cell_count(min + margin, max - margin, settings.grid_cell_m) > MAX_GRID_CELLS {
+            ("gridCellM", settings.grid_cell_m)
+        } else {
+            ("gridMarginM", settings.grid_margin_m)
+        };
+        return Err(AnalysisError::MapSettings(MapSettingsProblem { field, value }));
+    }
     let grid = CostGrid::build(terrain, &settings.cost, min, max, settings.grid_cell_m);
     let legs = pairs
         .into_iter()
@@ -316,18 +338,22 @@ fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &T
             let line = [positions[from].position, positions[to].position];
             let straight = profile(terrain, &settings.cost, &line);
             let straight_blocked = terrain.crosses_impassable(&line);
-            let easiest = grid.easiest_route(line[0], line[1]).map(|route| {
-                let found = profile(terrain, &settings.cost, &route);
-                if !straight_blocked && straight.equivalent_m <= found.equivalent_m {
-                    (line.to_vec(), straight)
-                } else {
+            let found = grid
+                .easiest_route(line[0], line[1])
+                .filter(|route| !terrain.crosses_impassable(route))
+                .map(|route| {
+                    let found = profile(terrain, &settings.cost, &route);
                     (route, found)
-                }
-            });
+                });
+            let easiest = match found {
+                Some((route, found)) if straight_blocked || found.equivalent_m < straight.equivalent_m => Some((route, found)),
+                _ if straight_blocked => None,
+                _ => Some((line.to_vec(), straight)),
+            };
             CourseLeg { from, to, straight, straight_blocked, easiest }
         })
         .collect();
-    MapAnalysis { terrain: terrain.clone(), legs }
+    Ok(MapAnalysis { terrain: terrain.clone(), legs })
 }
 
 fn read_routes(
@@ -370,8 +396,8 @@ fn read_routes(
         })
         .collect();
     run.reference_speed = match reference_speed_mps {
-        Some(speed) if speed > 0.0 => Some((speed, ReferenceSpeedSource::Given)),
-        _ => estimated_reference_speed(run, map_settings.reference_leg_min_m).map(|speed| (speed, ReferenceSpeedSource::Estimated)),
+        Some(speed) => Some((speed, ReferenceSpeedSource::Given)),
+        None => estimated_reference_speed(run, map_settings.reference_leg_min_m).map(|speed| (speed, ReferenceSpeedSource::Estimated)),
     };
 }
 

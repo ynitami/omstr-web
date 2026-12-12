@@ -9,6 +9,12 @@ use crate::terrain::{segments_cross, Terrain};
 
 const DESCENT_SHARE: f64 = 0.2;
 
+pub const MAX_GRID_CELLS: f64 = 20_000_000.0;
+
+const NEAREST_OPEN_REACH: isize = 20;
+
+const BLOCKED_STEP_COST: f64 = 1e9;
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CostModel {
@@ -106,6 +112,10 @@ pub struct CostGrid {
 }
 
 impl CostGrid {
+    pub fn cell_count(min: Xy, max: Xy, cell_m: f64) -> f64 {
+        (((max.x - min.x) / cell_m).ceil() + 1.0) * (((max.y - min.y) / cell_m).ceil() + 1.0)
+    }
+
     pub fn build(terrain: &Terrain, model: &CostModel, min: Xy, max: Xy, cell_m: f64) -> CostGrid {
         let width = ((max.x - min.x) / cell_m).ceil() as usize + 1;
         let height = ((max.y - min.y) / cell_m).ceil() as usize + 1;
@@ -178,6 +188,10 @@ impl CostGrid {
             let (p, q) = self.blocking_edges[edge as usize];
             segments_cross(a, b, p, q)
         })
+    }
+
+    fn crosses_blocking_edge(&self, a: Xy, b: Xy) -> bool {
+        self.cells_along(&[a, b]).into_iter().any(|cell| self.crosses_blocking_edge_near(cell, a, b))
     }
 
     fn cells_along(&self, line: &[Xy]) -> Vec<usize> {
@@ -254,15 +268,23 @@ impl CostGrid {
         }
         cells.reverse();
         let mut line: Vec<Xy> = cells.iter().map(|&cell| self.center(cell % self.width, cell / self.width)).collect();
-        line[0] = from;
-        *line.last_mut().unwrap() = to;
+        if self.cell_of(from) == Some(start) {
+            line[0] = from;
+        } else {
+            line.insert(0, from);
+        }
+        if self.cell_of(to) == Some(goal) {
+            *line.last_mut().unwrap() = to;
+        } else {
+            line.push(to);
+        }
         Some(self.pull_taut(&line))
     }
 
     fn pull_taut(&self, line: &[Xy]) -> Vec<Xy> {
         let along: Vec<f64> = std::iter::once(0.0)
             .chain(line.windows(2).scan(0.0, |total, pair| {
-                *total += self.segment_cost(pair[0], pair[1]);
+                *total += self.segment_cost(pair[0], pair[1]).min(BLOCKED_STEP_COST);
                 Some(*total)
             }))
             .collect();
@@ -307,15 +329,20 @@ impl CostGrid {
 
     fn nearest_open(&self, p: Xy) -> Option<(usize, usize)> {
         let (column, row) = self.cell_of(p)?;
-        (0..20isize).find_map(|radius| {
-            (-radius..=radius)
-                .flat_map(|dc| (-radius..=radius).map(move |dr| (dc, dr)))
-                .filter_map(|(dc, dr)| {
-                    let (c, r) = (column as isize + dc, row as isize + dr);
-                    (c >= 0 && r >= 0 && (c as usize) < self.width && (r as usize) < self.height).then_some((c as usize, r as usize))
-                })
-                .find(|&(c, r)| self.factor[r * self.width + c].is_finite())
-        })
+        let reach = -NEAREST_OPEN_REACH..=NEAREST_OPEN_REACH;
+        let mut open: Vec<(f64, isize, (usize, usize))> = reach
+            .clone()
+            .flat_map(|dc| reach.clone().map(move |dr| (dc, dr)))
+            .filter_map(|(dc, dr)| {
+                let (c, r) = (column as isize + dc, row as isize + dr);
+                (c >= 0 && r >= 0 && (c as usize) < self.width && (r as usize) < self.height)
+                    .then_some((dc.abs().max(dr.abs()), (c as usize, r as usize)))
+            })
+            .filter(|&(_, (c, r))| self.factor[r * self.width + c].is_finite())
+            .map(|(ring, (c, r))| (self.center(c, r).distance(p), ring, (c, r)))
+            .collect();
+        open.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+        open.into_iter().map(|(_, _, cell)| cell).find(|&(c, r)| !self.crosses_blocking_edge(p, self.center(c, r)))
     }
 }
 
@@ -385,6 +412,24 @@ mod tests {
         assert!(terrain.crosses_impassable(&[a, b]));
         assert_eq!(grid.segment_cost(a, b), f64::INFINITY);
         assert!(grid.segment_cost(Xy::new(0.0, 19.0), Xy::new(30.0, -11.0)).is_finite());
+    }
+
+    #[test]
+    fn a_route_from_beside_a_cliff_starts_on_its_own_side() {
+        let mut features = MapFeatures::new(5.0);
+        features.barriers.push(vec![at(-30.0, 2.0), at(30.0, 2.0)]);
+        let terrain = Terrain::new(&features, &synth::frame());
+        let grid = CostGrid::build(&terrain, &CostModel::default(), Xy::new(-50.0, -100.0), Xy::new(150.0, 100.0), 5.0);
+        for from in [Xy::new(0.0, 4.0), Xy::new(0.0, 2.4)] {
+            let to = Xy::new(0.0, -60.0);
+            assert!(terrain.crosses_impassable(&[from, to]));
+            let route = grid.easiest_route(from, to).unwrap();
+            assert!(!terrain.crosses_impassable(&route), "{route:?}");
+            assert_eq!((route[0], *route.last().unwrap()), (from, to));
+            let reach = route.iter().map(|p| p.x.abs()).fold(0.0, f64::max);
+            assert!(reach >= 30.0, "{route:?}");
+            assert!(route.len() <= 6, "{route:?}");
+        }
     }
 
     #[test]

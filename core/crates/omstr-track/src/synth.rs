@@ -24,9 +24,14 @@ pub const CONTOUR_INTERVAL_M: f64 = 5.0;
 pub const HILL: Xy = Xy::new(1500.0, 300.0);
 pub const HILL_HEIGHT_M: f64 = 20.0;
 pub const BARRIER_ISOMS: [i64; 2] = [201, 518];
-pub const IMPASSABLE_ISOMS: [i64; 2] = [301, 520];
+pub const IMPASSABLE_ISOMS: [i64; 3] = [301, 520, 411];
 pub const WALL: [Xy; 2] = [Xy::new(1650.0, -200.0), Xy::new(1750.0, -200.0)];
 pub const FORBIDDEN_AREA: [Xy; 2] = [Xy::new(1200.0, -260.0), Xy::new(1300.0, -190.0)];
+pub const IMPASSABLE_VEGETATION: [Xy; 2] = [Xy::new(1400.0, -280.0), Xy::new(1460.0, -220.0)];
+pub const KNOLL: Xy = Xy::new(125.0, 90.0);
+pub const FINISH_PATH: [Xy; 2] = [Xy::new(-150.0, -60.0), Xy::new(-40.0, 40.0)];
+pub const FORK_THICKET: [Xy; 2] = [Xy::new(445.0, 10.0), Xy::new(475.0, 40.0)];
+pub const LOOP_UNDERGROWTH: [Xy; 2] = [Xy::new(335.0, -130.0), Xy::new(365.0, -100.0)];
 
 /// 地図の上での位置（m）。1:10000 なので地図の mm はこの 1/10
 pub fn controls() -> Vec<(&'static str, ControlKind, Xy)> {
@@ -150,6 +155,17 @@ pub fn map_features() -> MapFeatures {
     features.barriers.push(WALL.iter().map(|p| paper(p.x, p.y)).collect());
     let [low, high] = FORBIDDEN_AREA;
     features.impassable.push(vec![rectangle(low.x, low.y, high.x, high.y)]);
+    let [low, high] = IMPASSABLE_VEGETATION;
+    features.impassable.push(vec![rectangle(low.x, low.y, high.x, high.y)]);
+
+    for radius in [20.0, 40.0] {
+        features.contours.push(circle(KNOLL, radius, 32));
+    }
+    features.paths.push(FINISH_PATH.iter().map(|p| paper(p.x, p.y)).collect());
+    let [low, high] = FORK_THICKET;
+    features.vegetation.push(VegetationArea { class: Vegetation::Walk, rings: vec![rectangle(low.x, low.y, high.x, high.y)] });
+    let [low, high] = LOOP_UNDERGROWTH;
+    features.vegetation.push(VegetationArea { class: Vegetation::Slow, rings: vec![rectangle(low.x, low.y, high.x, high.y)] });
     features
 }
 
