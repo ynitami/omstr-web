@@ -1,23 +1,30 @@
-//! GPS の軌跡を、コースの通過・区間の指標・走り同士の比較に読みかえる（G1-1）。
-//! 地図の特徴やミスの原因（G1-2）、画面（G2）はここに無い
+//! GPS の軌跡を、コースの通過・区間の指標・走り同士の比較（G1-1）と、
+//! 地図の地物から見たルートの違い・遅れの分解・理由の候補（G1-2）に読みかえる。画面（G2）はここに無い
 pub mod alignment;
 pub mod analysis;
 pub mod angles;
+pub mod causes;
 pub mod comparison;
 pub mod course;
 pub mod frame;
 pub mod geo;
 pub mod gpx;
 pub mod legs;
+pub mod map;
 #[cfg(feature = "ocad")]
 pub mod ocad_course;
+#[cfg(feature = "ocad")]
+pub mod ocad_map;
 pub mod passage;
 pub mod report;
+pub mod route;
 pub mod series;
 pub mod synth;
+pub mod terrain;
 pub mod time;
 pub mod track;
 
-pub use analysis::{analyze, Analysis, AnalysisSettings, OffsetInput, PassageInput, RunInput};
+pub use analysis::{analyze, analyze_on_map, Analysis, AnalysisSettings, MapSettings, OffsetInput, PassageInput, RunInput};
+pub use map::MapFeatures;
 pub use course::{PublishError, PublishedCourse};
 pub use report::Report;

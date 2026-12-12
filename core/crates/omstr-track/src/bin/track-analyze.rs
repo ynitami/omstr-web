@@ -1,10 +1,11 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use omstr_track::{analyze, AnalysisSettings, PublishedCourse, RunInput};
+use omstr_track::{analyze_on_map, AnalysisSettings, MapFeatures, MapSettings, PublishedCourse, RunInput};
 
-const USAGE: &str = "使い方: track-analyze course.json (run.gpx ... | --runs runs.json) [--series 出力先] > report.json\n\
-runs.json は [{\"name\", \"gpxPath\", \"offset\"?: {\"rightM\", \"upM\"}, \"variation\"?, \"passages\"?: [{\"index\", \"time\"}]}]";
+const USAGE: &str = "使い方: track-analyze course.json (run.gpx ... | --runs runs.json) [--map map.json] [--map-settings settings.json] [--series 出力先] > report.json\n\
+runs.json は [{\"name\", \"gpxPath\", \"offset\"?: {\"rightM\", \"upM\"}, \"variation\"?, \"passages\"?: [{\"index\", \"time\"}], \"referenceSpeedMps\"?}]\n\
+map.json は track-map が書いた地物、settings.json は手間の係数としきい値（書かなかった値は既定）";
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +18,8 @@ struct RunFile {
     variation: Option<String>,
     #[serde(default)]
     passages: Vec<omstr_track::PassageInput>,
+    #[serde(default)]
+    reference_speed_mps: Option<f64>,
 }
 
 fn main() -> ExitCode {
@@ -46,7 +49,16 @@ fn run() -> Result<String, String> {
             let files: Vec<RunFile> = serde_json::from_str(&read(&path)?).map_err(|e| format!("{path}: {e}"))?;
             files
                 .into_iter()
-                .map(|f| Ok(RunInput { name: f.name, gpx: read(&f.gpx_path)?, offset: f.offset, variation: f.variation, passages: f.passages }))
+                .map(|f| {
+                    Ok(RunInput {
+                        name: f.name,
+                        gpx: read(&f.gpx_path)?,
+                        offset: f.offset,
+                        variation: f.variation,
+                        passages: f.passages,
+                        reference_speed_mps: f.reference_speed_mps,
+                    })
+                })
                 .collect::<Result<_, String>>()?
         }
         None => {
@@ -69,7 +81,16 @@ fn run() -> Result<String, String> {
     if runs.is_empty() {
         return Err(USAGE.to_string());
     }
-    let analysis = analyze(&course, &runs, &AnalysisSettings::default()).map_err(|_| "地図の座標設定が縮退しています".to_string())?;
+    let map: Option<MapFeatures> = match option("--map") {
+        Some(path) => Some(serde_json::from_str(&read(&path)?).map_err(|e| format!("{path}: {e}"))?),
+        None => None,
+    };
+    let mut settings = AnalysisSettings::default();
+    if let Some(path) = option("--map-settings") {
+        let map_settings: MapSettings = serde_json::from_str(&read(&path)?).map_err(|e| format!("{path}: {e}"))?;
+        settings.map = map_settings;
+    }
+    let analysis = analyze_on_map(&course, map.as_ref(), &runs, &settings).map_err(|_| "地図の座標設定が縮退しています".to_string())?;
     if let Some(directory) = option("--series") {
         std::fs::create_dir_all(&directory).map_err(|e| format!("{directory}: {e}"))?;
         for run in analysis.runs.iter().flatten() {

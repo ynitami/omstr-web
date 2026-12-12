@@ -1,13 +1,17 @@
 use serde::{Deserialize, Serialize};
 
 use crate::alignment::estimate_translation;
+use crate::causes::{diagnose, terrain_facts, track_between, CauseThresholds, Diagnosis, LegPlace, TerrainFacts};
 use crate::comparison::{compare, median, ComparisonSettings, LegComparison, LegEntry};
 use crate::course::PublishedCourse;
 use crate::frame::{MapFrame, DegenerateGeoreference};
 use crate::geo::Xy;
 use crate::gpx::{parse_gpx, GpxError};
 use crate::legs::{leg_facts, LegFacts, LegSettings, LegSpan};
+use crate::map::MapFeatures;
 use crate::passage::{detect, CoursePoint, Detection, PassageSettings};
+use crate::route::{profile, CostGrid, CostModel, RouteProfile};
+use crate::terrain::Terrain;
 use crate::time::parse_iso8601;
 use crate::track::{Track, TrackSettings};
 
@@ -17,6 +21,7 @@ pub struct AnalysisSettings {
     pub passage: PassageSettings,
     pub legs: LegSettings,
     pub comparison: ComparisonSettings,
+    pub map: MapSettings,
     pub alignment_rounds: usize,
     pub first_round_radius_factor: f64,
     pub max_offset_m: f64,
@@ -29,9 +34,32 @@ impl Default for AnalysisSettings {
             passage: PassageSettings::default(),
             legs: LegSettings::default(),
             comparison: ComparisonSettings::default(),
+            map: MapSettings::default(),
             alignment_rounds: 3,
             first_round_radius_factor: 2.0,
             max_offset_m: 40.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MapSettings {
+    pub cost: CostModel,
+    pub causes: CauseThresholds,
+    pub grid_cell_m: f64,
+    pub grid_margin_m: f64,
+    pub reference_leg_min_m: f64,
+}
+
+impl Default for MapSettings {
+    fn default() -> Self {
+        MapSettings {
+            cost: CostModel::default(),
+            causes: CauseThresholds::default(),
+            grid_cell_m: 5.0,
+            grid_margin_m: 300.0,
+            reference_leg_min_m: 80.0,
         }
     }
 }
@@ -63,11 +91,47 @@ pub struct RunInput {
     pub variation: Option<String>,
     #[serde(default)]
     pub passages: Vec<PassageInput>,
+    #[serde(default)]
+    pub reference_speed_mps: Option<f64>,
 }
 
 impl RunInput {
     pub fn new(name: impl Into<String>, gpx: impl Into<String>) -> RunInput {
-        RunInput { name: name.into(), gpx: gpx.into(), offset: None, variation: None, passages: Vec::new() }
+        RunInput { name: name.into(), gpx: gpx.into(), offset: None, variation: None, passages: Vec::new(), reference_speed_mps: None }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReferenceSpeedSource {
+    Given,
+    Estimated,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LegRoute {
+    pub actual: RouteProfile,
+    pub terrain: TerrainFacts,
+    pub diagnoses: Vec<Diagnosis>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CourseLeg {
+    pub from: usize,
+    pub to: usize,
+    pub straight: RouteProfile,
+    pub straight_blocked: bool,
+    pub easiest: Option<(Vec<Xy>, RouteProfile)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MapAnalysis {
+    pub terrain: Terrain,
+    pub legs: Vec<CourseLeg>,
+}
+
+impl MapAnalysis {
+    pub fn leg(&self, from: usize, to: usize) -> Option<&CourseLeg> {
+        self.legs.iter().find(|leg| leg.from == from && leg.to == to)
     }
 }
 
@@ -87,6 +151,8 @@ pub struct RunAnalysis {
     pub offset_source: OffsetSource,
     pub detection: Detection,
     pub legs: Vec<Option<LegFacts>>,
+    pub routes: Vec<Option<LegRoute>>,
+    pub reference_speed: Option<(f64, ReferenceSpeedSource)>,
 }
 
 impl RunAnalysis {
@@ -128,22 +194,132 @@ pub struct Analysis {
     pub runs: Vec<Result<RunAnalysis, (String, RunProblem)>>,
     pub comparisons: Vec<ComparedLeg>,
     pub speed_factors: Vec<Option<f64>>,
+    pub map: Option<MapAnalysis>,
 }
 
 pub fn analyze(course: &PublishedCourse, runs: &[RunInput], settings: &AnalysisSettings) -> Result<Analysis, DegenerateGeoreference> {
+    analyze_on_map(course, None, runs, settings)
+}
+
+pub fn analyze_on_map(
+    course: &PublishedCourse,
+    map: Option<&MapFeatures>,
+    runs: &[RunInput],
+    settings: &AnalysisSettings,
+) -> Result<Analysis, DegenerateGeoreference> {
     let frame = MapFrame::new(&course.georeference)?;
     let positions: Vec<CoursePoint> = course
         .controls
         .iter()
         .map(|control| CoursePoint { role: control.role, position: frame.from_paper(control.map.point()) })
         .collect();
+    let map = map.map(|features| map_analysis(course, &positions, &Terrain::new(features, &frame), &settings.map));
     let runs: Vec<_> = runs
         .iter()
-        .map(|input| analyze_run(course, &positions, &frame, input, settings).map_err(|problem| (input.name.clone(), problem)))
+        .map(|input| {
+            let mut run = analyze_run(course, &positions, &frame, input, settings).map_err(|problem| (input.name.clone(), problem))?;
+            if let Some(map) = &map {
+                read_routes(&mut run, course, &positions, map, input.reference_speed_mps, settings);
+            }
+            Ok(run)
+        })
         .collect();
-    let mut analysis = Analysis { course: course.clone(), frame, settings: *settings, runs, comparisons: Vec::new(), speed_factors: Vec::new() };
+    let mut analysis =
+        Analysis { course: course.clone(), frame, settings: *settings, runs, comparisons: Vec::new(), speed_factors: Vec::new(), map };
     analysis.compare_runs();
     Ok(analysis)
+}
+
+fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &Terrain, settings: &MapSettings) -> MapAnalysis {
+    let mut pairs: Vec<(usize, usize)> = Vec::new();
+    for variation in &course.variations {
+        for pair in variation.sequence.windows(2) {
+            if !pairs.contains(&(pair[0], pair[1])) {
+                pairs.push((pair[0], pair[1]));
+            }
+        }
+    }
+    let used = || pairs.iter().flat_map(|(a, b)| [positions[*a].position, positions[*b].position]);
+    let margin = Xy::new(settings.grid_margin_m, settings.grid_margin_m);
+    let min = used().fold(Xy::new(f64::INFINITY, f64::INFINITY), |m, p| Xy::new(m.x.min(p.x), m.y.min(p.y))) - margin;
+    let max = used().fold(Xy::new(f64::NEG_INFINITY, f64::NEG_INFINITY), |m, p| Xy::new(m.x.max(p.x), m.y.max(p.y))) + margin;
+    let grid = CostGrid::build(terrain, &settings.cost, min, max, settings.grid_cell_m);
+    let legs = pairs
+        .into_iter()
+        .map(|(from, to)| {
+            let line = [positions[from].position, positions[to].position];
+            let straight = profile(terrain, &settings.cost, &line);
+            let straight_blocked = terrain.crosses_impassable(&line);
+            let easiest = grid.easiest_route(line[0], line[1]).map(|route| {
+                let found = profile(terrain, &settings.cost, &route);
+                if !straight_blocked && straight.equivalent_m <= found.equivalent_m {
+                    (line.to_vec(), straight)
+                } else {
+                    (route, found)
+                }
+            });
+            CourseLeg { from, to, straight, straight_blocked, easiest }
+        })
+        .collect();
+    MapAnalysis { terrain: terrain.clone(), legs }
+}
+
+fn read_routes(
+    run: &mut RunAnalysis,
+    course: &PublishedCourse,
+    positions: &[CoursePoint],
+    map: &MapAnalysis,
+    reference_speed_mps: Option<f64>,
+    settings: &AnalysisSettings,
+) {
+    let sequence = &course.variations[run.variation].sequence;
+    let map_settings = &settings.map;
+    run.routes = run
+        .legs
+        .iter()
+        .enumerate()
+        .map(|(leg, facts)| {
+            let facts = facts.as_ref()?;
+            let (start_time, end_time) = (run.detection.passages[leg]?.time, run.detection.passages[leg + 1]?.time);
+            let (from, to) = (positions[sequence[leg]].position, positions[sequence[leg + 1]].position);
+            let course_leg = map.leg(sequence[leg], sequence[leg + 1]);
+            let place = LegPlace {
+                terrain: &map.terrain,
+                model: &map_settings.cost,
+                thresholds: &map_settings.causes,
+                from,
+                to,
+                start_time,
+                end_time,
+                easiest: course_leg.and_then(|l| l.easiest.as_ref()).map(|(line, _)| line.as_slice()),
+            };
+            let mut line = vec![from];
+            line.extend(track_between(&run.track, start_time, end_time, map_settings.causes.thinning_m));
+            line.push(to);
+            Some(LegRoute {
+                actual: profile(&map.terrain, &map_settings.cost, &line),
+                terrain: terrain_facts(&map.terrain, &run.track, start_time, end_time),
+                diagnoses: facts.episodes.iter().map(|episode| diagnose(&place, &run.track, episode, settings.legs.window_s)).collect(),
+            })
+        })
+        .collect();
+    run.reference_speed = match reference_speed_mps {
+        Some(speed) if speed > 0.0 => Some((speed, ReferenceSpeedSource::Given)),
+        _ => estimated_reference_speed(run, map_settings.reference_leg_min_m).map(|speed| (speed, ReferenceSpeedSource::Estimated)),
+    };
+}
+
+fn estimated_reference_speed(run: &RunAnalysis, min_leg_m: f64) -> Option<f64> {
+    let mut speeds: Vec<f64> = run
+        .legs
+        .iter()
+        .zip(&run.routes)
+        .filter_map(|(facts, route)| Some((facts.as_ref()?, route.as_ref()?)))
+        .filter(|(facts, _)| facts.straight_distance_m >= min_leg_m)
+        .map(|(facts, route)| route.actual.equivalent_m / facts.time_s.max(1.0))
+        .collect();
+    speeds.sort_by(f64::total_cmp);
+    speeds.get(speeds.len() * 3 / 4).copied()
 }
 
 fn analyze_run(
@@ -195,7 +371,8 @@ fn analyze_run(
             Some(leg_facts(&track, &span, &settings.legs))
         })
         .collect();
-    Ok(RunAnalysis { name: input.name.clone(), track, variation, offset, offset_source, detection, legs })
+    let routes = vec![None; sequence.len() - 1];
+    Ok(RunAnalysis { name: input.name.clone(), track, variation, offset, offset_source, detection, legs, routes, reference_speed: None })
 }
 
 /// 最初は広い半径で通過をざっくり拾ってずれを求め、直してから元の半径で拾い直す

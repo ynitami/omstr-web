@@ -45,6 +45,11 @@ jobs:
         run: cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets --locked -- -D warnings
       - name: Rust のテスト
         run: cargo nextest run --manifest-path core/Cargo.toml --workspace --locked --no-fail-fast
+      - name: 地図を読む機能つきの omstr-track（lint、テスト、wasm32 のビルド）
+        run: |
+          cargo clippy --manifest-path core/Cargo.toml -p omstr-track --features ocad --all-targets --locked -- -D warnings
+          cargo nextest run --manifest-path core/Cargo.toml -p omstr-track --features ocad --locked --no-fail-fast
+          cargo build --manifest-path core/Cargo.toml -p omstr-track --features ocad --lib --locked --target wasm32-unknown-unknown
 
   web:
     runs-on: ubuntu-latest

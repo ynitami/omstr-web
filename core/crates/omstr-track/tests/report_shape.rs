@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use omstr_track::synth;
-use omstr_track::{analyze, AnalysisSettings, RunInput};
+use omstr_track::{analyze, analyze_on_map, AnalysisSettings, MapSettings, RunInput};
 use serde_json::Value;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/report-shape.txt");
@@ -47,8 +47,17 @@ fn current_shape() -> String {
     for run in analysis.runs.iter().flatten() {
         shape(&serde_json::to_value(analysis.series(run)).unwrap(), "series", &mut paths);
     }
+    shape(&serde_json::to_value(mapped_report()).unwrap(), "report", &mut paths);
+    shape(&serde_json::to_value(synth::map_features()).unwrap(), "map", &mut paths);
+    shape(&serde_json::to_value(MapSettings::default()).unwrap(), "mapSettings", &mut paths);
     shape(&serde_json::to_value(synth::course(synth::FORKED)).unwrap(), "course", &mut paths);
     paths.into_iter().map(|p| p + "\n").collect()
+}
+
+fn mapped_report() -> omstr_track::report::Report {
+    let frame = synth::frame();
+    let runs: Vec<RunInput> = synth::mapped_runners().iter().map(|r| RunInput::new(r.name, synth::synthesize(r, &frame).gpx)).collect();
+    analyze_on_map(&synth::course(synth::MAPPED), Some(&synth::map_features()), &runs, &AnalysisSettings::default()).unwrap().report()
 }
 
 /// JSON の形を固定する。形を変えたら OMSTR_TRACK_BLESS=1 で書き直し、差分を見て schema を上げるか決める
@@ -72,4 +81,16 @@ fn the_report_names_its_schema_and_leg_keys() {
     let keys: Vec<&str> = report.runs[0].legs.iter().map(|l| l.leg_key.as_str()).collect();
     assert_eq!(keys, ["S-31", "31-32", "32-33", "33-34", "34-35", "35-F"]);
     assert_eq!(report.course.variations[0].leg_keys, keys);
+}
+
+#[test]
+fn findings_name_the_vocabulary_version_and_leg_key() {
+    let report = mapped_report();
+    assert_eq!(report.map.as_ref().unwrap().vocabulary.version, "causes-1");
+    let finding = &report.findings[0];
+    let keys = &report.runs.iter().find(|r| r.name == finding.run).unwrap().legs;
+    assert!(keys.iter().any(|leg| leg.leg_key == finding.leg_key));
+    let json = serde_json::to_value(&report).unwrap();
+    assert!(json["findings"][0]["legKey"].is_string());
+    assert_eq!(json["map"]["vocabulary"]["version"], "causes-1");
 }

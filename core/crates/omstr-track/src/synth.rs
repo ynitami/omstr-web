@@ -11,6 +11,7 @@ use omstr_model::primitives::MapPoint;
 use crate::course::PublishedCourse;
 use crate::frame::{MapFrame, MapGeoreference};
 use crate::geo::Xy;
+use crate::map::{MapFeatures, Vegetation, VegetationArea};
 use crate::time::format_iso8601;
 
 pub const MAP_SCALE: i64 = 10_000;
@@ -18,6 +19,10 @@ pub const START_EPOCH: f64 = 1_794_445_200.0;
 pub const STRAIGHT: &str = "straight";
 pub const FORKED: &str = "forked";
 pub const BUTTERFLY: &str = "butterfly";
+pub const MAPPED: &str = "mapped";
+pub const CONTOUR_INTERVAL_M: f64 = 5.0;
+pub const HILL: Xy = Xy::new(1500.0, 300.0);
+pub const HILL_HEIGHT_M: f64 = 20.0;
 
 /// 地図の上での位置（m）。1:10000 なので地図の mm はこの 1/10
 pub fn controls() -> Vec<(&'static str, ControlKind, Xy)> {
@@ -34,6 +39,13 @@ pub fn controls() -> Vec<(&'static str, ControlKind, Xy)> {
         ("41", ControlKind::Control, Xy::new(380.0, 250.0)),
         ("42", ControlKind::Control, Xy::new(400.0, -10.0)),
         ("F", ControlKind::Finish, Xy::new(-40.0, 40.0)),
+        ("S2", ControlKind::Start, Xy::new(1000.0, 0.0)),
+        ("61", ControlKind::Control, Xy::new(1300.0, 0.0)),
+        ("62", ControlKind::Control, Xy::new(1700.0, 0.0)),
+        ("63", ControlKind::Control, Xy::new(1700.0, 300.0)),
+        ("64", ControlKind::Control, Xy::new(1300.0, 300.0)),
+        ("65", ControlKind::Control, Xy::new(1000.0, 300.0)),
+        ("F2", ControlKind::Finish, Xy::new(1000.0, 150.0)),
     ]
 }
 
@@ -42,10 +54,14 @@ pub fn control(code: &str) -> Xy {
 }
 
 /// 直線（S 31 32 33 34 35 F）、分岐（31 の後に 41 か 42）、蝶（36 を中心に 37 と 38 の輪）
+pub fn grid_reference() -> GridReference {
+    GridReference { epsg: Some(6674), ..GridReference::new(-91_000.0, -110_000.0, 0.0, MAP_SCALE as f64) }
+}
+
 pub fn event() -> Event {
     let mut event = Event::new("合成の大会", MAP_SCALE);
     let mut underlay = Underlay::new(UnderlayID::new("map"), UnderlayKind::Ocad, "map.ocd");
-    underlay.grid_reference = Some(GridReference { epsg: Some(6674), ..GridReference::new(-91_000.0, -110_000.0, 0.0, MAP_SCALE as f64) });
+    underlay.grid_reference = Some(grid_reference());
     event.reference_underlay_id = Some(underlay.id.clone());
     event.underlays.push(underlay);
     for (code, kind, xy) in controls() {
@@ -79,9 +95,10 @@ pub fn event() -> Event {
         ],
     };
     let butterfly = [cs("S 31"), vec![CourseElement::Loop(butterfly)], cs("F")].concat();
+    let mapped = cs("S2 61 62 63 64 65 F2");
 
     event.set_fork(fork).expect("a valid fork");
-    for (id, elements) in [(STRAIGHT, straight), (FORKED, forked), (BUTTERFLY, butterfly)] {
+    for (id, elements) in [(STRAIGHT, straight), (FORKED, forked), (BUTTERFLY, butterfly), (MAPPED, mapped)] {
         let mut course = Course::new(CourseID::new(id), id, MAP_SCALE);
         course.elements = elements;
         event.courses.push(course);
@@ -91,6 +108,47 @@ pub fn event() -> Event {
 
 pub fn course(id: &str) -> PublishedCourse {
     PublishedCourse::from_event(&event(), &CourseID::new(id)).expect("a synthetic course publishes")
+}
+
+fn paper(x: f64, y: f64) -> MapPoint {
+    MapPoint::new(x / 10.0, y / 10.0)
+}
+
+fn rectangle(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<MapPoint> {
+    vec![paper(x0, y0), paper(x1, y0), paper(x1, y1), paper(x0, y1)]
+}
+
+fn circle(center: Xy, radius: f64, sides: usize) -> Vec<MapPoint> {
+    (0..=sides)
+        .map(|i| {
+            let angle = std::f64::consts::TAU * (i % sides) as f64 / sides as f64;
+            paper(center.x + radius * angle.cos(), center.y + radius * angle.sin())
+        })
+        .collect()
+}
+
+pub fn hill_height(at: Xy) -> f64 {
+    let r = at.distance(HILL);
+    (HILL_HEIGHT_M - r / (25.0 / CONTOUR_INTERVAL_M)).max(0.0)
+}
+
+pub fn map_features() -> MapFeatures {
+    let mut features = MapFeatures::new(CONTOUR_INTERVAL_M);
+    for radius in [25.0, 50.0, 75.0] {
+        features.contours.push(circle(HILL, radius, 48));
+    }
+    features.vegetation.push(VegetationArea { class: Vegetation::Fight, rings: vec![rectangle(1400.0, -50.0, 1460.0, 50.0)] });
+    features.paths.push(vec![paper(1700.0, 0.0), paper(1850.0, 0.0), paper(1850.0, 300.0), paper(1700.0, 300.0)]);
+    features.barriers.push(vec![paper(1500.0, -150.0), paper(1600.0, -150.0)]);
+    let mut lake = circle(Xy::new(1150.0, 120.0), 30.0, 8);
+    lake.pop();
+    features.impassable.push(vec![lake]);
+    features
+}
+
+#[cfg(feature = "ocad")]
+pub fn map_ocd() -> Vec<u8> {
+    map_features().to_ocad(&grid_reference()).expect("the synthetic map writes")
 }
 
 pub fn frame() -> MapFrame {
@@ -253,6 +311,110 @@ pub fn butterfly_runners() -> Vec<Runner> {
     }]
 }
 
+fn start_at(code: &'static str) -> Vec<Move> {
+    vec![Move::To(Xy::new(900.0, 100.0), 3.0), Move::To(control(code), 1.2), Move::Wait(20.0), Move::Punch(code)]
+}
+
+fn leave_mapped() -> Move {
+    Move::To(Xy::new(850.0, 150.0), 1.0)
+}
+
+fn by(points: &[(f64, f64)], speed: f64) -> Vec<Move> {
+    points.iter().map(|(x, y)| Move::To(Xy::new(*x, *y), speed)).collect()
+}
+
+/// 地図のあるコースの 4 人。植え込んだ理由の候補は次の通り。
+/// H さん: 61→62 で藪を北へ回り込む（avoids_rough）、63→64 で丘を歩いて登る（climb）、64→65 で地図に理由のない減速（hesitation）。
+/// I さん: 61→62 で藪をまっすぐ抜ける（rough）、62→63 で道を回る（path）、65→F2 で引き返す（direction）。
+/// J さん: 63→64 で丘を北へ回る（avoids_climb）、64→65 で南へ出てしまう（direction、誤った脱出）。
+/// K さん: S2→61 で南へそれる（direction）、64→65 で 25 秒止まる（stop）
+pub fn mapped_runners() -> Vec<Runner> {
+    let s = start_at("S2");
+    let around_thicket = by(&[(1400.0, 60.0), (1460.0, 60.0)], 3.4);
+    vec![
+        Runner {
+            name: "Hさん",
+            start_delay_s: 0.0,
+            gps_offset: Xy::new(7.0, -5.0),
+            noise_m: 2.0,
+            moves: route(&[
+                &s,
+                &to("61", 3.4),
+                &by(&[(1340.0, 100.0), (1660.0, 100.0)], 3.4),
+                &to("62", 3.4),
+                &to("63", 3.4),
+                &by(&[(1540.0, 300.0)], 3.4),
+                &by(&[(1500.0, 300.0)], 1.0),
+                &to("64", 3.4),
+                &by(&[(1240.0, 300.0)], 3.4),
+                &by(&[(1200.0, 300.0)], 1.0),
+                &to("65", 3.4),
+                &to("F2", 3.6),
+                &[leave_mapped()],
+            ]),
+        },
+        Runner {
+            name: "Iさん",
+            start_delay_s: 200.0,
+            gps_offset: Xy::new(-6.0, 9.0),
+            noise_m: 2.0,
+            moves: route(&[
+                &s,
+                &to("61", 3.4),
+                &by(&[(1400.0, 0.0)], 3.4),
+                &by(&[(1460.0, 0.0)], 1.0),
+                &to("62", 3.4),
+                &by(&[(1850.0, 0.0), (1850.0, 300.0)], 3.4),
+                &to("63", 3.4),
+                &to("64", 3.4),
+                &to("65", 3.4),
+                &by(&[(1000.0, 190.0), (1000.0, 260.0)], 3.4),
+                &to("F2", 3.6),
+                &[leave_mapped()],
+            ]),
+        },
+        Runner {
+            name: "Jさん",
+            start_delay_s: 400.0,
+            gps_offset: Xy::new(10.0, 4.0),
+            noise_m: 2.0,
+            moves: route(&[
+                &s,
+                &to("61", 3.4),
+                &around_thicket,
+                &to("62", 3.4),
+                &to("63", 3.4),
+                &by(&[(1660.0, 420.0), (1340.0, 420.0)], 3.4),
+                &to("64", 3.4),
+                &by(&[(1300.0, 180.0)], 3.4),
+                &to("65", 3.4),
+                &to("F2", 3.6),
+                &[leave_mapped()],
+            ]),
+        },
+        Runner {
+            name: "Kさん",
+            start_delay_s: 600.0,
+            gps_offset: Xy::new(-9.0, -6.0),
+            noise_m: 2.0,
+            moves: route(&[
+                &s,
+                &by(&[(1050.0, -200.0)], 3.4),
+                &to("61", 3.4),
+                &around_thicket,
+                &to("62", 3.4),
+                &to("63", 3.4),
+                &to("64", 3.4),
+                &by(&[(1150.0, 300.0)], 3.4),
+                &[Move::Wait(25.0)],
+                &to("65", 3.4),
+                &to("F2", 3.6),
+                &[leave_mapped()],
+            ]),
+        },
+    ]
+}
+
 /// 時刻を連続に進めて折れ点と着いた時刻を求め、1 秒ごとの位置はその間を補う
 fn truth(runner: &Runner) -> (Vec<Xy>, Vec<(&'static str, f64)>) {
     let mut position = Xy::new(-300.0, 200.0);
@@ -293,7 +455,7 @@ pub fn synthesize(runner: &Runner, frame: &MapFrame) -> Synthetic {
     for (second, truth) in seconds.iter().enumerate() {
         let noise = Xy::new(random.gaussian(), random.gaussian()).scale(runner.noise_m);
         let p = frame.to_geographic(*truth + runner.gps_offset + noise);
-        let elevation = 50.0 + 0.02 * truth.y;
+        let elevation = 50.0 + 0.02 * truth.y + hill_height(*truth);
         points.push_str(&format!(
             "<trkpt lat=\"{:.8}\" lon=\"{:.8}\"><ele>{elevation:.1}</ele><time>{}</time>\
 <extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>{}</gpxtpx:hr><gpxtpx:cad>88</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>\n",

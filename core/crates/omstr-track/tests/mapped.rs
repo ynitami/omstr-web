@@ -1,0 +1,182 @@
+use omstr_track::analysis::{ReferenceSpeedSource, RunAnalysis};
+use omstr_track::causes::Cause;
+use omstr_track::report::Report;
+use omstr_track::synth::{self, Synthetic};
+use omstr_track::{analyze_on_map, Analysis, AnalysisSettings, MapFeatures, MapSettings, RunInput};
+
+fn analysis_on(map: &MapFeatures, settings: &AnalysisSettings, adjust: impl Fn(usize, &mut RunInput)) -> (Analysis, Vec<Synthetic>) {
+    let frame = synth::frame();
+    let runners = synth::mapped_runners();
+    let synthetic: Vec<Synthetic> = runners.iter().map(|runner| synth::synthesize(runner, &frame)).collect();
+    let inputs: Vec<RunInput> = runners
+        .iter()
+        .zip(&synthetic)
+        .enumerate()
+        .map(|(index, (runner, s))| {
+            let mut input = RunInput::new(runner.name, s.gpx.clone());
+            adjust(index, &mut input);
+            input
+        })
+        .collect();
+    (analyze_on_map(&synth::course(synth::MAPPED), Some(map), &inputs, settings).unwrap(), synthetic)
+}
+
+fn mapped() -> (Analysis, Vec<Synthetic>) {
+    analysis_on(&synth::map_features(), &AnalysisSettings::default(), |_, _| {})
+}
+
+fn run(analysis: &Analysis, index: usize) -> &RunAnalysis {
+    analysis.runs[index].as_ref().unwrap()
+}
+
+const PLANTED: [(&str, &str, Cause); 10] = [
+    ("Hさん", "61-62", Cause::AvoidsRough),
+    ("Hさん", "63-64", Cause::Climb),
+    ("Hさん", "64-65", Cause::Hesitation),
+    ("Iさん", "61-62", Cause::Rough),
+    ("Iさん", "62-63", Cause::Path),
+    ("Iさん", "65-F2", Cause::Direction),
+    ("Jさん", "63-64", Cause::AvoidsClimb),
+    ("Jさん", "64-65", Cause::Direction),
+    ("Kさん", "S2-61", Cause::Direction),
+    ("Kさん", "64-65", Cause::Stop),
+];
+
+fn has_cause(report: &Report, run: &str, leg_key: &str, cause: Cause) -> bool {
+    report.findings.iter().any(|f| f.run == run && f.leg_key == leg_key && f.causes.contains(&cause))
+}
+
+#[test]
+fn every_control_on_the_mapped_course_is_found_within_a_second() {
+    let (analysis, synthetic) = mapped();
+    for (index, truth) in synthetic.iter().enumerate() {
+        let run = run(&analysis, index);
+        assert_eq!(truth.punches.len(), run.detection.passages.len());
+        for ((code, time), passage) in truth.punches.iter().zip(&run.detection.passages) {
+            let passage = passage.unwrap_or_else(|| panic!("{} missed {code}", run.name));
+            assert!((passage.time - time).abs() <= 1.0, "{} {code}: {} against {}", run.name, passage.time, time);
+        }
+    }
+}
+
+/// 植え込んだミスはその区間に植え込んだ理由の名前で出て、植え込んでいない区間には何も出ない
+#[test]
+fn each_planted_mistake_comes_out_under_its_cause_and_nothing_else_is_found() {
+    let report = mapped().0.report();
+    for (run, leg_key, cause) in PLANTED {
+        assert!(has_cause(&report, run, leg_key, cause), "{run} {leg_key} should show {cause:?}");
+    }
+    for finding in &report.findings {
+        assert!(
+            PLANTED.iter().any(|(run, leg_key, _)| finding.run == *run && finding.leg_key == *leg_key),
+            "{} {} {} {:?} was not planted",
+            finding.run,
+            finding.leg_key,
+            finding.kind,
+            finding.causes
+        );
+    }
+}
+
+#[test]
+fn findings_carry_the_vocabulary_and_whether_the_map_explains_them() {
+    let report = mapped().0.report();
+    let map = report.map.as_ref().unwrap();
+    assert_eq!(map.vocabulary.version, "causes-1");
+    assert_eq!(map.vocabulary.causes.len(), Cause::ALL.len());
+    for finding in &report.findings {
+        let unexplained = finding.causes.iter().all(|cause| cause.unexplained_by_map());
+        assert_eq!(finding.unexplained_by_map, Some(unexplained), "{} {}", finding.run, finding.leg_key);
+    }
+}
+
+/// 通れない所を横切らない区間では、最も走りやすいルートの手間が直線を超えず、通れない所も通らない
+#[test]
+fn the_easiest_route_never_costs_more_than_the_straight_line() {
+    let (analysis, _) = mapped();
+    let map = analysis.map.as_ref().unwrap();
+    assert_eq!(map.legs.len(), 6);
+    for leg in &map.legs {
+        assert!(!leg.straight_blocked);
+        let (line, easiest) = leg.easiest.as_ref().unwrap();
+        assert!(easiest.equivalent_m <= leg.straight.equivalent_m + 1e-6, "{}-{}", leg.from, leg.to);
+        assert!(!map.terrain.crosses_impassable(line));
+    }
+    let report = analysis.report();
+    let around_thicket = report.map.as_ref().unwrap().legs.iter().find(|leg| leg.leg_key == "61-62").unwrap();
+    let easiest = around_thicket.easiest.as_ref().unwrap();
+    assert!(easiest.rough_share < 0.01 && easiest.equivalent_m < around_thicket.straight.equivalent_m * 0.9);
+}
+
+/// 遠回りした区間の遅れはルート選びの損に、立ち止まった区間の遅れは走り方の損に入る
+#[test]
+fn the_delay_splits_into_route_choice_and_execution() {
+    let report = mapped().0.report();
+    let leg = |run: &str, leg_key: &str| {
+        let run = report.runs.iter().find(|r| r.name == run).unwrap();
+        let route = run.legs.iter().find(|l| l.leg_key == leg_key).unwrap().route.clone().unwrap();
+        (route.route_loss_s.unwrap(), route.execution_loss_s.unwrap())
+    };
+    let (route, execution) = leg("Jさん", "64-65");
+    assert!(route > 20.0 && execution.abs() < 10.0, "wrong exit: {route} {execution}");
+    let (route, execution) = leg("Kさん", "64-65");
+    assert!(execution > 20.0 && route.abs() < 5.0, "stop: {route} {execution}");
+}
+
+#[test]
+fn a_given_reference_speed_is_used_as_is() {
+    let (analysis, _) = analysis_on(&synth::map_features(), &AnalysisSettings::default(), |index, input| {
+        if index == 0 {
+            input.reference_speed_mps = Some(3.0);
+        }
+    });
+    assert_eq!(run(&analysis, 0).reference_speed, Some((3.0, ReferenceSpeedSource::Given)));
+    assert!(matches!(run(&analysis, 1).reference_speed, Some((_, ReferenceSpeedSource::Estimated))));
+}
+
+/// しきい値と手間の係数は外から渡した値で判定が変わる
+#[test]
+fn thresholds_and_costs_come_from_the_settings() {
+    let mut settings = AnalysisSettings::default();
+    settings.map.causes.rough_share_gap = 2.0;
+    let report = analysis_on(&synth::map_features(), &settings, |_, _| {}).0.report();
+    assert!(!has_cause(&report, "Hさん", "61-62", Cause::AvoidsRough));
+
+    let mut settings = AnalysisSettings::default();
+    settings.map.cost.fight = settings.map.cost.forest;
+    let report = analysis_on(&synth::map_features(), &settings, |_, _| {}).0.report();
+    let through_thicket = report.map.as_ref().unwrap().legs.iter().find(|leg| leg.leg_key == "61-62").unwrap();
+    assert!((through_thicket.easiest.as_ref().unwrap().distance_m - through_thicket.straight.distance_m).abs() < 1.0);
+}
+
+#[test]
+fn settings_and_features_read_back_from_json() {
+    let settings: MapSettings = serde_json::from_str(r#"{"causes":{"roughShareGap":0.5},"cost":{"fight":6}}"#).unwrap();
+    assert_eq!(settings.causes.rough_share_gap, 0.5);
+    assert_eq!(settings.cost.fight, 6.0);
+    assert_eq!(settings.cost.forest, MapSettings::default().cost.forest);
+    assert_eq!(settings.grid_cell_m, MapSettings::default().grid_cell_m);
+
+    let features = synth::map_features();
+    let back: MapFeatures = serde_json::from_str(&serde_json::to_string(&features).unwrap()).unwrap();
+    assert_eq!(back, features);
+}
+
+#[cfg(feature = "ocad")]
+#[test]
+fn features_read_from_the_ocad_file_give_the_same_findings() {
+    let course = synth::course(synth::MAPPED);
+    let read = MapFeatures::from_ocad_for_course(&synth::map_ocd(), &course.georeference, synth::CONTOUR_INTERVAL_M).unwrap();
+    let written = synth::map_features();
+    assert_eq!(read.contours.len(), written.contours.len());
+    assert_eq!(read.vegetation.len(), written.vegetation.len());
+    assert_eq!(read.paths.len(), written.paths.len());
+    assert_eq!(read.barriers.len(), written.barriers.len());
+    assert_eq!(read.impassable.len(), written.impassable.len());
+    for (a, b) in read.paths[0].iter().zip(&written.paths[0]) {
+        assert!((a.x - b.x).abs() < 0.02 && (a.y - b.y).abs() < 0.02, "{a:?} against {b:?}");
+    }
+    let causes = |report: Report| report.findings.into_iter().map(|f| (f.run, f.leg_key, f.causes)).collect::<Vec<_>>();
+    let from_ocad = causes(analysis_on(&read, &AnalysisSettings::default(), |_, _| {}).0.report());
+    assert_eq!(from_ocad, causes(mapped().0.report()));
+}

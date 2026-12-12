@@ -1,0 +1,352 @@
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::geo::Xy;
+use crate::map::Vegetation;
+use crate::terrain::{segments_cross, Terrain};
+
+const DESCENT_SHARE: f64 = 0.2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CostModel {
+    pub open: f64,
+    pub forest: f64,
+    pub slow: f64,
+    pub walk: f64,
+    pub fight: f64,
+    pub path: f64,
+    pub climb_per_m: f64,
+    pub path_tolerance_m: f64,
+}
+
+impl Default for CostModel {
+    fn default() -> Self {
+        CostModel { open: 0.9, forest: 1.0, slow: 1.35, walk: 2.0, fight: 4.0, path: 0.8, climb_per_m: 8.0, path_tolerance_m: 8.0 }
+    }
+}
+
+impl CostModel {
+    pub fn per_metre(&self, class: Vegetation) -> f64 {
+        match class {
+            Vegetation::Open => self.open,
+            Vegetation::Forest => self.forest,
+            Vegetation::Slow => self.slow,
+            Vegetation::Walk => self.walk,
+            Vegetation::Fight => self.fight,
+        }
+    }
+
+    pub fn contour_crossing(&self, interval_m: f64) -> f64 {
+        interval_m * self.climb_per_m * (1.0 + DESCENT_SHARE) / 2.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RouteProfile {
+    pub distance_m: f64,
+    pub path_m: f64,
+    pub open_m: f64,
+    pub rough_m: f64,
+    pub contour_crossings: usize,
+    pub equivalent_m: f64,
+}
+
+impl RouteProfile {
+    pub fn path_share(&self) -> f64 {
+        self.path_m / self.distance_m.max(1.0)
+    }
+
+    pub fn rough_share(&self) -> f64 {
+        self.rough_m / self.distance_m.max(1.0)
+    }
+}
+
+pub fn profile(terrain: &Terrain, model: &CostModel, line: &[Xy]) -> RouteProfile {
+    let mut result = RouteProfile::default();
+    for pair in line.windows(2) {
+        let length = pair[0].distance(pair[1]);
+        let steps = (length / 2.0).ceil().max(1.0) as usize;
+        for step in 0..steps {
+            let p = pair[0] + (pair[1] - pair[0]).scale((step as f64 + 0.5) / steps as f64);
+            let piece = length / steps as f64;
+            result.distance_m += piece;
+            if terrain.distance_to_path(p, model.path_tolerance_m).is_some() {
+                result.path_m += piece;
+                result.equivalent_m += piece * model.path;
+                continue;
+            }
+            let class = terrain.vegetation_at(p);
+            match class {
+                Vegetation::Open => result.open_m += piece,
+                Vegetation::Slow | Vegetation::Walk | Vegetation::Fight => result.rough_m += piece,
+                Vegetation::Forest => {}
+            }
+            result.equivalent_m += piece * model.per_metre(class);
+        }
+        let crossings = terrain.contour_crossings(pair[0], pair[1]);
+        result.contour_crossings += crossings;
+        result.equivalent_m += crossings as f64 * model.contour_crossing(terrain.contour_interval_m);
+    }
+    result
+}
+
+pub struct CostGrid {
+    origin: Xy,
+    cell_m: f64,
+    width: usize,
+    height: usize,
+    factor: Vec<f32>,
+    contour: Vec<bool>,
+    crossing_cost: f64,
+    barrier_edges: Vec<(Xy, Xy)>,
+}
+
+impl CostGrid {
+    pub fn build(terrain: &Terrain, model: &CostModel, min: Xy, max: Xy, cell_m: f64) -> CostGrid {
+        let width = ((max.x - min.x) / cell_m).ceil() as usize + 1;
+        let height = ((max.y - min.y) / cell_m).ceil() as usize + 1;
+        let mut grid = CostGrid {
+            origin: min,
+            cell_m,
+            width,
+            height,
+            factor: vec![0.0; width * height],
+            contour: vec![false; width * height],
+            crossing_cost: model.contour_crossing(terrain.contour_interval_m),
+            barrier_edges: terrain.barriers().flat_map(|barrier| barrier.windows(2).map(|edge| (edge[0], edge[1]))).collect(),
+        };
+        for row in 0..height {
+            for column in 0..width {
+                let p = grid.center(column, row);
+                let factor = if terrain.is_impassable(p) { f64::INFINITY } else { model.per_metre(terrain.vegetation_at(p)) };
+                grid.factor[row * width + column] = factor as f32;
+            }
+        }
+        for path in terrain.paths() {
+            for cell in grid.cells_along(path) {
+                if grid.factor[cell].is_finite() {
+                    grid.factor[cell] = grid.factor[cell].min(model.path as f32);
+                }
+            }
+        }
+        for contour in terrain.contours() {
+            for cell in grid.cells_along(contour) {
+                grid.contour[cell] = true;
+            }
+        }
+        for barrier in terrain.barriers() {
+            for cell in grid.cells_along(barrier) {
+                grid.factor[cell] = f32::INFINITY;
+            }
+        }
+        grid
+    }
+
+    fn center(&self, column: usize, row: usize) -> Xy {
+        Xy::new(self.origin.x + (column as f64 + 0.5) * self.cell_m, self.origin.y + (row as f64 + 0.5) * self.cell_m)
+    }
+
+    fn cell_of(&self, p: Xy) -> Option<(usize, usize)> {
+        let column = ((p.x - self.origin.x) / self.cell_m).floor();
+        let row = ((p.y - self.origin.y) / self.cell_m).floor();
+        (column >= 0.0 && row >= 0.0 && (column as usize) < self.width && (row as usize) < self.height)
+            .then_some((column as usize, row as usize))
+    }
+
+    fn cells_along(&self, line: &[Xy]) -> Vec<usize> {
+        let mut cells = Vec::new();
+        for pair in line.windows(2) {
+            let steps = (pair[0].distance(pair[1]) / (self.cell_m * 0.25)).ceil().max(1.0) as usize;
+            let mut previous: Option<(usize, usize)> = None;
+            for step in 0..=steps {
+                let p = pair[0] + (pair[1] - pair[0]).scale(step as f64 / steps as f64);
+                let Some(cell) = self.cell_of(p) else { continue };
+                if let Some(before) = previous {
+                    if before.0 != cell.0 && before.1 != cell.1 {
+                        cells.push(before.1 * self.width + cell.0);
+                    }
+                }
+                cells.push(cell.1 * self.width + cell.0);
+                previous = Some(cell);
+            }
+        }
+        cells
+    }
+
+    pub fn easiest_route(&self, from: Xy, to: Xy) -> Option<Vec<Xy>> {
+        let start = self.nearest_open(from)?;
+        let goal = self.nearest_open(to)?;
+        let index = |(c, r): (usize, usize)| r * self.width + c;
+        let goal_center = self.center(goal.0, goal.1);
+        let fastest = self.factor.iter().copied().fold(f32::INFINITY, f32::min) as f64;
+        let heuristic = |cell: (usize, usize)| self.center(cell.0, cell.1).distance(goal_center) * fastest;
+        let scale = 100.0;
+        let mut best = vec![f64::INFINITY; self.width * self.height];
+        let mut came_from = vec![usize::MAX; self.width * self.height];
+        let mut queue = BinaryHeap::new();
+        best[index(start)] = 0.0;
+        queue.push(Reverse(((heuristic(start) * scale) as u64, index(start))));
+        while let Some(Reverse((_, current))) = queue.pop() {
+            if current == index(goal) {
+                break;
+            }
+            let (column, row) = (current % self.width, current / self.width);
+            for (dc, dr) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                let (c, r) = (column as isize + dc, row as isize + dr);
+                if c < 0 || r < 0 || c as usize >= self.width || r as usize >= self.height {
+                    continue;
+                }
+                let next = r as usize * self.width + c as usize;
+                let factor = self.factor[next] as f64;
+                let cuts_corner = dc != 0 && dr != 0 && {
+                    let side = |c: isize, r: isize| !self.factor[r as usize * self.width + c as usize].is_finite();
+                    side(c, row as isize) || side(column as isize, r)
+                };
+                if !factor.is_finite() || cuts_corner {
+                    continue;
+                }
+                let length = if dc != 0 && dr != 0 { std::f64::consts::SQRT_2 } else { 1.0 } * self.cell_m;
+                let mut cost = best[current] + length * (factor + self.factor[current] as f64) / 2.0;
+                if self.contour[next] && !self.contour[current] {
+                    cost += self.crossing_cost;
+                }
+                if cost < best[next] {
+                    best[next] = cost;
+                    came_from[next] = current;
+                    let estimate = cost + heuristic((c as usize, r as usize));
+                    queue.push(Reverse(((estimate * scale) as u64, next)));
+                }
+            }
+        }
+        if !best[index(goal)].is_finite() {
+            return None;
+        }
+        let mut cells = vec![index(goal)];
+        while *cells.last().unwrap() != index(start) {
+            cells.push(came_from[*cells.last().unwrap()]);
+        }
+        cells.reverse();
+        let mut line: Vec<Xy> = cells.iter().map(|&cell| self.center(cell % self.width, cell / self.width)).collect();
+        line[0] = from;
+        *line.last_mut().unwrap() = to;
+        Some(self.pull_taut(&line))
+    }
+
+    fn pull_taut(&self, line: &[Xy]) -> Vec<Xy> {
+        let along: Vec<f64> = std::iter::once(0.0)
+            .chain(line.windows(2).scan(0.0, |total, pair| {
+                *total += self.segment_cost(pair[0], pair[1]);
+                Some(*total)
+            }))
+            .collect();
+        let mut result = vec![line[0]];
+        let mut anchor = 0;
+        while anchor < line.len() - 1 {
+            let next = (anchor + 1..line.len())
+                .rev()
+                .find(|&j| {
+                    j == anchor + 1 || {
+                        let cost = self.segment_cost(line[anchor], line[j]);
+                        cost.is_finite() && cost <= along[j] - along[anchor] + 0.5
+                    }
+                })
+                .unwrap();
+            result.push(line[next]);
+            anchor = next;
+        }
+        result
+    }
+
+    fn segment_cost(&self, a: Xy, b: Xy) -> f64 {
+        if self.barrier_edges.iter().any(|&(p, q)| segments_cross(a, b, p, q)) {
+            return f64::INFINITY;
+        }
+        let length = a.distance(b);
+        let steps = (length / (self.cell_m * 0.5)).ceil().max(1.0) as usize;
+        let mut cost = 0.0;
+        let mut previous_contour = self.cell_of(a).is_some_and(|(c, r)| self.contour[r * self.width + c]);
+        for step in 1..=steps {
+            let p = a + (b - a).scale((step as f64 - 0.5) / steps as f64);
+            let Some((c, r)) = self.cell_of(p) else { return f64::INFINITY };
+            let cell = r * self.width + c;
+            cost += self.factor[cell] as f64 * length / steps as f64;
+            if self.contour[cell] && !previous_contour {
+                cost += self.crossing_cost;
+            }
+            previous_contour = self.contour[cell];
+        }
+        cost
+    }
+
+    fn nearest_open(&self, p: Xy) -> Option<(usize, usize)> {
+        let (column, row) = self.cell_of(p)?;
+        (0..20isize).find_map(|radius| {
+            (-radius..=radius)
+                .flat_map(|dc| (-radius..=radius).map(move |dr| (dc, dr)))
+                .filter_map(|(dc, dr)| {
+                    let (c, r) = (column as isize + dc, row as isize + dr);
+                    (c >= 0 && r >= 0 && (c as usize) < self.width && (r as usize) < self.height).then_some((c as usize, r as usize))
+                })
+                .find(|&(c, r)| self.factor[r * self.width + c].is_finite())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use omstr_model::primitives::MapPoint;
+
+    use super::*;
+    use crate::map::{MapFeatures, VegetationArea};
+    use crate::synth;
+
+    fn at(x: f64, y: f64) -> MapPoint {
+        MapPoint::new(x / 10.0, y / 10.0)
+    }
+
+    fn rectangle(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<MapPoint> {
+        vec![at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)]
+    }
+
+    fn route_over(features: &MapFeatures) -> (Terrain, Vec<Xy>) {
+        let terrain = Terrain::new(features, &synth::frame());
+        let grid = CostGrid::build(&terrain, &CostModel::default(), Xy::new(-50.0, -100.0), Xy::new(150.0, 100.0), 5.0);
+        let route = grid.easiest_route(Xy::new(0.0, 0.0), Xy::new(100.0, 0.0)).unwrap();
+        (terrain, route)
+    }
+
+    #[test]
+    fn the_easiest_route_goes_round_a_thicket_on_the_straight_line() {
+        let mut features = MapFeatures::new(5.0);
+        features.vegetation.push(VegetationArea { class: Vegetation::Fight, rings: vec![rectangle(40.0, -30.0, 60.0, 30.0)] });
+        let (terrain, route) = route_over(&features);
+        let model = CostModel::default();
+        let easiest = profile(&terrain, &model, &route);
+        let straight = profile(&terrain, &model, &[Xy::new(0.0, 0.0), Xy::new(100.0, 0.0)]);
+        assert_eq!(easiest.rough_m, 0.0);
+        assert!(easiest.distance_m > 105.0);
+        assert!(easiest.equivalent_m < straight.equivalent_m, "{easiest:?} vs {straight:?}");
+    }
+
+    #[test]
+    fn a_path_is_worth_a_short_detour() {
+        let mut features = MapFeatures::new(5.0);
+        features.paths.push(vec![at(0.0, 0.0), at(50.0, 25.0), at(100.0, 0.0)]);
+        features.vegetation.push(VegetationArea { class: Vegetation::Slow, rings: vec![rectangle(-50.0, -100.0, 150.0, 100.0)] });
+        let (terrain, route) = route_over(&features);
+        assert!(profile(&terrain, &CostModel::default(), &route).path_share() > 0.9);
+    }
+
+    #[test]
+    fn a_cliff_cannot_be_crossed() {
+        let mut features = MapFeatures::new(5.0);
+        features.barriers.push(vec![at(50.0, -60.0), at(50.0, 60.0)]);
+        let (terrain, route) = route_over(&features);
+        let reach = route.iter().map(|p| p.y.abs()).fold(0.0, f64::max);
+        assert!(reach >= 60.0, "{route:?}");
+        assert!(!terrain.crosses_impassable(&route), "{route:?}");
+    }
+}

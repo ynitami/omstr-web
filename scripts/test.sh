@@ -28,6 +28,10 @@ if [ "$part" != web ]; then
 
   step "cargo clippy（警告を失敗として扱う）"
   cargo clippy --manifest-path "$root/core/Cargo.toml" --workspace --all-targets --locked -j "$jobs" -- -D warnings
+
+  step "地図を読む機能つきの omstr-track（lint とテスト）"
+  cargo clippy --manifest-path "$root/core/Cargo.toml" -p omstr-track --features ocad --all-targets --locked -j "$jobs" -- -D warnings
+  cargo test --manifest-path "$root/core/Cargo.toml" -p omstr-track --features ocad --locked -j "$jobs"
 fi
 
 if [ "$part" = rust ]; then
@@ -37,6 +41,7 @@ fi
 
 step "cargo build（wasm32-unknown-unknown、ワークスペースの全部）"
 cargo build --manifest-path "$root/core/Cargo.toml" --workspace --locked --target wasm32-unknown-unknown -j "$jobs"
+cargo build --manifest-path "$root/core/Cargo.toml" -p omstr-track --features ocad --lib --locked --target wasm32-unknown-unknown -j "$jobs"
 
 step "境界の crate の WebAssembly"
 "$root/scripts/build-wasm.sh"
