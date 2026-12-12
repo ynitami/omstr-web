@@ -28,3 +28,8 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 ## コメント
 
 コードにコメントを書かない。意図は名前・型・テストの名前で表す。`scripts/check-comments.mjs` が確かめ、出どころの表示のような例外は理由と一緒にその中の一覧に置く。
+
+## Rust と TS の境目
+
+- `web/src/editor/wasmTypes.ts` は Rust の `omstr-wasm/src/canvas/views.rs` から作る。手で直さない。型を変えたら `OMSTR_WRITE_WASM_TYPES=1 cargo test -p omstr-wasm --lib`（`core/` で）で作り直す。食い違うと `cargo test` が落ちる
+- 編集画面が wasm の JSON を読むのは `web/src/editor/sessionAnswers.ts` だけ。`JSON.parse(...) as 型` を他に書かない
