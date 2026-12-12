@@ -19,7 +19,12 @@ jobs:
     env:
       OMSTR_TOOLS_DIR: ${{ github.workspace }}/tmp/tools
       OMSTR_TEST_OUT: ${{ github.workspace }}/tmp/ci
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
+      - name: ディスクの空きを作る
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
@@ -38,6 +43,9 @@ jobs:
         run: pnpm --dir web exec playwright install --with-deps chromium webkit
       - name: 全テスト
         run: WASM_BINDGEN="$OMSTR_TOOLS_DIR/bin/wasm-bindgen" scripts/test.sh
+      - name: ディスクの残り
+        if: always()
+        run: df -h /
       - name: 落ちたときの出力
         if: failure()
         uses: actions/upload-artifact@v4
