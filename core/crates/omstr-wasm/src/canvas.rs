@@ -46,6 +46,7 @@ use crate::dock::DockChoices;
 pub mod editor;
 mod probe;
 pub mod status;
+pub mod views;
 
 pub use probe::CanvasProbe;
 

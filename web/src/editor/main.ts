@@ -18,7 +18,8 @@ import { rememberedPlace, rememberPlace } from "./placeMemory";
 import { isTextField, keyAction, type KeyAction } from "./keys";
 import { MapMenu } from "./mapMenu";
 import { ACTUAL_SIZE_POINTS_PER_MM, MapView, type MapRect, type Obstructions } from "./mapView";
-import type { EditorStateJson, HitTestJson, LetterKeyJson, MapMenuJson, MenuItemJson, OutcomeJson, StageRowJson } from "./wasmTypes";
+import { dockTableOf, hitTestAt, openMenuAt, pressLetterKey } from "./sessionAnswers";
+import type { EditorStateJson, MenuItemJson, StageRowJson } from "./wasmTypes";
 
 const PRESS_SHIFT = 1;
 const PRESS_OPTION = 2;
@@ -382,7 +383,7 @@ class Editor {
     if (!press) return;
     this.press = null;
     if (mapCanvas.hasPointerCapture(press.pointerId)) mapCanvas.releasePointerCapture(press.pointerId);
-    if (press.inRust) this.document.edit((session) => JSON.parse(session.release()) as OutcomeJson);
+    if (press.inRust) this.document.edit((session) => session.release());
     this.refresh();
   }
 
@@ -391,7 +392,7 @@ class Editor {
     if (this.state.paper) return;
     const { map } = this.mapAt(event);
     const tolerance = pickTolerance(this.view.canvasView);
-    const opened = this.document.edit((session) => JSON.parse(session.open_menu(map.x, map.y, tolerance)) as MapMenuJson | null);
+    const opened = this.document.edit((session) => openMenuAt(session, map.x, map.y, tolerance));
     this.refresh();
     if (!opened) return;
     menu.show(opened, { x: event.clientX, y: event.clientY }, (item) => void this.chooseMenu(item));
@@ -487,7 +488,7 @@ class Editor {
         return true;
       case "letter": {
         if (!onMap) return false;
-        const result = this.document.edit((session) => JSON.parse(session.letter_key(action.key)) as LetterKeyJson);
+        const result = this.document.edit((session) => pressLetterKey(session, action.key));
         if (!result?.taken) return false;
         this.failure = result.failure;
         break;
@@ -672,10 +673,10 @@ class Editor {
         return { left: box.left, top: box.top, width: box.width, height: box.height, backingWidth: mapCanvas.width, backingHeight: mapCanvas.height };
       },
       screenPointOf: (point: MapPoint) => screenPoint(this.view.canvasView, point),
-      hitTest: (point: MapPoint) => JSON.parse(this.session.hit_test(point.x, point.y, pickTolerance(this.view.canvasView))) as HitTestJson,
+      hitTest: (point: MapPoint) => hitTestAt(this.session, point.x, point.y, pickTolerance(this.view.canvasView)),
       committedProject: () => new TextDecoder().decode(this.session.committed_project()),
       revision: () => this.session.revision(),
-      dockTable: (stage: number, paper: boolean) => JSON.parse(CanvasSession.dock_table(stage, paper)),
+      dockTable: dockTableOf,
       setViewport: (centre: MapPoint, pointsPerMm: number) => {
         this.view.setViewport(centre, pointsPerMm);
         this.requestFrame();
