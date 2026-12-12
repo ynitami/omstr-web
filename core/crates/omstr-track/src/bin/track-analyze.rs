@@ -1,0 +1,82 @@
+use std::path::Path;
+use std::process::ExitCode;
+
+use omstr_track::{analyze, AnalysisSettings, PublishedCourse, RunInput};
+
+const USAGE: &str = "使い方: track-analyze course.json (run.gpx ... | --runs runs.json) [--series 出力先] > report.json\n\
+runs.json は [{\"name\", \"gpxPath\", \"offset\"?: {\"rightM\", \"upM\"}, \"variation\"?, \"passages\"?: [{\"index\", \"time\"}]}]";
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RunFile {
+    name: String,
+    gpx_path: String,
+    #[serde(default)]
+    offset: Option<omstr_track::OffsetInput>,
+    #[serde(default)]
+    variation: Option<String>,
+    #[serde(default)]
+    passages: Vec<omstr_track::PassageInput>,
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(json) => {
+            println!("{json}");
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn read(path: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
+}
+
+fn run() -> Result<String, String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let option = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+    let course_path = args.first().ok_or(USAGE)?;
+    let course: PublishedCourse = serde_json::from_str(&read(course_path)?).map_err(|e| format!("{course_path}: {e}"))?;
+    let runs: Vec<RunInput> = match option("--runs") {
+        Some(path) => {
+            let files: Vec<RunFile> = serde_json::from_str(&read(&path)?).map_err(|e| format!("{path}: {e}"))?;
+            files
+                .into_iter()
+                .map(|f| Ok(RunInput { name: f.name, gpx: read(&f.gpx_path)?, offset: f.offset, variation: f.variation, passages: f.passages }))
+                .collect::<Result<_, String>>()?
+        }
+        None => {
+            let mut skip = false;
+            let mut runs = Vec::new();
+            for arg in &args[1..] {
+                if std::mem::take(&mut skip) {
+                    continue;
+                }
+                if arg.starts_with("--") {
+                    skip = true;
+                    continue;
+                }
+                let name = Path::new(arg).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| arg.clone());
+                runs.push(RunInput::new(name, read(arg)?));
+            }
+            runs
+        }
+    };
+    if runs.is_empty() {
+        return Err(USAGE.to_string());
+    }
+    let analysis = analyze(&course, &runs, &AnalysisSettings::default()).map_err(|_| "地図の座標設定が縮退しています".to_string())?;
+    if let Some(directory) = option("--series") {
+        std::fs::create_dir_all(&directory).map_err(|e| format!("{directory}: {e}"))?;
+        for run in analysis.runs.iter().flatten() {
+            let path = Path::new(&directory).join(format!("{}.json", run.name));
+            let json = serde_json::to_string(&analysis.series(run)).map_err(|e| e.to_string())?;
+            std::fs::write(&path, json).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
+    serde_json::to_string_pretty(&analysis.report()).map_err(|e| e.to_string())
+}

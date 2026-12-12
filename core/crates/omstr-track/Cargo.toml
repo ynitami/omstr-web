@@ -1,0 +1,21 @@
+[package]
+name = "omstr-track"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+ocad = ["dep:omstr-ocad"]
+
+[dependencies]
+omstr-model = { workspace = true }
+omstr-ocad = { workspace = true, optional = true }
+omstr-path = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "track-course"
+required-features = ["ocad"]
