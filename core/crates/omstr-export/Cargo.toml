@@ -1,5 +1,6 @@
 [package]
 name = "omstr-export"
+description = "画面と書き出しのための描画"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
