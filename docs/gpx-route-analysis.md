@@ -1,6 +1,6 @@
 # GPX ルート分析（omstr-track）
 
-設計書「omstr GPXルート分析 設計」の G1-1（地図の特徴を使わない計算）と G1-2（下絵の地物、最も走りやすいルート、遅れの分解、理由の候補）。crate は `core/crates/omstr-track`。画面（G2）、サーバー（G3・G4）、`omstr-wasm` への公開はまだ無い。
+設計書「omstr GPXルート分析 設計」の G1-1（地図の特徴を使わない計算）と G1-2（下絵の地物、最も走りやすいルート、遅れの分解、理由の候補）。crate は `core/crates/omstr-track`。画面（G2、設計は `docs/gpx-route-analysis-g2.md`）、サーバー（G3・G4）、`omstr-wasm` への公開はまだ無い。
 
 ## 流れ
 
