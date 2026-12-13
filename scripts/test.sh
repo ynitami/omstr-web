@@ -32,6 +32,9 @@ if [ "$part" != web ]; then
   step "地図を読む機能つきの omstr-track（lint とテスト）"
   cargo clippy --manifest-path "$root/core/Cargo.toml" -p omstr-track --features ocad --all-targets --locked -j "$jobs" -- -D warnings
   cargo test --manifest-path "$root/core/Cargo.toml" -p omstr-track --features ocad --locked -j "$jobs"
+
+  step "地図を読む機能なしの omstr-track（テスト）"
+  cargo test --manifest-path "$root/core/Cargo.toml" -p omstr-track --locked -j "$jobs"
 fi
 
 if [ "$part" = rust ]; then
