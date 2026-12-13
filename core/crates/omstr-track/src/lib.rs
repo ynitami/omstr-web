@@ -30,7 +30,7 @@ pub mod terrain;
 pub mod time;
 pub mod track;
 
-pub use analysis::{analyze, analyze_on_map, Analysis, AnalysisError, AnalysisSettings, MapSettings, OffsetInput, PassageInput, RunInput};
+pub use analysis::{analyze, analyze_on_map, analyze_sequence, Analysis, AnalysisError, AnalysisSettings, MapSettings, OffsetInput, PassageInput, RunInput};
 pub use map::MapFeatures;
 pub use plan::Plan;
 pub use course::{PublishError, PublishedCourse};
