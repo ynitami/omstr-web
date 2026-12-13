@@ -58,6 +58,7 @@ export const STORAGE_MESSAGES = {
   layoutChangedByNewerTab: "別のタブの新しい版のアプリが端末内のデータを移し替えました。ページを開き直してください。",
   waitingForOtherTabs: "ほかのタブが端末内のデータを使っています。古い版のアプリを開いているタブがあれば閉じてください。",
   projectMissing: "このプロジェクトは端末内にありません（別のタブで消されたかもしれません）。",
+  runMissing: "この走りは端末内にありません。",
   writeFailed: "端末内に書けませんでした。",
   saveFileChangedElsewhere:
     "上書きする先のファイルが、ほかで変えられています。書き潰さないように保存をやめました。別の名前で保存するか、書き出してください。",

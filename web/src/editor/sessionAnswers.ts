@@ -1,4 +1,5 @@
-import { CanvasSession, MapDocument } from "../pkg/omstr_wasm.js";
+import { CanvasSession } from "../pkg/omstr_wasm.js";
+import { ocadUnderlayFacts as readOcadUnderlayFacts } from "../canvas/underlayFacts";
 import type { FindingDestinationJson } from "../heavy/protocol";
 import type {
   DockSlotJson,
@@ -45,10 +46,5 @@ export function registrationBandOf(session: CanvasSession): RegistrationBandJson
 }
 
 export function ocadUnderlayFacts(bytes: Uint8Array): UnderlayFactsJson {
-  const map = new MapDocument(bytes);
-  try {
-    return JSON.parse(map.underlay_facts());
-  } finally {
-    map.free();
-  }
+  return readOcadUnderlayFacts(bytes);
 }

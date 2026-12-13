@@ -95,14 +95,19 @@ flowchart TD
     workers["workers"]
   end
   pkg[["pkg（omstr-wasm）"]]
+  analysis --> heavy
+  analysis --> pkg
+  analysis --> storage
   app --> heavy
   app --> pkg
   bench --> fonts
   bench --> heavy
   bench --> pkg
   canvas --> bench
+  canvas --> fonts
   canvas --> heavy
   canvas --> pkg
+  canvas --> storage
   canvasCheck --> canvas
   canvasCheck --> fonts
   canvasCheck --> heavy

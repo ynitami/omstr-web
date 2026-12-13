@@ -5,6 +5,8 @@ const LAYOUT_LOCK = "omstr-layout";
 
 export const projectLockName = (id: ProjectId) => `omstr-project:${id}`;
 
+export const runsLockName = (id: ProjectId) => `omstr-runs:${id}`;
+
 export function withLayoutShared<T>(work: () => Promise<T>): Promise<T> {
   return navigator.locks.request(LAYOUT_LOCK, { mode: "shared" }, work);
 }
@@ -55,4 +57,8 @@ export async function withProjectLockIfFree<T>(id: ProjectId, work: () => Promis
   );
   if (!outcome.done) throw new StorageProblem("openInAnotherTab");
   return outcome.value;
+}
+
+export function withRunsLock<T>(id: ProjectId, work: () => Promise<T>): Promise<T> {
+  return navigator.locks.request(runsLockName(id), { mode: "exclusive" }, work);
 }

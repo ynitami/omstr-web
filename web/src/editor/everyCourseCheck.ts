@@ -1,9 +1,9 @@
 import type { CheckUnderlaySource, EveryCourseReport } from "../heavy/protocol";
 import { runInWorker } from "../heavy/runInWorker";
+import type { CheckSources } from "../canvas/openSession";
 
 export type CheckFonts = { regular: Uint8Array; bold: Uint8Array } | null;
 export type CheckHold = { inWorkerMs: number; beforeShowingMs: number };
-export type CheckSources = Map<string, Uint8Array | null>;
 
 export function checkSourcesOf(sources: CheckSources): CheckUnderlaySource[] {
   return [...sources].map(([id, ocad]) => ({ id, ocad }));

@@ -17,6 +17,7 @@ import { projectFileProblemOf, type ProjectFileOutcome } from "../storage/projec
 import { ProjectSession } from "../storage/projectSession";
 import type { FileStamp, MetaChange, ProjectId, ProjectListing, ProjectMeta, ProjectStore } from "../storage/projectStore";
 import type { ProjectSummary } from "../storage/projectSummary";
+import { ProjectRuns, runNameOf } from "../storage/runStore";
 import {
   ARCHIVE_EXTENSION,
   canOpenWithHandle,
@@ -612,6 +613,8 @@ type Testing = {
   encoded(bytes: Uint8Array): string;
   timeProjectJson(bytes: Uint8Array, runs: number): number[];
   openedProjectJson(): string | null;
+  addRun(id: ProjectId, fileName: string, courseId: string, gpx: Uint8Array): Promise<string>;
+  writePlan(id: ProjectId, planJson: string): Promise<void>;
   readonly where: string | null;
 };
 
@@ -619,6 +622,11 @@ function throwing(name: string): () => Promise<void> {
   return async () => {
     throw new DOMException(`omstr test fault ${name}`, name);
   };
+}
+
+function runsOf(id: ProjectId): ProjectRuns {
+  if (!deviceStore) throw new StorageProblem("deviceStorageUnavailable");
+  return new ProjectRuns(deviceStore, id);
 }
 
 function testingHooks(): Testing {
@@ -682,6 +690,10 @@ function testingHooks(): Testing {
       }
     },
     openedProjectJson: () => (session ? new TextDecoder().decode(session.projectJson()) : null),
+    addRun: async (id, fileName, courseId, gpx) => (await runsOf(id).add({ name: runNameOf(fileName), courseId, gpx })).id,
+    writePlan: async (id, planJson) => {
+      await runsOf(id).updatePlan(() => planJson);
+    },
     get where() {
       return store?.where ?? null;
     },

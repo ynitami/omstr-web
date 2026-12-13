@@ -1,10 +1,11 @@
 import { CanvasSession } from "../pkg/omstr_wasm.js";
 import type { FetchedJapaneseFonts } from "../fonts/japaneseFonts";
 import { contentHash } from "../heavy/underlays";
-import { type MapRenderer, type UnderlayInfo, underlaysOf } from "../canvas/mapRenderer";
 import type { ProjectSession } from "../storage/projectSession";
-import type { CheckSources } from "./everyCourseCheck";
-import { ocadUnderlayFacts } from "./sessionAnswers";
+import { type MapRenderer, type UnderlayInfo, underlaysOf } from "./mapRenderer";
+import { ocadUnderlayFacts } from "./underlayFacts";
+
+export type CheckSources = Map<string, Uint8Array | null>;
 
 export type JapaneseFontLoader = () => Promise<FetchedJapaneseFonts>;
 
