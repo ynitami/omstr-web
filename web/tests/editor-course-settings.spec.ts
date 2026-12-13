@@ -87,4 +87,28 @@ test.describe("コースの設定のページ", () => {
       await projects.close();
     }
   });
+
+  test("TheFinishInstructionIsChosenInTheCourseSettings", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "course-settings-finish");
+    try {
+      await openCourseSettings(pane);
+      await expect(pane.getByTestId("description-grid")).toHaveCount(0);
+      await expect(pane.getByTestId("finish-instruction-length")).toBeDisabled();
+      await pane.getByTestId("finish-instruction").click();
+      await expect(pane.getByTestId("description-grid")).toHaveAttribute("data-column", "finish");
+      await pane.getByTestId("description-symbol-16.2").click();
+      await drawn(pane);
+      const chosen = await mapState(pane);
+      expect(chosen.courseSettings?.finishInstruction?.symbol).toBe("16.2");
+      expect(chosen.controls.rows.at(-1)?.instruction?.symbol).toBe("16.2");
+      expect(chosen.undo.name).toBe("フィニッシュへの指示を変える");
+      await expect(pane.getByTestId("description-grid")).toHaveCount(0);
+      await expect(pane.getByTestId("finish-instruction-length")).toBeEnabled();
+      await pane.getByTestId("undo").click();
+      await drawn(pane);
+      expect((await mapState(pane)).courseSettings?.finishInstruction?.symbol).toBeNull();
+    } finally {
+      await projects.close();
+    }
+  });
 });

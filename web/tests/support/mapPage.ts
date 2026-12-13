@@ -151,6 +151,25 @@ export async function drawn(page: Page): Promise<number> {
   return page.evaluate(() => window.omstrEditorTesting!.drawn());
 }
 
+export async function closeCard(page: Page): Promise<void> {
+  const card = page.getByTestId("map-card");
+  if (!(await card.isVisible())) return;
+  await card.getByTestId("card-close").click();
+  await drawn(page);
+}
+
+export async function moveCardOffTheMap(page: Page): Promise<void> {
+  const card = page.getByTestId("map-card");
+  if (!(await card.isVisible())) return;
+  const header = (await card.getByTestId("card-title").boundingBox())!;
+  const grip = { x: header.x + 10, y: header.y + header.height / 2 };
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  await page.mouse.move(grip.x, page.viewportSize()!.height - 2, { steps: 4 });
+  await page.mouse.up();
+  await drawn(page);
+}
+
 export async function mapState(page: Page) {
   return page.evaluate(() => window.omstrEditorTesting!.state());
 }
@@ -217,6 +236,8 @@ declare global {
       hitTest(point: Point): import("../../src/editor/wasmTypes.ts").HitTestJson;
       committedProject(): string;
       revision(): number;
+      geographicPosition(code: string): number[];
+      underlayWork(): { loads: number; relinks: number };
       dockTable(stage: number, paper: boolean): import("../../src/editor/wasmTypes.ts").DockSlotJson[];
       setViewport(centre: Point, pointsPerMm: number): void;
       labelWidth(label: string): number;
@@ -237,6 +258,7 @@ declare global {
       frameCosts(): Record<string, number>;
       frameWorks(): number[];
       resetFrameCosts(): void;
+      cardWork(): { pointFetches: number; placements: number };
       drawnAgainstRebuilt(): { drawn: unknown[]; rebuilt: unknown[] } | null;
       layersAgainstRebuilt(): { drawn: string[]; differing: string[] };
       plusesAgainstRebuilt(): { kept: number[][]; rebuilt: number[][] };

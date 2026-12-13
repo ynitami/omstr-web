@@ -11,6 +11,7 @@ pub mod escape;
 pub mod classes;
 pub mod finding_rows;
 pub mod forks;
+pub mod georeference;
 pub mod map_windows;
 pub mod mask_list;
 pub mod pages;
@@ -475,6 +476,17 @@ impl DocumentState {
         }
         self.event = edited;
         self.revision += 1;
+        self.after_apply();
+    }
+
+    pub fn revert_to(&mut self, saved: Event) {
+        self.set_card(None);
+        self.set_selection(None);
+        self.history = UndoHistory::new();
+        if saved != self.event {
+            self.event = saved;
+            self.revision += 1;
+        }
         self.after_apply();
     }
 

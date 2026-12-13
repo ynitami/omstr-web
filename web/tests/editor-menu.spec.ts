@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chooseSlot, clickMap, committedProject, drawn, mapState, enterStage, launchWithProject, pageOf, syntheticEvent, type Point } from "./support/mapPage.ts";
+import { chooseSlot, clickMap, moveCardOffTheMap, committedProject, drawn, mapState, enterStage, launchWithProject, pageOf, syntheticEvent, type Point } from "./support/mapPage.ts";
 
 type ShownItem = { title: string; enabled: boolean; checked: boolean; keys: string | null; destructive: boolean };
 type CourseJson = { elements: ({ control?: { controlID: string; id: string } } | { fork?: string })[]; legs: { from: string; to: string; markedRoute?: unknown; lengthMeasure: string }[] };
@@ -38,6 +38,7 @@ async function buildCourse(page: Page) {
 }
 
 async function openMenu(page: Page, point: Point, how: "right" | "control" = "right"): Promise<boolean> {
+  await moveCardOffTheMap(page);
   await clickMap(page, point, how === "right" ? { button: "right" } : { modifiers: ["Control"] });
   return page.getByTestId("map-menu").isVisible();
 }

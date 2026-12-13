@@ -162,6 +162,28 @@ pub struct EditorStateView {
     pub card: Option<CardView>,
     pub controls: ControlsPageView,
     pub course_settings: Option<CourseSettingsView>,
+    pub georeference: GeoreferencePageView,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "GeoreferencePageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct GeoreferencePageView {
+    pub manual: bool,
+    pub status: String,
+    pub rows: Vec<GeoreferenceRowView>,
+    pub placing: bool,
+    pub pending: Option<[f64; 2]>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "GeoreferenceRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct GeoreferenceRowView {
+    pub id: String,
+    pub map: [f64; 2],
+    pub coordinate: String,
+    pub residual: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -246,6 +268,63 @@ pub struct CardView {
     pub delete_question: Option<String>,
     pub leg: Option<LegCardView>,
     pub only_current_course: Option<bool>,
+    pub description: Option<CardDescriptionView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CardDescriptionJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CardDescriptionView {
+    pub code: String,
+    pub code_sharing_note: Option<String>,
+    pub warns: bool,
+    pub cells: Vec<DescriptionCellView>,
+    pub instruction: Option<InstructionFieldView>,
+    pub selected_field: Option<&'static str>,
+    pub dimensions: Option<String>,
+    pub moves_between_controls: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InstructionFieldJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct InstructionFieldView {
+    pub caption: String,
+    pub cell: DescriptionCellView,
+    pub length: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionGridJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionGridView {
+    pub column: &'static str,
+    pub title: String,
+    pub current: Option<String>,
+    pub wide: bool,
+    pub grouped: bool,
+    pub recent: Vec<DescriptionSymbolView>,
+    pub groups: Vec<DescriptionGroupView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionGroupJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionGroupView {
+    pub id: String,
+    pub short_name: String,
+    pub heading: String,
+    pub symbols: Vec<DescriptionSymbolView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionSymbolJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionSymbolView {
+    pub id: String,
+    pub name: String,
+    pub help: String,
+    pub label: String,
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq)]
@@ -545,8 +624,15 @@ mod generated_typescript {
             UnderlayStatusView::decl(&config),
             UnderlayRowView::decl(&config),
             DescriptionCellView::decl(&config),
+            CardDescriptionView::decl(&config),
+            InstructionFieldView::decl(&config),
+            DescriptionGridView::decl(&config),
+            DescriptionGroupView::decl(&config),
+            DescriptionSymbolView::decl(&config),
             ControlRowView::decl(&config),
             ControlsPageView::decl(&config),
+            GeoreferencePageView::decl(&config),
+            GeoreferenceRowView::decl(&config),
             CourseSettingsView::decl(&config),
             CardKindView::decl(&config),
             CardView::decl(&config),

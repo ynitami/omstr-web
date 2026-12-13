@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chooseSlot, clickMap, committedProject, drawn, mapState, enterStage, launchWithProject } from "./support/mapPage.ts";
+import { chooseSlot, clickMap, committedProject, drawn, mapState, mapView, enterStage, launchWithProject } from "./support/mapPage.ts";
 
 const CONTROL_32 = { x: 80, y: 0 };
 
@@ -131,6 +131,7 @@ test.describe("キー", () => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "map-edit-keys");
     try {
       await enterStage(pane, 2);
+      const fitted = await mapView(pane);
       await clickMap(pane, CONTROL_32);
       expect(selectedCode(await mapState(pane))).toBe("32");
       await press(pane, "ArrowUp");
@@ -142,6 +143,8 @@ test.describe("キー", () => {
       const deleted = await mapState(pane);
       expect(deleted.revision).toBe(revision + 1);
       expect(deleted.undo.count).toBe(1);
+      await pane.evaluate(([centre, scale]) => window.omstrEditorTesting!.setViewport(centre, scale), [fitted.centre, fitted.pointsPerMm] as const);
+      await drawn(pane);
 
       await enterStage(pane, 3);
       await chooseSlot(pane, "special");

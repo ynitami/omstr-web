@@ -2,7 +2,7 @@ use omstr_model::event::{PurpleBlend, Underlay, UnderlayID, UnderlayKind};
 use omstr_model::primitives::MapRect;
 use omstr_underlay::layer_order::{underlay_layer_order, PurpleMode};
 use omstr_underlay::status::UnderlayLoadOutcome;
-use omstr_underlay::{kind_of, native_bounds, relative_path, same_extent, NativeSize, UnderlayFileState, UnderlayLoadError, UnderlayStatus};
+use omstr_underlay::{kind_of, native_bounds, relative_path, same_extent, FileChange, NativeSize, UnderlayFileState, UnderlayLoadError, UnderlayStatus};
 
 fn underlay(id: &str, kind: UnderlayKind, blend: PurpleBlend) -> Underlay {
     let mut underlay = Underlay::new(UnderlayID::new(id), kind, format!("{id}.file"));
@@ -114,4 +114,20 @@ fn the_underlay_being_registered_is_left_out_of_the_layers() {
     let image = underlay("image", UnderlayKind::Image, PurpleBlend::Multiply);
     let order = underlay_layer_order(&[ocad.clone(), image.clone()], Some(&ocad.id));
     assert_eq!(order, omstr_underlay::UnderlayLayerOrder { mode: PurpleMode::MultiplyOnTop, ids: vec![image.id] });
+}
+
+#[test]
+fn a_file_read_with_another_hash_is_reloaded_or_asks_about_its_extent() {
+    let mut placed = underlay("map", UnderlayKind::Ocad, PurpleBlend::Multiply);
+    let extent = MapRect::new(0.0, 0.0, 100.0, 80.0);
+    placed.content_hash = Some("sha256:stored".into());
+    placed.extent = Some(extent);
+    let read = |hash: &str, bounds: MapRect| UnderlayFileState::Read { native_bounds: bounds, hash: hash.into() };
+    assert_eq!(UnderlayStatus::file_change(&placed, &read("sha256:stored", extent)), None);
+    assert_eq!(UnderlayStatus::file_change(&placed, &read("sha256:new", extent)), Some(FileChange::Reloaded));
+    let moved = MapRect::new(5.0, 0.0, 105.0, 80.0);
+    assert_eq!(UnderlayStatus::file_change(&placed, &read("sha256:new", moved)), Some(FileChange::ChangedExtent));
+    assert_eq!(UnderlayStatus::file_change(&placed, &UnderlayFileState::Missing), None);
+    placed.content_hash = None;
+    assert_eq!(UnderlayStatus::file_change(&placed, &read("sha256:new", moved)), None);
 }

@@ -3,6 +3,7 @@ import { launchProjects } from "./support/projects.ts";
 import {
   chooseSlot,
   clickMap,
+  moveCardOffTheMap,
   committedProject,
   controlPosition,
   COURSE_CONTROLS,
@@ -103,12 +104,16 @@ test.describe("修飾とダブルクリック", () => {
       await clickMap(pane, { x: 40, y: 0 });
       const selected = (await mapState(pane)).selection;
       expect(selected && codeOf(selected)).toBe("31");
+      await moveCardOffTheMap(pane);
       await clickMap(pane, { x: 80, y: -30 }, { modifiers: ["Shift"] });
+      await moveCardOffTheMap(pane);
       await clickMap(pane, { x: 60, y: -50 }, { modifiers: ["Shift"] });
       expect(await groupCodes(pane)).toEqual(["control:31", "control:33", "poolControl:34"]);
+      await moveCardOffTheMap(pane);
       await clickMap(pane, { x: 40, y: 0 }, { modifiers: ["Shift"] });
       expect(await groupCodes(pane)).toEqual(["control:33", "poolControl:34"]);
 
+      await moveCardOffTheMap(pane);
       const before = await committedProject(pane);
       const start = await pageOf(pane, { x: 80, y: -30 });
       const end = await pageOf(pane, { x: 90, y: -35 });
@@ -125,6 +130,7 @@ test.describe("修飾とダブルクリック", () => {
       await pane.getByTestId("undo").click();
       await drawn(pane);
       expect(await committedProject(pane)).toBe(before);
+      await moveCardOffTheMap(pane);
       await clickMap(pane, { x: 60, y: -50 }, { modifiers: ["Shift"] });
       const single = await mapState(pane);
       expect(single.selection && codeOf(single.selection)).toBe("33");

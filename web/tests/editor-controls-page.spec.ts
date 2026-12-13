@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { decodePng } from "./support/png.ts";
-import { clickMap, COURSE_CONTROLS, courseProject, drawn, enterStage, launchWithProject, mapState, mapView } from "./support/mapPage.ts";
+import { canvasBox, clickMap, COURSE_CONTROLS, courseProject, drawn, enterStage, launchWithProject, mapState, mapView, pageOf, type Point } from "./support/mapPage.ts";
 
 const CONTROL_31 = COURSE_CONTROLS[1].at;
 const CONTROL_32 = COURSE_CONTROLS[2].at;
@@ -29,6 +29,18 @@ function changedPixels(before: Buffer, after: Buffer): number {
     }
   }
   return changed;
+}
+
+async function expectShownBesideTheCard(pane: Page, at: Point): Promise<void> {
+  const shown = await pageOf(pane, at);
+  const canvas = await canvasBox(pane);
+  const card = (await pane.getByTestId("map-card").boundingBox())!;
+  expect(shown.x).toBeGreaterThan(canvas.left);
+  expect(shown.x).toBeLessThan(canvas.left + canvas.width);
+  expect(shown.y).toBeGreaterThan(canvas.top);
+  expect(shown.y).toBeLessThan(canvas.top + canvas.height);
+  const covered = shown.x >= card.x && shown.x <= card.x + card.width && shown.y >= card.y && shown.y <= card.y + card.height;
+  expect(covered).toBe(false);
 }
 
 test.describe("コントロールのページ", () => {
@@ -67,9 +79,8 @@ test.describe("コントロールのページ", () => {
         const state = await mapState(pane);
         expect(state.selection).toMatchObject({ kind: "control", id });
         const view = await mapView(pane);
-        expect(view.centre.x).toBeCloseTo(at.x, 6);
-        expect(view.centre.y).toBeCloseTo(at.y, 6);
         expect(view.pointsPerMm).toBe(6);
+        await expectShownBesideTheCard(pane, at);
         expect(state.controls.rows.filter((row) => row.selected).map((row) => row.id)).toEqual([id]);
       }
     } finally {

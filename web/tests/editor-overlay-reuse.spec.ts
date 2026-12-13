@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BEND_LEVELS, COURSE_ID, LEG_COUNT, LEG_SPAN, WAVE_HEIGHT, bentLegsEvent, legPoints, segmentMiddle } from "./fixtures/bentLegs.ts";
-import { canvasBox, chooseSlot, clickMap, drawn, enterStage, launchWithProject, mapState, pageOf, projectWithSheets, type Point } from "./support/mapPage.ts";
+import { canvasBox, chooseSlot, clickMap, closeCard, drawn, enterStage, launchWithProject, mapState, pageOf, projectWithSheets, type Point } from "./support/mapPage.ts";
 
 const BENDS = BEND_LEVELS.mid;
 const SELECTED_LEG = 4;
@@ -125,6 +125,7 @@ test.describe("取っておいた配置で描いた物は、作り直した物�
       await pressAndMove(pane, corner, [{ x: LEG_SPAN * 4.5, y: WAVE_HEIGHT * 2 }, { x: LEG_SPAN * 5.5, y: WAVE_HEIGHT * 2 }], (step) => expectDrawnAsRebuilt(pane, `囲んでいる ${step}`));
       await pane.keyboard.up("Shift");
       await expectDrawnAsRebuilt(pane, "囲み終えた");
+      await closeCard(pane);
 
       await chooseSlot(pane, "curve");
       const from = { x: (SELECTED_LEG + 2) * LEG_SPAN, y: 0 };

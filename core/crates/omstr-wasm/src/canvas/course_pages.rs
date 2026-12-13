@@ -107,7 +107,7 @@ impl CanvasSession {
     }
 }
 
-fn number_of(text: &str) -> Option<f64> {
+pub fn number_of(text: &str) -> Option<f64> {
     text.trim().parse::<f64>().ok().filter(|value| value.is_finite())
 }
 

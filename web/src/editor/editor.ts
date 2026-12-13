@@ -1,7 +1,7 @@
 import { underlay_kind_of, type CanvasSession } from "../pkg/omstr_wasm.js";
 import type { EveryCourseReport, FindingDestinationJson } from "../heavy/protocol";
 import { liveWorkerCount } from "../heavy/runInWorker";
-import { backingSize, mapPoint, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
+import { backingSize, mapPoint, type CanvasView, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
 import { underlaysOf, type MapRenderer } from "../canvas/mapRenderer";
 import { contentHash, openUnderlay } from "../heavy/underlays";
 import { paintOverlay } from "../canvas/overlayPainter";
@@ -10,19 +10,23 @@ import { projectsUrl } from "../routes";
 import { EditorChrome } from "./editorChrome";
 import type { EditorDocument } from "./editorDocument";
 import { elements } from "./editorElements";
+import { askToConfirm } from "./confirmDialog";
 import { EditorMenu } from "./editorMenu";
 import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts, type CheckSources } from "./everyCourseCheck";
 import { controlsPageView, courseSettingsPageView, type CoursePageActions } from "./coursePages";
+import { georeferencePageView } from "./georeferencePage";
 import { findingsPageView } from "./findingsPage";
 import { KeyInput } from "./keyInput";
+import type { Rect } from "./cardPlacement";
+import { MAP_INSET, MapCardView } from "./mapCard";
 import { MapView, type MapRect, type Obstructions } from "./mapView";
 import { loadUnderlay, openSession, type JapaneseFontLoader } from "./openSession";
 import { Outline } from "./outline";
 import { rememberOutlineShown } from "./outlinePreference";
 import { rememberPlace } from "./placeMemory";
 import { PointerInput } from "./pointerInput";
-import { goToFinding, ocadUnderlayFacts } from "./sessionAnswers";
+import { cardPointsOf, descriptionGridOf, goToFinding, ocadUnderlayFacts } from "./sessionAnswers";
 import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson } from "./wasmTypes";
@@ -66,6 +70,9 @@ export class Editor {
     },
   });
   readonly sidebar: Sidebar;
+  readonly card: MapCardView;
+  private savedVersion: Uint8Array;
+  readonly underlayWork = { loads: 0, relinks: 0 };
 
   constructor(
     readonly project: ProjectSession,
@@ -77,6 +84,7 @@ export class Editor {
     readonly costs: FrameWatch = UNWATCHED_FRAMES,
   ) {
     this.state = document.state();
+    this.savedVersion = document.session.committed_project();
     const unreadable = (error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
     const coursePages: CoursePageActions = {
       selectControlRow: (id) => this.selectControlRow(id),
@@ -86,11 +94,25 @@ export class Editor {
       setClimb: (text) => this.change((session) => session.set_climb(text)),
       setFinishInstructionLength: (text) => this.change((session) => session.set_finish_instruction_length(text)),
       toggleInfo: (topic) => this.toggleInfo(topic),
-      chooseFinishInstruction: () => undefined,
+      finishGrid: (query) => descriptionGridOf(this.session, "finish", query),
+      typedFinishInstruction: (query) => this.document.look((session) => session.typed_description_symbol("finish", query)) ?? null,
+      chooseFinishInstruction: (id) => this.change((session) => session.choose_description_symbol("finish", id)),
+      clearFinishInstruction: () => this.change((session) => session.clear_description_field("finish")),
     };
     const ownViews: Partial<Record<PageName, PageView>> = {
       controls: controlsPageView(coursePages),
       courseSettings: courseSettingsPageView(coursePages),
+      georeference: georeferencePageView({
+        setManual: (manual) => this.change((session) => session.set_georeference_manual(manual)),
+        startPoint: () => this.look((session) => session.start_georeference_point()),
+        addPoint: (text) => {
+          const refusal = this.document.edit((session) => session.add_pending_georeference_point(text));
+          this.refresh();
+          return refusal ?? null;
+        },
+        removePoint: (id) => this.change((session) => session.remove_georeference_point(id)),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
       findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)),
       underlays: underlaysPageView({
         addFile: (file) => void this.addUnderlayFile(file).catch(unreadable),
@@ -106,6 +128,40 @@ export class Editor {
       ...pageViews,
     };
     const views = Object.fromEntries(PAGE_VIEW_NAMES.map((name) => [name, ownViews[name] ?? emptyPageView()])) as Record<PageName, PageView>;
+    this.card = new MapCardView(
+      elements.mapCard,
+      {
+        close: () => this.look((session) => session.close_card()),
+        makeFinish: () => this.change((session) => session.card_make_finish()),
+        removeFromCourse: () => this.change((session) => session.card_remove_from_course()),
+        addToCourse: () => this.change((session) => session.card_add_to_course()),
+        deleteControl: (question) => void this.deleteCardControl(question),
+        deleteGroup: () => this.change((session) => session.card_delete_group()),
+        deleteSubject: () => this.change((session) => session.card_delete()),
+        goToStage: () => this.look((session) => session.card_go_to_stage()),
+        setAlongPath: (which, along) => this.change((session) => session.set_card_leg_along_path(which, along)),
+        setMarked: (which, marked) => this.change((session) => session.set_card_leg_marked(which, marked)),
+        straighten: () => this.change((session) => session.card_straighten_leg()),
+        clearGaps: () => this.change((session) => session.card_clear_leg_gaps()),
+        setOnlyCurrentCourse: (only) => this.change((session) => session.set_card_special_only_current(only)),
+        setCode: (text) => {
+          const refusal = this.document.edit((session) => session.set_card_code(text)) ?? null;
+          this.refresh();
+          return refusal;
+        },
+        selectField: (column) => this.look((session) => session.select_description_field(column)),
+        chooseSymbol: (column, id) => this.change((session) => session.choose_description_symbol(column, id)),
+        typedSymbol: (column, query) => this.document.look((session) => session.typed_description_symbol(column, query)) ?? null,
+        clearField: (column) => this.change((session) => session.clear_description_field(column)),
+        setDimensions: (text) => this.change((session) => session.set_dimensions(text)),
+        setInstructionLength: (text) => this.change((session) => session.set_instruction_length(text)),
+        moveControl: (step) => this.look((session) => session.show_adjacent_control(step)),
+        grid: (column, query) => descriptionGridOf(this.session, column, query),
+        escape: () => this.look((session) => session.escape("card")),
+      },
+      () => cardPointsOf(this.session),
+      () => this.requestFrame(),
+    );
     this.sidebar = new Sidebar(elements.sidebar, views, {
       closeMessage: () => {
         this.document.look((session) => session.clear_message());
@@ -131,6 +187,22 @@ export class Editor {
   change(call: (session: CanvasSession) => unknown): void {
     this.document.edit(call);
     this.refresh();
+  }
+
+  async saveNow(): Promise<void> {
+    this.savedVersion = this.session.committed_project();
+    await this.project.saveNow();
+  }
+
+  async revert(): Promise<void> {
+    if (!(await askToConfirm(elements.confirmDialog, "最後に保存した版に戻しますか。取り消しの履歴は消えます。", "戻す"))) return;
+    const saved = this.savedVersion;
+    this.change((session) => session.revert_to(saved));
+  }
+
+  private async deleteCardControl(question: string): Promise<void> {
+    if (!(await askToConfirm(elements.confirmDialog, question))) return;
+    this.change((session) => session.card_delete_control());
   }
 
   toggleInfo(topic: string): void {
@@ -179,6 +251,7 @@ export class Editor {
     const opened = await openSession(this.project, this.renderer);
     opened.session.restore_place(place.stage, true, place.course ?? undefined);
     this.document.replace(opened.session);
+    this.savedVersion = opened.session.committed_project();
     this.sources = opened.sources;
     this.showMissingCharacters(opened.missingCharacters);
     this.refresh();
@@ -221,6 +294,7 @@ export class Editor {
     this.state = this.costs.measure("state", () => this.document.state());
     rememberPlace(this.project.id, { stage: this.state.stage, course: this.state.course });
     this.costs.measure("chrome.render", () => this.chrome.render());
+    this.costs.measure("card", () => this.card.render(this.state.card, this.state.revision));
     this.relayering = this.relayering.then(async () => {
       await this.costs.relayering(() => this.renderer.relayer(this.session));
       this.showUnderlayText();
@@ -241,10 +315,25 @@ export class Editor {
     });
   }
 
+  private cardVisible(view: CanvasView): Rect {
+    const obstructions = this.obstructions();
+    return { x: MAP_INSET, y: obstructions.top, width: view.cssWidth - 2 * MAP_INSET, height: view.cssHeight - obstructions.top - obstructions.bottom };
+  }
+
+  private placeCard(): CanvasView {
+    const before = this.view.canvasView;
+    const visible = this.cardVisible(before);
+    const shift = this.card.revealShift(before, visible);
+    if (shift) this.view.setViewport(mapPoint(before, { x: before.cssWidth / 2 - shift.x, y: before.cssHeight / 2 - shift.y }), before.pointsPerMm);
+    const view = this.view.canvasView;
+    this.card.place(view, visible);
+    return view;
+  }
+
   private async drawFrame(): Promise<void> {
     const { mapCanvas, overlayCanvas } = elements;
-    const view = this.view.canvasView;
-    if (view.cssWidth <= 0 || view.cssHeight <= 0) return;
+    if (this.view.cssWidth <= 0 || this.view.cssHeight <= 0) return;
+    const view = this.costs.measure("card", () => this.placeCard());
     const ratio = window.devicePixelRatio;
     const backing = backingSize(view, ratio);
     if (mapCanvas.width !== backing.width || mapCanvas.height !== backing.height) {
@@ -328,9 +417,14 @@ export class Editor {
     await this.project.putMap(id, bytes);
     this.document.edit((session) => session.relink_underlay(id, file.name));
     const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
-    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes, this.sources);
+    const hash = await contentHash(bytes.slice().buffer);
+    if (underlay && this.session.underlay_needs_reload(id, hash)) {
+      await loadUnderlay(this.session, this.renderer, underlay, bytes, this.sources);
+      this.underlayWork.loads += 1;
+    }
     this.refresh();
     this.requestCheck();
+    this.underlayWork.relinks += 1;
   }
 
   goToFinding(destination: FindingDestinationJson): void {

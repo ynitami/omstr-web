@@ -4,6 +4,8 @@ import { viewportOf } from "../canvas/mapRenderer";
 import type { OverlayItem } from "../canvas/overlayPainter";
 import type { FindingDestinationJson } from "../heavy/protocol";
 import type {
+  CardPointsJson,
+  DescriptionGridJson,
   DockSlotJson,
   EditorStateJson,
   FindingArrivalJson,
@@ -17,6 +19,14 @@ import type {
 
 export function editorStateOf(session: CanvasSession): EditorStateJson {
   return JSON.parse(session.editor_state());
+}
+
+export function cardPointsOf(session: CanvasSession): CardPointsJson {
+  return JSON.parse(session.card_points());
+}
+
+export function descriptionGridOf(session: CanvasSession, column: string, query: string): DescriptionGridJson {
+  return JSON.parse(session.description_grid(column, query));
 }
 
 export function hitTestAt(session: CanvasSession, x: number, y: number, tolerance: number): HitTestJson {

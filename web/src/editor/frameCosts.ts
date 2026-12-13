@@ -21,7 +21,7 @@ export const UNWATCHED_FRAMES: FrameWatch = {
   drawn: () => undefined,
 };
 
-export const COST_NAMES = ["hover_moved", "drag_to", "white_triangles", "state", "chrome.render", "relayer", "overlay", "paint", "webgl"] as const;
+export const COST_NAMES = ["hover_moved", "drag_to", "white_triangles", "state", "chrome.render", "relayer", "card", "overlay", "paint", "webgl"] as const;
 export type CostName = (typeof COST_NAMES)[number];
 export type CostTotals = Record<CostName, number>;
 

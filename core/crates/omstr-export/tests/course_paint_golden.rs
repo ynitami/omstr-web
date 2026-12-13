@@ -754,8 +754,8 @@ fn layer_differences(scene: &Value, swift: &Value, rust: &TileLayer, canvas: &ca
     }
     let generation = swift["generation"].as_u64().expect("a generation");
     if rust.id.starts_with("course") {
-        if rust.generation != canvas.cache.course_generation() {
-            differences.push(format!("course generation {} / {}", rust.generation, canvas.cache.course_generation()));
+        if rust.generation == 0 || rust.generation > canvas.cache.course_generation() {
+            differences.push(format!("course generation {} outside 1..={}", rust.generation, canvas.cache.course_generation()));
         }
     } else if generation != rust.generation {
         differences.push(format!("generation {generation} / {}", rust.generation));

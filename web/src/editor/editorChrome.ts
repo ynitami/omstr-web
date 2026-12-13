@@ -12,7 +12,15 @@ export class EditorChrome {
 
   bind(): void {
     const { editor } = this;
-    const { coursePicker, addCourseButton, undoButton, redoButton, showMapButton, showPaperButton, backButton, mapCanvas } = elements;
+    const { coursePicker, addCourseButton, undoButton, redoButton, showMapButton, showPaperButton, backButton, mapCanvas, saveNowButton, revertButton } = elements;
+    saveNowButton.addEventListener("click", () => {
+      elements.saveMenu.open = false;
+      void editor.saveNow();
+    });
+    revertButton.addEventListener("click", () => {
+      elements.saveMenu.open = false;
+      void editor.revert();
+    });
     coursePicker.addEventListener("change", () => {
       const course = coursePicker.value;
       editor.document.look((session) => session.choose_course(course === "" ? undefined : course));
@@ -106,6 +114,7 @@ export class EditorChrome {
     projectName.textContent = editor.project.meta.name;
     readOnlyBadge.hidden = writable;
     saveState.hidden = !writable;
+    elements.saveMenu.hidden = !writable;
     document.body.dataset.mode = editor.project.mode;
     this.renderCourses(state);
     addCourseButton.disabled = !writable;

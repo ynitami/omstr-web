@@ -1,7 +1,8 @@
 use omstr_edit::document_state::underlays::NewUnderlay;
+use omstr_edit::map_press::PageMessage;
 use omstr_model::event::{PurpleBlend, UnderlayID, UnderlayKind};
 use omstr_model::primitives::{MapPoint, MapRect};
-use omstr_underlay::{UnderlayFileState, UnderlayLoadError, UnderlayStatus};
+use omstr_underlay::{FileChange, UnderlayFileState, UnderlayLoadError, UnderlayStatus};
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
@@ -122,8 +123,24 @@ impl CanvasSession {
 
     pub fn underlay_file_read(&mut self, id: &str, native_bounds: Vec<f64>, hash: &str) -> Result<(), JsError> {
         let underlay = self.underlay_id(id)?;
-        self.underlay_files.insert(underlay, UnderlayFileState::Read { native_bounds: rect_of(&native_bounds)?, hash: hash.to_string() });
+        let file = UnderlayFileState::Read { native_bounds: rect_of(&native_bounds)?, hash: hash.to_string() };
+        let change = self.state.event().underlay(&underlay).and_then(|stored| UnderlayStatus::file_change(stored, &file));
+        self.underlay_files.insert(underlay.clone(), file);
+        if let Some(change) = change {
+            if change == FileChange::Reloaded {
+                self.state.remember_reloaded_file(&underlay, hash);
+            }
+            self.state.show_message(PageMessage::Info(change.notice().to_string()));
+            self.after_change();
+        }
         Ok(())
+    }
+
+    pub fn underlay_needs_reload(&self, id: &str, hash: &str) -> bool {
+        match self.underlay_files.get(&UnderlayID::new(id)) {
+            Some(UnderlayFileState::Read { hash: loaded, .. }) => UnderlayStatus::needs_reload(loaded, Some(hash)),
+            _ => true,
+        }
     }
 
     pub fn underlay_file_missing(&mut self, id: &str) -> Result<(), JsError> {

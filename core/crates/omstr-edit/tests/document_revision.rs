@@ -66,3 +66,24 @@ fn replacing_without_undo_counts_only_a_change() {
     assert_eq!(app.revision(), 1);
     assert_eq!(app.undo_count(), 0);
 }
+
+#[test]
+fn reverting_to_the_saved_event_empties_the_history_and_counts_once() {
+    let mut app = state(two_courses());
+    let saved = app.event().clone();
+    app.replace_without_undo(moved(&saved, 1.0));
+    app.perform("動かす", |event, _| {
+        *event = moved(event, 2.0);
+        Ok(())
+    });
+    let before = app.revision();
+    assert_eq!(app.undo_count(), 1);
+    app.revert_to(saved.clone());
+    assert_eq!(app.event(), &saved);
+    assert_eq!(app.undo_count(), 0);
+    assert!(!app.undo());
+    assert_eq!(app.event(), &saved);
+    assert_eq!(app.revision(), before + 1);
+    app.revert_to(saved.clone());
+    assert_eq!(app.revision(), before + 1);
+}

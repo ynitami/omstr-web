@@ -5,7 +5,7 @@ import { drawn, launchWithProject, mapState } from "./support/mapPage.ts";
 
 const PAGE_STYLE = { labelWidth: 84, columnSpacing: 8 };
 
-const PAGES_BUILT_FROM_THE_FORM = ["underlays", "controls", "courseSettings"];
+const PAGES_BUILT_FROM_THE_FORM = ["underlays", "georeference", "controls", "courseSettings"];
 
 const LIST_PAGES = ["findings"];
 

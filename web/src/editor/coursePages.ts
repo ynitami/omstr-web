@@ -1,6 +1,7 @@
-import { checkbox, formRow, infoButton, numberField, pageBox, sectionCaption, textField } from "./pageForm";
+import { descriptionGrid } from "./descriptionGrid";
+import { button, checkbox, formRow, infoButton, numberField, pageBox, sectionCaption, textField } from "./pageForm";
 import type { PageView } from "./sidebar";
-import type { ControlRowJson, DescriptionCellJson, EditorStateJson } from "./wasmTypes";
+import type { ControlRowJson, DescriptionCellJson, DescriptionGridJson, EditorStateJson } from "./wasmTypes";
 
 export type CoursePageActions = {
   selectControlRow(id: string): void;
@@ -10,7 +11,10 @@ export type CoursePageActions = {
   setClimb(text: string): void;
   setFinishInstructionLength(text: string): void;
   toggleInfo(topic: string): void;
-  chooseFinishInstruction(): void;
+  finishGrid(query: string): DescriptionGridJson;
+  typedFinishInstruction(query: string): string | null;
+  chooseFinishInstruction(id: string): void;
+  clearFinishInstruction(): void;
 };
 
 const DESCRIPTION_COLUMNS = ["C", "D", "E", "F", "G", "H"];
@@ -125,9 +129,17 @@ function scalePicker(state: NonNullable<EditorStateJson["courseSettings"]>, acti
 
 export function courseSettingsPageView(actions: CoursePageActions): PageView {
   let shown = "";
-  return (body, state: EditorStateJson) => {
+  let choosing = false;
+  let latest: EditorStateJson | null = null;
+  let render: (body: HTMLElement, state: EditorStateJson) => void = () => undefined;
+  const rerender = (body: HTMLElement) => {
+    shown = "";
+    if (latest) render(body, latest);
+  };
+  render = (body, state: EditorStateJson) => {
+    latest = state;
     const settings = state.courseSettings;
-    const key = JSON.stringify([settings, state.page.openInfo]);
+    const key = JSON.stringify([settings, state.page.openInfo, choosing]);
     if (key === shown && body.childElementCount > 0) return;
     shown = key;
     if (settings === null) {
@@ -151,9 +163,24 @@ export function courseSettingsPageView(actions: CoursePageActions): PageView {
       cell.type = "button";
       cell.className = "cell-button";
       cell.dataset.testid = "finish-instruction";
-      cell.append(descriptionCell(settings.finishInstruction));
-      cell.addEventListener("click", () => actions.chooseFinishInstruction());
+      cell.setAttribute("aria-pressed", String(choosing));
+      cell.append(descriptionCell(settings.finishInstruction, { selected: choosing }));
+      cell.addEventListener("click", () => {
+        choosing = !choosing;
+        rerender(body);
+      });
       const empty = settings.finishInstruction.symbol === null && settings.finishInstruction.text === null;
+      cell.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        cell.parentElement?.querySelector(".cell-menu")?.remove();
+        const clear = button("欄を消す", "description-clear-finish", () => actions.clearFinishInstruction());
+        clear.disabled = empty;
+        const menu = Object.assign(document.createElement("div"), { className: "cell-menu" });
+        menu.dataset.testid = "description-cell-menu";
+        menu.append(clear);
+        cell.after(menu);
+        clear.focus();
+      });
       const length = numberField("finish-instruction-length", settings.finishLength === null ? "" : settings.finishLength.toFixed(0), "m", (text) => actions.setFinishInstructionLength(text));
       length.querySelector("input")!.disabled = empty;
       parts.push(
@@ -162,9 +189,28 @@ export function courseSettingsPageView(actions: CoursePageActions): PageView {
           sectionCaption("フィニッシュまでの指示", infoButton("finish-instruction", info, (topic) => actions.toggleInfo(topic))),
           formRow("記号", cell),
           formRow("長さ", length),
+          ...(choosing
+            ? [
+                descriptionGrid({
+                  grid: (query) => actions.finishGrid(query),
+                  typed: (query) => actions.typedFinishInstruction(query),
+                  choose: (id) => {
+                    choosing = false;
+                    actions.chooseFinishInstruction(id);
+                  },
+                  clear: () => actions.clearFinishInstruction(),
+                  escape: () => {
+                    choosing = false;
+                    rerender(body);
+                  },
+                  moveControl: null,
+                }),
+              ]
+            : []),
         ),
       );
     }
     body.replaceChildren(...parts);
   };
+  return (body, state) => render(body, state);
 }

@@ -21,6 +21,8 @@ export function editorTesting(editor: Editor) {
     hitTest: (point: MapPoint) => hitTestAt(editor.session, point.x, point.y, pickTolerance(editor.view.canvasView)),
     committedProject: () => new TextDecoder().decode(editor.session.committed_project()),
     revision: () => editor.session.revision(),
+    underlayWork: () => ({ ...editor.underlayWork }),
+    geographicPosition: (code: string) => [...editor.session.geographic_position(code)],
     dockTable: dockTableOf,
     setViewport: (centre: MapPoint, pointsPerMm: number) => {
       editor.view.setViewport(centre, pointsPerMm);
@@ -30,7 +32,7 @@ export function editorTesting(editor: Editor) {
     fitRect: () => Array.from(editor.session.fit_rect()),
     frames: () => Number(document.body.dataset.frames ?? "0"),
     report: () => editor.report,
-    saveNow: () => editor.project.saveNow(),
+    saveNow: () => editor.saveNow(),
     hoverAt: () => editor.hoverAt,
     overlayKinds: () => editor.overlayKinds,
     show: (course: string | null, overview: boolean) => {
@@ -53,6 +55,7 @@ export function editorProbe(project: ProjectSession, editor: Editor, costs: Fram
     frameCosts: () => costs.taken(),
     frameWorks: () => costs.works(),
     resetFrameCosts: () => costs.reset(),
+    cardWork: () => ({ ...editor.card.work }),
     drawnAgainstRebuilt: () => {
       const drawn = costs.lastDrawn;
       if (!drawn) return null;

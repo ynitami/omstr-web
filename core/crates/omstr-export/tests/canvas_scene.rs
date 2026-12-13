@@ -83,6 +83,53 @@ fn the_course_is_drawn_at_full_strength_in_every_stage() {
     }
 }
 
+#[test]
+fn a_course_layer_keeps_its_generation_until_its_marks_change() {
+    let mut state = DocumentState::new(plain_event_with_print_area(), counting_ids());
+    state.set_course_id(Some(CourseID::new("plain")));
+    state.enter(Stage::Course);
+    let mut cache: CanvasCache<()> = CanvasCache::default();
+    let mut course_generation = |state: &DocumentState| {
+        cache.refresh(state);
+        let layers = cache.layers(state, &[], omstr_text::FontLibrary::shared_latin()).layers;
+        layers.iter().find(|layer| layer.id.starts_with("course")).expect("a course layer").generation
+    };
+    let first = course_generation(&state);
+    assert_eq!(course_generation(&state), first);
+    let mut moved = state.event().clone();
+    moved.controls[1].position = point(45.0, -25.0);
+    state.replace_without_undo(moved);
+    let after_move = course_generation(&state);
+    assert_ne!(after_move, first);
+    assert_eq!(course_generation(&state), after_move);
+    let mut back = state.event().clone();
+    back.controls[1].position = point(40.0, -20.0);
+    state.replace_without_undo(back);
+    let after_return = course_generation(&state);
+    assert_ne!(after_return, after_move);
+    assert_ne!(after_return, first);
+}
+
+#[test]
+fn a_course_layer_keeps_its_generation_between_refreshes_even_while_its_marks_change() {
+    let mut state = DocumentState::new(plain_event_with_print_area(), counting_ids());
+    state.set_course_id(Some(CourseID::new("plain")));
+    state.enter(Stage::Course);
+    let mut cache: CanvasCache<()> = CanvasCache::default();
+    cache.refresh(&state);
+    let course_generation = |state: &DocumentState, cache: &mut CanvasCache<()>| {
+        let layers = cache.layers(state, &[], omstr_text::FontLibrary::shared_latin()).layers;
+        layers.iter().find(|layer| layer.id.starts_with("course")).expect("a course layer").generation
+    };
+    let before = course_generation(&state, &mut cache);
+    let mut dragged = state.event().clone();
+    dragged.controls[1].position = point(45.0, -25.0);
+    state.replace_without_undo(dragged);
+    assert_eq!(course_generation(&state, &mut cache), before);
+    cache.refresh(&state);
+    assert_ne!(course_generation(&state, &mut cache), before);
+}
+
 fn opened(content: WhiteContent) -> Canvas {
     let mut canvas = Canvas::open_scene("white-window-100-ocad-insert");
     canvas.show(Some("A"), CourseDisplay::Variation);

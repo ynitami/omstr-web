@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { repositoryRoot } from "./support/environment.ts";
-import { canvasBox, chooseSlot, clickMap, committedProject, drawn, mapState, mapView, enterStage, launchWithProject, pageOf, type Point } from "./support/mapPage.ts";
+import { canvasBox, chooseSlot, clickMap, closeCard, committedProject, drawn, mapState, mapView, enterStage, launchWithProject, pageOf, type Point } from "./support/mapPage.ts";
 
 const SYNTHETIC_MAP = resolve(repositoryRoot, "fixtures/ocad/synthetic-with-text.ocd");
 const POINT_SYMBOL_OBJECTS = [
@@ -42,6 +42,7 @@ test.describe("画面と地図の点", () => {
       await clickMap(pane, { x: CONTROL_31.x + reach - 1 / view.pointsPerMm, y: CONTROL_31.y });
       const picked = (await mapState(pane)).selection;
       expect(picked && "code" in picked ? picked.code : null).toBe("31");
+      await closeCard(pane);
       await clickMap(pane, { x: 60, y: -35 });
       expect((await mapState(pane)).selection).toBeNull();
       await clickMap(pane, { x: CONTROL_31.x + reach + 2 / view.pointsPerMm, y: CONTROL_31.y });

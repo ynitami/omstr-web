@@ -190,11 +190,19 @@ pub struct CanvasCache<S> {
     layer_generations: HashMap<String, LayerGeneration>,
     hidden: HiddenSceneStore<S>,
     course_generation: u64,
+    course_layers: HashMap<String, CourseLayerMarks>,
+}
+
+#[derive(Clone, Debug)]
+struct CourseLayerMarks {
+    generation: u64,
+    compared_at: u64,
+    marks: Vec<Mark>,
 }
 
 impl<S> Default for CanvasCache<S> {
     fn default() -> Self {
-        CanvasCache { mask: None, mask_generation: 0, mask_change: None, layer_generations: HashMap::new(), hidden: HiddenSceneStore::default(), course_generation: 0 }
+        CanvasCache { mask: None, mask_generation: 0, mask_change: None, layer_generations: HashMap::new(), hidden: HiddenSceneStore::default(), course_generation: 0, course_layers: HashMap::new() }
     }
 }
 
@@ -258,6 +266,22 @@ impl<S> CanvasCache<S> {
         let mask = self.mask.as_ref().filter(|mask| mask.hides())?;
         let opacity = if state.lightens_white() { mask.opacity.min(LIGHTENED_WHITE_OPACITY) } else { mask.opacity };
         Some(CanvasWhite { area: mask.white.clone(), opacity: opacity as f32, generation: self.mask_generation, change: self.mask_change.clone() })
+    }
+
+    fn course_layer_generation(&mut self, id: &str, marks: &[Mark]) -> u64 {
+        let course_generation = self.course_generation;
+        let known = self.course_layers.get_mut(id);
+        if let Some(known) = known {
+            if known.compared_at == course_generation || known.marks == marks {
+                known.compared_at = course_generation;
+                return known.generation;
+            }
+            let generation = course_generation.max(known.generation + 1);
+            *known = CourseLayerMarks { generation, compared_at: course_generation, marks: marks.to_vec() };
+            return generation;
+        }
+        self.course_layers.insert(id.to_owned(), CourseLayerMarks { generation: course_generation, compared_at: course_generation, marks: marks.to_vec() });
+        course_generation
     }
 
     fn layer_generation(&mut self, id: &str, content: String) -> u64 {
@@ -380,18 +404,19 @@ impl<S> CanvasCache<S> {
             layers
         };
 
-        let course_layer = |cache: &CanvasCache<S>, id: &str, items: Vec<&LayoutItem>, blend: TileBlend| -> Vec<TileLayer> {
+        let course_layer = |cache: &mut CanvasCache<S>, id: &str, items: Vec<&LayoutItem>, blend: TileBlend| -> Vec<TileLayer> {
             if items.is_empty() {
                 return Vec::new();
             }
+            let marks = course_marks(items, purple(), Blend::Normal);
             vec![TileLayer {
                 id: id.to_owned(),
-                generation: cache.course_generation,
+                generation: cache.course_layer_generation(id, &marks),
                 extent,
                 opacity: 1.0,
                 blend,
                 whitening: TileWhitening::None,
-                content: LayerContent::Marks(course_marks(items, purple(), Blend::Normal)),
+                content: LayerContent::Marks(marks),
             }]
         };
 

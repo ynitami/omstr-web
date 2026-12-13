@@ -120,6 +120,7 @@ impl CanvasSession {
                 Some(Selection::Special(id)) => state.event().special_symbols.iter().find(|special| &special.id == id).map(|special| special.courses.is_some()),
                 _ => None,
             },
+            description: if selection_card { self.card_description_view() } else { None },
         })
     }
 

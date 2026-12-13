@@ -77,6 +77,18 @@ impl DocumentState {
         });
     }
 
+    pub fn remember_reloaded_file(&mut self, id: &UnderlayID, hash: &str) {
+        let mut edited = self.event.clone();
+        if update_underlay(&mut edited, id, |underlay| {
+            underlay.content_hash = Some(hash.to_string());
+            Ok(())
+        })
+        .is_ok()
+        {
+            self.replace_without_undo(edited);
+        }
+    }
+
     pub fn start_registration_of(&mut self, id: &UnderlayID) {
         if self.event.underlay(id).is_some() {
             self.start_registration(RegistrationSession::new(id.clone()));

@@ -17,6 +17,21 @@ pub enum UnderlayStatus {
     ChangedExtent,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileChange {
+    Reloaded,
+    ChangedExtent,
+}
+
+impl FileChange {
+    pub fn notice(self) -> &'static str {
+        match self {
+            FileChange::Reloaded => "下絵が更新されたので読み直しました",
+            FileChange::ChangedExtent => "下絵の範囲が変わりました。位置を合わせ直すか、このまま使うかを選んでください",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum UnderlayFileState {
     Missing,
@@ -45,6 +60,19 @@ impl UnderlayStatus {
                     unchanged(UnderlayStatus::ChangedExtent)
                 }
             }
+        }
+    }
+
+    pub fn file_change(underlay: &Underlay, file: &UnderlayFileState) -> Option<FileChange> {
+        let UnderlayFileState::Read { hash, .. } = file else { return None };
+        let stored = underlay.content_hash.as_deref()?;
+        if !UnderlayStatus::needs_reload(stored, Some(hash)) {
+            return None;
+        }
+        match UnderlayStatus::after_load(underlay, file).status {
+            UnderlayStatus::Loaded => Some(FileChange::Reloaded),
+            UnderlayStatus::ChangedExtent => Some(FileChange::ChangedExtent),
+            UnderlayStatus::Missing(_) | UnderlayStatus::Unreadable(_) => None,
         }
     }
 

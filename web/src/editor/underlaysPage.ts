@@ -16,7 +16,7 @@ export type UnderlayActions = {
 
 const ACCEPTED = ".ocd,.pdf,.png,.jpg,.jpeg,.tif,.tiff,image/png,image/jpeg,image/tiff,application/pdf";
 
-function statusBlock(row: UnderlayRowJson, actions: UnderlayActions): HTMLElement | null {
+function statusBlock(row: UnderlayRowJson, actions: UnderlayActions, picker: HTMLInputElement): HTMLElement | null {
   const { status } = row;
   if (status.kind === "loaded" || status.kind === "loading") return null;
   const block = document.createElement("div");
@@ -25,10 +25,7 @@ function statusBlock(row: UnderlayRowJson, actions: UnderlayActions): HTMLElemen
   const text = document.createElement("p");
   text.textContent = status.text;
   block.append(text);
-  if (row.status.kind === "missing") {
-    const picker = filePicker("underlay-relink-file", ACCEPTED, (file) => actions.relinkFile(row.id, file));
-    block.append(button("場所を指定…", "underlay-relink", () => picker.click()), picker);
-  }
+  if (row.status.kind === "missing") block.append(button("場所を指定…", "underlay-relink", () => picker.click()));
   if (row.status.kind === "changedExtent") {
     block.append(button("このまま使う", "underlay-accept-extent", () => actions.acceptExtent(row.id)), button("対応点で合わせ直す", "underlay-reregister", () => actions.startRegistration(row.id)));
   }
@@ -76,7 +73,14 @@ function underlayRow(row: UnderlayRowJson, actions: UnderlayActions): HTMLElemen
     reference.textContent = "基準";
     head.append(reference);
   }
-  head.append(rowMenu("underlay-menu", "下絵の操作", [{ title: "外す", testid: "underlay-remove", destructive: true, perform: () => actions.remove(row.id) }]));
+  const picker = filePicker("underlay-relink-file", ACCEPTED, (file) => actions.relinkFile(row.id, file));
+  head.append(
+    rowMenu("underlay-menu", "下絵の操作", [
+      { title: "ファイルを選び直す…", testid: "underlay-replace", perform: () => picker.click() },
+      { title: "外す", testid: "underlay-remove", destructive: true, perform: () => actions.remove(row.id) },
+    ]),
+    picker,
+  );
   const dim = document.createElement("input");
   dim.type = "range";
   dim.min = "0";
@@ -95,7 +99,7 @@ function underlayRow(row: UnderlayRowJson, actions: UnderlayActions): HTMLElemen
   const grayLabel = document.createElement("label");
   grayLabel.append(grayscale, " グレースケール");
   const parts: HTMLElement[] = [head];
-  const status = statusBlock(row, actions);
+  const status = statusBlock(row, actions, picker);
   if (status) parts.push(status);
   const reduced = actions.reducedTo(row.id);
   if (reduced) {

@@ -103,7 +103,7 @@ export class KeyInput {
         editor.document.edit((session) => session.redo());
         break;
       case "save":
-        void editor.project.saveNow();
+        void editor.saveNow();
         return true;
       case "zoom":
         editor.view.zoomBy(action.factor, { x: editor.view.cssWidth / 2, y: editor.view.cssHeight / 2 });
