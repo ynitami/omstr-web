@@ -1,14 +1,29 @@
-import { choose_plan_candidate, TrackSession } from "../pkg/omstr_wasm.js";
+import { choose_plan_candidate, decide_plan_leg, draw_plan_shape, edit_plan_shape, fit_plan_shape, hit_plan_shape, plan_shape_of_leg, TrackSession } from "../pkg/omstr_wasm.js";
 import type { JsonValue, StoredRun } from "../storage/runStore";
 import type {
   PlanControlJson,
+  PlanLegShapeRequestJson,
+  PlanShapeAnswerJson,
+  PlanShapeDrawRequestJson,
+  PlanShapeEditRequestJson,
+  PlanShapeFitRequestJson,
+  PlanShapeHitJson,
+  PlanShapeHitRequestJson,
   TrackCandidatesAnswerJson,
   TrackChoiceRequestJson,
+  TrackDecideRequestJson,
   TrackJudgmentAnswerJson,
   TrackOverviewJson,
   TrackPlanAnswerJson,
+  TrackProblemJson,
   TrackProposalAnswerJson,
 } from "./trackTypes";
+
+export class AnswerProblem extends Error {
+  constructor(readonly problem: TrackProblemJson) {
+    super(problem.text);
+  }
+}
 
 export function trackOverviewOf(projectJson: Uint8Array): TrackOverviewJson {
   const session = new TrackSession(projectJson);
@@ -33,6 +48,30 @@ export function judgmentAnswerOf(text: string): TrackJudgmentAnswerJson {
 
 export function choosePlanCandidate(planJson: string | null, request: TrackChoiceRequestJson): TrackPlanAnswerJson {
   return JSON.parse(choose_plan_candidate(planJson ?? undefined, JSON.stringify(request))) as TrackPlanAnswerJson;
+}
+
+export function fitPlanShape(request: PlanShapeFitRequestJson): PlanShapeAnswerJson {
+  return JSON.parse(fit_plan_shape(JSON.stringify(request))) as PlanShapeAnswerJson;
+}
+
+export function drawPlanShape(request: PlanShapeDrawRequestJson): PlanShapeAnswerJson {
+  return JSON.parse(draw_plan_shape(JSON.stringify(request))) as PlanShapeAnswerJson;
+}
+
+export function planShapeOfLeg(planJson: string | null, request: PlanLegShapeRequestJson): PlanShapeAnswerJson {
+  return JSON.parse(plan_shape_of_leg(planJson ?? undefined, JSON.stringify(request))) as PlanShapeAnswerJson;
+}
+
+export function editPlanShape(request: PlanShapeEditRequestJson): PlanShapeAnswerJson {
+  return JSON.parse(edit_plan_shape(JSON.stringify(request))) as PlanShapeAnswerJson;
+}
+
+export function hitPlanShape(request: PlanShapeHitRequestJson): PlanShapeHitJson {
+  return JSON.parse(hit_plan_shape(JSON.stringify(request))) as PlanShapeHitJson;
+}
+
+export function decidePlanLeg(planJson: string | null, request: TrackDecideRequestJson): TrackPlanAnswerJson {
+  return JSON.parse(decide_plan_leg(planJson ?? undefined, JSON.stringify(request))) as TrackPlanAnswerJson;
 }
 
 export function confirmedSequenceOf(run: StoredRun): PlanControlJson[] | null {
