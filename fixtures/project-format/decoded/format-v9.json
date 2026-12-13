@@ -234,6 +234,7 @@
             "y" : -85
           }
         },
+        "drawsWholeMapInCircles" : false,
         "elements" : [
           {
             "control" : {
@@ -361,6 +362,7 @@
         ]
       },
       {
+        "drawsWholeMapInCircles" : false,
         "elements" : [
           {
             "control" : {
@@ -423,6 +425,7 @@
         ]
       },
       {
+        "drawsWholeMapInCircles" : false,
         "elements" : [
           {
             "control" : {
@@ -533,6 +536,7 @@
         ]
       },
       {
+        "drawsWholeMapInCircles" : false,
         "elements" : [
           {
             "control" : {
@@ -1257,5 +1261,5 @@
       }
     ]
   },
-  "formatVersion" : 9
+  "formatVersion" : 10
 }

@@ -13,7 +13,7 @@ Swift 版の分岐の列挙・形の決まり・リレーの割り当て・公�
 
 | 項目 | 値 |
 |---|---|
-| 元のコミット | `fixtures/goldens-source.json` の `commit`（今は omstr の `cda3f2cf31457a96e78ff49a6a4e1e499d8cf6cf`。版 9 を入れた W2a-3 で作り直した。列挙・リレー・長さの値は c066669 で作った物と同じで、変わったのは `event` が版 9 の形になったことと、`summaries` の `course` に `legs` が増えたことだけ） |
+| 元のコミット | `fixtures/goldens-source.json` の `commit`（今は omstr の `cda3f2cf31457a96e78ff49a6a4e1e499d8cf6cf`。版 9 を入れた W2a-3 で作り直した。列挙・リレー・長さの値は c066669 で作った物と同じで、変わったのは `event` が版 9 の形になったことと、`summaries` の `course` に `legs` が増えたことだけ）。`scenes.json` は版 10 に合わせ、どのコースにも `drawsWholeMapInCircles` の `false` を足して `event` を版 10 にした（Mac で作り直していない。`relay-cases.json` は版 9 のまま読み、移行で `false` が入る） |
 | 書き出したテスト | `goldens/swift/CourseModelTests/GoldenForkingTests.swift`（`relay-cases.json` は `testGoldenWriteForking`、`scenes.json` は `testGoldenWriteForkingScenes`） |
 | `relay-cases.json` の入力 | Swift 版の `ForkingPropertyTests.seeds`（種 1〜400）を、同じターゲットの `RelayCaseGenerator` に渡して作った Event |
 | `scenes.json` の入力 | Swift 版の `SampleProject.versionEight`（版 8 の見本の Event。cda3f2c ではコースごとのレッグを持つ）と、同じターゲットの `ForkFixture` で組んだ四つの場面（`GoldenForkingScenes.all()`） |
@@ -35,7 +35,7 @@ scripts/swift-goldens.sh --commit cda3f2c --out "$PWD/fixtures"
 | キー | 中身 |
 |---|---|
 | `seed` | 種（1〜400） |
-| `event` | 生成器の Event を `ProjectFormat.encode` で書いたもの（版 9。コースの `legs` は全部空）。JSON の値として埋めてある |
+| `event` | 生成器の Event を `ProjectFormat.encode` で書いたもの（`relay-cases.json` は版 9、`scenes.json` は版 10。コースの `legs` は全部空）。JSON の値として埋めてある |
 | `classID` | リレーの部門の id |
 | `bigCourse` | 列挙の上限を超える個人のコースの id。無ければ `null` |
 | `traits` | 生成器が付けた特徴の名前（並べた配列） |
@@ -70,7 +70,7 @@ scripts/swift-goldens.sh --commit cda3f2c --out "$PWD/fixtures"
 
 | `name` | 中身 |
 |---|---|
-| `sample` | 版 8 の見本の Event（版 9 の形で書く）。分岐と周回を持つ `course-r` と、経路に沿って測るレッグ（`course-a`・`course-b` の `leg-32-f1`）を含む |
+| `sample` | 版 8 の見本の Event（版 10 の形で書く）。分岐と周回を持つ `course-r` と、経路に沿って測るレッグ（`course-a`・`course-b` の `leg-32-f1`）を含む |
 | `long` | 二つの枝の分岐のあとに、二つの枝の周回 |
 | `butterfly` | 枝の長さが違う二つの枝の周回 |
 | `nested` | 分岐の枝の中に分岐を入れ子にし、そのあとに三つの枝の周回（変化は 18） |
