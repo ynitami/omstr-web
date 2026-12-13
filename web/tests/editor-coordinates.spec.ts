@@ -1,5 +1,15 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { canvasBox, clickMap, drawn, mapState, mapView, enterStage, launchWithProject, type Point } from "./support/mapPage.ts";
+import { repositoryRoot } from "./support/environment.ts";
+import { canvasBox, chooseSlot, clickMap, committedProject, drawn, mapState, mapView, enterStage, launchWithProject, pageOf, type Point } from "./support/mapPage.ts";
+
+const SYNTHETIC_MAP = resolve(repositoryRoot, "fixtures/ocad/synthetic-with-text.ocd");
+const POINT_SYMBOL_OBJECTS = [
+  { label: "回していない点記号", x: 52, y: 82 },
+  { label: "45° 回した点記号", x: 20, y: 52 },
+];
+const PLACING_TOLERANCE_MM = 0.5;
 
 const CONTROL_31 = { x: 40, y: -10 };
 
@@ -59,6 +69,30 @@ test.describe("画面と地図の点", () => {
       expect(view.cssWidth).toBe(after.width);
       expect(view.centre.x).toBeCloseTo(centre.x, 9);
       expect(view.centre.y).toBeCloseTo(centre.y, 9);
+    } finally {
+      await window.close();
+    }
+  });
+  test("AClickOnAKnownMapPointPlacesTheControlAtItsOcadCoordinates", async ({ playwright, browserName }) => {
+    const { window, pane } = await launchWithProject(playwright, browserName, "map-known-points");
+    try {
+      await pane.getByTestId("underlay-file").setInputFiles({ name: "synthetic-with-text.ocd", mimeType: "application/octet-stream", buffer: readFileSync(SYNTHETIC_MAP) });
+      await expect.poll(async () => (await mapState(pane)).underlays[0]?.status.kind).toBe("loaded");
+      await drawn(pane);
+      expect(await pane.evaluate(() => devicePixelRatio)).toBe(browserName === "webkit" ? 2 : 1);
+      await enterStage(pane, 2);
+      const before = new Set((JSON.parse(await committedProject(pane)) as { event: { controls: { id: string }[] } }).event.controls.map((control) => control.id));
+      for (const known of POINT_SYMBOL_OBJECTS) {
+        await chooseSlot(pane, "control");
+        const at = await pageOf(pane, known);
+        await pane.mouse.click(Math.round(at.x), Math.round(at.y));
+        await drawn(pane);
+        const added = (JSON.parse(await committedProject(pane)) as { event: { controls: { id: string; position: Point }[] } }).event.controls.filter((control) => !before.has(control.id));
+        expect(added).toHaveLength(1);
+        const { x, y } = added[0].position;
+        expect(Math.hypot(x - known.x, y - known.y), `${known.label}（${x}, ${y}）`).toBeLessThanOrEqual(PLACING_TOLERANCE_MM);
+        before.add(added[0].id);
+      }
     } finally {
       await window.close();
     }

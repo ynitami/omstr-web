@@ -64,6 +64,8 @@ export class MapRenderer {
     return this.layerList;
   }
 
+  readonly reducedRasters = new Map<string, [width: number, height: number]>();
+
   get loadedUnderlays(): string[] {
     return [...this.ocadBytes.keys(), ...this.sceneOf.rasters.keys()].sort();
   }
@@ -82,20 +84,41 @@ export class MapRenderer {
     this.scenesBuilt++;
   }
 
-  async addRasterUnderlay(session: CanvasSession, underlay: UnderlayInfo, bytes: ArrayBuffer): Promise<void> {
+  get tileLimit(): number {
+    return textureTileLimit(this.gl);
+  }
+
+  syncUnderlays(session: CanvasSession): void {
+    const present = new Map(underlaysOf(session).map((underlay) => [underlay.id, underlay]));
+    for (const id of this.ocadBytes.keys()) if (!present.has(id)) this.ocadBytes.delete(id);
+    for (const [id, raster] of this.sceneOf.rasters) {
+      const underlay = present.get(id);
+      if (!underlay) {
+        this.sceneOf.rasters.delete(id);
+        continue;
+      }
+      raster.toReference = underlay.toReference;
+      raster.display = { dimPercent: underlay.dimPercent, grayscale: underlay.grayscale };
+    }
+  }
+
+  async addRasterUnderlay(session: CanvasSession, underlay: UnderlayInfo, bytes: ArrayBuffer): Promise<number[]> {
     const opened = await openUnderlay({
       bytes,
       fileName: underlay.relativePath.split("/").pop()!,
       pdfPage: 0,
       pixelsPerMillimetre: underlay.pixelsPerMillimetre,
       toReference: underlay.toReference,
-      tileLimit: textureTileLimit(this.gl),
+      tileLimit: this.tileLimit,
     });
+    if (opened.reduced) this.reducedRasters.set(underlay.id, [opened.rasterWidth, opened.rasterHeight]);
+    else this.reducedRasters.delete(underlay.id);
     const [width, height] = opened.imageSize ?? [opened.rasterWidth, opened.rasterHeight];
     session.load_raster_underlay(underlay.id, width, height);
     const uploaded = this.underlayRenderer.upload(opened);
     sampleBaseLevel(this.gl, uploaded);
     this.sceneOf.rasters.set(underlay.id, { uploaded, toReference: underlay.toReference, display: { dimPercent: underlay.dimPercent, grayscale: underlay.grayscale } });
+    return [...opened.nativeBounds];
   }
 
   async useJapaneseFontsIfMissing(session: CanvasSession): Promise<void> {

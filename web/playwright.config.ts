@@ -1,14 +1,14 @@
-import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { mapsFixtureDir, ports, testOutDir, urls } from "./tests/support/environment.ts";
 
-const workers = Math.max(1, Math.floor(availableParallelism() / 2));
+const workers = Number(process.env.OMSTR_WORKERS ?? 2);
 const vite = "./node_modules/.bin/vite";
 
 export default defineConfig({
   testDir: "tests",
   outputDir: resolve(testOutDir, "playwright"),
+  globalTeardown: "./tests/support/removeProfiles.ts",
   fullyParallel: true,
   forbidOnly: true,
   retries: 0,

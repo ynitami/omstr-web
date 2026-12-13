@@ -10,8 +10,9 @@ import { Editor } from "./editor";
 import { EditorDocument } from "./editorDocument";
 import { elements } from "./editorElements";
 import { onceLoader, openSession, type OpenedSession } from "./openSession";
+import { outlineShown } from "./outlinePreference";
 import { rememberedPlace } from "./placeMemory";
-import { editorTesting } from "./testingHook";
+import { editorProbe, editorTesting } from "./testingHook";
 
 const SAVE_STATE_TEXTS = { saved: "保存済み", waiting: "保存待ち", saving: "保存中", failed: "保存できませんでした" } as const;
 
@@ -69,12 +70,15 @@ async function openEditor(): Promise<void> {
   const place = rememberedPlace(project.id);
   opened.session.restore_place(place?.stage, place !== null, place?.course ?? undefined);
   const document_ = new EditorDocument(opened.session, () => project.mode === "writable", () => editor?.documentChanged());
-  editor = new Editor(project, document_, renderer, fonts);
+  editor = new Editor(project, document_, renderer, fonts, opened.sources, {});
   project.takeDocumentFrom(() => document_.session.committed_project());
+  if (import.meta.env.VITE_OMSTR_TESTING === "1") window.omstrEditorProbe = editorProbe(project);
   editor.showMissingCharacters(opened.missingCharacters);
+  editor.showOutline(outlineShown());
   editor.start();
   window.omstrEditorTesting = editorTesting(editor);
   await renderer.relayer(opened.session);
+  editor.showUnderlayText();
   editor.requestFrame();
   editor.requestCheck();
   window.addEventListener("pageshow", (event) => {

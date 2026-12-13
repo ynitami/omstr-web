@@ -6,7 +6,7 @@ use omstr_model::event::ControlID;
 use omstr_model::primitives::MapPoint;
 use omstr_rules::{RuleFinding, Severity};
 
-use super::pages::PageRequest;
+use super::pages::{page_of_finding, PageRequest, SidebarPage};
 use super::DocumentState;
 use crate::finding_destinations::{FindingDestination, FindingTarget};
 use crate::finding_stages::{progress_of, stage_warnings, StageProgress};
@@ -50,6 +50,7 @@ pub struct FindingArrival {
     pub assignment_class: Option<CompetitionClassID>,
     pub mask_edit: Option<MaskEditID>,
     pub page: Option<PageRequest>,
+    pub destination_page: SidebarPage,
 }
 
 pub fn stage_of_target(target: &FindingTarget) -> Stage {
@@ -147,7 +148,7 @@ impl DocumentState {
             }
         }
         self.enter(stage_of_target(&destination.target));
-        let mut arrival = FindingArrival { focus: None, target: destination.target.clone(), assignment_class: None, mask_edit: None, page: None };
+        let mut arrival = FindingArrival { focus: None, target: destination.target.clone(), assignment_class: None, mask_edit: None, page: None, destination_page: page_of_finding(&destination.target) };
         match &destination.target {
             FindingTarget::Control(id) => {
                 arrival.focus = destination.location;

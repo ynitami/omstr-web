@@ -1,5 +1,6 @@
 import { liveWorkerCount } from "../heavy/runInWorker";
 import { pickTolerance, screenPoint, type MapPoint } from "../canvas/coordinates";
+import type { ProjectSession } from "../storage/projectSession";
 import type { Editor } from "./editor";
 import { elements } from "./editorElements";
 import type { CheckHold } from "./everyCourseCheck";
@@ -44,8 +45,30 @@ export function editorTesting(editor: Editor) {
   };
 }
 
+export function editorProbe(project: ProjectSession) {
+  return {
+    refusedWhileSourced: (): string[] => {
+      const calls: [string, () => unknown][] = [
+        ["projectJson", () => project.projectJson()],
+        ["summary", () => project.summary],
+        ["changeEventName", () => project.changeEventName("確かめ")],
+        ["relinkUnderlay", () => project.relinkUnderlay("確かめ", "確かめ.jpg")],
+      ];
+      return calls.flatMap(([name, call]) => {
+        try {
+          call();
+          return [];
+        } catch {
+          return [name];
+        }
+      });
+    },
+  };
+}
+
 declare global {
   interface Window {
     omstrEditorTesting?: ReturnType<typeof editorTesting>;
+    omstrEditorProbe?: ReturnType<typeof editorProbe>;
   }
 }

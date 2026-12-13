@@ -156,6 +156,8 @@ pub struct EditorStateView {
     pub georeferenced: bool,
     pub menu_open: bool,
     pub status: CanvasStatusView,
+    pub page: PageView,
+    pub underlays: Vec<UnderlayRowView>,
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq)]
@@ -259,6 +261,130 @@ pub struct MapMenuView {
     pub entries: Vec<MenuEntryView>,
 }
 
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OutlinePageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct OutlinePageView {
+    pub name: &'static str,
+    pub title: &'static str,
+    pub changed: bool,
+    pub all_courses: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OutlineStageJson"))]
+pub struct OutlineStageView {
+    pub stage: u32,
+    pub pages: Vec<OutlinePageView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PageView {
+    pub name: &'static str,
+    pub title: &'static str,
+    pub reach: Option<String>,
+    pub panels: Vec<&'static str>,
+    pub empty_course: bool,
+    pub has_courses: bool,
+    pub outline: Vec<OutlineStageView>,
+    pub open_info: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PageMenuEntryJson"))]
+pub struct PageMenuEntryView {
+    pub name: &'static str,
+    pub title: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PageMenuGroupJson"))]
+pub struct PageMenuGroupView {
+    pub title: Option<String>,
+    pub pages: Vec<PageMenuEntryView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FindingArrivalJson"))]
+pub struct FindingArrivalView {
+    pub focus: Option<[f64; 2]>,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum UnderlayKindName {
+    Ocad,
+    Pdf,
+    Image,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum PurpleBlendName {
+    Multiply,
+    Insert,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "UnderlayStatusJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum UnderlayStatusView {
+    Loaded,
+    Missing { text: String },
+    Unreadable { text: String },
+    ChangedExtent { text: String },
+    Loading,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "UnderlayRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct UnderlayRowView {
+    pub id: String,
+    pub name: String,
+    pub kind: UnderlayKindName,
+    pub reference: bool,
+    pub status: UnderlayStatusView,
+    pub dim_percent: f64,
+    pub grayscale: bool,
+    pub purple_blend: PurpleBlendName,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub lower_purple_position: i64,
+    pub colors: Vec<String>,
+    pub registering: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RegistrationPairJson"))]
+pub struct RegistrationPairView {
+    pub underlay: [f64; 2],
+    pub reference: [f64; 2],
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RegistrationBandJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct RegistrationBandView {
+    pub text: String,
+    pub can_apply: bool,
+    pub pairs: Vec<RegistrationPairView>,
+    pub pending: Option<[f64; 2]>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "UnderlayFactsJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct UnderlayFactsView {
+    pub native_bounds: [f64; 4],
+    pub map_scale: Option<f64>,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub lower_purple_position: i64,
+}
+
 #[cfg(test)]
 mod generated_typescript {
     use super::*;
@@ -279,6 +405,13 @@ mod generated_typescript {
             HistoryStepView::decl(&config),
             CanvasCursor::decl(&config),
             CanvasStatusView::decl(&config),
+            OutlinePageView::decl(&config),
+            OutlineStageView::decl(&config),
+            PageView::decl(&config),
+            UnderlayKindName::decl(&config),
+            PurpleBlendName::decl(&config),
+            UnderlayStatusView::decl(&config),
+            UnderlayRowView::decl(&config),
             EditorStateView::decl(&config),
             HitKind::decl(&config),
             WindowHitView::decl(&config),
@@ -291,6 +424,12 @@ mod generated_typescript {
             MenuItemView::decl(&config),
             MenuEntryView::decl(&config),
             MapMenuView::decl(&config),
+            PageMenuEntryView::decl(&config),
+            PageMenuGroupView::decl(&config),
+            FindingArrivalView::decl(&config),
+            RegistrationPairView::decl(&config),
+            RegistrationBandView::decl(&config),
+            UnderlayFactsView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

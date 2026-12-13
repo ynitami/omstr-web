@@ -258,6 +258,7 @@ dependencies = [
  "omstr-export",
  "omstr-model",
  "omstr-ocad",
+ "omstr-rules",
  "omstr-symbolize",
  "omstr-text",
  "omstr-underlay",

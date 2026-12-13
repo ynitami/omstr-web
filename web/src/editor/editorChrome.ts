@@ -1,16 +1,13 @@
+import { CanvasSession } from "../pkg/omstr_wasm.js";
 import type { Editor } from "./editor";
 import { elements } from "./editorElements";
-import type { EditorStateJson, StageRowJson } from "./wasmTypes";
+import { findingsButtonText } from "./findingsPage";
+import { pageMenu, registrationBandOf } from "./sessionAnswers";
+import type { EditorStateJson } from "./wasmTypes";
 
 const ALL_CONTROLS_TITLE = "すべてのコントロール";
 
-function keepText(element: Element, text: string): void {
-  if (element.textContent !== text) element.textContent = text;
-}
-
 export class EditorChrome {
-  private readonly stageRows = new Map<number, HTMLButtonElement>();
-
   constructor(private readonly editor: Editor) {}
 
   bind(): void {
@@ -50,6 +47,55 @@ export class EditorChrome {
       backButton.disabled = true;
       void editor.leave();
     });
+    this.bindRegistrationBand();
+    this.bindPages();
+  }
+
+  private bindRegistrationBand(): void {
+    const { editor } = this;
+    const { registrationApply, registrationUndoPair, registrationCancel, mapCanvas } = elements;
+    registrationApply.addEventListener("click", () => {
+      editor.changeUnderlays((session) => session.apply_registration());
+      mapCanvas.focus();
+    });
+    registrationUndoPair.addEventListener("click", () => {
+      editor.changeUnderlays((session) => session.undo_registration_pair());
+      mapCanvas.focus();
+    });
+    registrationCancel.addEventListener("click", () => {
+      editor.changeUnderlays((session) => session.cancel_registration());
+      mapCanvas.focus();
+    });
+  }
+
+  private bindPages(): void {
+    const { editor } = this;
+    const { findingsButton, outlineToggle, pageMenu: menu, mapCanvas } = elements;
+    findingsButton.addEventListener("click", () => {
+      editor.openFindings();
+      mapCanvas.focus();
+    });
+    outlineToggle.addEventListener("click", () => editor.toggleOutline());
+    this.renderPageMenu();
+    menu.addEventListener("change", () => {
+      const name = menu.value;
+      if (name === "") return;
+      if (name === "findings") editor.openFindings();
+      else editor.showPage(name);
+      mapCanvas.focus();
+    });
+  }
+
+  private renderPageMenu(): void {
+    const groups = pageMenu().map((group) => {
+      const options = group.pages.map(({ name, title }) => Object.assign(document.createElement("option"), { value: name, textContent: title }));
+      if (group.title === null) return options;
+      const optgroup = document.createElement("optgroup");
+      optgroup.label = group.title;
+      optgroup.append(...options);
+      return [optgroup];
+    });
+    elements.pageMenu.replaceChildren(...groups.flat());
   }
 
   render(): void {
@@ -70,9 +116,13 @@ export class EditorChrome {
     showMapButton.setAttribute("aria-pressed", String(!state.paper));
     showPaperButton.setAttribute("aria-pressed", String(state.paper));
     showPaperButton.disabled = !state.canShowPaper;
-    this.renderStages(state);
+    this.renderOutline(state);
+    editor.sidebar.render(state);
+    elements.pageMenu.value = state.page.name;
+    elements.findingsButton.setAttribute("aria-pressed", String(state.page.name === "findings"));
     this.renderDock(state);
     this.renderStatus(state);
+    this.renderRegistrationBand();
     hint.textContent = editor.failure ?? state.message?.text ?? state.pressNote ?? state.tool.modeTitle;
     editorRoot.dataset.stage = String(state.stage);
     editorRoot.dataset.paper = String(state.paper);
@@ -89,11 +139,20 @@ export class EditorChrome {
     elements.mapCanvas.style.cursor = this.editor.spaceHeld ? "grab" : state.status.cursor;
   }
 
-  renderStages(state: EditorStateJson): void {
-    const { outline } = elements;
-    const rows = state.stages.map((stage) => this.stageRow(stage.number));
-    if (rows.length !== outline.children.length || rows.some((row, index) => outline.children[index] !== row)) outline.replaceChildren(...rows);
-    state.stages.forEach((stage, index) => this.fillStageRow(rows[index], stage, state.stage));
+  renderOutline(state: EditorStateJson): void {
+    this.editor.outline.render(state, this.editor.report);
+    elements.findingsButton.textContent = findingsButtonText(this.editor.report);
+    elements.outline.dataset.pageTable = CanvasSession.page_table();
+  }
+
+  private renderRegistrationBand(): void {
+    const band = this.editor.document.look((session) => registrationBandOf(session));
+    const { registrationBand, registrationSummary, registrationApply } = elements;
+    registrationBand.hidden = band === null;
+    registrationSummary.textContent = band?.text ?? "";
+    registrationApply.disabled = !band?.canApply;
+    registrationBand.dataset.pairs = JSON.stringify(band?.pairs ?? []);
+    registrationBand.dataset.pending = JSON.stringify(band?.pending ?? null);
   }
 
   private renderCourses(state: EditorStateJson): void {
@@ -105,43 +164,6 @@ export class EditorChrome {
     });
     elements.coursePicker.replaceChildren(...options);
     elements.coursePicker.value = state.course ?? "";
-  }
-
-  private stageRow(stage: number): HTMLButtonElement {
-    const existing = this.stageRows.get(stage);
-    if (existing) return existing;
-    const row = document.createElement("button");
-    row.type = "button";
-    row.className = "stage-row";
-    row.dataset.testid = `stage-row-${stage}`;
-    const number = document.createElement("span");
-    number.className = "number";
-    number.textContent = String(stage);
-    row.append(number, document.createElement("span"));
-    row.addEventListener("click", () => {
-      this.editor.enterStage(stage);
-      elements.mapCanvas.focus();
-    });
-    this.stageRows.set(stage, row);
-    return row;
-  }
-
-  private fillStageRow(row: HTMLButtonElement, stage: StageRowJson, current: number): void {
-    row.title = `${stage.numberedTitle}（${stage.number}）`;
-    row.setAttribute("aria-current", String(current === stage.number));
-    keepText(row.children[1], stage.title);
-    const progress = this.editor.report?.stages.find((entry) => entry.number === stage.number);
-    row.dataset.checked = String(progress !== undefined);
-    const badge = progress && progress.warnings > 0 ? String(progress.warnings) : progress?.complete === true ? "✓" : null;
-    const shown = row.querySelector<HTMLElement>(".badge");
-    if (badge === null) {
-      shown?.remove();
-      return;
-    }
-    const mark = shown ?? row.appendChild(document.createElement("span"));
-    mark.className = progress!.warnings > 0 ? "badge warning" : "badge done";
-    mark.dataset.testid = `stage-badge-${stage.number}`;
-    keepText(mark, badge);
   }
 
   private renderDock(state: EditorStateJson): void {

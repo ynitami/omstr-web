@@ -72,6 +72,12 @@ OMSTR_MAPS_DIR=/path/to/maps pnpm --dir web dev
 scripts/test.sh
 ```
 
+作業中は、手元の変更（未コミットと未追跡）に関係する分だけを流します。変えた Rust の crate の cargo test、web を変えたときの型検査、変更に関係する Playwright の spec を Chromium だけで流します。並列は 2 で、`OMSTR_WORKERS` で変えられます。
+
+```bash
+scripts/test-changed.sh
+```
+
 ## 配信のビルド
 
 Cloudflare Pages の Git 連携が流すビルドです。Rust が無い環境では rustup と Rust を入れ、wasm-bindgen はビルド済みの物を SHA-256 で照合して取得します。出力先は `web/dist` です。
