@@ -67,6 +67,9 @@ pub enum TrackProblemKind {
     BadSequence,
     UnreadablePlan,
     UnknownCandidate,
+    BadShape,
+    NoSuchBend,
+    NoPlanLeg,
     Failed,
 }
 
@@ -216,6 +219,11 @@ pub struct JudgedLegView {
     pub candidate: Option<CandidateKindName>,
     pub candidate_label: Option<String>,
     pub track_hidden: Option<bool>,
+    pub how: Option<PlanHowName>,
+    pub how_label: Option<String>,
+    pub when: Option<PlanWhenName>,
+    pub when_label: Option<String>,
+    pub line_label: Option<String>,
     pub expected_s: Option<f64>,
     pub delay_s: Option<f64>,
     pub plan_line: Vec<MapPointView>,
@@ -291,7 +299,7 @@ pub struct TrackProposalRequest {
 #[serde(rename_all = "camelCase")]
 pub struct TrackCandidatesRequest {
     pub course_id: String,
-    pub sequence: Vec<PlanControlView>,
+    pub sequence: Option<Vec<PlanControlView>>,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -312,6 +320,196 @@ pub struct TrackChoiceRequest {
     pub candidate: CandidateKindName,
     pub points: Vec<MapPointView>,
     pub track_seen: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanHowName"))]
+#[serde(rename_all = "camelCase")]
+pub enum PlanHowName {
+    Chosen,
+    Edited,
+    Drawn,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanWhenName"))]
+#[serde(rename_all = "camelCase")]
+pub enum PlanWhenName {
+    Before,
+    After,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanSegmentJson"))]
+pub struct PlanSegmentView {
+    pub control1: Option<MapPointView>,
+    pub control2: Option<MapPointView>,
+    pub end: MapPointView,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanShapeJson"))]
+pub struct PlanShapeView {
+    pub start: MapPointView,
+    pub segments: Vec<PlanSegmentView>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanHandleEndName"))]
+#[serde(rename_all = "camelCase")]
+pub enum PlanHandleEndName {
+    Start,
+    End,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanHandleJson"))]
+pub struct PlanHandleView {
+    pub segment: usize,
+    pub end: PlanHandleEndName,
+    pub position: MapPointView,
+    pub anchor: MapPointView,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanBendJson"))]
+pub struct PlanBendView {
+    pub index: usize,
+    pub at: MapPointView,
+    pub smooth: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanShapeAnswerJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PlanShapeAnswer {
+    Shaped { shape: PlanShapeView, points: Vec<MapPointView>, bends: Vec<PlanBendView>, handles: Vec<PlanHandleView> },
+    Problem { problem: TrackProblemView },
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanShapeFitRequestJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PlanShapeFitRequest {
+    pub from_at: MapPointView,
+    pub to_at: MapPointView,
+    pub points: Vec<MapPointView>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanShapeDrawRequestJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PlanShapeDrawRequest {
+    pub from_at: MapPointView,
+    pub to_at: MapPointView,
+    pub placed: Vec<MapPointView>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanLegShapeRequestJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PlanLegShapeRequest {
+    pub from: String,
+    pub to: String,
+    pub from_at: MapPointView,
+    pub to_at: MapPointView,
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanShapeEditJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PlanShapeEdit {
+    BendLine { grabbed: MapPointView, current: MapPointView },
+    AddBend { near: MapPointView },
+    MoveBend { index: usize, to: MapPointView },
+    RemoveBend { index: usize },
+    ToggleSmooth { index: usize },
+    #[serde(rename_all = "camelCase")]
+    MoveHandle { segment: usize, end: PlanHandleEndName, to: MapPointView, keeping_smooth: bool },
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanShapeEditRequestJson"))]
+pub struct PlanShapeEditRequest {
+    pub shape: PlanShapeView,
+    pub edit: PlanShapeEdit,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanShapeHitRequestJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PlanShapeHitRequest {
+    pub shape: PlanShapeView,
+    pub at: MapPointView,
+    pub tolerance_mm: f64,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanShapeHitJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PlanShapeHit {
+    Handle { segment: usize, end: PlanHandleEndName },
+    Bend { index: usize },
+    End,
+    Line,
+    Nothing,
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanStartJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PlanStartView {
+    Candidate { candidate: CandidateKindName },
+    Drawn,
+    Plan,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrackDecideRequestJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct TrackDecideRequest {
+    pub from: String,
+    pub to: String,
+    pub start: PlanStartView,
+    pub changed: bool,
+    pub shape: PlanShapeView,
+    pub track_seen: bool,
+    pub before_run: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrackPlanImportAnswerJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TrackPlanImportAnswer {
+    #[serde(rename_all = "camelCase")]
+    Imported { plan_json: String, replaced: usize, added: usize },
+    Problem { problem: TrackProblemView },
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanLegJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PlanLegView {
+    pub from: String,
+    pub to: String,
+    pub how: PlanHowName,
+    pub how_label: String,
+    pub candidate: Option<CandidateKindName>,
+    pub candidate_label: Option<String>,
+    pub when: PlanWhenName,
+    pub when_label: String,
+    pub track_hidden: Option<bool>,
+    pub line_label: String,
+    pub points: Vec<MapPointView>,
+    pub shaped: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrackPlanLegsAnswerJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TrackPlanLegsAnswer {
+    Legs { legs: Vec<PlanLegView> },
+    Problem { problem: TrackProblemView },
 }
 
 #[cfg(test)]
@@ -353,6 +551,26 @@ mod generated_typescript {
             TrackCandidatesRequest::decl(&config),
             TrackJudgeRequest::decl(&config),
             TrackChoiceRequest::decl(&config),
+            PlanHowName::decl(&config),
+            PlanWhenName::decl(&config),
+            PlanSegmentView::decl(&config),
+            PlanShapeView::decl(&config),
+            PlanHandleEndName::decl(&config),
+            PlanHandleView::decl(&config),
+            PlanBendView::decl(&config),
+            PlanShapeAnswer::decl(&config),
+            PlanShapeFitRequest::decl(&config),
+            PlanShapeDrawRequest::decl(&config),
+            PlanLegShapeRequest::decl(&config),
+            PlanShapeEdit::decl(&config),
+            PlanShapeEditRequest::decl(&config),
+            PlanShapeHitRequest::decl(&config),
+            PlanShapeHit::decl(&config),
+            PlanStartView::decl(&config),
+            TrackDecideRequest::decl(&config),
+            TrackPlanImportAnswer::decl(&config),
+            PlanLegView::decl(&config),
+            TrackPlanLegsAnswer::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

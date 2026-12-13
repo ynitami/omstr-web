@@ -67,6 +67,25 @@ pub struct PlanLeg {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub track_hidden: Option<bool>,
     pub points: Vec<MapMillimetres>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<PlanShape>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanShape {
+    pub start: MapMillimetres,
+    pub segments: Vec<PlanSegment>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanSegment {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control1: Option<MapMillimetres>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control2: Option<MapMillimetres>,
+    pub end: MapMillimetres,
 }
 
 /// 1 行に写すプランの作り方
@@ -204,6 +223,7 @@ pub fn plan_from_candidates(
                     MapMillimetres { x: round(paper.x, 2), y: round(paper.y, 2) }
                 })
                 .collect(),
+            shape: None,
         });
     }
     Ok(Plan { schema: PLAN_SCHEMA.to_string(), sequence, legs })

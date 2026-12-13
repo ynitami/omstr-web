@@ -83,6 +83,118 @@
   ],
   "contourIntervalM": 5.0,
   "courseId": "mapped",
+  "drawnLeg": {
+    "from": "S2",
+    "placed": [
+      {
+        "x": 112.5,
+        "y": -8.0
+      }
+    ],
+    "result": {
+      "legs": [
+        {
+          "candidate": null,
+          "delayS": 52.6,
+          "expectedS": 102.2,
+          "legKey": "S2-61",
+          "planned": true,
+          "timeS": 154.8
+        },
+        {
+          "candidate": null,
+          "delayS": -5.6,
+          "expectedS": 130.7,
+          "legKey": "61-62",
+          "planned": false,
+          "timeS": 125.1
+        },
+        {
+          "candidate": null,
+          "delayS": -1.2,
+          "expectedS": 89.0,
+          "legKey": "62-63",
+          "planned": false,
+          "timeS": 87.8
+        },
+        {
+          "candidate": null,
+          "delayS": -16.7,
+          "expectedS": 134.6,
+          "legKey": "63-64",
+          "planned": false,
+          "timeS": 117.9
+        },
+        {
+          "candidate": null,
+          "delayS": 23.4,
+          "expectedS": 90.0,
+          "legKey": "64-65",
+          "planned": false,
+          "timeS": 113.4
+        },
+        {
+          "candidate": null,
+          "delayS": -3.4,
+          "expectedS": 45.0,
+          "legKey": "65-F2",
+          "planned": false,
+          "timeS": 41.6
+        }
+      ],
+      "mistakes": [
+        {
+          "detail": "wrong_direction",
+          "estimatedLossS": 1.2,
+          "fromS": 4.1,
+          "kind": "exit",
+          "legKey": "S2-61",
+          "toS": 16.1
+        },
+        {
+          "detail": "drift",
+          "estimatedLossS": 47.8,
+          "fromS": 16.1,
+          "kind": "en_route",
+          "legKey": "S2-61",
+          "toS": 57.3
+        }
+      ],
+      "pending": [
+        {
+          "delayS": 23.4,
+          "expectedS": 90.0,
+          "legKey": "64-65",
+          "timeS": 113.4
+        },
+        {
+          "delayS": -1.2,
+          "expectedS": 89.0,
+          "legKey": "62-63",
+          "timeS": 87.8
+        },
+        {
+          "delayS": -3.4,
+          "expectedS": 45.0,
+          "legKey": "65-F2",
+          "timeS": 41.6
+        },
+        {
+          "delayS": -5.6,
+          "expectedS": 130.7,
+          "legKey": "61-62",
+          "timeS": 125.1
+        },
+        {
+          "delayS": -16.7,
+          "expectedS": 134.6,
+          "legKey": "63-64",
+          "timeS": 117.9
+        }
+      ]
+    },
+    "to": "61"
+  },
   "everyLeg": {
     "candidate": "easiest",
     "result": {
