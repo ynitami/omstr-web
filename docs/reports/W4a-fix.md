@@ -251,4 +251,4 @@
 |---|---|
 | `e1b2df8` | W4a-fix: keep the editor light on legs with many bends（コードとテスト） |
 | `c8e678d` | W4a-fix: report |
-| この直しのコミット | W4a-fix: keep timing records out of release builds and check leg pluses（司令塔の確かめのあとの直しと報告） |
+| `52e65e4` | W4a-fix: keep timing records out of release builds and check leg pluses（司令塔の確かめのあとの直しと報告） |
