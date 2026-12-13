@@ -328,7 +328,7 @@ Swift 版は並行して開発を続けるので、移植元が動く。次の�
 | W3c（分岐・リレー・クラス） | ddcd252（c066669 の形に 4269adc のコースを取る形、465f7ad・79cdb4a の CourseEditor の部分、79cdb4a の `findingRows` の紙の行と `go(to:)` の `.printArea` の腕を足した。e2fc20d は ux6、652292d は WX で入れていない） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 と 79cdb4a のテストのソースから写した） |
 | W3d（マスク・シート・分割） | ddcd252（c066669 の形に 0d6c284・7206ee1・0badc35 と 79cdb4a の `emptyWindowCenter`・`totalNotices` の紙の知らせを足した。4269adc のコースを取る形は W3a から。652292d の窓とコリドーの直径は WX、7d2b7da と紙の絵は W5a で入れていない） | ―（Swift 版を動かす正解は無い。テストの期待を c066669 と ddcd252 のテストのソースから写した） |
 | WC（コースの描画。Rust の層は WC-1、WebGL は WC-2） | ddcd252（WC-1。c066669 の形に c1de1cd のコースの層の濃さ、7d2b7da の `canvasPrintArea` の 2 行、0badc35 の区間の輪郭の求め方、4269adc のコースを取る形を足した。WC-2 は 0badc35 の `CanvasOverlay+MaskList` と 951ce90 の `drawPrintPreview` の 5 行を足した。652292d の窓の直径は WX、7d2b7da の残りは W5a で入れていない） | ddcd252（WC-1 が `fixtures/course-paint/` の場面 32 を作り、作り直しが一致した。ux4 を戻す物は無かった。正解の読み込みでは 652292d を入れていないので、窓の `radius` を半分にしてから白を作る。WC-2 が `fixtures/canvas-unmasked/` の 9 枚と `fixtures/canvas-scenes/` の 31 場面を 52c67d2 ほかで作り、作り直しが一致した） |
-| W4a（画面の骨格。W4a-1 が前半） | ddcd252（W4a-1。移す正は c066669 の形に e40045d を足した物。79cdb4a のページの行き先は W4a-2 に回した） | ddcd252 |
+| W4a（画面の骨格。W4a-1 が前半、W4a-2 が後半） | ddcd252（W4a-1。移す正は c066669 の形に e40045d を足した物。W4a-2。c066669 の形に 79cdb4a の `.printArea` → 印刷範囲のページの 1 行を足した物。951ce90・652292d・0d6c284 は W4d・WX） | ddcd252（W4a-2 は新しい正解を作らず、検査の地物を `fixtures/rules/` の Swift の出力と比べた） |
 | ux4（持ち込まない） | 64e3e00、02bf39c、4bd81a0、f7842e4、efbd005、813bbde、4269adc、6f0919a、a57163e、47d4cb8 | ― |
 
 ### ux4 と混ざって持ち込めなかった変更
@@ -464,6 +464,8 @@ WM の報告の「計画への追記」から、司令塔がタッチ向けに S
 - W4a-1: 閉じる・新規・開く・複製・別名で保存（Swift の ⌘W・⌘N・⌘O ほか）は一覧のページの物を使う
 - W4a-1: 押しの注記が出ている間は、光らせる物に添える文（`hoverNote`）を出さない。omstr-edit を変えずに求める形のため
 - W4a-1: 端での送り（`EdgeScroll`）は W4b に回した。Swift でも曲線の道具でなぞる `.trace` のときだけ動く
+- W4a-2: 縮めて描いた下絵の行に「画素が多すぎるので、W×H 画素に縮めて描きました」と出す（Swift 版に無い）。Web 版はテクスチャの上限の中に縮めて描くため
+- W4a-2: 下絵の変換が恒等でない場面の検査の正解は、`fixtures/rules/findings.json` の `crossing/shifted-map` に OCAD の下絵（`crossing-map.ocd`、`toReference` は場面の `features` の値）を足した文書で比べる。所見の位置の許容は Rust のテストで 0.001 mm、画面の流れで 0.2 mm（押した画素から変換を作るため）
 
 ## 参照
 
