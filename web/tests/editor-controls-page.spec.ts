@@ -72,7 +72,7 @@ test.describe("コントロールのページ", () => {
     try {
       await openControls(pane);
       for (const [id, at] of [["course-a-2", CONTROL_32], ["course-a-1", CONTROL_31], ["course-a-1", CONTROL_31]] as const) {
-        await pane.evaluate(() => window.omstrEditorTesting!.setViewport({ x: 10, y: -20 }, 6));
+        await pane.evaluate(() => window.omstrEditorTesting!.setViewport({ x: 600, y: -600 }, 6));
         await drawn(pane);
         await pane.getByTestId(`control-row-${id}`).click();
         await drawn(pane);
