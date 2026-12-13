@@ -125,7 +125,7 @@ pub fn canvas_mask_course(state: &DocumentState) -> Option<Course> {
 
 pub fn canvas_print_area(state: &DocumentState) -> Option<Option<Rect>> {
     let course = state.course()?;
-    Some(state.event().print_page(course).and_then(|page| page.printed_area))
+    Some(state.print_page(course).and_then(|page| page.printed_area))
 }
 
 pub fn canvas_hiding_course(state: &DocumentState) -> Option<Course> {

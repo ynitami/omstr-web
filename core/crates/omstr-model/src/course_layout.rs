@@ -6,9 +6,10 @@ use omstr_path::{circle_arcs, CubicBezier, Fill, Path, PathElement, Point, Rect,
 
 use crate::course_mask::{CourseMask, MaskSectionID, MaskStyle};
 use crate::event::{Control, ControlID, ControlKind, Course, CourseControl, CourseControlID, Event, SpecialSymbol, SpecialSymbolID};
+use crate::layout_reuse::{LayoutReuse, LegInputs, NumberInputs};
 use crate::leg_geometry::distance_to_bend;
 use crate::number_glyphs::{number_path, number_size};
-use crate::number_placement::{best_center, circle_cut_gap, distance_to_box, Obstacle, CIRCLE_DISTANCE_AT_BASE_SCALE};
+use crate::number_placement::{best_center, best_center_using, circle_cut_gap, distance_to_box, ObstacleHulls, Obstacle, CIRCLE_DISTANCE_AT_BASE_SCALE};
 use crate::primitives::MapPoint;
 use crate::split_ranges::SplitRangeDrawing;
 use crate::symbology::{CourseSymbolCatalog, CourseSymbolID, PurpleLayer, SymbolSizing};
@@ -136,6 +137,9 @@ impl CourseLayout<'_> {
     pub fn hit(&self, point: Point, tolerance: f64, accepts: impl Fn(&LayoutOwner) -> bool) -> Option<&LayoutItem> {
         let mut best: Option<(&LayoutItem, f64)> = None;
         for item in self.pickable_items().filter(|item| accepts(&item.owner)) {
+            if item.bounding_box().is_none_or(|box_| distance_to_box(&box_, point) > tolerance) {
+                continue;
+            }
             let distance = item.hit_distance(point);
             if !(distance <= tolerance) {
                 continue;
@@ -172,7 +176,15 @@ impl Event {
         let sizing = catalog
             .sizing(self.map_scale, course.print_scale)
             .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))?;
-        Ok(CourseLayoutBuilder { event: self, course: self.shown_course(course), sizing, drawing: None }.build())
+        Ok(CourseLayoutBuilder { event: self, course: self.shown_course(course), sizing, drawing: None, reuse: None }.build())
+    }
+
+    pub fn layout_reusing(&self, course: &Course, reuse: &LayoutReuse) -> Result<CourseLayout<'static>, CourseLayoutError> {
+        let catalog = CourseSymbolCatalog::isom2017_2();
+        let sizing = catalog
+            .sizing(self.map_scale, course.print_scale)
+            .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))?;
+        Ok(CourseLayoutBuilder { event: self, course: self.shown_course(course), sizing, drawing: None, reuse: Some(reuse) }.build())
     }
 
     pub fn layout_with_drawing(&self, course: &Course, drawing: &SplitRangeDrawing) -> Result<CourseLayout<'static>, CourseLayoutError> {
@@ -188,7 +200,7 @@ impl Event {
         let sizing = catalog
             .sizing(self.map_scale, course.print_scale)
             .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))?;
-        Ok(CourseLayoutBuilder { event: self, course: course.clone(), sizing, drawing }.build())
+        Ok(CourseLayoutBuilder { event: self, course: course.clone(), sizing, drawing, reuse: None }.build())
     }
 }
 
@@ -237,6 +249,7 @@ pub(crate) struct CourseLayoutBuilder<'e, 'a> {
     pub(crate) course: Course,
     pub(crate) sizing: SymbolSizing<'a>,
     pub(crate) drawing: Option<&'e SplitRangeDrawing>,
+    pub(crate) reuse: Option<&'e LayoutReuse>,
 }
 
 impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
@@ -269,7 +282,7 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
         let (edges, hidden_legs) = self.corridor_drawing();
         let mut items = edges;
         let mut pick_only_items = Vec::new();
-        let mut obstacles = Vec::new();
+        let mut obstacles = ObstacleHulls::new();
 
         for (index, point) in points.iter().enumerate() {
             let next = points[index + 1..].iter().find(|other| other.control.id != point.control.id);
@@ -316,7 +329,22 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
             } else {
                 let distance =
                     point.apparent_radius + CIRCLE_DISTANCE_AT_BASE_SCALE * (self.sizing.print_factor / self.sizing.map_to_print);
-                best_center(position, distance, text_size, &obstacles)
+                match self.reuse {
+                    Some(reuse) => reuse.number_center(
+                        NumberInputs {
+                            control: position,
+                            distance_from_center: distance,
+                            text_size,
+                            obstacles: obstacles.in_reach(position, distance),
+                        },
+                        |inputs| {
+                            best_center_using(inputs.control, inputs.distance_from_center, inputs.text_size, &inputs.obstacles, &|path| {
+                                reuse.finder_of(path)
+                            })
+                        },
+                    ),
+                    None => best_center(position, distance, text_size, obstacles.all()),
+                }
             };
             let box_ = Rect::new(center.x - text_size.width / 2.0, center.y - text_size.height / 2.0, text_size.width, text_size.height);
             obstacles.push(Obstacle::Box(box_));
@@ -444,11 +472,35 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
 
     fn leg_items(&self, a: &PlacedPoint, b: &PlacedPoint, others: &[PlacedPoint]) -> Vec<LayoutItem> {
         let Some(full) = self.event.leg_path(&a.control.id, &b.control.id, &self.course.id) else { return Vec::new() };
-        let leg = self.event.leg(&a.control.id, &b.control.id, &self.course.id);
+        let line = self.line();
+        let inputs = LegInputs {
+            full,
+            leg: self.event.leg(&a.control.id, &b.control.id, &self.course.id).cloned(),
+            from: (a.control.position.point(), a.leg_radius),
+            to: (b.control.position.point(), b.leg_radius),
+            clearances: others
+                .iter()
+                .filter(|other| other.control.id != a.control.id && other.control.id != b.control.id && other.apparent_radius > 0.0)
+                .map(|other| (other.control.position.point(), other.apparent_radius + line))
+                .collect(),
+            owner: LayoutOwner::Leg { from: a.course_control.id.clone(), to: b.course_control.id.clone() },
+            print_factor: self.sizing.print_factor,
+            map_to_print: self.sizing.map_to_print,
+        };
+        match self.reuse {
+            Some(reuse) => reuse.leg_items(inputs, |inputs| self.leg_items_from(inputs)),
+            None => self.leg_items_from(&inputs),
+        }
+    }
+
+    fn leg_items_from(&self, inputs: &LegInputs) -> Vec<LayoutItem> {
+        let full = &inputs.full;
+        let leg = inputs.leg.as_ref();
         let total = full.length();
-        let start_cut =
-            if a.leg_radius > 0.0 { full.distance_leaving_circle(a.control.position.point(), a.leg_radius) } else { 0.0 };
-        let end_cut = if b.leg_radius > 0.0 { full.distance_entering_circle(b.control.position.point(), b.leg_radius) } else { total };
+        let (from, from_radius) = inputs.from;
+        let (to, to_radius) = inputs.to;
+        let start_cut = if from_radius > 0.0 { full.distance_leaving_circle(from, from_radius) } else { 0.0 };
+        let end_cut = if to_radius > 0.0 { full.distance_entering_circle(to, to_radius) } else { total };
         if !(end_cut > start_cut) {
             return Vec::new();
         }
@@ -457,18 +509,14 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
             gaps.push(gap.start..=(gap.start + gap.length));
         }
         let line = self.line();
-        for other in others
-            .iter()
-            .filter(|other| other.control.id != a.control.id && other.control.id != b.control.id && other.apparent_radius > 0.0)
-        {
-            let clearance = other.apparent_radius + line;
-            for range in full.inside_ranges_of_circle(other.control.position.point(), clearance) {
+        for &(center, clearance) in &inputs.clearances {
+            for range in full.inside_ranges_of_circle(center, clearance) {
                 if *range.start() > start_cut && *range.end() < end_cut {
                     gaps.push(range);
                 }
             }
         }
-        let owner = LayoutOwner::Leg { from: a.course_control.id.clone(), to: b.course_control.id.clone() };
+        let owner = inputs.owner.clone();
         let line_items = |extra: Vec<RangeInclusive<f64>>, symbol: CourseSymbolID| -> Vec<LayoutItem> {
             let ranges: Vec<RangeInclusive<f64>> =
                 gaps.iter().cloned().chain(extra).filter(|range| range.end() > range.start()).collect();
@@ -484,8 +532,8 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
             pieces.iter().map(|piece| self.plain_stroke(piece.to_path(), CourseSymbolID::CourseLine, line, owner.clone())).collect()
         };
         let Some(span) = leg.and_then(|leg| leg.marked_route) else { return line_items(Vec::new(), CourseSymbolID::CourseLine) };
-        let marked_from = span.from_bend.map_or(0.0, |bend| distance_to_bend(&full, bend));
-        let marked_to = span.to_bend.map_or(total, |bend| distance_to_bend(&full, bend));
+        let marked_from = span.from_bend.map_or(0.0, |bend| distance_to_bend(full, bend));
+        let marked_to = span.to_bend.map_or(total, |bend| distance_to_bend(full, bend));
         let mut result = line_items(vec![marked_from..=marked_to], CourseSymbolID::CourseLine);
         result.extend(line_items(vec![0.0..=marked_from, marked_to..=total], CourseSymbolID::MarkedRoute));
         result

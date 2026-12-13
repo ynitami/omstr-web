@@ -1,6 +1,8 @@
-use crate::geometry::Point;
+use crate::geometry::{bounds_of, Point, Rect};
 use crate::path::{cubic_point, Path, PathElement};
+use std::cell::RefCell;
 use std::ops::RangeInclusive;
+use std::rc::Rc;
 
 pub const ARC_LENGTH_STEP: f64 = 0.05;
 pub const NEAREST_STEP: f64 = 0.02;
@@ -117,11 +119,26 @@ impl SegmentedPath {
     }
 
     pub fn length(&self) -> f64 {
-        ArcLengthTable::new(self, ARC_LENGTH_STEP).total()
+        ArcLengthTable::shared(self, ARC_LENGTH_STEP).total()
     }
 
     pub fn distance_to_bend(&self, index: usize) -> f64 {
         SegmentedPath::new(self.start, self.segments.iter().take(index + 1).copied().collect()).length()
+    }
+
+    pub fn bend_distances(&self) -> Vec<f64> {
+        ArcLengthTable::shared(self, ARC_LENGTH_STEP).segment_ends()
+    }
+
+    pub fn points_at_distances(&self, distances: &[f64]) -> Vec<Point> {
+        let table = ArcLengthTable::shared(self, ARC_LENGTH_STEP);
+        distances
+            .iter()
+            .map(|s| {
+                let (index, t) = table.locate(*s);
+                self.point_on_segment(index, t)
+            })
+            .collect()
     }
 
     pub fn is_straight(&self) -> bool {
@@ -129,7 +146,7 @@ impl SegmentedPath {
     }
 
     pub fn point_at_distance(&self, s: f64) -> Point {
-        let (index, t) = ArcLengthTable::new(self, ARC_LENGTH_STEP).locate(s);
+        let (index, t) = ArcLengthTable::shared(self, ARC_LENGTH_STEP).locate(s);
         self.point_on_segment(index, t)
     }
 
@@ -138,7 +155,7 @@ impl SegmentedPath {
     }
 
     pub fn trimmed(&self, a: f64, b: f64) -> Option<SegmentedPath> {
-        let table = ArcLengthTable::new(self, ARC_LENGTH_STEP);
+        let table = ArcLengthTable::shared(self, ARC_LENGTH_STEP);
         let lo = a.max(0.0);
         let hi = table.total().min(b);
         if hi - lo <= 1e-6 {
@@ -181,7 +198,7 @@ impl SegmentedPath {
     }
 
     pub fn distance_leaving_circle(&self, center: Point, radius: f64) -> f64 {
-        let table = ArcLengthTable::new(self, ARC_LENGTH_STEP);
+        let table = ArcLengthTable::shared(self, ARC_LENGTH_STEP);
         let outside = |s: f64| {
             let (i, t) = table.locate(s);
             self.point_on_segment(i, t).distance(center) - radius
@@ -200,7 +217,7 @@ impl SegmentedPath {
     }
 
     pub fn distance_entering_circle(&self, center: Point, radius: f64) -> f64 {
-        let table = ArcLengthTable::new(self, ARC_LENGTH_STEP);
+        let table = ArcLengthTable::shared(self, ARC_LENGTH_STEP);
         let inside = |s: f64| {
             let (i, t) = table.locate(s);
             radius - self.point_on_segment(i, t).distance(center)
@@ -219,7 +236,10 @@ impl SegmentedPath {
     }
 
     pub fn inside_ranges_of_circle(&self, center: Point, radius: f64) -> Vec<RangeInclusive<f64>> {
-        let table = ArcLengthTable::new(self, ARC_LENGTH_STEP);
+        if self.control_bounds().is_some_and(|hull| distance_to_bounds(&hull, center) > radius + ROUNDING_SLACK) {
+            return Vec::new();
+        }
+        let table = ArcLengthTable::shared(self, ARC_LENGTH_STEP);
         let f = |s: f64| {
             let (i, t) = table.locate(s);
             radius - self.point_on_segment(i, t).distance(center)
@@ -246,24 +266,24 @@ impl SegmentedPath {
     }
 
     pub fn nearest(&self, point: Point) -> Nearest {
-        let samples = ArcLengthTable::new(self, NEAREST_STEP).samples;
-        let mut best = Nearest { distance_along: 0.0, distance: f64::INFINITY };
-        for pair in samples.windows(2) {
-            let (a, b) = (pair[0], pair[1]);
-            let ab = b.point - a.point;
-            let len2 = ab.dot(ab);
-            let u = if len2 > 0.0 { ((point - a.point).dot(ab) / len2).clamp(0.0, 1.0) } else { 0.0 };
-            let d = a.point.lerp(b.point, u).distance(point);
-            if d < best.distance {
-                best = Nearest { distance_along: a.distance + u * (b.distance - a.distance), distance: d };
-            }
-        }
-        best
+        self.nearest_finder().nearest(point)
+    }
+
+    pub fn nearest_finder(&self) -> NearestFinder {
+        NearestFinder::new(ArcLengthTable::shared(self, NEAREST_STEP).samples.clone())
+    }
+
+    pub fn control_bounds(&self) -> Option<Rect> {
+        let ends = self.segments.iter().flat_map(|segment| match *segment {
+            PathSegment::Line { to } => [Some(to), None, None],
+            PathSegment::Cubic { control1, control2, to } => [Some(control1), Some(control2), Some(to)],
+        });
+        bounds_of(std::iter::once(self.start).chain(ends.flatten()))
     }
 
     pub fn intersections(&self, other: &SegmentedPath) -> Vec<f64> {
-        let mine = ArcLengthTable::new(self, ARC_LENGTH_STEP).samples;
-        let theirs = ArcLengthTable::new(other, ARC_LENGTH_STEP).samples;
+        let mine = &ArcLengthTable::shared(self, ARC_LENGTH_STEP).samples;
+        let theirs = &ArcLengthTable::shared(other, ARC_LENGTH_STEP).samples;
         let mut hits: Vec<f64> = Vec::new();
         for ab in mine.windows(2) {
             for cd in theirs.windows(2) {
@@ -280,9 +300,13 @@ impl SegmentedPath {
     }
 
     pub fn tangent_angle_at_distance(&self, s: f64) -> f64 {
-        let total = self.length();
-        let a = self.point_at_distance((s - 0.01).max(0.0));
-        let b = self.point_at_distance((s + 0.01).min(total));
+        let table = ArcLengthTable::shared(self, ARC_LENGTH_STEP);
+        let at = |distance: f64| {
+            let (index, t) = table.locate(distance);
+            self.point_on_segment(index, t)
+        };
+        let a = at((s - 0.01).max(0.0));
+        let b = at((s + 0.01).min(table.total()));
         (b.y - a.y).atan2(b.x - a.x)
     }
 
@@ -366,11 +390,134 @@ struct Sample {
     point: Point,
 }
 
+const NEAREST_BLOCK_PAIRS: usize = 32;
+const ROUNDING_SLACK: f64 = 1e-9;
+
+pub struct NearestFinder {
+    samples: Vec<Sample>,
+    blocks: Vec<Rect>,
+}
+
+impl NearestFinder {
+    fn new(samples: Vec<Sample>) -> Self {
+        let pairs = samples.len().saturating_sub(1);
+        let blocks = (0..pairs.div_ceil(NEAREST_BLOCK_PAIRS))
+            .filter_map(|block| {
+                let first = block * NEAREST_BLOCK_PAIRS;
+                let last = (first + NEAREST_BLOCK_PAIRS).min(pairs);
+                bounds_of(samples[first..=last].iter().map(|sample| sample.point))
+            })
+            .collect();
+        NearestFinder { samples, blocks }
+    }
+
+    pub fn distance(&self, point: Point) -> f64 {
+        let bounds: Vec<f64> = self.blocks.iter().map(|block| distance_to_bounds(block, point)).collect();
+        let mut best = Nearest { distance_along: 0.0, distance: f64::INFINITY };
+        let closest = bounds.iter().enumerate().min_by(|a, b| a.1.total_cmp(b.1)).map(|(block, _)| block);
+        if let Some(block) = closest {
+            nearest_among(self.block_samples(block), point, &mut best);
+        }
+        for (block, bound) in bounds.iter().enumerate() {
+            if Some(block) == closest || bound - ROUNDING_SLACK >= best.distance {
+                continue;
+            }
+            nearest_among(self.block_samples(block), point, &mut best);
+        }
+        best.distance
+    }
+
+    fn block_samples(&self, block: usize) -> &[Sample] {
+        let first = block * NEAREST_BLOCK_PAIRS;
+        let last = (first + NEAREST_BLOCK_PAIRS).min(self.samples.len() - 1);
+        &self.samples[first..=last]
+    }
+
+    pub fn nearest(&self, point: Point) -> Nearest {
+        let mut best = Nearest { distance_along: 0.0, distance: f64::INFINITY };
+        for (block, bounds) in self.blocks.iter().enumerate() {
+            if distance_to_bounds(bounds, point) - ROUNDING_SLACK >= best.distance {
+                continue;
+            }
+            nearest_among(self.block_samples(block), point, &mut best);
+        }
+        best
+    }
+}
+
+fn nearest_among(samples: &[Sample], point: Point, best: &mut Nearest) {
+    for pair in samples.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        let ab = b.point - a.point;
+        let len2 = ab.dot(ab);
+        let u = if len2 > 0.0 { ((point - a.point).dot(ab) / len2).clamp(0.0, 1.0) } else { 0.0 };
+        let d = a.point.lerp(b.point, u).distance(point);
+        if d < best.distance {
+            *best = Nearest { distance_along: a.distance + u * (b.distance - a.distance), distance: d };
+        }
+    }
+}
+
+fn distance_to_bounds(bounds: &Rect, point: Point) -> f64 {
+    let dx = (bounds.min_x() - point.x).max(0.0).max(point.x - bounds.max_x());
+    let dy = (bounds.min_y() - point.y).max(0.0).max(point.y - bounds.max_y());
+    dx.hypot(dy)
+}
+
 struct ArcLengthTable {
     samples: Vec<Sample>,
 }
 
+const SHARED_TABLES: usize = 8;
+
+struct SharedTable {
+    start: Point,
+    segments: Vec<PathSegment>,
+    max_step: f64,
+    table: Rc<ArcLengthTable>,
+}
+
+impl SharedTable {
+    fn serves(&self, path: &SegmentedPath, max_step: f64) -> bool {
+        self.max_step.to_bits() == max_step.to_bits()
+            && same_point_bits(self.start, path.start)
+            && self.segments.len() == path.segments.len()
+            && self.segments.iter().zip(&path.segments).all(|(a, b)| same_segment_bits(a, b))
+    }
+}
+
+fn same_point_bits(a: Point, b: Point) -> bool {
+    a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits()
+}
+
+fn same_segment_bits(a: &PathSegment, b: &PathSegment) -> bool {
+    match (a, b) {
+        (PathSegment::Line { to: a }, PathSegment::Line { to: b }) => same_point_bits(*a, *b),
+        (PathSegment::Cubic { control1: a1, control2: a2, to: a3 }, PathSegment::Cubic { control1: b1, control2: b2, to: b3 }) => {
+            same_point_bits(*a1, *b1) && same_point_bits(*a2, *b2) && same_point_bits(*a3, *b3)
+        }
+        _ => false,
+    }
+}
+
+thread_local! {
+    static SHARED: RefCell<Vec<SharedTable>> = const { RefCell::new(Vec::new()) };
+}
+
 impl ArcLengthTable {
+    fn shared(path: &SegmentedPath, max_step: f64) -> Rc<ArcLengthTable> {
+        SHARED.with_borrow_mut(|shared| {
+            if let Some(index) = shared.iter().position(|kept| kept.serves(path, max_step)) {
+                shared[..=index].rotate_right(1);
+                return Rc::clone(&shared[0].table);
+            }
+            let table = Rc::new(ArcLengthTable::new(path, max_step));
+            shared.insert(0, SharedTable { start: path.start, segments: path.segments.clone(), max_step, table: Rc::clone(&table) });
+            shared.truncate(SHARED_TABLES);
+            table
+        })
+    }
+
     fn new(path: &SegmentedPath, max_step: f64) -> Self {
         let mut samples = vec![Sample { segment: 0, t: 0.0, distance: 0.0, point: path.start }];
         let mut distance = 0.0;
@@ -393,6 +540,14 @@ impl ArcLengthTable {
 
     fn total(&self) -> f64 {
         self.samples.last().map_or(0.0, |s| s.distance)
+    }
+
+    fn segment_ends(&self) -> Vec<f64> {
+        let samples = &self.samples;
+        (1..samples.len())
+            .filter(|&index| samples.get(index + 1).is_none_or(|next| next.segment != samples[index].segment))
+            .map(|index| samples[index].distance)
+            .collect()
     }
 
     fn locate(&self, s: f64) -> (usize, f64) {

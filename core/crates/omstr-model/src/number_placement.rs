@@ -37,9 +37,10 @@
  */
 
 use std::f64::consts::PI;
+use std::rc::Rc;
 use std::ops::RangeInclusive;
 
-use omstr_path::{circle_arcs, Point, Rect, SegmentedPath};
+use omstr_path::{circle_arcs, NearestFinder, Point, Rect, SegmentedPath};
 
 use crate::number_glyphs::TextSize;
 
@@ -70,8 +71,93 @@ pub const DEFAULT_ANGLE: f64 = PI / 6.0;
 pub const ANGLE_STEP: f64 = PI / 16.0;
 pub const CIRCLE_DISTANCE_AT_BASE_SCALE: f64 = 1.825;
 
+const HULL_ROUNDING_SLACK: f64 = 1e-6;
+
+enum NearbyObstacle<'a> {
+    Plain(&'a Obstacle),
+    Path(Rc<NearestFinder>),
+}
+
+impl NearbyObstacle<'_> {
+    fn within<'a>(obstacle: &'a Obstacle, point: Point, reach: f64, finder_of: &dyn Fn(&SegmentedPath) -> Rc<NearestFinder>) -> Option<NearbyObstacle<'a>> {
+        let Obstacle::Path(path) = obstacle else { return (obstacle.distance(point) <= reach).then_some(NearbyObstacle::Plain(obstacle)) };
+        if !path_hull_within(path, point, reach) {
+            return None;
+        }
+        let finder = finder_of(path);
+        (finder.distance(point) <= reach).then_some(NearbyObstacle::Path(finder))
+    }
+
+    fn distance(&self, point: Point) -> f64 {
+        match self {
+            NearbyObstacle::Plain(obstacle) => obstacle.distance(point),
+            NearbyObstacle::Path(finder) => finder.distance(point),
+        }
+    }
+}
+
+fn path_hull_within(path: &SegmentedPath, point: Point, reach: f64) -> bool {
+    hull_within(path.control_bounds(), point, reach)
+}
+
+fn hull_within(hull: Option<Rect>, point: Point, reach: f64) -> bool {
+    hull.is_some_and(|hull| distance_to_box(&hull.inset_by(-HULL_ROUNDING_SLACK, -HULL_ROUNDING_SLACK), point) <= reach)
+}
+
+fn number_reach(distance_from_center: f64) -> f64 {
+    distance_from_center * 4.0
+}
+
+pub(crate) struct ObstacleHulls {
+    obstacles: Vec<Obstacle>,
+    hulls: Vec<Option<Rect>>,
+}
+
+impl ObstacleHulls {
+    pub(crate) fn new() -> ObstacleHulls {
+        ObstacleHulls { obstacles: Vec::new(), hulls: Vec::new() }
+    }
+
+    pub(crate) fn push(&mut self, obstacle: Obstacle) {
+        self.hulls.push(match &obstacle {
+            Obstacle::Path(path) => path.control_bounds(),
+            _ => None,
+        });
+        self.obstacles.push(obstacle);
+    }
+
+    pub(crate) fn all(&self) -> &[Obstacle] {
+        &self.obstacles
+    }
+
+    pub(crate) fn in_reach(&self, control: Point, distance_from_center: f64) -> Vec<Obstacle> {
+        let reach = number_reach(distance_from_center);
+        self.obstacles
+            .iter()
+            .zip(&self.hulls)
+            .filter(|(obstacle, hull)| match obstacle {
+                Obstacle::Path(_) => hull_within(**hull, control, reach),
+                _ => obstacle.distance(control) <= reach,
+            })
+            .map(|(obstacle, _)| obstacle.clone())
+            .collect()
+    }
+}
+
 pub fn best_center(control: Point, distance_from_center: f64, text_size: TextSize, obstacles: &[Obstacle]) -> Point {
-    let nearby: Vec<&Obstacle> = obstacles.iter().filter(|obstacle| obstacle.distance(control) <= distance_from_center * 4.0).collect();
+    best_center_using(control, distance_from_center, text_size, obstacles, &|path| Rc::new(path.nearest_finder()))
+}
+
+pub(crate) fn best_center_using(
+    control: Point,
+    distance_from_center: f64,
+    text_size: TextSize,
+    obstacles: &[Obstacle],
+    finder_of: &dyn Fn(&SegmentedPath) -> Rc<NearestFinder>,
+) -> Point {
+    let reach = number_reach(distance_from_center);
+    let nearby: Vec<NearbyObstacle> =
+        obstacles.iter().filter_map(|obstacle| NearbyObstacle::within(obstacle, control, reach, finder_of)).collect();
     let mut best = Point::ZERO;
     let mut best_distance = -1.0;
     let mut angle = DEFAULT_ANGLE;

@@ -21,7 +21,7 @@ use omstr_edit::sheet_notices::{sheet_notices, SheetNotice, SheetNoticeContext};
 use omstr_model::sheet::{SheetID, SheetWindowID};
 use omstr_model::sheet_title::TitleMeasures;
 use omstr_model::symbology::CourseSymbolCatalog;
-use omstr_symbolize::omstr_path::{Path, PathElement};
+use omstr_symbolize::omstr_path::Path;
 use omstr_export::loaded_underlay::LoadedUnderlay;
 use omstr_export::mark::{Blend, Mark};
 use omstr_model::course_layout::LayoutOwner;
@@ -37,6 +37,7 @@ use omstr_text::FontLibrary;
 use omstr_underlay::{native_bounds, reference_bounds, NativeSize};
 use serde_json::{json, Value};
 use omstr_edit::document_state::RandomBytes;
+use overlay_json::overlay_json;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
@@ -46,6 +47,7 @@ use crate::dock::DockChoices;
 pub mod editor;
 pub mod pages;
 pub mod underlay_page;
+mod overlay_json;
 mod probe;
 pub mod status;
 pub mod views;
@@ -82,32 +84,6 @@ fn rect_json(rect: &Rect) -> Value {
     json!([rect.min_x(), rect.min_y(), rect.max_x(), rect.max_y()])
 }
 
-fn path_json(path: &Path) -> Value {
-    Value::Array(
-        path.elements()
-            .iter()
-            .map(|element| match element {
-                PathElement::MoveTo(p) => json!(["M", p.x, p.y]),
-                PathElement::LineTo(p) => json!(["L", p.x, p.y]),
-                PathElement::QuadTo(c, p) => json!(["Q", c.x, c.y, p.x, p.y]),
-                PathElement::CubicTo(a, b, p) => json!(["C", a.x, a.y, b.x, b.y, p.x, p.y]),
-                PathElement::Close => json!(["Z"]),
-            })
-            .collect(),
-    )
-}
-
-fn part_json(part: &OverlayPart) -> Value {
-    match part {
-        OverlayPart::Map(path) => json!({ "anchor": null, "d": path_json(path) }),
-        OverlayPart::Screen { anchor, path } => json!({ "anchor": [anchor.x, anchor.y], "d": path_json(path) }),
-    }
-}
-
-fn rgba_json(color: &Rgba) -> Value {
-    json!([color.red, color.green, color.blue, color.alpha])
-}
-
 const MARQUEE_DASH: [f64; 2] = [4.0, 3.0];
 const MARQUEE_FILL: Rgba = HIGHLIGHT.with_alpha(0.08);
 
@@ -120,23 +96,6 @@ fn drag_box(gesture: Option<&Gesture>) -> Option<OverlayItem> {
     let mut path = Path::new();
     path.add_rect(Rect::new(start.x.min(current.x), start.y.min(current.y), (current.x - start.x).abs(), (current.y - start.y).abs()));
     Some(OverlayItem { kind, parts: vec![OverlayPart::Map(path)], fill, stroke: Some(stroke), clip_out: Vec::new() })
-}
-
-pub fn overlay_json(items: &[OverlayItem]) -> Value {
-    Value::Array(
-        items
-            .iter()
-            .map(|item| {
-                json!({
-                    "kind": item.kind,
-                    "parts": item.parts.iter().map(part_json).collect::<Vec<_>>(),
-                    "fill": item.fill.map(|(color, rule)| json!({ "color": rgba_json(&color), "rule": if rule == FillRule::EvenOdd { "evenodd" } else { "nonzero" } })),
-                    "stroke": item.stroke.as_ref().map(|stroke| json!({ "color": rgba_json(&stroke.color), "width": stroke.width, "dash": stroke.dash, "round": stroke.round })),
-                    "clipOut": item.clip_out.iter().map(part_json).collect::<Vec<_>>(),
-                })
-            })
-            .collect(),
-    )
 }
 
 fn stage_of(number: u32) -> Result<Stage, JsError> {
@@ -660,7 +619,7 @@ impl CanvasSession {
         };
         let mut items = canvas_overlay(&self.state, &inputs).map_err(glyphs)?;
         items.extend(drag_box(self.state.gesture()));
-        Ok(overlay_json(&items).to_string())
+        Ok(overlay_json(&items))
     }
 
     pub fn paper_notice_tags(&self, points_per_mm: f64) -> Result<String, JsError> {

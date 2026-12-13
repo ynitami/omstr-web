@@ -47,6 +47,16 @@ pub struct CourseView<'e> {
     pub(crate) other_branches: Vec<OtherBranch>,
 }
 
+#[derive(Clone)]
+pub(crate) struct CourseViewParts {
+    course: Option<Course>,
+    shown_course: Option<Course>,
+    layout: Option<CourseLayout<'static>>,
+    shows_overview: bool,
+    shown_variation: Option<Variation>,
+    other_branches: Vec<OtherBranch>,
+}
+
 fn placed_in<'c>(course: Option<&'c Course>, id: &CourseControlID) -> Option<&'c CourseControl> {
     course?.elements.iter().filter_map(CourseElement::control).find(|placed| &placed.id == id)
 }
@@ -62,6 +72,18 @@ impl<'e> CourseView<'e> {
         display: CourseDisplay,
         preferred: Option<&Variation>,
         shows_pool_controls: bool,
+    ) -> CourseView<'e> {
+        let layout_of = |course: &Course, overview: bool| if overview { event.overview_layout(course).ok() } else { event.layout(course).ok() };
+        CourseView::with_layouts(event, course_id, display, preferred, shows_pool_controls, &layout_of)
+    }
+
+    pub(crate) fn with_layouts(
+        event: &'e Event,
+        course_id: Option<&CourseID>,
+        display: CourseDisplay,
+        preferred: Option<&Variation>,
+        shows_pool_controls: bool,
+        layout_of: &dyn Fn(&Course, bool) -> Option<CourseLayout<'static>>,
     ) -> CourseView<'e> {
         let course = course_id.and_then(|id| event.course(id)).cloned();
         let mut shown_course = None;
@@ -82,12 +104,12 @@ impl<'e> CourseView<'e> {
         let shows_overview = display == CourseDisplay::Overview && course.as_ref().is_some_and(Course::has_forking_elements);
         let layout = course.as_ref().and_then(|course| {
             if shows_overview {
-                return event.overview_layout(course).ok();
+                return layout_of(course, true);
             }
             if let (Some(_), Some(shown)) = (&shown_variation, &shown_course) {
-                return event.layout(shown).ok();
+                return layout_of(shown, false);
             }
-            event.layout(course).ok()
+            layout_of(course, false)
         });
         let mut view = CourseView {
             event,
@@ -101,6 +123,30 @@ impl<'e> CourseView<'e> {
         };
         view.other_branches = find_other_branches(&view);
         view
+    }
+
+    pub(crate) fn parts(&self) -> CourseViewParts {
+        CourseViewParts {
+            course: self.course.clone(),
+            shown_course: self.shown_course.clone(),
+            layout: self.layout.clone(),
+            shows_overview: self.shows_overview,
+            shown_variation: self.shown_variation.clone(),
+            other_branches: self.other_branches.clone(),
+        }
+    }
+
+    pub(crate) fn from_parts(event: &'e Event, shows_pool_controls: bool, parts: CourseViewParts) -> CourseView<'e> {
+        CourseView {
+            event,
+            course: parts.course,
+            shown_course: parts.shown_course,
+            layout: parts.layout,
+            shows_overview: parts.shows_overview,
+            shown_variation: parts.shown_variation,
+            shows_pool_controls,
+            other_branches: parts.other_branches,
+        }
     }
 
     pub fn other_branches(&self) -> &[OtherBranch] {

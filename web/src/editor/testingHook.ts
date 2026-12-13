@@ -4,7 +4,7 @@ import type { ProjectSession } from "../storage/projectSession";
 import type { Editor } from "./editor";
 import { elements } from "./editorElements";
 import type { CheckHold } from "./everyCourseCheck";
-import { dockTableOf, hitTestAt } from "./sessionAnswers";
+import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts } from "./sessionAnswers";
 
 export function editorTesting(editor: Editor) {
   return {
@@ -45,8 +45,17 @@ export function editorTesting(editor: Editor) {
   };
 }
 
-export function editorProbe(project: ProjectSession) {
+export function editorProbe(project: ProjectSession, editor: Editor) {
   return {
+    frameCosts: () => editor.costs.taken(),
+    frameWorks: () => editor.costs.works(),
+    resetFrameCosts: () => editor.costs.reset(),
+    drawnAgainstRebuilt: () => {
+      const drawn = editor.drawnOverlay;
+      if (!drawn) return null;
+      return { drawn: drawn.items, rebuilt: overlayWithoutKeptLayouts(editor.session, drawn.view, drawn.hoverAt) };
+    },
+    layersAgainstRebuilt: () => layersAgainstRebuilt(editor.session),
     refusedWhileSourced: (): string[] => {
       const calls: [string, () => unknown][] = [
         ["projectJson", () => project.projectJson()],

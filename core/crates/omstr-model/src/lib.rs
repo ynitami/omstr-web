@@ -11,6 +11,7 @@ pub mod forking;
 pub mod geodesy;
 pub mod georeferencing;
 pub mod individual;
+pub mod layout_reuse;
 pub mod leg_geometry;
 pub mod leg_pairs;
 pub mod mask_generation;

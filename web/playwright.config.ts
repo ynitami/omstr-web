@@ -4,6 +4,7 @@ import { mapsFixtureDir, ports, testOutDir, urls } from "./tests/support/environ
 
 const workers = Number(process.env.OMSTR_WORKERS ?? 2);
 const vite = "./node_modules/.bin/vite";
+const timingTests = /editor-bend-cost\.spec\.ts/;
 
 export default defineConfig({
   testDir: "tests",
@@ -23,10 +24,12 @@ export default defineConfig({
   projects: [
     {
       name: "webkit",
+      testIgnore: timingTests,
       timeout: process.platform === "linux" ? 120_000 : 60_000,
       use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } },
     },
-    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+    { name: "chromium", testIgnore: timingTests, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+    { name: "chromium-timing", testMatch: timingTests, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: [
     {

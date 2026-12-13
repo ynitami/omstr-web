@@ -72,7 +72,7 @@ async function openEditor(): Promise<void> {
   const document_ = new EditorDocument(opened.session, () => project.mode === "writable", () => editor?.documentChanged());
   editor = new Editor(project, document_, renderer, fonts, opened.sources, {});
   project.takeDocumentFrom(() => document_.session.committed_project());
-  if (import.meta.env.VITE_OMSTR_TESTING === "1") window.omstrEditorProbe = editorProbe(project);
+  if (import.meta.env.VITE_OMSTR_TESTING === "1") window.omstrEditorProbe = editorProbe(project, editor);
   editor.showMissingCharacters(opened.missingCharacters);
   editor.showOutline(outlineShown());
   editor.start();

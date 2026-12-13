@@ -19,7 +19,7 @@ pub fn map_rect(rect: &Rect) -> MapRect {
 pub fn print_frame(state: &DocumentState) -> Option<Rect> {
     let course = state.course()?;
     state.view().layout.as_ref()?;
-    state.event().print_page(course).map(|page| page.frame)
+    state.print_page(course).map(|page| page.frame)
 }
 
 pub fn later_stage_hits(state: &DocumentState, sources: &CanvasHitSources, point: MapPoint, tolerance: f64) -> Result<CanvasHits, MissingGlyphs> {
