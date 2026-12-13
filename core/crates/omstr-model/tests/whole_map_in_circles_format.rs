@@ -24,6 +24,15 @@ fn the_version_nine_to_ten_migration_writes_false_into_every_course() {
 }
 
 #[test]
+fn the_version_nine_to_ten_migration_keeps_an_empty_course_list_where_the_event_or_its_courses_cannot_be_read() {
+    for project in [json!({"formatVersion": 9}), json!({"formatVersion": 9, "event": {"courses": [{"id": "a"}, 3]}})] {
+        let Value::Object(mut object) = project else { unreachable!() };
+        (migrations::version_nine::MIGRATION.upgrade)(&mut object).unwrap();
+        assert_eq!(object["event"]["courses"], json!([]));
+    }
+}
+
+#[test]
 fn the_version_ten_sample_opens_with_course_a_drawing_the_whole_map_in_its_circles() {
     let opened = current_sample();
     assert_eq!(opened, swift_decoded("format-v10"));

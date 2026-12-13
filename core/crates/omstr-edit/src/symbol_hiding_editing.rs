@@ -132,15 +132,25 @@ pub fn keep_only_group(
 }
 
 pub fn copy_symbol_hiding(event: &mut Event, source: &CourseID, underlay: &UnderlayID, targets: &[CourseID]) -> Result<(), SymbolHidingError> {
-    let hiding = event.course(source).ok_or(EditError::NoSuchCourse)?.symbol_hiding_for(underlay);
+    let original = event.course(source).ok_or(EditError::NoSuchCourse)?;
+    let hiding = original.symbol_hiding_for(underlay);
+    let draws_whole_map_in_circles = original.draws_whole_map_in_circles;
     for target in targets.iter().filter(|target| *target != source) {
         let has_white = event.course(target).is_some_and(|course| course.mask.is_some());
         update_symbol_hiding(event, target, underlay, |copied| {
             copied.hidden_everywhere = hiding.hidden_everywhere.clone();
             copied.hidden_in_white = if has_white { hiding.hidden_in_white.clone() } else { Vec::new() };
         })?;
+        set_draws_whole_map_in_circles(event, draws_whole_map_in_circles, target)?;
     }
     Ok(())
+}
+
+pub fn set_draws_whole_map_in_circles(event: &mut Event, draws: bool, course: &CourseID) -> Result<(), SymbolHidingError> {
+    Ok(update_course(event, course, |found| {
+        found.draws_whole_map_in_circles = draws;
+        Ok(())
+    })?)
 }
 
 pub fn clear_symbol_hiding(event: &mut Event, course: &CourseID, underlay: &UnderlayID) -> Result<(), SymbolHidingError> {
