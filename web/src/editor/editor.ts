@@ -8,7 +8,7 @@ import { loadUnderlay, openSession, type CheckSources, type JapaneseFontLoader }
 import { contentHash, openUnderlay } from "../heavy/underlays";
 import { paintOverlay } from "../canvas/overlayPainter";
 import type { ProjectSession } from "../storage/projectSession";
-import { projectsUrl } from "../routes";
+import { analysisUrl, projectsUrl } from "../routes";
 import { EditorChrome } from "./editorChrome";
 import type { EditorDocument } from "./editorDocument";
 import { elements } from "./editorElements";
@@ -41,6 +41,7 @@ export class Editor {
   overlayKinds: string[] = [];
   relayering: Promise<void> = Promise.resolve();
   private frameRequested = false;
+  private leaving = false;
   private missingCharacters = 0;
   readonly check = new EveryCourseCheck((report) => {
     this.report = report;
@@ -60,6 +61,7 @@ export class Editor {
       this.openFindings();
       elements.mapCanvas.focus();
     },
+    openAnalysis: () => this.openAnalysis(),
   });
   readonly sidebar: Sidebar;
 
@@ -319,10 +321,16 @@ export class Editor {
     outlineToggle.setAttribute("aria-pressed", String(!shown));
   }
 
-  async leave(): Promise<void> {
+  openAnalysis(): void {
+    void this.leave(analysisUrl(this.project.id));
+  }
+
+  async leave(destination = projectsUrl()): Promise<void> {
+    if (this.leaving) return;
+    this.leaving = true;
     this.check.stop();
     await this.project.close();
     sessionStorage.setItem(LEFT_WITH_WORKERS_KEY, String(liveWorkerCount()));
-    window.location.assign(projectsUrl());
+    window.location.assign(destination);
   }
 }

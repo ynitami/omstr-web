@@ -1,10 +1,13 @@
 import type { EveryCourseReport } from "../heavy/protocol";
 import type { EditorStateJson, OutlinePageJson, StageRowJson } from "./wasmTypes";
 
+export const ANALYSIS_TITLE = "走りを振り返る";
+
 export type OutlineActions = {
   enterStage(stage: number): void;
   showPage(name: string): void;
   openFindings(): void;
+  openAnalysis(): void;
 };
 
 function keepText(element: Element, text: string): void {
@@ -15,6 +18,7 @@ export class Outline {
   private readonly stageRows = new Map<number, HTMLButtonElement>();
   private readonly pageRows = new Map<string, HTMLButtonElement>();
   private readonly findingsRow: HTMLButtonElement;
+  private readonly analysisRow: HTMLButtonElement;
   private readonly divider = document.createElement("hr");
 
   constructor(
@@ -31,6 +35,10 @@ export class Outline {
     const notices = document.createElement("span");
     notices.className = "notices";
     this.findingsRow.append(flag, title, notices);
+    this.analysisRow = this.button("outline-analysis", "findings-row", () => actions.openAnalysis());
+    const analysisTitle = document.createElement("span");
+    analysisTitle.textContent = ANALYSIS_TITLE;
+    this.analysisRow.append(analysisTitle);
   }
 
   private button(testId: string, className: string, action: () => void): HTMLButtonElement {
@@ -55,7 +63,7 @@ export class Outline {
         rows.push(row);
       }
     }
-    rows.push(this.divider, this.findingsRow);
+    rows.push(this.divider, this.findingsRow, this.analysisRow);
     this.findingsRow.setAttribute("aria-current", state.page.name === "findings" ? "page" : "false");
     const notices = report ? report.maskNotices + report.sheetNotices + report.paperNotices : 0;
     keepText(this.findingsRow.querySelector(".notices")!, notices > 0 ? `注意 ${notices}` : "");

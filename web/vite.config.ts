@@ -35,6 +35,7 @@ export default defineConfig({
         index: resolve(webRoot, "index.html"),
         projects: resolve(webRoot, "projects.html"),
         editor: resolve(webRoot, "editor.html"),
+        analysis: resolve(webRoot, "analysis.html"),
       },
     },
   },

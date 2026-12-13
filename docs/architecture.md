@@ -77,6 +77,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   subgraph pages["画面"]
+    analysis["analysis"]
     app["app"]
     bench["bench"]
     canvasCheck["canvasCheck"]
@@ -85,7 +86,6 @@ flowchart TD
     renderCheck["renderCheck"]
   end
   subgraph shared["共有の部品"]
-    analysis["analysis"]
     canvas["canvas"]
     fonts["fonts"]
     heavy["heavy"]
@@ -95,8 +95,11 @@ flowchart TD
     workers["workers"]
   end
   pkg[["pkg（omstr-wasm）"]]
+  analysis --> canvas
+  analysis --> fonts
   analysis --> heavy
   analysis --> pkg
+  analysis --> routes
   analysis --> storage
   app --> heavy
   app --> pkg

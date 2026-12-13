@@ -1,0 +1,38 @@
+function element<T extends HTMLElement>(testId: string): T {
+  return document.querySelector<T>(`[data-testid="${testId}"]`)!;
+}
+
+export const elements = {
+  root: element<HTMLDivElement>("analysis"),
+  missing: element<HTMLElement>("analysis-missing"),
+  missingReason: element<HTMLParagraphElement>("analysis-missing-reason"),
+  missingBack: element<HTMLAnchorElement>("analysis-missing-back"),
+  backToEditor: element<HTMLAnchorElement>("back-to-editor"),
+  backToList: element<HTMLAnchorElement>("back-to-list"),
+  projectName: element<HTMLSpanElement>("project-name"),
+  notices: element<HTMLUListElement>("analysis-notices"),
+  runPicker: element<HTMLSelectElement>("run-picker"),
+  runPickerLabel: element<HTMLLabelElement>("run-picker-label"),
+  runsNote: element<HTMLParagraphElement>("runs-note"),
+  addRun: element<HTMLDivElement>("add-run"),
+  runCourse: element<HTMLSelectElement>("run-course"),
+  runGpx: element<HTMLInputElement>("run-gpx"),
+  runProblem: element<HTMLParagraphElement>("run-problem"),
+  sequenceReview: element<HTMLElement>("sequence-review"),
+  sequenceList: element<HTMLUListElement>("sequence-list"),
+  confirmSequence: element<HTMLButtonElement>("confirm-sequence"),
+  legs: element<HTMLElement>("legs"),
+  legList: element<HTMLDivElement>("leg-list"),
+  legDetail: element<HTMLDivElement>("leg-detail"),
+  results: element<HTMLElement>("results"),
+  totalTime: element<HTMLParagraphElement>("total-time"),
+  legTable: element<HTMLTableElement>("leg-table"),
+  mistakeTable: element<HTMLTableElement>("mistake-table"),
+  planWarnings: element<HTMLUListElement>("plan-warnings"),
+  pending: element<HTMLElement>("pending"),
+  pendingList: element<HTMLDivElement>("pending-list"),
+  mapArea: element<HTMLDivElement>("map-area"),
+  mapCanvas: element<HTMLCanvasElement>("map-canvas"),
+  overlayCanvas: element<HTMLCanvasElement>("map-overlay"),
+  status: element<HTMLParagraphElement>("analysis-status"),
+};
