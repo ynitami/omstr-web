@@ -51,6 +51,7 @@ Swift 版の omstr を Web 版に移している。進め方の正本は `docs/m
 - 依存の MPL-2.0 のものは手を加えずに使う
 - 報告・コミット・PR の本文に人名を書かない。入力のファイル名に含まれる人名も書かない
 - 画面の文言は日本語にする
+- `docs/` の設計の文書は、作り終えた PR の中で今の仕組みと決めた理由を説明の文書に移して消す（手順は `.claude/skills/cloud-conductor/SKILL.md`）
 - 実際に印刷しない
 - Purple Pen から移植したコードを置くファイルには、冒頭に著作権表示・ライセンス文・取得元（リポジトリとコミット）を付け、`THIRD_PARTY_NOTICES.md` の表と `scripts/check-comments.mjs` の例外に足す。宣伝や画面に Purple Pen の名前と作者名を使わない（`docs/migration-plan.md` の「権利」）
 - フォントを同梱するときは計画の確認 4 の決定に、保存形式に触れるときは確認 2 の決定と Decisions の「zip 形式と版の番号」に従う（`docs/migration-plan.md`）
