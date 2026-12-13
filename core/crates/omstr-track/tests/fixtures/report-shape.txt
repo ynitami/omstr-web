@@ -214,9 +214,12 @@ report.mistakeVocabulary.kinds[].details[].meaning: string
 report.mistakeVocabulary.kinds[].details[].name: string
 report.mistakeVocabulary.kinds[].meaning: string
 report.mistakeVocabulary.kinds[].name: string
-report.mistakeVocabulary.settings.atControlMinS: number
+report.mistakeVocabulary.settings.atControlMinControls: number
+report.mistakeVocabulary.settings.atControlOverUsualS: number
+report.mistakeVocabulary.settings.atControlWalkMps: number
 report.mistakeVocabulary.settings.attackOffDegrees: number
 report.mistakeVocabulary.settings.attackOffMinM: number
+report.mistakeVocabulary.settings.controlReachMarginM: number
 report.mistakeVocabulary.settings.delayMinS: number
 report.mistakeVocabulary.settings.delayShare: number
 report.mistakeVocabulary.settings.driftGainM: number
@@ -361,6 +364,8 @@ report.runs[].legs[].from: string
 report.runs[].legs[].legKey: string
 report.runs[].legs[].phases.atControlS: null
 report.runs[].legs[].phases.atControlS: number
+report.runs[].legs[].phases.atControlSlowS: null
+report.runs[].legs[].phases.atControlSlowS: number
 report.runs[].legs[].phases.attack.delayS: number
 report.runs[].legs[].phases.attack.expectedS: number
 report.runs[].legs[].phases.attack.fromS: number
@@ -506,6 +511,8 @@ report.runs[].speedFactor: null
 report.runs[].speedFactor: number
 report.runs[].startTime: string
 report.runs[].totalS: number
+report.runs[].usualAtControlS: null
+report.runs[].usualAtControlS: number
 report.runs[].variation: string
 report.schema: string
 series[]

@@ -4,7 +4,7 @@ use crate::comparison::median;
 use crate::causes::distance_to_line;
 use crate::geo::{angle_difference, path_length, resample, signed_turn, Xy};
 use crate::legs::{EpisodeKind, LegFacts};
-use crate::phases::{cut, Cut, PhaseSettings, Radii};
+use crate::phases::{cut, cut_with_reach, Cut, PhaseSettings, Radii};
 use crate::plan::PlanMeta;
 use crate::sequence::resample_timed;
 use crate::track::Track;
@@ -29,7 +29,10 @@ pub struct JudgeSettings {
     pub attack_off_min_m: f64,
     pub overshoot_m: f64,
     pub search_turning_degrees: f64,
-    pub at_control_min_s: f64,
+    pub control_reach_margin_m: f64,
+    pub at_control_walk_mps: f64,
+    pub at_control_over_usual_s: f64,
+    pub at_control_min_controls: usize,
     pub reference_step_m: f64,
     pub meander: MeanderSettings,
 }
@@ -52,7 +55,10 @@ impl Default for JudgeSettings {
             attack_off_min_m: 20.0,
             overshoot_m: 10.0,
             search_turning_degrees: 360.0,
-            at_control_min_s: 10.0,
+            control_reach_margin_m: 5.0,
+            at_control_walk_mps: 1.5,
+            at_control_over_usual_s: 15.0,
+            at_control_min_controls: 3,
             reference_step_m: 2.0,
             meander: MeanderSettings::default(),
         }
@@ -120,7 +126,7 @@ impl MistakeKind {
             MistakeKind::Exit => "コントロールの小さな円を出てから脱出の円を出るまで",
             MistakeKind::EnRoute => "脱出の円を出てからアタックの円に入るまで",
             MistakeKind::Attack => "アタックの円に入ってから次のコントロールの小さな円に入るまで",
-            MistakeKind::AtControl => "コントロールの小さな円に初めて入ってから最後に出るまでの時間",
+            MistakeKind::AtControl => "コントロールのそばで歩きか止まりだった時間が、その走りの普段の値より長い",
         }
     }
 
@@ -250,7 +256,7 @@ pub struct LegJudgment {
     pub exit: PhaseTiming,
     pub en_route: PhaseTiming,
     pub attack: PhaseTiming,
-    pub at_control: Option<(f64, f64)>,
+    pub at_control: Option<AtControl>,
     pub plan: Result<PlanMeta, PendingReason>,
     pub exit_off_degrees: Option<f64>,
     pub entry_off_degrees: Option<f64>,
@@ -261,8 +267,20 @@ pub struct LegJudgment {
 
 impl LegJudgment {
     pub fn at_control_s(&self) -> Option<f64> {
-        self.at_control.map(|(a, b)| (b - a).max(0.0))
+        self.at_control.map(|a| (a.end - a.start).max(0.0))
     }
+
+    pub fn at_control_slow_s(&self) -> Option<f64> {
+        self.at_control.map(|a| a.slow_s)
+    }
+}
+
+/// 次のコントロールのそばにいた間。slow_s はそのうち歩きか止まりだった時間
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AtControl {
+    pub start: f64,
+    pub end: f64,
+    pub slow_s: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -270,6 +288,7 @@ pub struct RunJudgment {
     pub base_speed_mps: Option<f64>,
     pub pace: Option<(f64, PaceSource)>,
     pub meander: Option<MeanderBasis>,
+    pub usual_at_control_s: Option<f64>,
     pub legs: Vec<Option<LegJudgment>>,
 }
 
@@ -319,14 +338,24 @@ fn time(track: &Track, index: usize) -> f64 {
 pub fn judge(inputs: &RunInputs) -> RunJudgment {
     let settings = inputs.settings;
     let track = inputs.track;
+    let windows: Vec<Option<(usize, usize)>> =
+        inputs.legs.iter().map(|leg| leg.as_ref().map(|input| (track.index_at_or_after(input.start_time), track.index_at_or_after(input.end_time)))).collect();
+    let neighbour = |index: Option<usize>, at: Xy, from_side: bool| {
+        let other = inputs.legs.get(index?)?.as_ref()?;
+        let shared = if from_side { other.from } else { other.to };
+        (shared.distance(at) < 1e-6).then(|| windows[index?]).flatten()
+    };
     let prepared: Vec<Option<Prepared>> = inputs
         .legs
         .iter()
-        .map(|leg| {
+        .enumerate()
+        .map(|(index, leg)| {
             let input = leg.as_ref()?;
             let radii = settings.phases.radii(input.from.distance(input.to));
-            let (lo, hi) = (track.index_at_or_after(input.start_time), track.index_at_or_after(input.end_time));
-            let cut = cut(&track.smoothed, lo, hi, input.from, input.to, &radii);
+            let (lo, hi) = windows[index]?;
+            let from_reach = control_reach(track, &[Some((lo, hi)), neighbour(index.checked_sub(1), input.from, false)], input.from, radii.control_m, settings);
+            let to_reach = control_reach(track, &[Some((lo, hi)), neighbour(Some(index + 1), input.to, true)], input.to, radii.control_m, settings);
+            let cut = cut_with_reach(&track.smoothed, lo, hi, input.from, input.to, &radii, from_reach, to_reach);
             let line = match &input.reference {
                 Ok((line, _)) => line.clone(),
                 Err(_) => input.easiest.clone(),
@@ -356,7 +385,7 @@ pub fn judge(inputs: &RunInputs) -> RunJudgment {
 
     let meander = meander_basis(track, &prepared, inputs.recording_interval_s, &settings.meander);
 
-    let legs = prepared
+    let mut legs: Vec<Option<LegJudgment>> = prepared
         .iter()
         .enumerate()
         .map(|(index, prepared_leg)| {
@@ -365,7 +394,56 @@ pub fn judge(inputs: &RunInputs) -> RunJudgment {
             Some(judge_leg(track, p, next_leave, pace_factor, inputs.base_speed_mps, inputs.cost, meander, settings))
         })
         .collect();
-    RunJudgment { base_speed_mps: inputs.base_speed_mps, pace, meander, legs }
+    let usual_at_control_s = usual_at_control(&legs, settings);
+    if let Some(usual) = usual_at_control_s {
+        for (judged, p) in legs.iter_mut().zip(&prepared) {
+            let (Some(judged), Some(p)) = (judged.as_mut(), p.as_ref()) else { continue };
+            add_at_control_row(track, p, judged, usual, settings);
+        }
+    }
+    RunJudgment { base_speed_mps: inputs.base_speed_mps, pace, meander, usual_at_control_s, legs }
+}
+
+fn control_reach(track: &Track, windows: &[Option<(usize, usize)>], at: Xy, control_m: f64, settings: &JudgeSettings) -> f64 {
+    let last = track.smoothed.len().saturating_sub(1);
+    let nearest = windows.iter().flatten().flat_map(|&(lo, hi)| &track.smoothed[lo.min(last)..=hi.min(last)]).map(|p| p.distance(at)).fold(f64::INFINITY, f64::min);
+    if nearest.is_finite() {
+        control_m.max(nearest + settings.control_reach_margin_m)
+    } else {
+        control_m
+    }
+}
+
+fn slow_time(track: &Track, from: usize, to: usize, walk_mps: f64) -> f64 {
+    (from..to.min(track.smoothed.len().saturating_sub(1)))
+        .map(|i| {
+            let dt = time(track, i + 1) - time(track, i);
+            let moved = track.smoothed[i + 1].distance(track.smoothed[i]);
+            if dt > 0.0 && moved / dt <= walk_mps {
+                dt
+            } else {
+                0.0
+            }
+        })
+        .sum()
+}
+
+fn usual_at_control(legs: &[Option<LegJudgment>], settings: &JudgeSettings) -> Option<f64> {
+    let slow: Vec<f64> = legs.iter().flatten().filter_map(LegJudgment::at_control_slow_s).collect();
+    (slow.len() >= settings.at_control_min_controls).then(|| median(&slow))
+}
+
+fn add_at_control_row(track: &Track, p: &Prepared, judged: &mut LegJudgment, usual: f64, settings: &JudgeSettings) {
+    let Some(at) = judged.at_control else { return };
+    let over = at.slow_s - usual;
+    if over < settings.at_control_over_usual_s {
+        return;
+    }
+    let timing = PhaseTiming { start: at.start, end: at.end, expected_s: None };
+    let mut mistake = row(MistakeKind::AtControl, None, &timing, track.smoothed[judged.cut.arrival], over);
+    mistake.evidence = evidence(p.input, mistake.from_time, mistake.to_time);
+    judged.mistakes.push(mistake);
+    judged.mistakes.sort_by(|a, b| a.from_time.total_cmp(&b.from_time).then(a.kind.cmp(&b.kind)));
 }
 
 fn phase_times(track: &Track, cut: &Cut) -> [f64; 3] {
@@ -422,7 +500,10 @@ fn judge_leg(
     let exit = timing(cut.leave, cut.exit_end, 0);
     let en_route = timing(cut.exit_end, cut.attack_start, 1);
     let attack = timing(cut.attack_start, cut.arrival, 2);
-    let at_control = input.to_is_control.then_some(()).and(next_leave).map(|leave| (time(track, cut.arrival), time(track, leave.max(cut.arrival))));
+    let at_control = input.to_is_control.then_some(()).and(next_leave).map(|leave| {
+        let leave = leave.max(cut.arrival);
+        AtControl { start: time(track, cut.arrival), end: time(track, leave), slow_s: slow_time(track, cut.arrival, leave, settings.at_control_walk_mps) }
+    });
     let reference_s = base_speed.zip(pace).map(|(v, pace)| cost(&p.parts.line) / v * pace);
     let plan = input.reference.as_ref().map(|(_, meta)| *meta).map_err(|reason| *reason);
 
@@ -482,14 +563,6 @@ fn judge_leg(
     let speed = planned_speed(&p.parts.attack, &attack);
     mistakes.extend(attack_rows(&attack_points, input.to, &attack, speed, settings));
 
-    if let Some((arrived, left)) = judgment.at_control {
-        let crossing = 2.0 * p.radii.control_m / input.facts.cruise_speed_mps.max(0.1);
-        let lingered = left - arrived - crossing;
-        if lingered >= settings.at_control_min_s {
-            let timing = PhaseTiming { start: arrived, end: left, expected_s: None };
-            mistakes.push(row(MistakeKind::AtControl, None, &timing, smoothed[cut.arrival], lingered));
-        }
-    }
     for mistake in &mut mistakes {
         mistake.evidence = evidence(input, mistake.from_time, mistake.to_time);
     }

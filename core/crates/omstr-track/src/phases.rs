@@ -47,10 +47,16 @@ pub struct Cut {
 
 /// points[lo..=hi] を切る。小さな円に入らなかったときは、hi を着いた所、lo を出た所とする
 pub fn cut(points: &[Xy], lo: usize, hi: usize, from: Xy, to: Xy, radii: &Radii) -> Cut {
+    cut_with_reach(points, lo, hi, from, to, radii, radii.control_m, radii.control_m)
+}
+
+/// 小さな円の半径を前と次のコントロールで別にして切る。GPS が円に入らなかったコントロールで、そばにいた所を取るため
+#[expect(clippy::too_many_arguments, reason = "切る範囲と二つのコントロールとそれぞれの半径を並べて渡す")]
+pub fn cut_with_reach(points: &[Xy], lo: usize, hi: usize, from: Xy, to: Xy, radii: &Radii, from_reach_m: f64, to_reach_m: f64) -> Cut {
     let hi = hi.max(lo).min(points.len().saturating_sub(1));
     let lo = lo.min(hi);
-    let arrival = (lo..=hi).find(|&i| points[i].distance(to) <= radii.control_m).unwrap_or(hi);
-    let leave = (lo..=arrival).rev().find(|&i| points[i].distance(from) <= radii.control_m).unwrap_or(lo);
+    let arrival = (lo..=hi).find(|&i| points[i].distance(to) <= to_reach_m).unwrap_or(hi);
+    let leave = (lo..=arrival).rev().find(|&i| points[i].distance(from) <= from_reach_m).unwrap_or(lo);
     let exit_end = (leave..=arrival).find(|&i| points[i].distance(from) >= radii.exit_m).unwrap_or(arrival);
     let attack_start = (leave..=arrival).find(|&i| points[i].distance(to) <= radii.attack_m).unwrap_or(arrival).max(exit_end);
     Cut { leave, exit_end, attack_start, arrival }

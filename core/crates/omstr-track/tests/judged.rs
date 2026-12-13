@@ -103,13 +103,49 @@ fn twenty_seconds_at_a_control_is_time_at_the_control_not_the_exit() {
     assert_rows(&report, &[("72-73", MistakeKind::AtControl, None)]);
     let stayed = leg(&report, "72-73").phases.as_ref().unwrap().at_control_s.unwrap();
     assert!((20.0..32.0).contains(&stayed), "{stayed}");
+    let slow = leg(&report, "72-73").phases.as_ref().unwrap().at_control_slow_s.unwrap();
+    assert!((16.0..24.0).contains(&slow), "{slow}");
+    assert!(report.runs[0].usual_at_control_s.unwrap() < 3.0, "{:?}", report.runs[0].usual_at_control_s);
     assert!(leg(&report, "73-74").phases.as_ref().unwrap().exit.time_s < 15.0);
+}
+
+#[test]
+fn walking_around_a_control_counts_as_time_at_the_control() {
+    let at = c("73");
+    let circle = by(&[at + Xy::new(6.0, 0.0), at + Xy::new(6.0, 6.0), at + Xy::new(-6.0, 6.0), at + Xy::new(-6.0, -6.0), at], 1.0);
+    let moves = [vec![Move::To(at, 3.4)], circle, vec![Move::Punch("73")]].concat();
+    let report = planned(&runner("walking at control", 2, moves));
+    assert_rows(&report, &[("72-73", MistakeKind::AtControl, None)]);
+    let slow = leg(&report, "72-73").phases.as_ref().unwrap().at_control_slow_s.unwrap();
+    assert!(slow >= 25.0, "{slow}");
+}
+
+#[test]
+fn a_stop_beside_a_control_the_gps_never_reached_is_still_time_at_the_control() {
+    let at = c("73");
+    let mut legs = synth::judged_legs(3.4);
+    legs[2] = [by(&[at + Xy::new(-30.0, 22.0), at + Xy::new(0.0, 22.0)], 3.4), vec![Move::Wait(20.0), Move::Punch("73")]].concat();
+    legs[3] = [by(&[at + Xy::new(30.0, 22.0), at + Xy::new(60.0, -30.0)], 3.4), ending("74", 3.4)].concat();
+    let report = planned(&synth::judged_runner("gps beside control", 2.0, legs));
+    let rows = rows(&report);
+    assert!(rows.contains(&("72-73".to_string(), MistakeKind::AtControl, None)), "{rows:?}");
+    let slow = leg(&report, "72-73").phases.as_ref().unwrap().at_control_slow_s.unwrap();
+    assert!(slow >= 16.0, "{slow}");
+}
+
+#[test]
+fn the_same_short_stop_at_every_control_is_the_usual_time_and_no_row() {
+    let legs: Vec<Vec<Move>> = synth::judged_legs(3.4).into_iter().map(|moves| [moves, vec![Move::Wait(18.0)]].concat()).collect();
+    let report = planned(&synth::judged_runner("steady stops", 2.0, legs));
+    assert_rows(&report, &[]);
+    let usual = report.runs[0].usual_at_control_s.unwrap();
+    assert!((15.0..22.0).contains(&usual), "{usual}");
 }
 
 const UNKNOWN: Xy = Xy::new(1100.0, -800.0);
 
 fn via_unknown() -> Runner {
-    runner("unknown control", 3, [vec![Move::To(UNKNOWN, 3.4), Move::Wait(15.0)], ending("74", 3.4)].concat())
+    runner("unknown control", 3, [vec![Move::To(UNKNOWN, 3.4), Move::Wait(20.0)], ending("74", 3.4)].concat())
 }
 
 #[test]

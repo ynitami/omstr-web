@@ -294,6 +294,7 @@ pub struct RunReport {
     pub pace_factor: Option<f64>,
     pub pace_factor_source: Option<PaceSourceReport>,
     pub meander: Option<MeanderBasisReport>,
+    pub usual_at_control_s: Option<f64>,
     pub sequence_proposal: Vec<ProposedControlReport>,
     pub elevation: Option<ElevationReport>,
     pub plan: Option<RunPlanReport>,
@@ -427,6 +428,7 @@ pub struct PhasesReport {
     pub en_route: PhaseReport,
     pub attack: PhaseReport,
     pub at_control_s: Option<f64>,
+    pub at_control_slow_s: Option<f64>,
     pub exit_off_degrees: Option<f64>,
     pub entry_off_degrees: Option<f64>,
     pub reference_s: Option<f64>,
@@ -924,6 +926,7 @@ impl Analysis {
                 PaceSource::Estimated => PaceSourceReport::Estimated,
             }),
             meander: run.judgment.as_ref().and_then(|j| j.meander).map(|m| MeanderBasisReport { smoothing_s: m.smoothing_s, typical: round(m.typical, 3) }),
+            usual_at_control_s: run.judgment.as_ref().and_then(|j| j.usual_at_control_s).map(|s| round(s, 1)),
             sequence_proposal: run
                 .proposal
                 .iter()
@@ -1089,6 +1092,7 @@ fn phases_report(judged: &LegJudgment, start: f64) -> PhasesReport {
         en_route: phase_report(&judged.en_route, start),
         attack: phase_report(&judged.attack, start),
         at_control_s: judged.at_control_s().map(|s| round(s, 1)),
+        at_control_slow_s: judged.at_control_slow_s().map(|s| round(s, 1)),
         exit_off_degrees: judged.exit_off_degrees.map(|d| round(d, 1)),
         entry_off_degrees: judged.entry_off_degrees.map(|d| round(d, 1)),
         reference_s: judged.reference_s.map(|s| round(s, 1)),
