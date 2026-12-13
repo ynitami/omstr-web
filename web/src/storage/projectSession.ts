@@ -105,6 +105,15 @@ export class ProjectSession {
     this.autosaver?.changed();
   }
 
+  alignMapScale(underlayId: string, map: Uint8Array): { from: number; to: number } | null {
+    this.refuseWhenSourced("alignMapScale");
+    const change = this.file.align_map_scale(underlayId, map);
+    if (!change) return null;
+    this.changes += 1;
+    this.autosaver?.changed();
+    return { from: change[0], to: change[1] };
+  }
+
   takeDocumentFrom(source: DocumentSource | null): void {
     this.refuseWhenOpenedToRead("takeDocumentFrom");
     this.documentSource = source;

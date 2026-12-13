@@ -8,6 +8,7 @@ import { openDeviceStore, type DeviceProjectStore } from "../storage/deviceStore
 import { withProjectLockIfFree } from "../storage/locks";
 import { MemoryProjectStore } from "../storage/memoryStore";
 import {
+  mapScaleChangeMessage,
   PERSIST_DENIED_MESSAGE,
   PERSIST_GRANTED_MESSAGE,
   projectFileMessage,
@@ -380,8 +381,9 @@ async function addMap(underlayId: string, file: File): Promise<void> {
   try {
     await open.putMap(underlayId, bytes);
     open.relinkUnderlay(underlayId, file.name);
+    const scaleChange = open.alignMapScale(underlayId, bytes);
     await open.saveNow();
-    openedStatus.textContent = `下絵 ${underlayId} に「${file.name}」を足しました。`;
+    openedStatus.textContent = `下絵 ${underlayId} に「${file.name}」を足しました。${mapScaleChangeMessage(scaleChange)}`;
   } catch (error) {
     openedStatus.textContent = problemText(error);
   }
@@ -392,7 +394,8 @@ async function addMap(underlayId: string, file: File): Promise<void> {
 async function archiveOfSession(open: ProjectSession): Promise<Uint8Array> {
   if (open.mode === "writable" && open.hasUnsavedChanges) await open.saveNow();
   const maps: MapBytes[] = [];
-  for (const underlayId of Object.keys(open.meta.maps)) {
+  const underlaysOfTheProject = new Set(open.summary.underlays.map((underlay) => underlay.id));
+  for (const underlayId of Object.keys(open.meta.maps).filter((id) => underlaysOfTheProject.has(id))) {
     const bytes = await open.readMap(underlayId);
     if (bytes) maps.push({ id: underlayId, bytes });
   }
@@ -486,7 +489,7 @@ async function importArchive(file: File, handle: FileSystemFileHandle | null = n
     const maps = new Map(read.maps.map((map) => [map.id, map.bytes]));
     const id = await createProject(stripExtension(file.name), read.projectJson, read.summary, maps, false, handle);
     const missing = read.summary.underlays.filter((underlay) => !maps.has(underlay.id)).length;
-    importStatus.textContent = `「${file.name}」を取り込みました。${missing > 0 ? `地図の無い下絵が ${missing} あります。` : ""}`;
+    importStatus.textContent = `「${file.name}」を取り込みました。${missing > 0 ? `地図の無い下絵が ${missing} あります。` : ""}${mapScaleChangeMessage(read.mapScaleChange)}`;
     importStatus.dataset.kind = "imported";
     await refreshList();
     await openProject(id);
@@ -543,9 +546,10 @@ async function importSwiftFolder(list: FileList): Promise<void> {
         }
         maps.set(underlay.id, mapBytes);
       }
-      lastImported = await createProject(stripExtension(swiftPackage.packageName), read.projectJson, read.summary, maps, true, null);
+      const aligned = unwrap(await runInWorker("alignMapScale", { projectJson: read.projectJson, maps: [...maps].map(([id, bytes]) => ({ id, bytes })) }));
+      lastImported = await createProject(stripExtension(swiftPackage.packageName), aligned.projectJson, read.summary, maps, true, null);
       lines.push(
-        `「${swiftPackage.packagePath}」を取り込みました。${missing.length > 0 ? `地図が無い下絵: ${missing.join("、")}。あとで地図のファイルを足せます。` : ""}`,
+        `「${swiftPackage.packagePath}」を取り込みました。${missing.length > 0 ? `地図が無い下絵: ${missing.join("、")}。あとで地図のファイルを足せます。` : ""}${mapScaleChangeMessage(aligned.mapScaleChange)}`,
       );
     } catch (error) {
       const message = error instanceof ImportRefused ? error.message : problemText(error);

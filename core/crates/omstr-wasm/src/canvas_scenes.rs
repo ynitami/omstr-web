@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use omstr_export::hidden_scenes::{build_hidden_scene, build_north_line_scene, HiddenSceneKey, HiddenSceneKind};
 use omstr_export::loaded_underlay::LoadedUnderlay;
-use omstr_model::event::{Event, Underlay};
-use omstr_model::primitives::MapPoint;
+use omstr_model::event::{Event, Underlay, UnderlayID};
+use omstr_model::primitives::AffineTransform2D;
 use omstr_model::project_format::ProjectFormat;
 use omstr_ocad::OcadFile;
 use omstr_symbolize::map_scene::{winding, MapScene};
@@ -42,19 +42,17 @@ pub fn area_triangles(area: &Path) -> Vec<f32> {
     vertices
 }
 
-pub fn scene_reference_bounds(scene: &MapScene, underlay: &Underlay) -> Rect {
-    let corners = [
-        (scene.extent.min_x(), scene.extent.min_y()),
-        (scene.extent.max_x(), scene.extent.min_y()),
-        (scene.extent.min_x(), scene.extent.max_y()),
-        (scene.extent.max_x(), scene.extent.max_y()),
-    ]
-    .map(|(x, y)| underlay.to_reference.apply(MapPoint { x, y }));
-    let min_x = corners.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
-    let min_y = corners.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
-    let max_x = corners.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
-    let max_y = corners.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
-    Rect::new(min_x, min_y, max_x - min_x, max_y - min_y)
+pub fn whole_scene_name(underlay: &UnderlayID, to_reference: &AffineTransform2D) -> String {
+    let AffineTransform2D { a, b, c, d, tx, ty } = to_reference;
+    format!("{}:whole:{a},{b},{c},{d},{tx},{ty}", underlay.raw_value())
+}
+
+pub fn placed_mesh(scene: &MapScene, underlay: &Underlay) -> SceneMesh {
+    let mesh = scene.triangulate();
+    if underlay.to_reference == AffineTransform2D::IDENTITY {
+        return mesh;
+    }
+    mesh.transformed(&underlay.to_reference.affine_transform())
 }
 
 fn underlay_of<'a>(event: &'a Event, id: &str) -> Result<&'a Underlay, JsError> {
@@ -64,7 +62,7 @@ fn underlay_of<'a>(event: &'a Event, id: &str) -> Result<&'a Underlay, JsError> 
 fn built_scene(file: &OcadFile, underlay: &Underlay, request: &Value) -> Result<(Option<MapScene>, Rect), JsError> {
     if request["kind"].as_str() == Some("whole") {
         let whole = Symbolizer::scene(file);
-        let bounds = scene_reference_bounds(&whole, underlay);
+        let bounds = whole.extent;
         return Ok((Some(whole.adjusted(&underlay.display)), bounds));
     }
     let generation = request["generation"].as_u64().unwrap_or(0);
@@ -85,7 +83,8 @@ fn built_scene(file: &OcadFile, underlay: &Underlay, request: &Value) -> Result<
 #[wasm_bindgen]
 pub struct BuiltUnderlayScene {
     mesh: Option<SceneMesh>,
-    bounds: Rect,
+    native_bounds: Rect,
+    whole_name: Option<String>,
 }
 
 #[wasm_bindgen]
@@ -94,8 +93,12 @@ impl BuiltUnderlayScene {
         self.mesh.is_some()
     }
 
-    pub fn bounds(&self) -> Vec<f64> {
-        vec![self.bounds.min_x(), self.bounds.min_y(), self.bounds.max_x(), self.bounds.max_y()]
+    pub fn native_bounds(&self) -> Vec<f64> {
+        vec![self.native_bounds.min_x(), self.native_bounds.min_y(), self.native_bounds.max_x(), self.native_bounds.max_y()]
+    }
+
+    pub fn whole_name(&self) -> Option<String> {
+        self.whole_name.clone()
     }
 
     pub fn take_mesh(&mut self) -> Option<MapMesh> {
@@ -109,8 +112,9 @@ pub fn build_underlay_scene(project: &[u8], underlay: &str, ocad: &[u8], request
     let found = underlay_of(&event, underlay)?;
     let file = OcadFile::parse(ocad).map_err(|error| JsError::new(&format!("OCAD を読めない: {error:?}")))?;
     let request: Value = serde_json::from_str(request).map_err(|error| JsError::new(&format!("場面の頼みを読めない: {error}")))?;
-    let (scene, bounds) = built_scene(&file, found, &request)?;
-    Ok(BuiltUnderlayScene { mesh: scene.map(|scene| scene.triangulate()), bounds })
+    let (scene, native_bounds) = built_scene(&file, found, &request)?;
+    let whole_name = (request["kind"].as_str() == Some("whole")).then(|| whole_scene_name(&found.id, &found.to_reference));
+    Ok(BuiltUnderlayScene { mesh: scene.map(|scene| placed_mesh(&scene, found)), native_bounds, whole_name })
 }
 
 #[wasm_bindgen]

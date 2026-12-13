@@ -21,13 +21,13 @@ use omstr_edit::sheet_notices::{sheet_notices, SheetNotice, SheetNoticeContext};
 use omstr_model::sheet::{SheetID, SheetWindowID};
 use omstr_model::sheet_title::TitleMeasures;
 use omstr_model::symbology::CourseSymbolCatalog;
-use omstr_symbolize::omstr_path::{Path, PathElement};
+use omstr_symbolize::omstr_path::Path;
 use omstr_export::loaded_underlay::LoadedUnderlay;
 use omstr_export::mark::{Blend, Mark};
 use omstr_model::course_layout::LayoutOwner;
 use omstr_edit::mask_editing::set_white_opacity;
 use omstr_model::event::{ControlKind, CourseID, Event, UnderlayID, UnderlayKind};
-use omstr_model::primitives::MapPoint;
+use omstr_model::primitives::{AffineTransform2D, MapPoint, MapRect};
 use omstr_model::project_format::ProjectFormat;
 use omstr_ocad::OcadFile;
 use omstr_symbolize::map_scene::winding;
@@ -37,15 +37,17 @@ use omstr_text::FontLibrary;
 use omstr_underlay::{native_bounds, reference_bounds, NativeSize};
 use serde_json::{json, Value};
 use omstr_edit::document_state::RandomBytes;
+use overlay_json::overlay_json;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
-use crate::canvas_scenes::{area_triangles, hidden_kind_name};
+use crate::canvas_scenes::{area_triangles, hidden_kind_name, whole_scene_name};
 use crate::dock::DockChoices;
 
 pub mod editor;
 pub mod pages;
 pub mod underlay_page;
+mod overlay_json;
 mod probe;
 pub mod status;
 pub mod views;
@@ -82,32 +84,6 @@ fn rect_json(rect: &Rect) -> Value {
     json!([rect.min_x(), rect.min_y(), rect.max_x(), rect.max_y()])
 }
 
-fn path_json(path: &Path) -> Value {
-    Value::Array(
-        path.elements()
-            .iter()
-            .map(|element| match element {
-                PathElement::MoveTo(p) => json!(["M", p.x, p.y]),
-                PathElement::LineTo(p) => json!(["L", p.x, p.y]),
-                PathElement::QuadTo(c, p) => json!(["Q", c.x, c.y, p.x, p.y]),
-                PathElement::CubicTo(a, b, p) => json!(["C", a.x, a.y, b.x, b.y, p.x, p.y]),
-                PathElement::Close => json!(["Z"]),
-            })
-            .collect(),
-    )
-}
-
-fn part_json(part: &OverlayPart) -> Value {
-    match part {
-        OverlayPart::Map(path) => json!({ "anchor": null, "d": path_json(path) }),
-        OverlayPart::Screen { anchor, path } => json!({ "anchor": [anchor.x, anchor.y], "d": path_json(path) }),
-    }
-}
-
-fn rgba_json(color: &Rgba) -> Value {
-    json!([color.red, color.green, color.blue, color.alpha])
-}
-
 const MARQUEE_DASH: [f64; 2] = [4.0, 3.0];
 const MARQUEE_FILL: Rgba = HIGHLIGHT.with_alpha(0.08);
 
@@ -120,23 +96,6 @@ fn drag_box(gesture: Option<&Gesture>) -> Option<OverlayItem> {
     let mut path = Path::new();
     path.add_rect(Rect::new(start.x.min(current.x), start.y.min(current.y), (current.x - start.x).abs(), (current.y - start.y).abs()));
     Some(OverlayItem { kind, parts: vec![OverlayPart::Map(path)], fill, stroke: Some(stroke), clip_out: Vec::new() })
-}
-
-pub fn overlay_json(items: &[OverlayItem]) -> Value {
-    Value::Array(
-        items
-            .iter()
-            .map(|item| {
-                json!({
-                    "kind": item.kind,
-                    "parts": item.parts.iter().map(part_json).collect::<Vec<_>>(),
-                    "fill": item.fill.map(|(color, rule)| json!({ "color": rgba_json(&color), "rule": if rule == FillRule::EvenOdd { "evenodd" } else { "nonzero" } })),
-                    "stroke": item.stroke.as_ref().map(|stroke| json!({ "color": rgba_json(&stroke.color), "width": stroke.width, "dash": stroke.dash, "round": stroke.round })),
-                    "clipOut": item.clip_out.iter().map(part_json).collect::<Vec<_>>(),
-                })
-            })
-            .collect(),
-    )
 }
 
 fn stage_of(number: u32) -> Result<Stage, JsError> {
@@ -172,9 +131,12 @@ fn hidden_name(key: &HiddenSceneKey) -> String {
     format!("{}:{}:{}:{}", key.underlay.raw_value(), hidden_kind_name(key.kind), key.generation, key.codes.join(","))
 }
 
-fn scene_json(underlay: &UnderlayID, scene: &UnderlayScene) -> Value {
+fn scene_json(event: &Event, underlay: &UnderlayID, scene: &UnderlayScene) -> Value {
     match scene {
-        UnderlayScene::Whole => json!({ "name": underlay.raw_value(), "request": { "kind": "whole" } }),
+        UnderlayScene::Whole => {
+            let to_reference = event.underlay(underlay).map_or(AffineTransform2D::IDENTITY, |found| found.to_reference);
+            json!({ "name": whole_scene_name(underlay, &to_reference), "request": { "kind": "whole" } })
+        }
         UnderlayScene::Hidden(key) => json!({ "name": hidden_name(key), "request": hidden_request(key) }),
         UnderlayScene::NorthLines { generation, choice } => json!({
             "name": format!("{}:north:{generation}:{choice:?}", underlay.raw_value()),
@@ -183,12 +145,12 @@ fn scene_json(underlay: &UnderlayID, scene: &UnderlayScene) -> Value {
     }
 }
 
-fn layer_json(layer: &TileLayer) -> Value {
+fn layer_json(event: &Event, layer: &TileLayer) -> Value {
     let content = match &layer.content {
         LayerContent::Underlay { underlay, scene, positions } => json!({
             "kind": "underlay",
             "underlay": underlay.raw_value(),
-            "scene": scene_json(underlay, scene),
+            "scene": scene_json(event, underlay, scene),
             "positions": positions.as_ref().map(|range| json!([range.start, range.end])),
         }),
         LayerContent::Marks(marks) => json!({ "kind": "marks", "count": marks.len() }),
@@ -264,7 +226,8 @@ pub struct CanvasSession {
     cache: CanvasCache<u32>,
     underlays: Vec<LoadedUnderlay>,
     files: HashMap<UnderlayID, OcadFile>,
-    bounds: HashMap<UnderlayID, Rect>,
+    native_bounds: HashMap<UnderlayID, MapRect>,
+    placements: HashMap<UnderlayID, AffineTransform2D>,
     generations: HashMap<UnderlayID, u64>,
     fonts: FontLibrary,
     layers: Vec<TileLayer>,
@@ -286,7 +249,8 @@ impl CanvasSession {
             cache: CanvasCache::default(),
             underlays: Vec::new(),
             files: HashMap::new(),
-            bounds: HashMap::new(),
+            native_bounds: HashMap::new(),
+            placements: HashMap::new(),
             generations: HashMap::new(),
             fonts: FontLibrary::latin_only(),
             layers: Vec::new(),
@@ -327,7 +291,10 @@ impl CanvasSession {
 
     fn load(&mut self, id: &str) -> Result<(), JsError> {
         let underlay = self.underlay(id)?.clone();
-        let bounds = *self.bounds.get(&underlay.id).ok_or_else(|| JsError::new(&format!("下絵 {id} の範囲を知らない")))?;
+        let native = *self.native_bounds.get(&underlay.id).ok_or_else(|| JsError::new(&format!("下絵 {id} の範囲を知らない")))?;
+        let placed = reference_bounds(native, &underlay.to_reference);
+        let bounds = Rect::new(placed.min_x, placed.min_y, placed.max_x - placed.min_x, placed.max_y - placed.min_y);
+        self.placements.insert(underlay.id.clone(), underlay.to_reference);
         let generation = self.next_generation(&underlay.id);
         let loaded = match self.files.get(&underlay.id) {
             Some(file) => LoadedUnderlay::ocad(&underlay, file, bounds, generation),
@@ -417,19 +384,19 @@ impl CanvasSession {
 
     pub fn load_raster_underlay(&mut self, id: &str, width: u32, height: u32) -> Result<Vec<f64>, JsError> {
         let underlay = self.underlay(id)?.clone();
-        let native = reference_bounds(native_bounds(NativeSize::Image { width, height }, underlay.pixels_per_millimetre), &underlay.to_reference);
-        let bounds = Rect::new(native.min_x, native.min_y, native.max_x - native.min_x, native.max_y - native.min_y);
-        self.bounds.insert(underlay.id.clone(), bounds);
+        let native = native_bounds(NativeSize::Image { width, height }, underlay.pixels_per_millimetre);
+        self.native_bounds.insert(underlay.id.clone(), native);
         self.load(id)?;
-        Ok(vec![bounds.min_x(), bounds.min_y(), bounds.max_x(), bounds.max_y()])
+        let placed = reference_bounds(native, &underlay.to_reference);
+        Ok(vec![placed.min_x, placed.min_y, placed.max_x, placed.max_y])
     }
 
-    pub fn load_ocad_underlay(&mut self, id: &str, bytes: &[u8], bounds: Vec<f64>) -> Result<(), JsError> {
+    pub fn load_ocad_underlay(&mut self, id: &str, bytes: &[u8], native_bounds: Vec<f64>) -> Result<(), JsError> {
         let underlay_id = self.underlay_id(id)?;
         let file = OcadFile::parse(bytes).map_err(|error| JsError::new(&format!("OCAD を読めない: {error:?}")))?;
-        let [min_x, min_y, max_x, max_y] = <[f64; 4]>::try_from(bounds).map_err(|_| JsError::new("範囲は 4 つの数"))?;
+        let [min_x, min_y, max_x, max_y] = <[f64; 4]>::try_from(native_bounds).map_err(|_| JsError::new("範囲は 4 つの数"))?;
         self.files.insert(underlay_id.clone(), file);
-        self.bounds.insert(underlay_id, Rect::new(min_x, min_y, max_x - min_x, max_y - min_y));
+        self.native_bounds.insert(underlay_id, MapRect { min_x, min_y, max_x, max_y });
         self.load(id)
     }
 
@@ -511,7 +478,8 @@ impl CanvasSession {
             }
         }
         self.layers = made.layers;
-        Value::Array(self.layers.iter().map(layer_json).collect()).to_string()
+        let event = self.state.event();
+        Value::Array(self.layers.iter().map(|layer| layer_json(event, layer)).collect()).to_string()
     }
 
     pub fn hidden_scene_requests(&self) -> usize {
@@ -660,7 +628,7 @@ impl CanvasSession {
         };
         let mut items = canvas_overlay(&self.state, &inputs).map_err(glyphs)?;
         items.extend(drag_box(self.state.gesture()));
-        Ok(overlay_json(&items).to_string())
+        Ok(overlay_json(&items))
     }
 
     pub fn paper_notice_tags(&self, points_per_mm: f64) -> Result<String, JsError> {

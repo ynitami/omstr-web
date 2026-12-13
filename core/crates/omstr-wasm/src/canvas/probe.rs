@@ -1,9 +1,12 @@
+use omstr_edit::course_layouts::CourseLayouts;
 use omstr_edit::map_press::PressInput;
 use omstr_edit::mask_editing::add_mask_edit;
 use omstr_model::course_mask::{MaskEdit, MaskEditID, MaskEditOperation, MaskShape};
 use omstr_model::event::CourseID;
 use omstr_model::north_lines::NorthLineSymbols;
 use omstr_model::primitives::{MapPoint, MapRect};
+use omstr_export::canvas_scene::{CanvasCache, TileLayer};
+use serde_json::json;
 use wasm_bindgen::prelude::*;
 
 use super::{counting_ids, decoded, CanvasSession};
@@ -45,6 +48,42 @@ impl CanvasProbe {
         format!("{outcome:?}")
     }
 
+    pub fn overlay_without_kept_layouts(session: &mut CanvasSession, points_per_mm: f64, viewport: Vec<f64>, hover_at: Vec<f64>) -> Result<String, JsError> {
+        let kept = session.state.replace_kept_layouts(CourseLayouts::default());
+        let fresh = session.overlay(points_per_mm, viewport, hover_at, Vec::new());
+        session.state.replace_kept_layouts(kept);
+        fresh
+    }
+
+    pub fn layers_against_rebuilt(session: &mut CanvasSession) -> String {
+        let kept = session.state.replace_kept_layouts(CourseLayouts::default());
+        let rebuilt = CanvasCache::<u32>::default().layers(&session.state, &session.underlays, &session.fonts).layers;
+        session.state.replace_kept_layouts(kept);
+        let same = |drawn: &TileLayer, built: &TileLayer| {
+            (&drawn.content, drawn.extent, drawn.opacity, drawn.blend, drawn.whitening) == (&built.content, built.extent, built.opacity, built.blend, built.whitening)
+        };
+        let drawn_ids: Vec<&str> = session.layers.iter().map(|layer| layer.id.as_str()).collect();
+        let differing: Vec<&str> = session
+            .layers
+            .iter()
+            .filter(|drawn| !rebuilt.iter().any(|built| built.id == drawn.id && same(drawn, built)))
+            .map(|drawn| drawn.id.as_str())
+            .chain(rebuilt.iter().filter(|built| !drawn_ids.contains(&built.id.as_str())).map(|built| built.id.as_str()))
+            .collect();
+        json!({ "drawn": drawn_ids, "differing": differing }).to_string()
+    }
+
+    pub fn pluses_against_rebuilt(session: &mut CanvasSession, tolerance: f64) -> String {
+        let listed = |session: &CanvasSession| -> Vec<[f64; 3]> {
+            session.state.pick_context(tolerance).pluses.iter().map(|plus| [plus.segment as f64, plus.position.x, plus.position.y]).collect()
+        };
+        let kept_pluses = listed(session);
+        let kept = session.state.replace_kept_layouts(CourseLayouts::default());
+        let rebuilt = listed(session);
+        session.state.replace_kept_layouts(kept);
+        json!({ "kept": kept_pluses, "rebuilt": rebuilt }).to_string()
+    }
+
     pub fn snapshot(session: &CanvasSession) -> String {
         format!("{:?}\n{:?}\n{}", session.state.event(), session.state.selection(), session.state.undo_count())
     }
@@ -63,6 +102,18 @@ impl CanvasProbe {
             moved.position.y += dy;
             Ok(())
         })
+    }
+
+    pub fn move_underlay(session: &mut CanvasSession, underlay: &str, dx: f64, dy: f64) -> Result<(), JsError> {
+        let id = session.underlay_id(underlay)?;
+        session.edited(|event| {
+            let found = event.underlays.iter_mut().find(|candidate| candidate.id == id).ok_or("下絵が無い")?;
+            found.to_reference.tx += dx;
+            found.to_reference.ty += dy;
+            Ok(())
+        })?;
+        session.after_change();
+        Ok(())
     }
 
     pub fn drop_north_line_symbols(session: &mut CanvasSession, underlay: &str) -> Result<(), JsError> {

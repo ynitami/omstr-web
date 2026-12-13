@@ -3,25 +3,16 @@ use omstr_model::event::{
     Control, ControlID, ControlKind, Course, CourseControl, CourseControlID, CourseElement, CourseID, Event, Underlay, UnderlayID,
     UnderlayKind,
 };
-use omstr_model::geodesy::GridReference;
 use omstr_model::primitives::MapPoint;
 use omstr_ocad::{OcadFile, OcadParameterType};
+use omstr_rules::ocad_grid_reference;
 
 pub fn event_from_course_setting(bytes: &[u8]) -> Result<Event, String> {
     let file = OcadFile::parse(bytes).map_err(|error| format!("OCAD を読めません: {error:?}"))?;
-    let parameters = file.real_world_scale_parameters().ok_or("OCAD に実座標（縮尺の設定）がありません")?;
-    let mut event = Event::new("OCAD", parameters.map_scale.round() as i64);
+    let reference = ocad_grid_reference(&file).ok_or("OCAD に実座標（縮尺の設定）がありません")?;
+    let mut event = Event::new("OCAD", reference.map_scale.round() as i64);
     let mut underlay = Underlay::new(UnderlayID::new("course-setting"), UnderlayKind::Ocad, "course-setting.ocd");
-    underlay.grid_reference = Some(GridReference {
-        origin_easting: parameters.real_world_offset_x,
-        origin_northing: parameters.real_world_offset_y,
-        rotation_degrees: parameters.angle_degrees,
-        map_scale: parameters.map_scale,
-        epsg: parameters.epsg,
-        ocad_grid: parameters.grid_and_zone,
-        local_offset_easting: parameters.local_easting_offset.unwrap_or(0.0),
-        local_offset_northing: parameters.local_northing_offset.unwrap_or(0.0),
-    });
+    underlay.grid_reference = Some(reference);
     event.reference_underlay_id = Some(underlay.id.clone());
     event.underlays.push(underlay);
 

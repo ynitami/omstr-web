@@ -247,7 +247,7 @@ fn map_path_of(shape: &MaskShape) -> Path {
 pub fn print_area_title(state: &DocumentState) -> Option<String> {
     let course = state.course()?;
     state.view().layout.as_ref()?;
-    let page = state.event().print_page(course)?;
+    let page = state.print_page(course)?;
     let kind = if course.print_area.is_none() { "印刷範囲（自動）" } else { "印刷範囲" };
     let (width, height) = page.paper.millimetres();
     let paper = if (width, height) == (210.0, 297.0) {
@@ -432,7 +432,7 @@ impl<'a> Overlay<'a> {
     fn print_preview(&mut self) -> Result<(), MissingGlyphs> {
         let Some(course) = self.state.course() else { return Ok(()) };
         let Some(frame) = print_frame(self.state) else { return Ok(()) };
-        let Some(page) = self.state.event().print_page(course) else { return Ok(()) };
+        let Some(page) = self.state.print_page(course) else { return Ok(()) };
         let mut shade = vec![OverlayPart::Map(rect_path(self.inputs.viewport))];
         if let Some(printed) = page.printed_area {
             shade.push(OverlayPart::Map(rect_path(printed)));

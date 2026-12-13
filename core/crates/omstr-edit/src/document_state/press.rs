@@ -9,7 +9,7 @@ use crate::later_stage::{LaterCall, LaterTrigger, LaterWork, Outcome};
 use omstr_model::course_mask::MaskShape;
 use crate::leg_editing::{add_bend, add_gap, bends, set_marked_route};
 use crate::leg_handles::toggle_smooth_bend;
-use crate::leg_plus::{leg_pluses, LegPlus};
+use crate::leg_plus::LegPlus;
 use crate::map_press::{
     map_per_point, CardSubject, MapCard, PendingPress, PressInput, PrintAreaHit, PAPER_GAP_MILLIMETRES, PICK_TOLERANCE_POINTS,
 };
@@ -67,7 +67,7 @@ impl DocumentState {
         }
         let (Some((a, b)), Some(course)) = (self.selected_leg(), self.course_id.as_ref()) else { return Vec::new() };
         let circles: Vec<_> = self.view().control_circles(PICK_TOLERANCE_POINTS * map_per_point).into_iter().map(|shown| shown.circle).collect();
-        leg_pluses(&self.event, &a, &b, course, map_per_point, &circles)
+        self.layouts.leg_pluses(&self.event, &a, &b, course, map_per_point, &circles)
     }
 
     pub fn kept_trace_end(&self) -> Option<MapPoint> {

@@ -45,7 +45,11 @@ export type OpenedUnderlay = {
 
 export type MapBytes = { id: string; bytes: Uint8Array };
 
-export type ArchiveRead = { projectJson: Uint8Array; summary: ProjectSummary; maps: MapBytes[] };
+export type MapScaleChange = { from: number; to: number };
+
+export type ArchiveRead = { projectJson: Uint8Array; summary: ProjectSummary; maps: MapBytes[]; mapScaleChange: MapScaleChange | null };
+
+export type AlignedProject = { projectJson: Uint8Array; mapScaleChange: MapScaleChange | null };
 
 export type SwiftProjectRead = { projectJson: Uint8Array; summary: ProjectSummary };
 
@@ -61,7 +65,7 @@ export type UnderlaySceneMesh = {
   origin: [number, number];
 };
 
-export type BuiltUnderlayScene = { bounds: RectFields; mesh: UnderlaySceneMesh | null };
+export type BuiltUnderlayScene = { nativeBounds: RectFields; wholeName: string | null; mesh: UnderlaySceneMesh | null };
 
 export type StageProgressReport = { number: number; warnings: number; complete: boolean | null };
 
@@ -97,6 +101,7 @@ export type HeavyTasks = {
   readArchive: { input: { bytes: ArrayBuffer }; output: ProjectFileOutcome<ArchiveRead> };
   writeArchive: { input: { projectJson: Uint8Array; maps: MapBytes[] }; output: ProjectFileOutcome<Uint8Array> };
   readSwiftProject: { input: { bytes: ArrayBuffer }; output: ProjectFileOutcome<SwiftProjectRead> };
+  alignMapScale: { input: { projectJson: Uint8Array; maps: MapBytes[] }; output: ProjectFileOutcome<AlignedProject> };
   underlayScene: { input: UnderlaySceneRequest; output: BuiltUnderlayScene };
   checkEveryCourse: { input: EveryCourseRequest; output: EveryCourseReport };
   proposeTrackSequence: { input: TrackProposalWork; output: string };

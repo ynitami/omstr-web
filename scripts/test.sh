@@ -82,6 +82,10 @@ step "自動更新の確かめに使う二つのビルド"
 for project in ${OMSTR_BROWSERS:-webkit chromium}; do
   step "Playwright $project（並列 $jobs）"
   (cd "$root/web" && ./node_modules/.bin/playwright test --project="$project" --workers="$jobs")
+  if [ "$project" = chromium ]; then
+    step "Playwright chromium-timing（時間を測るテストを、ほかと重ねずに並列 1 で）"
+    (cd "$root/web" && ./node_modules/.bin/playwright test --project=chromium-timing --workers=1)
+  fi
 done
 
 step "すべて通った"

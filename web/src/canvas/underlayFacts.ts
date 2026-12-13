@@ -1,11 +1,11 @@
 import { MapDocument } from "../pkg/omstr_wasm.js";
 
-export type OcadUnderlayFacts = { nativeBounds: [number, number, number, number]; mapScale: number | null; lowerPurplePosition: number };
+type OcadNativeBounds = { nativeBounds: [number, number, number, number] };
 
-export function ocadUnderlayFacts(bytes: Uint8Array): OcadUnderlayFacts {
+export function ocadNativeBounds(bytes: Uint8Array): OcadNativeBounds["nativeBounds"] {
   const map = new MapDocument(bytes);
   try {
-    return JSON.parse(map.underlay_facts()) as OcadUnderlayFacts;
+    return (JSON.parse(map.underlay_facts()) as OcadNativeBounds).nativeBounds;
   } finally {
     map.free();
   }
