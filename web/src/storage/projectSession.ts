@@ -60,6 +60,7 @@ export class ProjectSession {
   }
 
   get summary(): ProjectSummary {
+    this.refuseWhenSourced("summary");
     return parseProjectSummary(this.file.summary());
   }
 
@@ -72,16 +73,23 @@ export class ProjectSession {
   }
 
   projectJson(): Uint8Array {
+    this.refuseWhenSourced("projectJson");
+    return this.file.project_json();
+  }
+
+  projectJsonAsRead(): Uint8Array {
     return this.file.project_json();
   }
 
   changeEventName(name: string): void {
+    this.refuseWhenSourced("changeEventName");
     this.file.change_event_name(name);
     this.changes += 1;
     this.autosaver?.changed();
   }
 
   relinkUnderlay(underlayId: string, fileName: string): void {
+    this.refuseWhenSourced("relinkUnderlay");
     this.file.relink_underlay(underlayId, fileName);
     this.changes += 1;
     this.autosaver?.changed();
@@ -139,6 +147,10 @@ export class ProjectSession {
     this.file.free();
   }
 
+  private refuseWhenSourced(name: string): void {
+    if (this.documentSource) throw new Error(`文書は編集のページが持っているので、${name} は使えない`);
+  }
+
   private becomeWritable(lock: HeldProjectLock): void {
     this.lock = lock;
     this.cancelWaiting = null;
@@ -170,7 +182,7 @@ export class ProjectSession {
     this.currentMeta = await this.store.saveProject(this.id, projectJson, {
       savedAt: new Date().toISOString(),
       changedSinceExport: true,
-      summary: this.summary,
+      summary: parseProjectSummary(this.file.summary()),
     });
   }
 

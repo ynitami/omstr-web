@@ -6,6 +6,9 @@ import { collectPageProblems } from "./support/pageProblems.ts";
 import { decodePng, encodePng, type RgbaImage } from "./support/png.ts";
 import * as text from "./support/textCheck.ts";
 import * as sharedJudge from "./support/pixelJudge.ts";
+import { courseProject, drawn, importProject, openInEditor } from "./support/mapPage.ts";
+import { launchAt } from "./support/projects.ts";
+import { freshProfileDir } from "./support/storageProbe.ts";
 
 type Region = { minX: number; minY: number; maxX: number; maxY: number };
 type LayerRange = [number, number];
@@ -311,15 +314,23 @@ test("紫の差し込みの上下を 4 つの升に分けて描いてつない�
   expect(problems).toEqual([]);
 });
 
-test("縦通しの画面に文字なしの合成の地図を開いて撮る", async ({ page, browserName }) => {
-  const problems = collectPageProblems(page);
-  await page.goto(`${urls.preview}/vertical.html`);
-  await page.getByTestId("map-file").setInputFiles(SYNTHETIC_MAP);
-  await expect(page.getByTestId("map-name")).toHaveText(`${MAP_NAME}.ocd`);
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  mkdirSync(screensDir, { recursive: true });
-  await page.screenshot({ path: resolve(screensDir, `${browserName}-render-check-${MAP_NAME}.png`) });
-  expect(problems).toEqual([]);
+test("編集のページに文字なしの合成の地図を下絵に足して撮る", async ({ playwright, browserName }) => {
+  const server = { url: urls.preview, serve: () => undefined, close: async () => undefined };
+  const window = await launchAt(playwright, browserName, freshProfileDir(`render-check-${browserName}`), server);
+  try {
+    const page = window.page;
+    const problems = collectPageProblems(page);
+    await importProject(page, "render-check", courseProject());
+    await openInEditor(page, 0);
+    await page.getByTestId("underlay-file").setInputFiles({ name: `${MAP_NAME}.ocd`, mimeType: "application/octet-stream", buffer: readFileSync(SYNTHETIC_MAP) });
+    await expect(page.getByTestId("underlay-row").first()).toContainText(`${MAP_NAME}.ocd`);
+    await drawn(page);
+    mkdirSync(screensDir, { recursive: true });
+    await page.screenshot({ path: resolve(screensDir, `${browserName}-render-check-${MAP_NAME}.png`) });
+    expect(problems).toEqual([]);
+  } finally {
+    await window.close();
+  }
 });
 
 type TextCheckApi = {

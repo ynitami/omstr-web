@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { dirname, resolve } from "node:path";
 import { expect, test, type BrowserContext, type BrowserType, type Page } from "@playwright/test";
 import { distDir, repositoryRoot, testOutDir } from "./environment.ts";
-import { freshProfileDir, launchDesktopPersistentContext, probeOpfs } from "./storageProbe.ts";
+import { freshProfileDir, launchDesktopPersistentContext, probeOpfs, removeProfileDir } from "./storageProbe.ts";
 import { startSwitchableServer, type SwitchableServer } from "./switchableServer.ts";
 export const syntheticMap = resolve(repositoryRoot, "fixtures/ocad/synthetic-without-text.ocd");
 export const samplePhoto = resolve(repositoryRoot, "fixtures/underlay/image-b.jpg");
@@ -30,7 +30,7 @@ export type ProjectsWindow = {
 
 type BrowserTypes = { webkit: BrowserType; chromium: BrowserType; firefox: BrowserType };
 
-async function launchAt(
+export async function launchAt(
   playwright: BrowserTypes,
   browserName: string,
   userDataDir: string,
@@ -53,6 +53,7 @@ async function launchAt(
       await leaveOpfsEmptyForTheNextServerOnThisPort(context, projectsUrl);
       await context.close();
       await server.close();
+      removeProfileDir(userDataDir);
     },
   };
 }

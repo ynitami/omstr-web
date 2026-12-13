@@ -1,8 +1,9 @@
-import type { CanvasSession } from "../pkg/omstr_wasm.js";
-import type { EveryCourseReport } from "../heavy/protocol";
+import { underlay_kind_of, type CanvasSession } from "../pkg/omstr_wasm.js";
+import type { EveryCourseReport, FindingDestinationJson } from "../heavy/protocol";
 import { liveWorkerCount } from "../heavy/runInWorker";
 import { backingSize, mapPoint, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
-import type { MapRenderer } from "../canvas/mapRenderer";
+import { underlaysOf, type MapRenderer } from "../canvas/mapRenderer";
+import { contentHash, openUnderlay } from "../heavy/underlays";
 import { paintOverlay } from "../canvas/overlayPainter";
 import type { ProjectSession } from "../storage/projectSession";
 import { projectsUrl } from "../routes";
@@ -10,12 +11,18 @@ import { EditorChrome } from "./editorChrome";
 import type { EditorDocument } from "./editorDocument";
 import { elements } from "./editorElements";
 import { EditorMenu } from "./editorMenu";
-import { EveryCourseCheck, type CheckFonts } from "./everyCourseCheck";
+import { checkSourcesOf, EveryCourseCheck, type CheckFonts, type CheckSources } from "./everyCourseCheck";
+import { findingsPageView } from "./findingsPage";
 import { KeyInput } from "./keyInput";
 import { MapView, type MapRect, type Obstructions } from "./mapView";
-import { openSession, type JapaneseFontLoader } from "./openSession";
+import { loadUnderlay, openSession, type JapaneseFontLoader } from "./openSession";
+import { Outline } from "./outline";
+import { rememberOutlineShown } from "./outlinePreference";
 import { rememberPlace } from "./placeMemory";
 import { PointerInput } from "./pointerInput";
+import { goToFinding, ocadUnderlayFacts } from "./sessionAnswers";
+import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
+import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson } from "./wasmTypes";
 
 const LEFT_WITH_WORKERS_KEY = "omstr-editor-left-with-workers";
@@ -37,16 +44,65 @@ export class Editor {
   private missingCharacters = 0;
   readonly check = new EveryCourseCheck((report) => {
     this.report = report;
-    this.chrome.renderStages(this.state);
+    this.chrome.renderOutline(this.state);
+    this.sidebar.render(this.state);
   });
+  readonly outline = new Outline(elements.outline, {
+    enterStage: (stage) => {
+      this.enterStage(stage);
+      elements.mapCanvas.focus();
+    },
+    showPage: (name) => {
+      this.showPage(name);
+      elements.mapCanvas.focus();
+    },
+    openFindings: () => {
+      this.openFindings();
+      elements.mapCanvas.focus();
+    },
+  });
+  readonly sidebar: Sidebar;
 
   constructor(
     readonly project: ProjectSession,
     readonly document: EditorDocument,
     readonly renderer: MapRenderer,
     private readonly fonts: JapaneseFontLoader,
+    private sources: CheckSources,
+    pageViews: Partial<Record<PageName, PageView>>,
   ) {
     this.state = document.state();
+    const unreadable = (error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
+    const ownViews: Partial<Record<PageName, PageView>> = {
+      findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)),
+      underlays: underlaysPageView({
+        addFile: (file) => void this.addUnderlayFile(file).catch(unreadable),
+        relinkFile: (id, file) => void this.relinkUnderlayFile(id, file).catch(unreadable),
+        remove: (id) => this.changeUnderlays((session) => session.remove_underlay(id)),
+        acceptExtent: (id) => this.changeUnderlays((session) => session.accept_changed_extent(id)),
+        reducedTo: (id) => this.renderer.reducedRasters.get(id),
+        startRegistration: (id) => this.changeUnderlays((session) => session.start_registration(id)),
+        setDisplay: (id, dimPercent, grayscale) => this.changeUnderlays((session) => session.set_display(id, dimPercent, grayscale)),
+        setPurpleBlend: (id, multiply) => this.changeUnderlays((session) => session.set_purple_blend(id, multiply)),
+        setLowerPurplePosition: (id, position) => this.changeUnderlays((session) => session.set_lower_purple_position(id, position === 0 ? undefined : position)),
+      }),
+      ...pageViews,
+    };
+    const views = Object.fromEntries(PAGE_VIEW_NAMES.map((name) => [name, ownViews[name] ?? emptyPageView()])) as Record<PageName, PageView>;
+    this.sidebar = new Sidebar(elements.sidebar, views, {
+      closeMessage: () => {
+        this.document.look((session) => session.clear_message());
+        this.refresh();
+      },
+      addCourse: () => {
+        this.document.edit((session) => session.add_course());
+        this.refresh();
+      },
+      chooseCourse: (id) => {
+        this.document.look((session) => session.choose_course(id));
+        this.refresh();
+      },
+    });
   }
 
   get session(): CanvasSession {
@@ -67,7 +123,7 @@ export class Editor {
   requestCheck(): void {
     const projectJson = this.session.committed_project();
     const needsJapanese = this.session.characters_needing_japanese() > 0 && this.missingCharacters === 0;
-    void this.checkFonts(needsJapanese).then((fonts) => this.check.request(projectJson, fonts));
+    void this.checkFonts(needsJapanese).then((fonts) => this.check.request(projectJson, fonts, checkSourcesOf(this.sources)));
   }
 
   private async checkFonts(needsJapanese: boolean): Promise<CheckFonts> {
@@ -85,6 +141,7 @@ export class Editor {
     const opened = await openSession(this.project, this.renderer);
     opened.session.restore_place(place.stage, true, place.course ?? undefined);
     this.document.replace(opened.session);
+    this.sources = opened.sources;
     this.showMissingCharacters(opened.missingCharacters);
     this.refresh();
     this.requestCheck();
@@ -128,8 +185,13 @@ export class Editor {
     this.chrome.render();
     this.relayering = this.relayering.then(async () => {
       await this.renderer.relayer(this.session);
+      this.showUnderlayText();
       this.requestFrame();
     });
+  }
+
+  showUnderlayText(): void {
+    elements.mapCanvas.dataset.underlayText = this.session.underlay_text();
   }
 
   requestFrame(): void {
@@ -172,6 +234,89 @@ export class Editor {
     this.document.look((session) => session.enter_stage(stage));
     this.failure = null;
     this.refresh();
+  }
+
+  showPage(name: string): void {
+    this.document.look((session) => session.show_page(name));
+    this.refresh();
+  }
+
+  changeUnderlays(change: (session: CanvasSession) => unknown): void {
+    this.document.edit(change);
+    this.renderer.syncUnderlays(this.session);
+    this.refresh();
+  }
+
+  private failUnderlay(text: string): void {
+    this.document.look((session) => session.show_failure(text));
+    this.refresh();
+  }
+
+  async addUnderlayFile(file: File): Promise<void> {
+    if (!this.document.writable) return;
+    const kind = underlay_kind_of(file.name);
+    if (!kind) return this.failUnderlay(`下絵を読めませんでした: ${file.name}`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const id = crypto.randomUUID().toUpperCase();
+    let facts: { nativeBounds: number[]; pixelsPerMillimetre: number | null; mapScale: number | null; lowerPurplePosition: number | null };
+    try {
+      if (kind === "ocad") facts = { ...ocadUnderlayFacts(bytes), pixelsPerMillimetre: null };
+      else {
+        const opened = await openUnderlay({ bytes: bytes.slice().buffer, fileName: file.name, pdfPage: 0, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0], placing: { near: null }, tileLimit: this.renderer.tileLimit });
+        facts = { nativeBounds: [...opened.nativeBounds], pixelsPerMillimetre: kind === "image" ? opened.pixelsPerMillimetre : null, mapScale: null, lowerPurplePosition: null };
+      }
+    } catch (error) {
+      return this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const hash = await contentHash(bytes.slice().buffer);
+    await this.project.putMap(id, bytes);
+    const first = this.state.underlays.length === 0;
+    const centre = this.view.centre;
+    this.document.edit((session) =>
+      session.add_underlay(JSON.stringify({ id, kind, relativePath: file.name, ...facts, contentHash: hash, centre: [centre.x, centre.y] })),
+    );
+    const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
+    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes, this.sources);
+    this.refresh();
+    this.requestCheck();
+    if (first) this.fitAll();
+  }
+
+  async relinkUnderlayFile(id: string, file: File): Promise<void> {
+    if (!this.document.writable) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await this.project.putMap(id, bytes);
+    this.document.edit((session) => session.relink_underlay(id, file.name));
+    const underlay = underlaysOf(this.session).find((candidate) => candidate.id === id);
+    if (underlay) await loadUnderlay(this.session, this.renderer, underlay, bytes, this.sources);
+    this.refresh();
+    this.requestCheck();
+  }
+
+  goToFinding(destination: FindingDestinationJson): void {
+    const arrival = this.document.look((session) => goToFinding(session, destination));
+    if (arrival.focus) this.view.setViewport({ x: arrival.focus[0], y: arrival.focus[1] }, this.view.pointsPerMm);
+    this.refresh();
+    elements.mapCanvas.focus();
+  }
+
+  openFindings(): void {
+    this.document.look((session) => session.open_findings());
+    this.refresh();
+  }
+
+  toggleOutline(): void {
+    const shown = elements.editorRoot.dataset.outline !== "shown";
+    rememberOutlineShown(shown);
+    this.showOutline(shown);
+  }
+
+  showOutline(shown: boolean): void {
+    const { editorRoot, outline, outlineToggle } = elements;
+    editorRoot.dataset.outline = shown ? "shown" : "hidden";
+    outline.hidden = !shown;
+    outlineToggle.textContent = shown ? "目次を隠す" : "目次を出す";
+    outlineToggle.setAttribute("aria-pressed", String(!shown));
   }
 
   async leave(): Promise<void> {

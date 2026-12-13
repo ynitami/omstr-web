@@ -16,10 +16,29 @@ export class KeyInput {
 
   private keyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || isTextField(event.target) || elements.confirmDialog.open) return;
+    if (event.ctrlKey && event.metaKey && !event.altKey && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      this.editor.toggleOutline();
+      return;
+    }
+    if (this.stepsPage(event)) {
+      event.preventDefault();
+      return;
+    }
     if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
     const action = keyAction(event);
     if (!action) return;
     if (this.run(action)) event.preventDefault();
+  }
+
+  private stepsPage(event: KeyboardEvent): boolean {
+    const { outline } = elements;
+    if (!(event.target instanceof Node && outline.contains(event.target))) return false;
+    if ((event.key !== "ArrowUp" && event.key !== "ArrowDown") || event.metaKey || event.ctrlKey) return false;
+    this.editor.document.look((session) => session.step_page(event.key === "ArrowUp" ? -1 : 1));
+    this.editor.refresh();
+    outline.querySelector<HTMLElement>('.page-row[aria-current="page"]')?.focus();
+    return true;
   }
 
   private holdSpace(held: boolean): void {

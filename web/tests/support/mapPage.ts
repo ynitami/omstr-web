@@ -231,6 +231,7 @@ declare global {
       overlayKinds(): string[];
       show(course: string | null, overview: boolean): void;
     };
+    omstrEditorProbe?: { refusedWhileSourced(): string[] };
   }
 }
 

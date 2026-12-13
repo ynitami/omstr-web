@@ -82,7 +82,6 @@ flowchart TD
     editor["editor"]
     projects["projects"]
     renderCheck["renderCheck"]
-    vertical["vertical"]
   end
   subgraph shared["共有の部品"]
     canvas["canvas"]
@@ -113,7 +112,6 @@ flowchart TD
   editor --> pkg
   editor --> routes
   editor --> storage
-  heavy --> fonts
   heavy --> storage
   heavy -. Worker を起こす .-> workers
   projects --> app
@@ -126,10 +124,6 @@ flowchart TD
   renderCheck --> heavy
   renderCheck --> pkg
   storage --> pkg
-  vertical --> app
-  vertical --> bench
-  vertical --> heavy
-  workers --> fonts
   workers --> heavy
   workers --> pkg
   workers --> storage
@@ -150,7 +144,6 @@ flowchart TD
 | routes | 画面のアドレス |
 | storage | 端末への保存 |
 | sw | オフラインで使うための Service Worker |
-| vertical | 縦通しの試作の画面 |
 | workers | Worker の中で動く重い計算 |
 
 ### 決まりの例外（直す予定）
@@ -161,5 +154,3 @@ flowchart TD
 | editor → app | Service Worker の登録を共有の部品へ移すまでの間 |
 | projects → app | Service Worker の登録を共有の部品へ移すまでの間 |
 | renderCheck → bench | bench の Camera と描画の部品を canvas へ移すまでの間 |
-| vertical → app | Service Worker の登録を共有の部品へ移すまでの間 |
-| vertical → bench | bench の Camera と描画の部品を canvas へ移すまでの間 |

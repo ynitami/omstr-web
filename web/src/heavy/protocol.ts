@@ -1,38 +1,5 @@
-import type { FontResponse } from "../fonts/japaneseFonts";
 import type { ProjectFileOutcome } from "../storage/projectFileProblem";
 import type { ProjectSummary } from "../storage/projectSummary";
-
-export type JapaneseFontLoad =
-  | { loaded: true; regular: FontResponse; bold: FontResponse; fetchMs: number; readMs: number }
-  | { loaded: false; error: string };
-
-export type MapText = {
-  glyphs: number;
-  missing: number;
-  needsJapanese: boolean;
-  japaneseFonts: JapaneseFontLoad | null;
-};
-
-export type OpenedMap = {
-  version: number;
-  objectCount: number;
-  symbolCount: number;
-  colorCount: number;
-  diagnostics: string[];
-  floatsPerVertex: number;
-  vertices: Float32Array;
-  ranges: Uint32Array;
-  colors: Float32Array;
-  relativeExtent: [number, number, number, number];
-  origin: [number, number];
-  layerChunks: Uint32Array;
-  chunkRanges: Uint32Array;
-  chunkBounds: Float32Array;
-  chunkOpacities: Float32Array;
-  purpleSplit: number;
-  text: MapText;
-  timings: { fontsMs: number; tessellateMs: number; totalMs: number };
-};
 
 export type UnderlaySourceKind = "pdf" | "image";
 
@@ -98,7 +65,14 @@ export type BuiltUnderlayScene = { bounds: RectFields; mesh: UnderlaySceneMesh |
 
 export type StageProgressReport = { number: number; warnings: number; complete: boolean | null };
 
+export type FindingTargetJson = { kind: string } & Record<string, string | null>;
+
+export type FindingDestinationJson = { stage: number; course: string | null; target: FindingTargetJson; location: [number, number] | null };
+
+export type FindingRowJson = { warning: boolean; text: string; destination: FindingDestinationJson };
+
 export type EveryCourseReport = {
+  rows: FindingRowJson[];
   findings: number;
   warnings: number;
   maskNotices: number;
@@ -107,11 +81,11 @@ export type EveryCourseReport = {
   stages: StageProgressReport[];
 };
 
-export type EveryCourseRequest = { projectJson: Uint8Array; fonts: { regular: Uint8Array; bold: Uint8Array } | null; holdMs: number };
+export type CheckUnderlaySource = { id: string; ocad: Uint8Array | null };
+export type EveryCourseRequest = { projectJson: Uint8Array; fonts: { regular: Uint8Array; bold: Uint8Array } | null; underlays: CheckUnderlaySource[]; holdMs: number };
 
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
-  openMap: { input: { bytes: ArrayBuffer }; output: OpenedMap };
   openUnderlay: { input: UnderlayRasterRequest; output: OpenedUnderlay };
   readArchive: { input: { bytes: ArrayBuffer }; output: ProjectFileOutcome<ArchiveRead> };
   writeArchive: { input: { projectJson: Uint8Array; maps: MapBytes[] }; output: ProjectFileOutcome<Uint8Array> };

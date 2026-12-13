@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { devices, type BrowserContext, type BrowserType, type Page } from "@playwright/test";
 import { testOutDir } from "./environment.ts";
@@ -24,8 +24,14 @@ export function desktopDeviceFor(browserName: string) {
   return { ...device, viewport: desktopViewport };
 }
 
+export const profilesDir = resolve(testOutDir, "profiles");
+
+export function removeProfileDir(dir: string): void {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+}
+
 export function freshProfileDir(label: string): string {
-  const parent = resolve(testOutDir, "profiles");
+  const parent = profilesDir;
   mkdirSync(parent, { recursive: true });
   return mkdtempSync(resolve(parent, `${label}-`));
 }

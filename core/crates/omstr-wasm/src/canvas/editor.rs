@@ -1,6 +1,6 @@
 use omstr_edit::document_state::escape::EscapeStep;
 use omstr_edit::document_state::DocumentState;
-use omstr_edit::later_stage::{LaterWork, Outcome};
+use omstr_edit::later_stage::{LaterCall, LaterWork, Outcome};
 use omstr_edit::leg_handles::HandleEnd;
 use omstr_edit::map_menu::{MapMenuCommand, MapMenuEntry, MapMenuItem};
 use omstr_edit::map_press::{CanvasHits, MapWindowHit, PageMessage, PressInput};
@@ -116,7 +116,7 @@ pub fn outcome_view(outcome: &Outcome) -> OutcomeView {
     }
 }
 
-fn to_json(view: &impl serde::Serialize) -> String {
+pub(crate) fn to_json(view: &impl serde::Serialize) -> String {
     serde_json::to_string(view).expect("境目の型は JSON に書ける")
 }
 
@@ -188,7 +188,9 @@ impl CanvasSession {
         later_stage_hits(&self.state, &sources, point, tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))
     }
 
-    fn after_change(&mut self) {
+    pub(crate) fn after_change(&mut self) {
+        self.follow_page();
+        self.refresh_loaded_underlays();
         self.cache.refresh(&self.state);
     }
 
@@ -228,6 +230,8 @@ impl CanvasSession {
             georeferenced: is_georeferenced(state),
             menu_open: self.menu.is_some(),
             status: self.status_view(),
+            page: self.page_view(),
+            underlays: self.underlay_rows(),
         }
     }
 }
@@ -272,7 +276,11 @@ impl CanvasSession {
     }
 
     pub fn release(&mut self) -> String {
+        let pressed_at = self.state.pending_press().map(|press| press.point);
         let outcome = self.state.press_up();
+        if let (Some(LaterCall { work: LaterWork::RegistrationClick, .. }), Some(point)) = (outcome.later(), pressed_at) {
+            self.state.registration_click(point);
+        }
         self.after_change();
         to_json(&outcome_view(&outcome))
     }
@@ -318,14 +326,17 @@ impl CanvasSession {
 
     pub fn choose_slot(&mut self, name: &str) -> Result<Option<String>, JsError> {
         let slot = DockSlot::named(name).ok_or_else(|| JsError::new(&format!("台の道具 {name} は無い")))?;
-        let failure = dock::choose(slot, &mut self.state, &self.dock_choices);
+        let failure = self.choosing_tool(|session| dock::choose(slot, &mut session.state, &session.dock_choices));
+        if failure.is_some() && slot == DockSlot::Custom {
+            self.show_entry(omstr_edit::document_state::pages::PageEntry::Outline(omstr_edit::document_state::pages::SidebarPage::Custom));
+        }
         self.after_change();
         Ok(failure.map(str::to_string))
     }
 
     pub fn pin_slot(&mut self, name: &str) -> Result<Option<String>, JsError> {
         let slot = DockSlot::named(name).ok_or_else(|| JsError::new(&format!("台の道具 {name} は無い")))?;
-        let failure = dock::pin(slot, &mut self.state, &self.dock_choices);
+        let failure = self.choosing_tool(|session| dock::pin(slot, &mut session.state, &session.dock_choices));
         self.after_change();
         Ok(failure.map(str::to_string))
     }
@@ -333,7 +344,7 @@ impl CanvasSession {
     pub fn letter_key(&mut self, key: &str) -> String {
         let mut characters = key.chars();
         let (Some(character), None) = (characters.next(), characters.next()) else { return to_json(&LetterKeyView { taken: false, failure: None }) };
-        let result = dock::press_key(character, &mut self.state, &self.dock_choices);
+        let result = self.choosing_tool(|session| dock::press_key(character, &mut session.state, &session.dock_choices));
         self.after_change();
         to_json(&match result {
             Some(failure) => LetterKeyView { taken: true, failure: failure.map(str::to_owned) },
@@ -342,7 +353,7 @@ impl CanvasSession {
     }
 
     pub fn enter_stage(&mut self, stage: u32) -> Result<(), JsError> {
-        self.state.enter(stage_of(stage)?);
+        self.show_entry(omstr_edit::document_state::pages::PageEntry::Stage(stage_of(stage)?));
         self.after_change();
         Ok(())
     }
@@ -356,6 +367,7 @@ impl CanvasSession {
         }
         let stage = stage.and_then(|number| stage_of(number).ok()).unwrap_or_else(|| self.state.initial_stage());
         self.state.enter(stage);
+        self.reopen_page();
         self.after_change();
     }
 
@@ -437,6 +449,18 @@ impl CanvasSession {
         };
         self.after_change();
         Ok(to_json(&outcome_view(&outcome)))
+    }
+
+    pub fn clear_message(&mut self) {
+        self.state.clear_message();
+    }
+
+    pub fn show_failure(&mut self, text: &str) {
+        self.state.show_message(omstr_edit::map_press::PageMessage::Failure(text.to_string()));
+    }
+
+    pub fn show_info(&mut self, text: &str) {
+        self.state.show_message(omstr_edit::map_press::PageMessage::Info(text.to_string()));
     }
 
     pub fn close_menu(&mut self) {

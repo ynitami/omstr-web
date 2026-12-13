@@ -2,6 +2,7 @@ mod canvas;
 mod canvas_scenes;
 pub mod dock;
 mod every_course;
+mod finding_json;
 mod project_file;
 mod underlay;
 
@@ -9,7 +10,7 @@ pub use canvas::editor::{dock_view, is_georeferenced, stage_number};
 pub use canvas::status::{canvas_cursor, canvas_status};
 pub use canvas::views::CanvasCursor;
 pub use canvas::{counting_ids, mark_mesh, CanvasProbe, CanvasSession, MarkMesh};
-pub use every_course::{check_every_course, every_course_report};
+pub use every_course::{check_every_course, every_course_report, every_course_report_with, CheckUnderlays};
 pub use canvas_scenes::{area_triangles, build_underlay_scene, BuiltUnderlayScene};
 pub use project_file::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError};
 
@@ -157,6 +158,15 @@ impl MapDocument {
 
     pub fn tessellate(&self) -> MapMesh {
         MapMesh { mesh: self.scene().triangulate() }
+    }
+
+    pub fn underlay_facts(&self) -> String {
+        let extent = self.scene().extent;
+        canvas::editor::to_json(&canvas::views::UnderlayFactsView {
+            native_bounds: [extent.min_x(), extent.min_y(), extent.max_x(), extent.max_y()],
+            map_scale: self.file.map_scale(),
+            lower_purple_position: PurpleInsertion::estimate(&self.file).split_position,
+        })
     }
 
     pub fn purple_split(&self) -> u32 {

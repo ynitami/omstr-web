@@ -10,5 +10,5 @@
     "isolatedModules": true,
     "types": ["vite/client"]
   },
-  "include": ["src/fonts", "src/app", "src/bench", "src/heavy", "src/renderCheck", "src/vertical", "src/projects", "src/storage", "src/editor", "src/canvas", "src/routes.ts", "src/env.d.ts"]
+  "include": ["src/fonts", "src/app", "src/bench", "src/heavy", "src/renderCheck", "src/projects", "src/storage", "src/editor", "src/canvas", "src/routes.ts", "src/env.d.ts"]
 }

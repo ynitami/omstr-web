@@ -33,7 +33,6 @@ const webParts = {
   routes: "画面のアドレス",
   storage: "端末への保存",
   sw: "オフラインで使うための Service Worker",
-  vertical: "縦通しの試作の画面",
   workers: "Worker の中で動く重い計算",
 };
 
@@ -42,8 +41,6 @@ const knownPageImports = {
   "editor -> app": "Service Worker の登録を共有の部品へ移すまでの間",
   "projects -> app": "Service Worker の登録を共有の部品へ移すまでの間",
   "renderCheck -> bench": "bench の Camera と描画の部品を canvas へ移すまでの間",
-  "vertical -> app": "Service Worker の登録を共有の部品へ移すまでの間",
-  "vertical -> bench": "bench の Camera と描画の部品を canvas へ移すまでの間",
 };
 
 function crateGraph() {
