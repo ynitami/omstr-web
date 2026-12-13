@@ -223,3 +223,28 @@ test("書き出しを始めたあとに変えてから「保存できた」と�
     await window.close();
   }
 });
+
+test("端末の控えにプロジェクトに無い下絵の地図が残っていても、書き出しは通り、その地図を zip に入れない", async ({ playwright, browserName }) => {
+  let window = await launchProjects(playwright, browserName, "export-leftover-map");
+  try {
+    await skipWithoutOpfs(window.page, browserName);
+    const id = await importSample(window.page, "export-leftover-map");
+    const meta = await storedMeta(window.page, id);
+    const leftover = "6B28A753-0000-4000-8000-000000000000";
+    const leftoverFile = `map-${leftover}`;
+    await writeOpfsFiles(window.page, {
+      [`omstr/projects/${id}/maps/${leftoverFile}`]: new Uint8Array([1, 2, 3]),
+      [`omstr/projects/${id}/meta.json`]: new TextEncoder().encode(JSON.stringify({ ...meta, maps: { ...(meta.maps as Record<string, string>), [leftover]: leftoverFile } }, null, 2)),
+    });
+    window = await reopen(window, playwright, browserName);
+    await openFirstProject(window.page);
+    const exported = await exportDownload(window.page);
+    await expect(window.page.getByTestId("opened-status")).toContainText("書き出しを始めました");
+    const entries = zipEntries(exported.bytes);
+    const manifest = JSON.parse(new TextDecoder().decode(entries.get("manifest.json"))) as { maps: Record<string, string> };
+    expect(Object.keys(manifest.maps).sort()).toEqual(["underlay-map", "underlay-photo"]);
+    expect([...entries.keys()].some((name) => name.includes(leftover))).toBe(false);
+  } finally {
+    await window.close();
+  }
+});

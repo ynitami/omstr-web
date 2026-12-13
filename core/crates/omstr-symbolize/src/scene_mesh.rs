@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use omstr_path::{Path, PathElement, Point};
+use omstr_path::{AffineTransform, Path, PathElement, Point};
 
 use crate::map_scene::{winding, DrawOp, Ink, MapScene};
 use crate::text_op::{GlyphKey, TextOp};
@@ -41,6 +41,41 @@ impl SceneMesh {
     pub fn vertex_count(&self) -> usize {
         self.vertices.len() / FLOATS_PER_VERTEX
     }
+
+    pub fn transformed(&self, transform: &AffineTransform) -> SceneMesh {
+        let origin = transform.apply(self.origin);
+        let moved = |x: f32, y: f32| {
+            let p = transform.apply(Point::new(self.origin.x + f64::from(x), self.origin.y + f64::from(y)));
+            [(p.x - origin.x) as f32, (p.y - origin.y) as f32]
+        };
+        let vertices: Vec<f32> = self.vertices.as_chunks::<2>().0.iter().flat_map(|v| moved(v[0], v[1])).collect();
+        let extent_corners = [
+            moved(self.relative_extent[0], self.relative_extent[1]),
+            moved(self.relative_extent[2], self.relative_extent[1]),
+            moved(self.relative_extent[0], self.relative_extent[3]),
+            moved(self.relative_extent[2], self.relative_extent[3]),
+        ];
+        let chunks = self
+            .chunks
+            .iter()
+            .map(|chunk| {
+                let range = chunk.first_vertex * FLOATS_PER_VERTEX..(chunk.first_vertex + chunk.vertex_count) * FLOATS_PER_VERTEX;
+                MeshChunk { bounds: bounds_of(vertices[range].as_chunks::<2>().0), ..*chunk }
+            })
+            .collect();
+        SceneMesh {
+            origin,
+            relative_extent: bounds_of(&extent_corners),
+            vertices,
+            layers: self.layers.clone(),
+            chunks,
+            notes: self.notes.clone(),
+        }
+    }
+}
+
+fn bounds_of(points: &[[f32; 2]]) -> [f32; 4] {
+    points.iter().fold([f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY], |b, v| [b[0].min(v[0]), b[1].min(v[1]), b[2].max(v[0]), b[3].max(v[1])])
 }
 
 pub fn rings(shape: &Path) -> Vec<Vec<Point>> {
@@ -163,10 +198,7 @@ impl MapScene {
             let first_vertex = mesh.vertex_count();
             let first_chunk = mesh.chunks.len();
             for chunk in chunks.into_values() {
-                let bounds = chunk.vertices.as_chunks::<2>().0.iter().fold(
-                    [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY],
-                    |b, v| [b[0].min(v[0]), b[1].min(v[1]), b[2].max(v[0]), b[3].max(v[1])],
-                );
+                let bounds = bounds_of(chunk.vertices.as_chunks::<2>().0);
                 mesh.chunks.push(MeshChunk {
                     first_vertex: mesh.vertex_count(),
                     vertex_count: chunk.vertices.len() / FLOATS_PER_VERTEX,
