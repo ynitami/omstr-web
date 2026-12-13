@@ -19,6 +19,8 @@ export type LayerJson = {
 
 export type RasterSource = { uploaded: UploadedUnderlay; toReference: AffineFields; display: { dimPercent: number; grayscale: boolean } };
 
+type MadeMesh = { underlay: string; generation: number };
+
 type CachedMarks = { generation: number; batch: MarkBatch };
 
 export type SceneCounters = { markLayersMade: number; meshesMade: number; meshesMadeByUnderlay: Record<string, number>; meshNames: string[] };
@@ -56,6 +58,7 @@ export function sampleBaseLevel(gl: WebGL2RenderingContext, uploaded: UploadedUn
 export class LayerScene {
   private marks = new Map<string, CachedMarks>();
   readonly meshes = new Map<string, MeshBand>();
+  private readonly madeAt = new Map<string, MadeMesh>();
   readonly rasters = new Map<string, RasterSource>();
   counters: SceneCounters = { markLayersMade: 0, meshesMade: 0, meshesMadeByUnderlay: {}, meshNames: [] };
   withoutText = false;
@@ -65,10 +68,11 @@ export class LayerScene {
     private readonly underlayRenderer: UnderlayRenderer,
   ) {}
 
-  addMesh(underlay: string, name: string, mesh: UnderlaySceneMesh) {
+  addMesh(underlay: string, name: string, mesh: UnderlaySceneMesh, generation: number) {
     const old = this.meshes.get(name);
     if (old) this.compositor.gl.deleteBuffer(old.buffer);
     this.meshes.set(name, meshBand(this.compositor, mesh));
+    this.madeAt.set(name, { underlay, generation });
     this.counters.meshesMade++;
     this.counters.meshNames.push(name);
     this.counters.meshesMadeByUnderlay[underlay] = (this.counters.meshesMadeByUnderlay[underlay] ?? 0) + 1;
@@ -78,8 +82,14 @@ export class LayerScene {
     this.forgetMeshes((name) => name === underlay || name.startsWith(`${underlay}:`));
   }
 
-  forgetOtherWholeScenes(underlay: string, kept: string) {
-    this.forgetMeshes((name) => name !== kept && name.startsWith(`${underlay}:whole:`));
+  forgetSupersededMeshes(named: ReadonlySet<string>, generationOf: (underlay: string) => number) {
+    const superseded = new Set<string>();
+    for (const [name, made] of this.madeAt) {
+      const current = generationOf(made.underlay);
+      if (named.has(name)) made.generation = current;
+      else if (made.generation < current) superseded.add(name);
+    }
+    this.forgetMeshes((name) => superseded.has(name));
   }
 
   private forgetMeshes(matches: (name: string) => boolean) {
@@ -87,6 +97,7 @@ export class LayerScene {
       if (!matches(name)) continue;
       this.compositor.gl.deleteBuffer(mesh.buffer);
       this.meshes.delete(name);
+      this.madeAt.delete(name);
     }
   }
 

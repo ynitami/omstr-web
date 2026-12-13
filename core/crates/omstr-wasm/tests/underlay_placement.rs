@@ -9,7 +9,7 @@ use omstr_ocad::{
 };
 use omstr_symbolize::scene_mesh::SceneMesh;
 use omstr_symbolize::symbolizer::Symbolizer;
-use omstr_wasm::{build_underlay_scene, counting_ids, ArchiveBuilder, ArchiveContents, CanvasSession, MapDocument, ProjectFile};
+use omstr_wasm::{build_underlay_scene, counting_ids, ArchiveBuilder, ArchiveContents, CanvasProbe, CanvasSession, MapDocument, ProjectFile};
 use omstr_underlay::reference_bounds;
 use serde_json::{json, Value};
 
@@ -309,6 +309,21 @@ fn undoing_and_redoing_a_registration_bring_back_the_scene_and_bounds_of_each_pl
     assert!(session.redo());
     assert_eq!(whole_layer(&mut session), after);
     assert_eq!(freshly_built(&session).0, after.0);
+}
+
+#[test]
+fn the_canvas_probe_moves_an_ocad_underlay_like_a_registration_does() {
+    let mut session = loaded_session(event_with_ocad(AffineTransform2D::IDENTITY, false));
+    let (before_name, before_extent) = whole_layer(&mut session);
+    let generation = session.underlay_generation(MAP).unwrap();
+    CanvasProbe::move_underlay(&mut session, MAP, 10.0, 5.0).unwrap();
+    let (after_name, after_extent) = whole_layer(&mut session);
+    assert_ne!(after_name, before_name);
+    assert_rect_near(after_extent, shifted(before_extent, 10.0, 5.0), 1e-6);
+    assert!(session.underlay_generation(MAP).unwrap() > generation);
+    assert_eq!(freshly_built(&session).0, after_name);
+    CanvasProbe::move_underlay(&mut session, MAP, -10.0, -5.0).unwrap();
+    assert_eq!(whole_layer(&mut session), (before_name, before_extent));
 }
 
 #[test]

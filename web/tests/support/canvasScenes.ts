@@ -44,6 +44,8 @@ type CanvasCheckApi = {
   addWhiteRectangle(course: string, rect: [number, number, number, number]): Promise<Opened>;
   moveCourseControl(course: string, index: number, dx: number, dy: number): Promise<Opened>;
   dropNorthLineSymbols(underlay: string): Promise<Opened>;
+  moveUnderlay(underlay: string, dx: number, dy: number, read: RenderRequest): Promise<{ during: Rendered; drewWhileBuilding: boolean; opened: Opened; meshes: string[] }>;
+  liveMeshes(): string[];
   setDisplay(underlay: string, dimPercent: number, grayscale: boolean): Promise<Opened>;
   setPurpleBlend(underlay: string, multiply: boolean, reload: boolean): Promise<Opened>;
   setLowerPurplePosition(underlay: string, position: number | null, reload: boolean): Promise<Opened>;

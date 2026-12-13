@@ -65,6 +65,18 @@ impl CanvasProbe {
         })
     }
 
+    pub fn move_underlay(session: &mut CanvasSession, underlay: &str, dx: f64, dy: f64) -> Result<(), JsError> {
+        let id = session.underlay_id(underlay)?;
+        session.edited(|event| {
+            let found = event.underlays.iter_mut().find(|candidate| candidate.id == id).ok_or("下絵が無い")?;
+            found.to_reference.tx += dx;
+            found.to_reference.ty += dy;
+            Ok(())
+        })?;
+        session.after_change();
+        Ok(())
+    }
+
     pub fn drop_north_line_symbols(session: &mut CanvasSession, underlay: &str) -> Result<(), JsError> {
         let id = session.underlay_id(underlay)?;
         session.edited(|event| {
