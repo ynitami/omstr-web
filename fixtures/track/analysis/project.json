@@ -1,0 +1,556 @@
+{
+  "event": {
+    "assignments": {
+      "competitors": [],
+      "teamLegs": []
+    },
+    "classes": [],
+    "competitors": [],
+    "controls": [
+      {
+        "code": "S",
+        "description": {},
+        "id": "S",
+        "kind": "start",
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "31",
+        "description": {},
+        "id": "31",
+        "kind": "control",
+        "position": {
+          "x": 25.0,
+          "y": 18.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "32",
+        "description": {},
+        "id": "32",
+        "kind": "control",
+        "position": {
+          "x": 52.0,
+          "y": 6.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "33",
+        "description": {},
+        "id": "33",
+        "kind": "control",
+        "position": {
+          "x": 43.0,
+          "y": -32.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "34",
+        "description": {},
+        "id": "34",
+        "kind": "control",
+        "position": {
+          "x": 12.0,
+          "y": -26.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "35",
+        "description": {},
+        "id": "35",
+        "kind": "control",
+        "position": {
+          "x": -15.0,
+          "y": -6.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "36",
+        "description": {},
+        "id": "36",
+        "kind": "control",
+        "position": {
+          "x": 25.0,
+          "y": -8.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "37",
+        "description": {},
+        "id": "37",
+        "kind": "control",
+        "position": {
+          "x": 45.0,
+          "y": -15.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "38",
+        "description": {},
+        "id": "38",
+        "kind": "control",
+        "position": {
+          "x": 6.0,
+          "y": -20.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "41",
+        "description": {},
+        "id": "41",
+        "kind": "control",
+        "position": {
+          "x": 38.0,
+          "y": 25.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "42",
+        "description": {},
+        "id": "42",
+        "kind": "control",
+        "position": {
+          "x": 40.0,
+          "y": -1.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "F",
+        "description": {},
+        "id": "F",
+        "kind": "finish",
+        "position": {
+          "x": -4.0,
+          "y": 4.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "S2",
+        "description": {},
+        "id": "S2",
+        "kind": "start",
+        "position": {
+          "x": 100.0,
+          "y": 0.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "61",
+        "description": {},
+        "id": "61",
+        "kind": "control",
+        "position": {
+          "x": 130.0,
+          "y": 0.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "62",
+        "description": {},
+        "id": "62",
+        "kind": "control",
+        "position": {
+          "x": 170.0,
+          "y": 0.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "63",
+        "description": {},
+        "id": "63",
+        "kind": "control",
+        "position": {
+          "x": 170.0,
+          "y": 30.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "64",
+        "description": {},
+        "id": "64",
+        "kind": "control",
+        "position": {
+          "x": 130.0,
+          "y": 30.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "65",
+        "description": {},
+        "id": "65",
+        "kind": "control",
+        "position": {
+          "x": 100.0,
+          "y": 30.0
+        },
+        "similarFeature": false
+      },
+      {
+        "code": "F2",
+        "description": {},
+        "id": "F2",
+        "kind": "finish",
+        "position": {
+          "x": 100.0,
+          "y": 15.0
+        },
+        "similarFeature": false
+      }
+    ],
+    "courses": [
+      {
+        "elements": [
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "S",
+              "id": "S@1"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "31",
+              "id": "31@2"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "32",
+              "id": "32@3"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "33",
+              "id": "33@4"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "34",
+              "id": "34@5"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "35",
+              "id": "35@6"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "F",
+              "id": "F@7"
+            }
+          }
+        ],
+        "id": "straight",
+        "kind": "individual",
+        "legs": [],
+        "name": "straight",
+        "omitsNorthLines": false,
+        "printScale": 10000,
+        "symbolHiding": []
+      },
+      {
+        "elements": [
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "S",
+              "id": "S@10"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "31",
+              "id": "31@11"
+            }
+          },
+          {
+            "fork": "fork"
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "32",
+              "id": "32@12"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "F",
+              "id": "F@13"
+            }
+          }
+        ],
+        "id": "forked",
+        "kind": "individual",
+        "legs": [],
+        "name": "forked",
+        "omitsNorthLines": false,
+        "printScale": 10000,
+        "symbolHiding": []
+      },
+      {
+        "elements": [
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "S",
+              "id": "S@17"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "31",
+              "id": "31@18"
+            }
+          },
+          {
+            "loop": {
+              "branches": [
+                {
+                  "elements": [
+                    {
+                      "control": {
+                        "circleGaps": [],
+                        "controlID": "37",
+                        "id": "37@15"
+                      }
+                    }
+                  ],
+                  "id": "loop-a"
+                },
+                {
+                  "elements": [
+                    {
+                      "control": {
+                        "circleGaps": [],
+                        "controlID": "38",
+                        "id": "38@16"
+                      }
+                    }
+                  ],
+                  "id": "loop-b"
+                }
+              ],
+              "center": {
+                "circleGaps": [],
+                "controlID": "36",
+                "id": "36@14"
+              },
+              "id": "loop"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "F",
+              "id": "F@19"
+            }
+          }
+        ],
+        "id": "butterfly",
+        "kind": "individual",
+        "legs": [],
+        "name": "butterfly",
+        "omitsNorthLines": false,
+        "printScale": 10000,
+        "symbolHiding": []
+      },
+      {
+        "elements": [
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "S2",
+              "id": "S2@20"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "61",
+              "id": "61@21"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "62",
+              "id": "62@22"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "63",
+              "id": "63@23"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "64",
+              "id": "64@24"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "65",
+              "id": "65@25"
+            }
+          },
+          {
+            "control": {
+              "circleGaps": [],
+              "controlID": "F2",
+              "id": "F2@26"
+            }
+          }
+        ],
+        "id": "mapped",
+        "kind": "individual",
+        "legs": [],
+        "name": "mapped",
+        "omitsNorthLines": false,
+        "printScale": 10000,
+        "symbolHiding": []
+      }
+    ],
+    "custom": {
+      "colors": [],
+      "objects": [],
+      "symbols": []
+    },
+    "drawnNorthLines": {
+      "angleDegrees": 0.0,
+      "angleReference": "mapUp",
+      "color": {
+        "blue": 0.0,
+        "green": 0.0,
+        "red": 0.0
+      },
+      "extent": "whiteAreaWhenUnderlayHasNone",
+      "lineWidth": {
+        "unit": "printMillimetres",
+        "value": 0.25
+      },
+      "purpleSide": "belowPurple",
+      "spacing": {
+        "unit": "mapMillimetres",
+        "value": 30.0
+      }
+    },
+    "forks": [
+      {
+        "branches": [
+          {
+            "elements": [
+              {
+                "control": {
+                  "circleGaps": [],
+                  "controlID": "41",
+                  "id": "41@8"
+                }
+              }
+            ],
+            "id": "fork-a"
+          },
+          {
+            "elements": [
+              {
+                "control": {
+                  "circleGaps": [],
+                  "controlID": "42",
+                  "id": "42@9"
+                }
+              }
+            ],
+            "id": "fork-b"
+          }
+        ],
+        "id": "fork"
+      }
+    ],
+    "georeferencing": {
+      "manualPoints": [],
+      "mode": "automatic"
+    },
+    "mapScale": 10000,
+    "name": "合成の大会",
+    "referenceUnderlayID": "map",
+    "ruleSet": {
+      "id": "omstr.course-checks",
+      "version": 2
+    },
+    "sheets": [],
+    "specialSymbols": [],
+    "teams": [],
+    "underlays": [
+      {
+        "correspondences": [],
+        "display": {
+          "dimPercent": 0.0,
+          "grayscale": false
+        },
+        "gridReference": {
+          "epsg": 6674,
+          "localOffsetEasting": 0.0,
+          "localOffsetNorthing": 0.0,
+          "mapScale": 10000.0,
+          "originEasting": -91000.0,
+          "originNorthing": -110000.0,
+          "rotationDegrees": 0.0
+        },
+        "id": "map",
+        "kind": "ocad",
+        "northLineSymbols": {
+          "automatic": {}
+        },
+        "purpleBlend": "insert",
+        "relativePath": "map.ocd",
+        "toReference": {
+          "a": 1.0,
+          "b": 0.0,
+          "c": 0.0,
+          "d": 1.0,
+          "tx": 0.0,
+          "ty": 0.0
+        }
+      }
+    ]
+  },
+  "formatVersion": 9
+}
