@@ -12,6 +12,7 @@ export const elements = {
   overlayCanvas: element<HTMLCanvasElement>("map-overlay"),
   mapMenu: element<HTMLDivElement>("map-menu"),
   hint: element<HTMLParagraphElement>("map-hint"),
+  mapCard: element<HTMLDivElement>("map-card"),
   registrationBand: element<HTMLDivElement>("registration-band"),
   registrationSummary: element<HTMLSpanElement>("registration-summary"),
   registrationApply: element<HTMLButtonElement>("registration-apply"),

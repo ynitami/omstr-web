@@ -119,8 +119,15 @@ pub fn every_course_report_with(event: &Event, fonts: &FontLibrary, underlays: &
         .chain(sheet_notices.iter().map(|notice| row(false, notice.message(), destination_json(&notice.destination()))))
         .chain(paper_notices.iter().map(|notice| row(false, notice.message(), destination_json(&notice.destination()))))
         .collect();
+    let mut missing_description: Vec<String> = omstr_edit::document_state::DocumentState::new(event.clone(), crate::canvas::counting_ids())
+        .controls_missing_description(&findings, &[])
+        .into_iter()
+        .map(|id| id.raw_value().to_owned())
+        .collect();
+    missing_description.sort();
     json!({
         "rows": rows,
+        "missingDescription": missing_description,
         "findings": findings.len(),
         "warnings": stage_warnings(&findings).values().sum::<usize>(),
         "maskNotices": mask_notices.len(),

@@ -4,6 +4,7 @@ import type { ProjectSession } from "../storage/projectSession";
 import type { Editor } from "./editor";
 import type { FrameCosts } from "./frameCosts";
 import { elements } from "./editorElements";
+import { naturalLabelWidth } from "./pageForm";
 import type { CheckHold } from "./everyCourseCheck";
 import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt } from "./sessionAnswers";
 
@@ -25,6 +26,7 @@ export function editorTesting(editor: Editor) {
       editor.view.setViewport(centre, pointsPerMm);
       editor.requestFrame();
     },
+    labelWidth: (label: string) => naturalLabelWidth(label),
     fitRect: () => Array.from(editor.session.fit_rect()),
     frames: () => Number(document.body.dataset.frames ?? "0"),
     report: () => editor.report,

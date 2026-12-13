@@ -15,7 +15,12 @@ export class KeyInput {
   }
 
   private keyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || isTextField(event.target) || elements.confirmDialog.open) return;
+    if (event.defaultPrevented || elements.confirmDialog.open) return;
+    if (event.key === "Escape" && this.escapeOffTheCanvas(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    if (isTextField(event.target)) return;
     if (event.ctrlKey && event.metaKey && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
       this.editor.toggleOutline();
@@ -29,6 +34,24 @@ export class KeyInput {
     const action = keyAction(event);
     if (!action) return;
     if (this.run(action)) event.preventDefault();
+  }
+
+  private escapeOffTheCanvas(target: EventTarget | null): boolean {
+    if (!(target instanceof Node)) return false;
+    const { editor } = this;
+    if (elements.mapCard.contains(target) && isTextField(target)) {
+      editor.document.look((session) => session.escape("card"));
+      editor.refresh();
+      return true;
+    }
+    if (elements.sidebar.contains(target)) {
+      if (editor.state.page.openInfo !== null) {
+        editor.document.look((session) => session.close_info());
+        editor.refresh();
+      }
+      return true;
+    }
+    return false;
   }
 
   private stepsPage(event: KeyboardEvent): boolean {
@@ -59,7 +82,7 @@ export class KeyInput {
           editor.menu.close();
           return true;
         }
-        editor.document.look((session) => session.escape());
+        editor.document.look((session) => session.escape("canvas"));
         break;
       case "delete":
         if (onMap) editor.document.edit((session) => session.delete_key());

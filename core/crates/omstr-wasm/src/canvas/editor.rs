@@ -232,6 +232,10 @@ impl CanvasSession {
             status: self.status_view(),
             page: self.page_view(),
             underlays: self.underlay_rows(),
+            selected_window: state.selected_window().map(|id| id.raw_value().to_owned()),
+            card: self.card_view(),
+            controls: self.controls_page_view(),
+            course_settings: self.course_settings_view(),
         }
     }
 }
@@ -396,11 +400,6 @@ impl CanvasSession {
         let redone = self.state.redo();
         self.after_change();
         redone
-    }
-
-    pub fn escape(&mut self) {
-        self.state.cancel_on_escape();
-        self.after_change();
     }
 
     pub fn return_key(&mut self) -> String {

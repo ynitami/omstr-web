@@ -44,6 +44,8 @@ use wasm_bindgen::JsCast;
 use crate::canvas_scenes::{area_triangles, hidden_kind_name};
 use crate::dock::DockChoices;
 
+pub mod card;
+pub mod course_pages;
 pub mod editor;
 pub mod pages;
 pub mod underlay_page;
@@ -233,6 +235,7 @@ pub struct CanvasSession {
     hover: Option<status::Hover>,
     pages: pages::PagePlace,
     open_info: Option<String>,
+    missing_descriptions: std::collections::HashSet<omstr_model::event::ControlID>,
     underlay_files: HashMap<UnderlayID, omstr_underlay::UnderlayFileState>,
 }
 
@@ -255,6 +258,7 @@ impl CanvasSession {
             hover: None,
             pages,
             open_info: None,
+            missing_descriptions: std::collections::HashSet::new(),
             underlay_files: HashMap::new(),
         }
     }

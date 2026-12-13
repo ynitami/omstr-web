@@ -210,7 +210,8 @@ test.describe("ページの行き先", () => {
       const names = (await mapState(pane)).courses.map((course) => course.name);
       for (const name of ["controls", "courseSettings", "classes", "sheets"]) {
         await showPage(pane, name);
-        await expect(pane.getByTestId("sidebar").locator("select")).toHaveCount(0);
+        const choices = await pane.getByTestId("sidebar").locator("select option").allTextContents();
+        expect(choices.filter((choice) => names.includes(choice)), name).toEqual([]);
         const text = (await pane.getByTestId("sidebar").textContent()) ?? "";
         expect(names.every((course) => text.includes(course))).toBe(false);
       }

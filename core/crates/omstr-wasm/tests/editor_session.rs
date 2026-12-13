@@ -114,7 +114,7 @@ fn every_editing_call_counts_exactly_when_the_document_changes() {
     ledger.agrees(&mut map, "Delete", |s| {
         s.delete_key();
     });
-    ledger.agrees(&mut map, "Esc", CanvasSession::escape);
+    ledger.agrees(&mut map, "Esc", |session| session.escape("canvas").expect("canvas は Esc の出どころ"));
     ledger.agrees(&mut map, "字のキー", |s| {
         s.letter_key("c");
     });

@@ -1,6 +1,8 @@
 pub mod canvas_marks;
 pub mod canvas_reading;
 pub mod card;
+pub mod card_keeps_visible;
+pub mod card_stage;
 mod code;
 pub mod control_list;
 pub mod custom;

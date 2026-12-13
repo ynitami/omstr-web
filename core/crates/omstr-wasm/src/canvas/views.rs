@@ -158,6 +158,127 @@ pub struct EditorStateView {
     pub status: CanvasStatusView,
     pub page: PageView,
     pub underlays: Vec<UnderlayRowView>,
+    pub selected_window: Option<String>,
+    pub card: Option<CardView>,
+    pub controls: ControlsPageView,
+    pub course_settings: Option<CourseSettingsView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionCellJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionCellView {
+    pub column: &'static str,
+    pub symbol: Option<String>,
+    pub name: Option<String>,
+    pub text: Option<String>,
+    pub wide: bool,
+    pub help: String,
+    pub label: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ControlRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ControlRowView {
+    pub id: String,
+    pub control: String,
+    pub kind: &'static str,
+    pub kind_title: &'static str,
+    pub mark: String,
+    pub code: String,
+    pub leg_metres: Option<f64>,
+    pub cells: Vec<DescriptionCellView>,
+    pub instruction: Option<DescriptionCellView>,
+    pub selected: bool,
+    pub warns: bool,
+    pub insertion_after: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ControlsPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ControlsPageView {
+    pub rows: Vec<ControlRowView>,
+    pub summary: Option<String>,
+    pub insertion_before_first: bool,
+    pub insertion_title: String,
+    pub shows_pool_controls: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseSettingsJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CourseSettingsView {
+    pub name: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub print_scale: i64,
+    #[cfg_attr(test, ts(type = "number[]"))]
+    pub print_scales: Vec<i64>,
+    pub climb: Option<f64>,
+    pub length_metres: Option<f64>,
+    pub finish_instruction: Option<DescriptionCellView>,
+    pub finish_length: Option<f64>,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CardKindJson"))]
+#[serde(rename_all = "camelCase")]
+pub enum CardKindView {
+    Selection,
+    Group,
+    OtherStage,
+    Section,
+    Trace,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CardJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CardView {
+    pub kind: CardKindView,
+    pub title: String,
+    pub subject: CardSubjectView,
+    pub lines: Vec<String>,
+    pub owner_stage: Option<u32>,
+    pub finish_refusal: Option<String>,
+    pub can_add_to_course: bool,
+    pub delete_question: Option<String>,
+    pub leg: Option<LegCardView>,
+    pub only_current_course: Option<bool>,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CardSubjectJson"))]
+#[serde(rename_all = "camelCase")]
+pub enum CardSubjectView {
+    Control,
+    PoolControl,
+    Leg,
+    Special,
+    Group,
+    Custom,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LegCardJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct LegCardView {
+    pub title: String,
+    pub metres: Option<f64>,
+    pub along_path: bool,
+    pub marked: bool,
+    pub has_gaps: bool,
+    pub shows_shape: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CardPointsJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CardPointsView {
+    pub anchor: Option<[f64; 2]>,
+    pub keeps_visible: Vec<[f64; 2]>,
+    pub keeps_visible_first: Vec<[f64; 2]>,
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq)]
@@ -290,6 +411,16 @@ pub struct PageView {
     pub has_courses: bool,
     pub outline: Vec<OutlineStageView>,
     pub open_info: Option<String>,
+    pub info_text: Option<String>,
+    pub actions: Vec<PageActionView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PageActionJson"))]
+pub struct PageActionView {
+    pub name: &'static str,
+    pub title: &'static str,
+    pub destructive: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -407,11 +538,21 @@ mod generated_typescript {
             CanvasStatusView::decl(&config),
             OutlinePageView::decl(&config),
             OutlineStageView::decl(&config),
+            PageActionView::decl(&config),
             PageView::decl(&config),
             UnderlayKindName::decl(&config),
             PurpleBlendName::decl(&config),
             UnderlayStatusView::decl(&config),
             UnderlayRowView::decl(&config),
+            DescriptionCellView::decl(&config),
+            ControlRowView::decl(&config),
+            ControlsPageView::decl(&config),
+            CourseSettingsView::decl(&config),
+            CardKindView::decl(&config),
+            CardView::decl(&config),
+            CardSubjectView::decl(&config),
+            LegCardView::decl(&config),
+            CardPointsView::decl(&config),
             EditorStateView::decl(&config),
             HitKind::decl(&config),
             WindowHitView::decl(&config),

@@ -1,3 +1,4 @@
+import { rowMenu } from "./pageForm";
 import type { EditorStateJson } from "./wasmTypes";
 
 export const PAGE_VIEW_NAMES = [
@@ -25,6 +26,7 @@ export type SidebarActions = {
   closeMessage(): void;
   addCourse(): void;
   chooseCourse(id: string): void;
+  runPageAction(name: string): void;
 };
 
 export function emptyPageView(): PageView {
@@ -38,6 +40,8 @@ function isPageName(name: string): name is PageName {
 export class Sidebar {
   private readonly title: HTMLElement;
   private readonly reach: HTMLElement;
+  private readonly actionsSlot: HTMLElement;
+  private shownActions = "";
   private readonly message: HTMLElement;
   private readonly messageText: HTMLElement;
   private readonly emptyCourse: HTMLElement;
@@ -57,7 +61,9 @@ export class Sidebar {
     this.reach = document.createElement("span");
     this.reach.className = "reach";
     this.reach.dataset.testid = "sidebar-reach";
-    header.append(this.title, this.reach);
+    this.actionsSlot = document.createElement("span");
+    this.actionsSlot.className = "page-actions";
+    header.append(this.title, this.reach, this.actionsSlot);
     this.message = document.createElement("div");
     this.message.className = "message";
     this.message.dataset.testid = "page-message";
@@ -90,6 +96,7 @@ export class Sidebar {
     this.title.textContent = page.title;
     this.reach.hidden = page.reach === null;
     this.reach.textContent = page.reach ?? "";
+    this.renderActions(state);
     this.message.hidden = state.message === null;
     this.message.dataset.kind = state.message?.kind ?? "";
     this.messageText.textContent = state.message?.text ?? "";
@@ -101,6 +108,14 @@ export class Sidebar {
     }
     this.body.hidden = page.emptyCourse;
     if (!page.emptyCourse) this.views[page.name](this.body, state);
+  }
+
+  private renderActions(state: EditorStateJson): void {
+    const key = JSON.stringify(state.page.actions);
+    if (key === this.shownActions) return;
+    this.shownActions = key;
+    const actions = state.page.actions.map((action) => ({ title: action.title, testid: `page-action-${action.name}`, destructive: action.destructive, perform: () => this.actions.runPageAction(action.name) }));
+    this.actionsSlot.replaceChildren(...(actions.length === 0 ? [] : [rowMenu("page-actions", "ページの操作", actions)]));
   }
 
   private renderEmptyCourse(state: EditorStateJson): void {

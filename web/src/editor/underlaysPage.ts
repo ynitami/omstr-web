@@ -1,4 +1,5 @@
 import type { EditorStateJson, UnderlayRowJson } from "./wasmTypes";
+import { addButton, button, filePicker, formRow, pageBox, rowMenu, sectionCaption } from "./pageForm";
 import type { PageView } from "./sidebar";
 
 export type UnderlayActions = {
@@ -15,42 +16,6 @@ export type UnderlayActions = {
 
 const ACCEPTED = ".ocd,.pdf,.png,.jpg,.jpeg,.tif,.tiff,image/png,image/jpeg,image/tiff,application/pdf";
 
-function filePicker(testid: string, onFile: (file: File) => void): HTMLInputElement {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ACCEPTED;
-  input.hidden = true;
-  input.dataset.testid = testid;
-  input.addEventListener("change", () => {
-    const file = input.files?.[0];
-    input.value = "";
-    if (file) onFile(file);
-  });
-  return input;
-}
-
-function button(text: string, testid: string, action: () => void): HTMLButtonElement {
-  const made = document.createElement("button");
-  made.type = "button";
-  made.textContent = text;
-  made.dataset.testid = testid;
-  made.addEventListener("click", action);
-  return made;
-}
-
-function formRow(label: string, ...content: HTMLElement[]): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "form-row";
-  const caption = document.createElement("span");
-  caption.className = "form-label";
-  caption.textContent = label;
-  const value = document.createElement("div");
-  value.className = "form-value";
-  value.append(...content);
-  row.append(caption, value);
-  return row;
-}
-
 function statusBlock(row: UnderlayRowJson, actions: UnderlayActions): HTMLElement | null {
   const { status } = row;
   if (status.kind === "loaded" || status.kind === "loading") return null;
@@ -61,7 +26,7 @@ function statusBlock(row: UnderlayRowJson, actions: UnderlayActions): HTMLElemen
   text.textContent = status.text;
   block.append(text);
   if (row.status.kind === "missing") {
-    const picker = filePicker("underlay-relink-file", (file) => actions.relinkFile(row.id, file));
+    const picker = filePicker("underlay-relink-file", ACCEPTED, (file) => actions.relinkFile(row.id, file));
     block.append(button("場所を指定…", "underlay-relink", () => picker.click()), picker);
   }
   if (row.status.kind === "changedExtent") {
@@ -93,9 +58,8 @@ function purpleRows(row: UnderlayRowJson, actions: UnderlayActions): HTMLElement
 }
 
 function underlayRow(row: UnderlayRowJson, actions: UnderlayActions): HTMLElement {
-  const box = document.createElement("section");
-  box.className = "page-box underlay-row";
-  box.dataset.testid = "underlay-row";
+  const box = pageBox({ testid: "underlay-row" });
+  box.classList.add("underlay-row");
   box.dataset.id = row.id;
   box.dataset.status = row.status.kind;
   box.dataset.reference = String(row.reference);
@@ -112,14 +76,7 @@ function underlayRow(row: UnderlayRowJson, actions: UnderlayActions): HTMLElemen
     reference.textContent = "基準";
     head.append(reference);
   }
-  const menu = document.createElement("details");
-  menu.className = "row-menu";
-  const summary = document.createElement("summary");
-  summary.textContent = "…";
-  summary.setAttribute("aria-label", "下絵の操作");
-  summary.dataset.testid = "underlay-menu";
-  menu.append(summary, button("外す", "underlay-remove", () => actions.remove(row.id)));
-  head.append(menu);
+  head.append(rowMenu("underlay-menu", "下絵の操作", [{ title: "外す", testid: "underlay-remove", destructive: true, perform: () => actions.remove(row.id) }]));
   const dim = document.createElement("input");
   dim.type = "range";
   dim.min = "0";
@@ -160,15 +117,8 @@ export function underlaysPageView(actions: UnderlayActions): PageView {
     const key = JSON.stringify([state.underlays, state.underlays.map((row) => actions.reducedTo(row.id) ?? null)]);
     if (key === shown && body.childElementCount > 0) return;
     shown = key;
-    const caption = document.createElement("div");
-    caption.className = "section-caption";
-    const title = document.createElement("h3");
-    title.textContent = "下絵";
-    const picker = filePicker("underlay-file", (file) => actions.addFile(file));
-    const add = button("＋", "underlay-add", () => picker.click());
-    add.title = "下絵を足す…";
-    add.setAttribute("aria-label", "下絵を足す…");
-    caption.append(title, add, picker);
+    const picker = filePicker("underlay-file", ACCEPTED, (file) => actions.addFile(file));
+    const caption = sectionCaption("下絵", addButton("下絵を足す…", "underlay-add", () => picker.click()), picker);
     body.replaceChildren(caption, ...state.underlays.map((row) => underlayRow(row, actions)));
   };
 }

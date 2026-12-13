@@ -73,6 +73,7 @@ export type FindingRowJson = { warning: boolean; text: string; destination: Find
 
 export type EveryCourseReport = {
   rows: FindingRowJson[];
+  missingDescription: string[];
   findings: number;
   warnings: number;
   maskNotices: number;

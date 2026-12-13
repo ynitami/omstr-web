@@ -60,16 +60,45 @@
       .findings-row .flag { font-size: 9px; }
       .findings-row .notices { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--notice); }
       .findings-row[aria-current="page"] .notices { color: #fff; }
-      .section-caption { display: flex; align-items: center; gap: 8px; padding: 8px 8px 0; }
+      .section-caption { display: flex; align-items: center; gap: 8px; }
       .section-caption h3 { margin: 0; font-size: 13px; flex: 1; }
-      .page-box { margin: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+      .page-box { box-sizing: border-box; padding: 10px; border: 0.5px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+      .page-box.nested { padding: 8px; border: 0; border-radius: 6px; background: rgb(0 0 0 / 0.04); }
       .underlay-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
       .underlay-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .row-menu { position: relative; }
       .row-menu summary { list-style: none; cursor: pointer; padding: 0 6px; }
-      .row-menu[open] > button { position: absolute; right: 0; z-index: 5; white-space: nowrap; }
-      .form-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px; align-items: center; min-width: 0; }
-      .form-label { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+      .row-menu-items { position: absolute; right: 0; z-index: 5; display: flex; flex-direction: column; background: var(--background); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+      .row-menu-items button { white-space: nowrap; text-align: left; }
+      .row-menu-items button[data-destructive="true"] { color: var(--warn); }
+      .form-row { display: grid; grid-template-columns: var(--label-column, 84px) minmax(0, 1fr); gap: 8px; align-items: baseline; min-width: 0; }
+      .form-label { color: var(--muted); font-size: 12px; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+      .form-checkbox { font-size: 13px; overflow-wrap: anywhere; }
+      .number-with-unit { display: inline-flex; align-items: baseline; gap: 6px; }
+      .number-field { box-sizing: border-box; width: 64px; }
+      .info { position: relative; display: inline-flex; }
+      .info-button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 12px; }
+      .info-note { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: 260px; max-width: calc(100vw - 16px); padding: 12px; background: var(--background); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); font-size: 13px; color: var(--text); }
+      .caption-note { font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .control-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .control-list-header, .control-row-line { display: flex; align-items: center; gap: 4px; padding: 0 4px; min-width: 0; }
+      .control-list-header { font-size: 11px; font-weight: 600; color: var(--muted); }
+      .control-list .order { width: 22px; flex: none; }
+      .control-list .code { width: 34px; flex: none; font-variant-numeric: tabular-nums; }
+      .control-list .leg { width: 42px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+      .control-list .cells { display: inline-flex; flex: none; }
+      .control-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 2px 0; border: 0; border-radius: 4px; background: none; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+      .control-row[data-selected="true"] { background: var(--accent); color: #fff; }
+      .control-row-instruction { padding-left: 116px; }
+      .insertion-mark { height: 2px; margin: 0 4px; background: var(--accent); }
+      .description-cell { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid #999; border-radius: 2px; background: #fff; color: #000; font-size: 8px; overflow: hidden; white-space: nowrap; }
+      .description-cell.wide { width: 120px; height: 15px; }
+      .description-cell.head { border: 0; background: none; color: inherit; font-size: 11px; }
+      .description-cell[data-warns="true"] { border: 2px solid var(--warn); color: var(--warn); font-weight: 700; font-size: 12px; }
+      .description-cell[data-selected="true"] { border: 2px solid var(--accent); }
+      .cell-button { padding: 0; border: 0; background: none; cursor: pointer; }
+      .notice-line { margin: 0; padding: 6px 8px; border-radius: 6px; font-size: 12px; background: rgb(0 0 0 / 0.05); overflow-wrap: anywhere; }
+      .notice-line.warning { color: var(--warn); background: rgb(194 65 12 / 0.1); }
       .form-value { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
       .form-value select, .form-value input[type=range] { min-width: 0; max-width: 100%; }
       .underlay-status p { margin: 0 0 4px; font-size: 12px; overflow-wrap: anywhere; }
@@ -83,6 +112,7 @@
       .sidebar { box-sizing: border-box; width: 300px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
       .page-header { display: flex; align-items: baseline; gap: 8px; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
       .page-header h2 { margin: 0; font-size: 15px; line-height: 44px; }
+      .page-header .page-actions { margin-left: auto; align-self: center; }
       .page-header .reach { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .page-scroll { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
       .message { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 6px; border: 1px solid #d4d4d8; background: #f2f2f4; color: rgb(0 0 0 / 0.88); font-size: 12px; }
@@ -158,6 +188,7 @@
           <canvas class="map" data-testid="map-canvas" tabindex="0" aria-label="地図"></canvas>
           <canvas class="overlay" data-testid="map-overlay"></canvas>
           <p class="hint" data-testid="map-hint"></p>
+          <div class="map-card" data-testid="map-card" role="dialog" aria-label="カード" hidden></div>
           <div class="registration-band" data-testid="registration-band" hidden>
             <strong>位置合わせ中</strong>
             <span data-testid="registration-summary"></span>

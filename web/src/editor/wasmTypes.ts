@@ -22,7 +22,9 @@ export type OutlinePageJson = { name: string, title: string, changed: boolean, a
 
 export type OutlineStageJson = { stage: number, pages: Array<OutlinePageJson>, };
 
-export type PageJson = { name: string, title: string, reach: string | null, panels: Array<string>, emptyCourse: boolean, hasCourses: boolean, outline: Array<OutlineStageJson>, openInfo: string | null, };
+export type PageActionJson = { name: string, title: string, destructive: boolean, };
+
+export type PageJson = { name: string, title: string, reach: string | null, panels: Array<string>, emptyCourse: boolean, hasCourses: boolean, outline: Array<OutlineStageJson>, openInfo: string | null, infoText: string | null, actions: Array<PageActionJson>, };
 
 export type UnderlayKindName = "ocad" | "pdf" | "image";
 
@@ -32,7 +34,25 @@ export type UnderlayStatusJson = { "kind": "loaded" } | { "kind": "missing", tex
 
 export type UnderlayRowJson = { id: string, name: string, kind: UnderlayKindName, reference: boolean, status: UnderlayStatusJson, dimPercent: number, grayscale: boolean, purpleBlend: PurpleBlendName, lowerPurplePosition: number, colors: Array<string>, registering: boolean, };
 
-export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, };
+export type DescriptionCellJson = { column: string, symbol: string | null, name: string | null, text: string | null, wide: boolean, help: string, label: string, };
+
+export type ControlRowJson = { id: string, control: string, kind: string, kindTitle: string, mark: string, code: string, legMetres: number | null, cells: Array<DescriptionCellJson>, instruction: DescriptionCellJson | null, selected: boolean, warns: boolean, insertionAfter: boolean, };
+
+export type ControlsPageJson = { rows: Array<ControlRowJson>, summary: string | null, insertionBeforeFirst: boolean, insertionTitle: string, showsPoolControls: boolean, };
+
+export type CourseSettingsJson = { name: string, printScale: number, printScales: number[], climb: number | null, lengthMetres: number | null, finishInstruction: DescriptionCellJson | null, finishLength: number | null, };
+
+export type CardKindJson = "selection" | "group" | "otherStage" | "section" | "trace";
+
+export type CardJson = { kind: CardKindJson, title: string, subject: CardSubjectJson, lines: Array<string>, ownerStage: number | null, finishRefusal: string | null, canAddToCourse: boolean, deleteQuestion: string | null, leg: LegCardJson | null, onlyCurrentCourse: boolean | null, };
+
+export type CardSubjectJson = "control" | "poolControl" | "leg" | "special" | "group" | "custom";
+
+export type LegCardJson = { title: string, metres: number | null, alongPath: boolean, marked: boolean, hasGaps: boolean, showsShape: boolean, };
+
+export type CardPointsJson = { anchor: [number, number] | null, keepsVisible: Array<[number, number]>, keepsVisibleFirst: Array<[number, number]>, };
+
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 

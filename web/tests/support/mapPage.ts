@@ -219,6 +219,7 @@ declare global {
       revision(): number;
       dockTable(stage: number, paper: boolean): import("../../src/editor/wasmTypes.ts").DockSlotJson[];
       setViewport(centre: Point, pointsPerMm: number): void;
+      labelWidth(label: string): number;
       fitRect(): number[];
       frames(): number;
       drawn(): Promise<number>;

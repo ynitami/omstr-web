@@ -13,6 +13,7 @@ import { elements } from "./editorElements";
 import { EditorMenu } from "./editorMenu";
 import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts, type CheckSources } from "./everyCourseCheck";
+import { controlsPageView, courseSettingsPageView, type CoursePageActions } from "./coursePages";
 import { findingsPageView } from "./findingsPage";
 import { KeyInput } from "./keyInput";
 import { MapView, type MapRect, type Obstructions } from "./mapView";
@@ -45,6 +46,8 @@ export class Editor {
   private missingCharacters = 0;
   readonly check = new EveryCourseCheck((report) => {
     this.report = report;
+    this.document.look((session) => session.set_missing_descriptions(report?.missingDescription ?? []));
+    this.state = this.document.state();
     this.chrome.renderOutline(this.state);
     this.sidebar.render(this.state);
   });
@@ -75,7 +78,19 @@ export class Editor {
   ) {
     this.state = document.state();
     const unreadable = (error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
+    const coursePages: CoursePageActions = {
+      selectControlRow: (id) => this.selectControlRow(id),
+      setShowsPoolControls: (shows) => this.look((session) => session.set_shows_pool_controls(shows)),
+      renameCourse: (name) => this.change((session) => session.rename_course(name)),
+      setPrintScale: (scale) => this.change((session) => session.set_print_scale(scale)),
+      setClimb: (text) => this.change((session) => session.set_climb(text)),
+      setFinishInstructionLength: (text) => this.change((session) => session.set_finish_instruction_length(text)),
+      toggleInfo: (topic) => this.toggleInfo(topic),
+      chooseFinishInstruction: () => undefined,
+    };
     const ownViews: Partial<Record<PageName, PageView>> = {
+      controls: controlsPageView(coursePages),
+      courseSettings: courseSettingsPageView(coursePages),
       findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)),
       underlays: underlaysPageView({
         addFile: (file) => void this.addUnderlayFile(file).catch(unreadable),
@@ -104,7 +119,28 @@ export class Editor {
         this.document.look((session) => session.choose_course(id));
         this.refresh();
       },
+      runPageAction: (name) => this.change((session) => session.run_page_action(name)),
     });
+  }
+
+  look(call: (session: CanvasSession) => unknown): void {
+    this.document.look(call);
+    this.refresh();
+  }
+
+  change(call: (session: CanvasSession) => unknown): void {
+    this.document.edit(call);
+    this.refresh();
+  }
+
+  toggleInfo(topic: string): void {
+    this.look((session) => session.toggle_info(topic));
+  }
+
+  selectControlRow(id: string): void {
+    const focus = this.document.look((session) => session.select_control_row(id));
+    if (focus.length === 2) this.view.setViewport({ x: focus[0], y: focus[1] }, this.view.pointsPerMm);
+    this.refresh();
   }
 
   get session(): CanvasSession {

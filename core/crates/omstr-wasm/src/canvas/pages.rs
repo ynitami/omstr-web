@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
 use super::editor::{stage_number, to_json};
-use super::views::{FindingArrivalView, OutlinePageView, OutlineStageView, PageMenuEntryView, PageMenuGroupView, PageView};
+use super::views::{FindingArrivalView, OutlinePageView, OutlineStageView, PageActionView, PageMenuEntryView, PageMenuGroupView, PageView};
 use super::CanvasSession;
 
 pub struct PagePlace {
@@ -26,6 +26,33 @@ impl PagePlace {
 
 fn page_named(name: &str) -> Result<SidebarPage, JsError> {
     SidebarPage::named(name).ok_or_else(|| JsError::new(&format!("ページ {name} は無い")))
+}
+
+const INFO_TOPICS: [(&str, &str); 20] = [
+    ("course-length", "レッグは直線で測ります。マークトルートと「線に沿う」レッグは経路の長さです。"),
+    ("fork-tree", "枝を押すと、置き場所と地図の代表がその枝に替わります。コントロールを押すとカードが開きます。次に足すコントロールは置き場所に入ります。"),
+    ("course-display", "代表は直すための見え方で、ほかの枝を破線で薄く出します。全体図は PDF と同じ見え方です。"),
+    ("splits", "分割範囲はシートの窓に入れて刷ります。長さ・検査・IOF XML・コースの PDF と OCAD はコース全体のままです。"),
+    ("georeference-points", "＋ を押して地図の点をクリックし、地図サービスからコピーした「緯度, 経度」を貼り付けます。2 点以上で合わせます。3 点からは点ごとの残差が出ます。"),
+    ("symbol-hiding", "ここで隠した記号は、このコースの地図からだけ消えます。ほかのコースと下絵のファイルはそのままです。"),
+    ("hiding-columns", "全体: どこにも描かない。白で: 白の部分にだけ描かない。白い箱の灰色の ✓ は全体で隠しているもの。破線の箱は OCAD で非表示。数はまとめの記号の数（使っていない記号も数える）。"),
+    ("custom-colors", "色は重なり順を持ちます。行の右の段で、下絵との重なりを選びます。同じ段の中は、行の ••• の上へ・下へで並べます。白（マスク）は下絵だけにかかり、カスタムのオブジェクトにはかかりません。"),
+    ("description-table", "地図に貼る表と同じ物です。定義はコントロールのカードで直します。欄の大きさは IOF の 5〜7 mm から選びます（既定は 6 mm）。"),
+    ("sheets", "シートは 1 枚の紙に地図の窓を並べて刷ります。シートに入れたコースも、コースごとの印刷範囲で 1 枚ずつ書き出せます。"),
+    ("windows", "地図だけを窓で切り抜き、コースの記号は切りません。隠す設定はコースのまま。分割範囲の窓の記号と白は、その分割範囲から作ります。窓の順は行をドラッグするか ••• で変えます。"),
+    ("omit-north-lines", "の地図・PDF・OCAD にも磁北線を描きません。シートの見出しの角度も書きません。⌘Z で戻せます。"),
+    ("assignments", "選んだクラスの人数かチーム数だけ、コースの組み合わせを割り当てます。作り直すと前の割り当ては消えます。行の ••• で別のクラスへ移せます。"),
+    ("window-position", "位置は紙の左上から窓の中心まで、向きは時計回りです。"),
+    ("mask-sections", "マスク区間のところだけを白で囲みます。＋ は選んだレッグかコントロールに足し、何も選んでいなければ最初の空いたレッグに足します。地図でレッグを押すと出るカードからも足せます。コントロールだけのマスク区間は、始めと終わりに同じ番号を選んで作ります。"),
+    ("mask-edits", "地図に描いて、白の範囲を足したり除いたりします。上の行から順に適用します。チェックを外すと効かなくなります。"),
+    ("keep-clear", "マスク区間の外のレッグを、この距離まで白から守ります。"),
+    ("mask-radius", "コントロールの周りの白の半径です。"),
+    ("mask-width", "レッグに沿う白の幅です。"),
+    ("finish-instruction", "空なら最後のレッグから決めます。記号を右クリックすると欄を消せます。"),
+];
+
+fn info_topic(id: &str) -> Option<&'static str> {
+    INFO_TOPICS.iter().find(|(topic, _)| *topic == id).map(|(_, text)| *text)
 }
 
 pub fn page_table_json() -> Value {
@@ -150,8 +177,45 @@ impl CanvasSession {
                 })
                 .collect(),
             open_info: self.open_info.clone(),
+            info_text: self.open_info.as_deref().and_then(|id| self.info_text(id)),
+            actions: self.page_actions(),
         }
     }
+
+    fn page_actions(&self) -> Vec<PageActionView> {
+        match self.pages.page {
+            SidebarPage::CourseSettings if self.state.course().is_some() => vec![PageActionView { name: "delete-course", title: "このコースを消す", destructive: true }],
+            _ => Vec::new(),
+        }
+    }
+
+    fn info_text(&self, id: &str) -> Option<String> {
+        let text = info_topic(id)?;
+        let course = self.state.course();
+        Some(match id {
+            "course-length" if course.is_some_and(|course| course.has_forking_elements()) => format!("代表のバリエーションの長さです。{text}"),
+            "omit-north-lines" => format!("{}{text}", course.map_or("", |course| course.name.as_str())),
+            _ => text.to_string(),
+        })
+    }
+
+    fn escape_from(&mut self, origin: EscapeOrigin) {
+        if self.open_info.take().is_some() {
+            return;
+        }
+        match origin {
+            EscapeOrigin::Canvas => self.state.escape_from_canvas(self.pages.page),
+            EscapeOrigin::Card => {
+                self.state.cancel_on_escape();
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EscapeOrigin {
+    Canvas,
+    Card,
 }
 
 #[wasm_bindgen]
@@ -189,6 +253,36 @@ impl CanvasSession {
     pub fn open_findings(&mut self) {
         self.show_entry(PageEntry::Outline(SidebarPage::Findings));
         self.after_change();
+    }
+
+    pub fn toggle_info(&mut self, id: &str) -> Result<(), JsError> {
+        info_topic(id).ok_or_else(|| JsError::new(&format!("説明 {id} は無い")))?;
+        self.open_info = if self.open_info.as_deref() == Some(id) { None } else { Some(id.to_string()) };
+        Ok(())
+    }
+
+    pub fn run_page_action(&mut self, name: &str) -> Result<(), JsError> {
+        if !self.page_actions().iter().any(|action| action.name == name) {
+            return Err(JsError::new(&format!("このページに操作 {name} は無い")));
+        }
+        self.state.delete_current_course();
+        self.after_change();
+        Ok(())
+    }
+
+    pub fn close_info(&mut self) {
+        self.open_info = None;
+    }
+
+    pub fn escape(&mut self, origin: &str) -> Result<(), JsError> {
+        let origin = match origin {
+            "canvas" => EscapeOrigin::Canvas,
+            "card" => EscapeOrigin::Card,
+            _ => return Err(JsError::new(&format!("Esc の出どころ {origin} は無い"))),
+        };
+        self.escape_from(origin);
+        self.after_change();
+        Ok(())
     }
 
     pub fn page_menu() -> String {

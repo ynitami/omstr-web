@@ -30,6 +30,7 @@ export function decodePng(file: Uint8Array): RgbaImage {
   if (!bytes.subarray(0, 8).equals(signature)) throw new Error("PNG の署名が無い");
   let width = 0;
   let height = 0;
+  let channels = 4;
   const idat: Buffer[] = [];
   for (let offset = 8; offset < bytes.length; ) {
     const length = bytes.readUInt32BE(offset);
@@ -39,9 +40,10 @@ export function decodePng(file: Uint8Array): RgbaImage {
       width = body.readUInt32BE(0);
       height = body.readUInt32BE(4);
       const [depth, colorType, , , interlace] = body.subarray(8, 13);
-      if (depth !== 8 || colorType !== 6 || interlace !== 0) {
-        throw new Error(`8 bit の RGBA でインターレース無しの PNG だけを読む（深さ ${depth}・色 ${colorType}・インターレース ${interlace}）`);
+      if (depth !== 8 || (colorType !== 6 && colorType !== 2) || interlace !== 0) {
+        throw new Error(`8 bit の RGBA か RGB でインターレース無しの PNG だけを読む（深さ ${depth}・色 ${colorType}・インターレース ${interlace}）`);
       }
+      channels = colorType === 6 ? 4 : 3;
     } else if (type === "IDAT") {
       idat.push(body);
     } else if (type === "IEND") {
@@ -50,22 +52,28 @@ export function decodePng(file: Uint8Array): RgbaImage {
     offset += 12 + length;
   }
   const raw = inflateSync(Buffer.concat(idat));
-  const stride = width * 4;
+  const stride = width * channels;
   const data = new Uint8Array(stride * height);
   for (let row = 0; row < height; row++) {
     const filter = raw[row * (stride + 1)];
     const line = raw.subarray(row * (stride + 1) + 1, (row + 1) * (stride + 1));
     const out = row * stride;
     for (let i = 0; i < stride; i++) {
-      const left = i >= 4 ? data[out + i - 4] : 0;
+      const left = i >= channels ? data[out + i - channels] : 0;
       const up = row > 0 ? data[out - stride + i] : 0;
-      const upLeft = row > 0 && i >= 4 ? data[out - stride + i - 4] : 0;
+      const upLeft = row > 0 && i >= channels ? data[out - stride + i - channels] : 0;
       const predictor = [0, left, up, (left + up) >> 1, paeth(left, up, upLeft)][filter];
       if (predictor === undefined) throw new Error(`PNG の行の filter ${filter} を知らない`);
       data[out + i] = (line[i] + predictor) & 0xff;
     }
   }
-  return { width, height, data };
+  if (channels === 4) return { width, height, data };
+  const rgba = new Uint8Array(width * height * 4);
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    rgba.set(data.subarray(pixel * 3, pixel * 3 + 3), pixel * 4);
+    rgba[pixel * 4 + 3] = 255;
+  }
+  return { width, height, data: rgba };
 }
 
 function chunk(type: string, body: Uint8Array) {
