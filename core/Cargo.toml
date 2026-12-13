@@ -13,6 +13,7 @@ publish = false
 omstr-model = { path = "crates/omstr-model" }
 omstr-ocad = { path = "crates/omstr-ocad" }
 omstr-path = { path = "crates/omstr-path" }
+omstr-rules = { path = "crates/omstr-rules" }
 omstr-symbolize = { path = "crates/omstr-symbolize" }
 omstr-text = { path = "crates/omstr-text" }
 omstr-underlay = { path = "crates/omstr-underlay" }

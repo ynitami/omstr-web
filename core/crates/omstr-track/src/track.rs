@@ -23,6 +23,38 @@ impl Default for TrackSettings {
     }
 }
 
+/// 標高が気圧計から来たように見える決まり。GPS の標高は点ごとに数 m 揺れ、1 m 刻みのことが多い
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarometricSettings {
+    pub min_points: usize,
+    pub max_step_m: f64,
+    pub step_percentile: f64,
+    pub max_bend_m: f64,
+}
+
+impl Default for BarometricSettings {
+    fn default() -> Self {
+        BarometricSettings { min_points: 30, max_step_m: 0.5, step_percentile: 0.1, max_bend_m: 0.5 }
+    }
+}
+
+/// 時刻順の標高から、気圧計の標高らしいかを決める。隣どうしの差の細かさ（0 でない差の小さいほうの分位）と、2 階差の中央値の小ささの両方を見る
+pub fn looks_barometric(elevations: &[f64], settings: &BarometricSettings) -> bool {
+    if elevations.len() < settings.min_points.max(3) {
+        return false;
+    }
+    let mut steps: Vec<f64> = elevations.windows(2).map(|pair| (pair[1] - pair[0]).abs()).filter(|step| *step > 1e-6).collect();
+    if steps.is_empty() {
+        return false;
+    }
+    steps.sort_by(f64::total_cmp);
+    let fine_step = steps[((steps.len() - 1) as f64 * settings.step_percentile).round() as usize];
+    let mut bends: Vec<f64> = elevations.windows(3).map(|w| (w[2] - 2.0 * w[1] + w[0]).abs()).collect();
+    bends.sort_by(f64::total_cmp);
+    let bend = bends[bends.len() / 2];
+    fine_step <= settings.max_step_m && bend <= settings.max_bend_m
+}
+
 /// 1 秒ごとに並べ直した軌跡。smoothed は前後 smoothing_s 秒の平均で、距離と通過の判定に使う
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
@@ -155,6 +187,31 @@ mod tests {
 
     fn sample(time: f64, x: f64) -> Sample {
         Sample { time, position: Xy::new(x, 0.0), elevation: Some(time), heart_rate: None, cadence: None }
+    }
+
+    fn wave(i: usize) -> f64 {
+        100.0 + 8.0 * (i as f64 / 40.0).sin()
+    }
+
+    fn jitter(i: usize) -> f64 {
+        ((i as u64).wrapping_mul(6_364_136_223_846_793_005) >> 33) as f64 % 9.0 - 4.0
+    }
+
+    #[test]
+    fn smooth_finely_stepped_elevation_looks_barometric() {
+        let smooth: Vec<f64> = (0..200).map(|i| (wave(i) * 10.0).round() / 10.0).collect();
+        assert!(looks_barometric(&smooth, &BarometricSettings::default()));
+    }
+
+    #[test]
+    fn jumpy_or_whole_metre_elevation_does_not_look_barometric() {
+        let settings = BarometricSettings::default();
+        let jumpy: Vec<f64> = (0..200).map(|i| wave(i) + 0.37 * jitter(i)).collect();
+        assert!(!looks_barometric(&jumpy, &settings));
+        let whole_metres: Vec<f64> = (0..200).map(|i| (wave(i) * 3.0).round()).collect();
+        assert!(!looks_barometric(&whole_metres, &settings));
+        assert!(!looks_barometric(&[100.0; 200], &settings));
+        assert!(!looks_barometric(&[100.0, 100.1, 100.2], &settings));
     }
 
     #[test]

@@ -28,6 +28,10 @@ if [ "$part" != web ]; then
 
   step "cargo clippy（警告を失敗として扱う）"
   cargo clippy --manifest-path "$root/core/Cargo.toml" --workspace --all-targets --locked -j "$jobs" -- -D warnings
+
+  step "地図を読む機能つきの omstr-track（lint とテスト）"
+  cargo clippy --manifest-path "$root/core/Cargo.toml" -p omstr-track --features ocad --all-targets --locked -j "$jobs" -- -D warnings
+  cargo test --manifest-path "$root/core/Cargo.toml" -p omstr-track --features ocad --locked -j "$jobs"
 fi
 
 if [ "$part" = rust ]; then
@@ -37,6 +41,7 @@ fi
 
 step "cargo build（wasm32-unknown-unknown、ワークスペースの全部）"
 cargo build --manifest-path "$root/core/Cargo.toml" --workspace --locked --target wasm32-unknown-unknown -j "$jobs"
+cargo build --manifest-path "$root/core/Cargo.toml" -p omstr-track --features ocad --lib --locked --target wasm32-unknown-unknown -j "$jobs"
 
 step "境界の crate の WebAssembly"
 "$root/scripts/build-wasm.sh"
@@ -58,6 +63,9 @@ node "$root/scripts/check-comments.mjs"
 
 step "第三者の告知の一覧"
 node "$root/scripts/third-party-list.mjs" --check
+
+step "リポジトリの決まり（依存のライセンスと版、地図のファイル、.ocd の例外、Purple Pen の表示）"
+node "$root/scripts/check-repository-rules.mjs"
 
 step "実地図の環境変数とダミーの .ocd を渡した配信のビルド（web/dist）"
 mkdir -p "$maps_fixture"

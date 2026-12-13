@@ -234,6 +234,7 @@ dependencies = [
  "omstr-model",
  "omstr-ocad",
  "omstr-path",
+ "omstr-rules",
  "serde",
  "serde_json",
 ]
