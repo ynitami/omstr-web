@@ -152,6 +152,7 @@ export class MapRenderer {
   }
 
   async relayer(session: CanvasSession) {
+    this.syncUnderlays(session);
     const building = await buildMissingScenes(session, this.sceneOf, this.ocadBytes);
     this.layerList = building.layers;
     this.scenesBuilt += building.scenesBuilt;

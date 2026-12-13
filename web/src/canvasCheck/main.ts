@@ -207,6 +207,20 @@ async function changeUnderlay(change: (session: CanvasSession) => void, options:
   return relayer();
 }
 
+async function moveUnderlay(underlay: string, dx: number, dy: number, read: RenderRequest) {
+  CanvasProbe.move_underlay(current().session, underlay, dx, dy);
+  let relayered = false;
+  const relayering = relayer().then((opened) => {
+    relayered = true;
+    return opened;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const drewWhileBuilding = !relayered;
+  const during = await render(read);
+  const opened = await relayering;
+  return { during, drewWhileBuilding, opened, meshes: [...current().scene.meshes.keys()] };
+}
+
 function edited(edit: (session: CanvasSession) => void) {
   edit(current().session);
   return relayer();
@@ -230,6 +244,8 @@ window.omstrCanvasCheck = {
   addWhiteRectangle: (course: string, [minX, minY, maxX, maxY]: [number, number, number, number]) => edited((session) => CanvasProbe.add_white_rectangle(session, course, minX, minY, maxX, maxY)),
   moveCourseControl: (course: string, index: number, dx: number, dy: number) => edited((session) => CanvasProbe.move_course_control(session, course, index, dx, dy)),
   dropNorthLineSymbols: (underlay: string) => edited((session) => CanvasProbe.drop_north_line_symbols(session, underlay)),
+  moveUnderlay,
+  liveMeshes: () => [...current().scene.meshes.keys()],
   relayer,
   render,
   renderHandMade,

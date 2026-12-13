@@ -484,7 +484,7 @@ impl CanvasSession {
         }
         let view = self.state.view();
         let layout = view.layout.iter().flat_map(|layout| layout.items.iter().filter_map(|item| item.bounding_box()));
-        let extent = self.bounds.values().copied().chain(layout).reduce(|a, b| a.union(&b));
+        let extent = self.underlays.iter().map(|loaded| loaded.reference_bounds).chain(layout).reduce(|a, b| a.union(&b));
         match extent {
             Some(rect) => vec![rect.min_x(), rect.min_y(), rect.max_x(), rect.max_y()],
             None => vec![-150.0, -150.0, 150.0, 150.0],

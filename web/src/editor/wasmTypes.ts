@@ -100,4 +100,6 @@ export type RegistrationPairJson = { underlay: [number, number], reference: [num
 
 export type RegistrationBandJson = { text: string, canApply: boolean, pairs: Array<RegistrationPairJson>, pending: [number, number] | null, };
 
-export type UnderlayFactsJson = { nativeBounds: [number, number, number, number], mapScale: number | null, lowerPurplePosition: number, };
+export type GridReferenceJson = { originEasting: number, originNorthing: number, rotationDegrees: number, mapScale: number, epsg: number | null, ocadGrid: number | null, localOffsetEasting: number, localOffsetNorthing: number, };
+
+export type UnderlayFactsJson = { nativeBounds: [number, number, number, number], mapScale: number | null, lowerPurplePosition: number, gridReference: GridReferenceJson | null, };

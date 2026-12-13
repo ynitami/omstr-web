@@ -199,7 +199,7 @@ test("ChangingTheWhiteNeverRebuildsTheUnderlayTriangles", async ({ page }) => {
   const underlay = underlayOf(opened);
   const first = await render(page);
   expect(first.frame.drawn.some((id) => id.endsWith("-north")), `${first.frame.drawn}`).toBe(true);
-  expect(first.counters.meshNames.length).toBeGreaterThan(0);
+  expect(first.counters.meshNames.some((name) => name.startsWith(`${underlay}:whole:`))).toBe(true);
   const generation = (await page.evaluate(() => window.omstrCanvasCheck.white()))!.generation;
 
   await page.evaluate(() => window.omstrCanvasCheck.setWhiteOpacity("A", 50));
@@ -224,7 +224,37 @@ test("ChangingTheWhiteNeverRebuildsTheUnderlayTriangles", async ({ page }) => {
 
   await page.evaluate((underlay) => window.omstrCanvasCheck.dropNorthLineSymbols(underlay), underlay);
   const withoutNorth = await render(page);
-  expect(madeSince(moved, withoutNorth).meshes.filter((name) => name === underlay)).toEqual([]);
+  expect(madeSince(moved, withoutNorth).meshes.filter((name) => name.startsWith(`${underlay}:whole:`))).toEqual([]);
+});
+
+function underlaySceneNames(opened: Opened, underlay: string) {
+  return opened.layers.flatMap((layer) => (layer.content.underlay === underlay && layer.content.scene ? [layer.content.scene.name] : []));
+}
+
+test("MovingAnOcadUnderlayDrawsTheOldScenesUntilTheNewOnesAreBuiltThenDropsTheOldOnes", async ({ page }) => {
+  await openCanvasCheck(page);
+  const opened = await openCourseScene(page, "white-window-100-ocad-insert");
+  const underlay = underlayOf(opened);
+  const read = { ...SCENE_VIEW, digest: true };
+  const before = await render(page, read);
+  const oldMeshes = await page.evaluate(() => window.omstrCanvasCheck.liveMeshes());
+  expect(oldMeshes.some((name) => name.startsWith(`${underlay}:whole:`)), `${oldMeshes}`).toBe(true);
+  expect(oldMeshes.some((name) => name.startsWith(`${underlay}:`) && !name.startsWith(`${underlay}:whole:`)), `${oldMeshes}`).toBe(true);
+
+  const moved = await page.evaluate(({ underlay, read }) => window.omstrCanvasCheck.moveUnderlay(underlay, 10, 5, read), { underlay, read });
+  expect(moved.drewWhileBuilding).toBe(true);
+  expect(moved.during.digest).toBe(before.digest);
+  const named = underlaySceneNames(moved.opened, underlay);
+  const left = moved.meshes.filter((name) => name.startsWith(`${underlay}:`));
+  expect(left.filter((name) => oldMeshes.includes(name))).toEqual([]);
+  expect(left.filter((name) => !named.includes(name))).toEqual([]);
+  expect(left.length).toBeGreaterThan(0);
+  expect((await render(page, read)).digest).not.toBe(before.digest);
+
+  const back = await page.evaluate(({ underlay, read }) => window.omstrCanvasCheck.moveUnderlay(underlay, -10, -5, read), { underlay, read });
+  const backLeft = back.meshes.filter((name) => name.startsWith(`${underlay}:`));
+  expect(backLeft.filter((name) => !underlaySceneNames(back.opened, underlay).includes(name))).toEqual([]);
+  expect((await render(page, read)).digest).toBe(before.digest);
 });
 
 test("BendingAtStageThreeLightensTheWhiteUntilPressUp", async ({ page }) => {
