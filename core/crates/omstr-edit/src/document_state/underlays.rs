@@ -20,6 +20,17 @@ pub struct NewUnderlay {
     pub grid_reference: Option<GridReference>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct RemovedReference {
+    content_hash: String,
+    to_reference: AffineTransform2D,
+}
+
+fn scale_through(map_scale: i64, to_reference: &AffineTransform2D) -> i64 {
+    let stretch = to_reference.affine_transform().determinant().abs().sqrt();
+    Some(map_scale as f64 / stretch).filter(|scale| scale.is_finite() && *scale >= 1.0).map_or(map_scale, |scale| scale.round() as i64)
+}
+
 impl DocumentState {
     pub fn add_underlay(&mut self, new: NewUnderlay, centre: Option<MapPoint>) {
         let mut underlay = Underlay::new(new.id.clone(), new.kind, new.relative_path);
@@ -29,6 +40,11 @@ impl DocumentState {
         underlay.lower_purple_position = new.lower_purple_position;
         underlay.grid_reference = new.grid_reference;
         let is_reference = self.event.reference_underlay_id.is_none();
+        let kept_placement = if is_reference { self.placement_of_removed_reference(&underlay) } else { None };
+        if let Some(placement) = kept_placement {
+            underlay.to_reference = placement;
+        }
+        let map_scale = new.map_scale.map(|scale| kept_placement.map_or(scale, |placement| scale_through(scale, &placement)));
         if let (false, Some(centre)) = (is_reference, centre) {
             let bounds = new.native_bounds;
             underlay.to_reference = AffineTransform2D { tx: centre.x - (bounds.min_x + bounds.max_x) / 2.0, ty: centre.y - (bounds.min_y + bounds.max_y) / 2.0, ..AffineTransform2D::IDENTITY };
@@ -39,7 +55,7 @@ impl DocumentState {
             event.underlays.push(underlay);
             if is_reference {
                 event.reference_underlay_id = Some(added);
-                if let Some(scale) = new.map_scale {
+                if let Some(scale) = map_scale {
                     event.map_scale = scale;
                 }
             }
@@ -50,7 +66,21 @@ impl DocumentState {
         }
     }
 
+    fn placement_of_removed_reference(&self, added: &Underlay) -> Option<AffineTransform2D> {
+        let hash = added.content_hash.as_ref().filter(|_| added.kind == UnderlayKind::Ocad)?;
+        self.removed_references.iter().rev().find(|removed| &removed.content_hash == hash).map(|removed| removed.to_reference)
+    }
+
+    fn remember_removed_reference(&mut self, id: &UnderlayID) {
+        let Some(reference) = self.event.reference_underlay().filter(|reference| &reference.id == id && reference.kind == UnderlayKind::Ocad) else { return };
+        let Some(content_hash) = reference.content_hash.clone() else { return };
+        let to_reference = reference.to_reference;
+        self.removed_references.retain(|removed| removed.content_hash != content_hash);
+        self.removed_references.push(RemovedReference { content_hash, to_reference });
+    }
+
     pub fn remove_underlay(&mut self, id: &UnderlayID) {
+        self.remember_removed_reference(id);
         if self.registration().is_some_and(|session| &session.underlay == id) {
             self.cancel_registration();
         }

@@ -126,8 +126,12 @@ fn georeferenced_ocad(map_scale: f64) -> Vec<u8> {
 }
 
 fn added_ocad(session: &mut CanvasSession, id: &str, ocad: &[u8]) {
+    added_ocad_hashed(session, id, ocad, Some("sha256:00"));
+}
+
+fn added_ocad_hashed(session: &mut CanvasSession, id: &str, ocad: &[u8], hash: Option<&str>) {
     let facts: Value = serde_json::from_str(&MapDocument::parse(ocad).unwrap().underlay_facts()).unwrap();
-    let mut request = json!({ "id": id, "kind": "ocad", "relativePath": "map.ocd", "pixelsPerMillimetre": null, "contentHash": "sha256:00", "centre": [0.0, 0.0] });
+    let mut request = json!({ "id": id, "kind": "ocad", "relativePath": "map.ocd", "pixelsPerMillimetre": null, "contentHash": hash, "centre": [0.0, 0.0] });
     for (key, value) in facts.as_object().unwrap() {
         request[key] = value.clone();
     }
@@ -343,4 +347,106 @@ fn adding_the_reference_map_after_an_import_without_it_takes_its_scale_once() {
     assert_eq!(file.align_map_scale("underlay-map", &synthetic_map()), Some(vec![15000.0, 10000.0]));
     assert_eq!(file.align_map_scale("underlay-map", &synthetic_map()), None);
     assert_eq!(ProjectFormat::decode(&file.project_json().unwrap()).unwrap().map_scale, 10000);
+}
+
+const READDED: &str = "READDED";
+const HASH: &str = "sha256:5a86";
+
+fn placed_reference_session(hash: Option<&str>) -> (CanvasSession, Vec<u8>) {
+    let ocad = georeferenced_ocad(10000.0);
+    let mut event = event_with_ocad(turned_scaled_and_moved(), true);
+    event.underlays[0].content_hash = hash.map(str::to_string);
+    event.map_scale = 6667;
+    let mut session = CanvasSession::open(event, counting_ids());
+    let built = build_underlay_scene(&session.project().unwrap(), MAP, &ocad, &whole().to_string()).unwrap();
+    session.load_ocad_underlay(MAP, &ocad, built.native_bounds()).unwrap();
+    (session, ocad)
+}
+
+fn readded(session: &mut CanvasSession, ocad: &[u8], hash: Option<&str>) -> Event {
+    session.remove_underlay(MAP).unwrap();
+    added_ocad_hashed(session, READDED, ocad, hash);
+    ProjectFormat::decode(&session.project().unwrap()).unwrap()
+}
+
+fn readded_underlay(event: &Event) -> &Underlay {
+    event.underlay(&UnderlayID::new(READDED)).unwrap()
+}
+
+fn layer_of_readded(session: &mut CanvasSession, ocad: &[u8]) -> (String, [f64; 4]) {
+    let mut built = build_underlay_scene(&session.project().unwrap(), READDED, ocad, &whole().to_string()).unwrap();
+    let native = built.native_bounds();
+    let name = built.whole_name().unwrap();
+    let extent = mesh_extent(built.take_mesh().unwrap().scene_mesh());
+    session.load_ocad_underlay(READDED, ocad, native.clone()).unwrap();
+    let [min_x, min_y, max_x, max_y] = <[f64; 4]>::try_from(native).unwrap();
+    let placed = reference_bounds(MapRect { min_x, min_y, max_x, max_y }, &readded_underlay(&ProjectFormat::decode(&session.project().unwrap()).unwrap()).to_reference);
+    assert_rect_near(extent, [placed.min_x, placed.min_y, placed.max_x, placed.max_y], 1e-3);
+    let layer = whole_layer(session);
+    assert_eq!(layer.0, name);
+    assert_rect_near(layer.1, extent, 1e-3);
+    layer
+}
+
+#[test]
+fn re_adding_the_removed_reference_ocad_with_the_same_hash_keeps_its_placement() {
+    let (mut session, ocad) = placed_reference_session(Some(HASH));
+    let (_, before_extent) = whole_layer(&mut session);
+    let event = readded(&mut session, &ocad, Some(HASH));
+    assert_eq!(event.reference_underlay_id, Some(UnderlayID::new(READDED)));
+    let underlay = readded_underlay(&event);
+    assert_eq!(underlay.to_reference, turned_scaled_and_moved());
+    let expected = GridReference { epsg: Some(2446), ocad_grid: Some(11023), ..GridReference::new(1200.0, 3400.0, -4.5, 10000.0) };
+    assert_eq!(underlay.grid_reference, Some(expected));
+    assert_eq!(event.map_scale, 6667);
+    let (_, after_extent) = layer_of_readded(&mut session, &ocad);
+    assert_rect_near(after_extent, before_extent, 1e-3);
+}
+
+#[test]
+fn re_adding_a_reference_ocad_with_another_or_no_hash_starts_from_the_identity() {
+    for (removed, added) in [(Some(HASH), Some("sha256:other")), (Some(HASH), None), (None, Some(HASH)), (None, None)] {
+        let (mut session, ocad) = placed_reference_session(removed);
+        let event = readded(&mut session, &ocad, added);
+        assert_eq!(event.reference_underlay_id, Some(UnderlayID::new(READDED)));
+        assert_eq!(readded_underlay(&event).to_reference, AffineTransform2D::IDENTITY, "消した {removed:?}・足した {added:?}");
+        assert_eq!(event.map_scale, 10000);
+    }
+}
+
+#[test]
+fn a_removed_underlay_that_was_not_the_reference_lends_no_placement() {
+    let ocad = georeferenced_ocad(10000.0);
+    let mut event = event_with_ocad(turned_scaled_and_moved(), false);
+    event.underlays[0].content_hash = Some(HASH.to_string());
+    let mut session = CanvasSession::open(event, counting_ids());
+    session.remove_underlay(MAP).unwrap();
+    added_ocad_hashed(&mut session, READDED, &ocad, Some(HASH));
+    let event = ProjectFormat::decode(&session.project().unwrap()).unwrap();
+    assert_eq!(event.reference_underlay_id, Some(UnderlayID::new(READDED)));
+    assert_eq!(readded_underlay(&event).to_reference, AffineTransform2D::IDENTITY);
+}
+
+#[test]
+fn undoing_and_redoing_a_re_added_reference_bring_back_each_placement() {
+    let (mut session, ocad) = placed_reference_session(Some(HASH));
+    let (_, before_extent) = whole_layer(&mut session);
+    readded(&mut session, &ocad, Some(HASH));
+    let placed = layer_of_readded(&mut session, &ocad);
+    assert!(session.undo());
+    assert!(ProjectFormat::decode(&session.project().unwrap()).unwrap().underlays.is_empty());
+    assert!(session.redo());
+    let event = ProjectFormat::decode(&session.project().unwrap()).unwrap();
+    assert_eq!(readded_underlay(&event).to_reference, turned_scaled_and_moved());
+    assert_eq!(event.map_scale, 6667);
+    assert_eq!(layer_of_readded(&mut session, &ocad), placed);
+    assert!(session.undo());
+    assert!(session.undo());
+    let event = ProjectFormat::decode(&session.project().unwrap()).unwrap();
+    assert_eq!(event.reference_underlay_id, Some(UnderlayID::new(MAP)));
+    assert_eq!(event.underlays[0].to_reference, turned_scaled_and_moved());
+    assert_eq!(event.map_scale, 6667);
+    let built = build_underlay_scene(&session.project().unwrap(), MAP, &ocad, &whole().to_string()).unwrap();
+    session.load_ocad_underlay(MAP, &ocad, built.native_bounds()).unwrap();
+    assert_rect_near(whole_layer(&mut session).1, before_extent, 1e-3);
 }
