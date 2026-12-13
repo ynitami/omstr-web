@@ -65,7 +65,7 @@ export type UnderlaySceneMesh = {
   origin: [number, number];
 };
 
-export type BuiltUnderlayScene = { bounds: RectFields; mesh: UnderlaySceneMesh | null };
+export type BuiltUnderlayScene = { nativeBounds: RectFields; wholeName: string | null; mesh: UnderlaySceneMesh | null };
 
 export type StageProgressReport = { number: number; warnings: number; complete: boolean | null };
 

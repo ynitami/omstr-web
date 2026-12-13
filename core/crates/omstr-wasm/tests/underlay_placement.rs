@@ -1,6 +1,6 @@
 use omstr_model::event::{Event, Underlay, UnderlayID, UnderlayKind};
 use omstr_model::geodesy::GridReference;
-use omstr_model::primitives::{AffineTransform2D, MapPoint};
+use omstr_model::primitives::{AffineTransform2D, MapPoint, MapRect};
 use omstr_model::project_format::ProjectFormat;
 use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_ocad::{
@@ -10,6 +10,7 @@ use omstr_ocad::{
 use omstr_symbolize::scene_mesh::SceneMesh;
 use omstr_symbolize::symbolizer::Symbolizer;
 use omstr_wasm::{build_underlay_scene, counting_ids, ArchiveBuilder, ArchiveContents, CanvasSession, MapDocument, ProjectFile};
+use omstr_underlay::reference_bounds;
 use serde_json::{json, Value};
 
 const MAP: &str = "MAP";
@@ -37,8 +38,9 @@ fn event_with_ocad(to_reference: AffineTransform2D, reference: bool) -> Event {
 fn built(event: &Event, request: &Value) -> (SceneMesh, [f64; 4]) {
     let project = ProjectFormat::encode(event).unwrap();
     let mut scene = build_underlay_scene(&project, MAP, &repository("fixtures/rules/rules-map.ocd"), &request.to_string()).unwrap();
-    let bounds = <[f64; 4]>::try_from(scene.bounds()).unwrap();
-    (scene.take_mesh().unwrap().scene_mesh().clone(), bounds)
+    let [min_x, min_y, max_x, max_y] = <[f64; 4]>::try_from(scene.native_bounds()).unwrap();
+    let placed = reference_bounds(MapRect { min_x, min_y, max_x, max_y }, &event.underlays[0].to_reference);
+    (scene.take_mesh().unwrap().scene_mesh().clone(), [placed.min_x, placed.min_y, placed.max_x, placed.max_y])
 }
 
 fn whole() -> Value {
@@ -233,4 +235,97 @@ fn a_removed_underlay_leaves_its_map_out_of_the_archive_and_undoing_the_removal_
     assert_eq!(archived_map_ids(&session, &maps), Vec::<String>::new());
     assert!(session.undo());
     assert_eq!(archived_map_ids(&session, &maps), [MAP]);
+}
+
+const TOLERANCE: f64 = 4.0 / 3.0;
+
+fn loaded_session(event: Event) -> CanvasSession {
+    let mut session = CanvasSession::open(event, counting_ids());
+    let ocad = repository("fixtures/rules/rules-map.ocd");
+    let built = build_underlay_scene(&session.project().unwrap(), MAP, &ocad, &whole().to_string()).unwrap();
+    session.load_ocad_underlay(MAP, &ocad, built.native_bounds()).unwrap();
+    session
+}
+
+fn whole_layer(session: &mut CanvasSession) -> (String, [f64; 4]) {
+    let layers: Value = serde_json::from_str(&session.layers()).unwrap();
+    let layer = layers.as_array().unwrap().iter().find(|layer| layer["content"]["kind"] == "underlay" && layer["content"]["scene"]["request"]["kind"] == "whole").unwrap();
+    let extent = <[f64; 4]>::try_from(layer["extent"].as_array().unwrap().iter().map(|value| value.as_f64().unwrap()).collect::<Vec<_>>()).unwrap();
+    (layer["content"]["scene"]["name"].as_str().unwrap().to_string(), extent)
+}
+
+fn click(session: &mut CanvasSession, x: f64, y: f64) {
+    session.press_with(x, y, TOLERANCE, 1, 0).unwrap();
+    session.release();
+}
+
+fn registered_by(session: &mut CanvasSession, dx: f64, dy: f64) {
+    session.enter_stage(1).unwrap();
+    session.start_registration(MAP).unwrap();
+    for (x, y) in [(0.0, 0.0), (100.0, 0.0)] {
+        click(session, x, y);
+        click(session, x + dx, y + dy);
+    }
+    session.apply_registration();
+}
+
+fn shifted(rect: [f64; 4], dx: f64, dy: f64) -> [f64; 4] {
+    [rect[0] + dx, rect[1] + dy, rect[2] + dx, rect[3] + dy]
+}
+
+fn freshly_built(session: &CanvasSession) -> (String, [f64; 4]) {
+    let mut built = build_underlay_scene(&session.project().unwrap(), MAP, &repository("fixtures/rules/rules-map.ocd"), &whole().to_string()).unwrap();
+    let name = built.whole_name().unwrap();
+    (name, mesh_extent(built.take_mesh().unwrap().scene_mesh()))
+}
+
+#[test]
+fn registering_an_ocad_underlay_names_a_new_whole_scene_and_moves_its_bounds() {
+    let mut session = loaded_session(event_with_ocad(AffineTransform2D::IDENTITY, false));
+    let (before_name, before_extent) = whole_layer(&mut session);
+    let before_generation = session.underlay_generation(MAP).unwrap();
+    registered_by(&mut session, 10.0, 5.0);
+    let (after_name, after_extent) = whole_layer(&mut session);
+    assert_ne!(after_name, before_name);
+    assert_rect_near(after_extent, shifted(before_extent, 10.0, 5.0), 1e-6);
+    assert!(session.underlay_generation(MAP).unwrap() > before_generation);
+    let (built_name, built_extent) = freshly_built(&session);
+    assert_eq!(built_name, after_name);
+    assert_rect_near(built_extent, after_extent, 1e-3);
+    assert_rect_near(<[f64; 4]>::try_from(session.fit_rect()).unwrap(), after_extent, 1e-6);
+}
+
+#[test]
+fn undoing_and_redoing_a_registration_bring_back_the_scene_and_bounds_of_each_placement() {
+    let mut session = loaded_session(event_with_ocad(AffineTransform2D::IDENTITY, false));
+    let before = whole_layer(&mut session);
+    registered_by(&mut session, 10.0, 5.0);
+    let after = whole_layer(&mut session);
+    let generation = session.underlay_generation(MAP).unwrap();
+    assert!(session.undo());
+    assert_eq!(whole_layer(&mut session), before);
+    assert_eq!(freshly_built(&session).0, before.0);
+    assert!(session.underlay_generation(MAP).unwrap() > generation);
+    assert!(session.redo());
+    assert_eq!(whole_layer(&mut session), after);
+    assert_eq!(freshly_built(&session).0, after.0);
+}
+
+#[test]
+fn changing_only_the_purple_blend_keeps_the_whole_scene_name() {
+    let mut session = loaded_session(event_with_ocad(turned_scaled_and_moved(), true));
+    let before = whole_layer(&mut session);
+    let generation = session.underlay_generation(MAP).unwrap();
+    session.set_purple_blend(MAP, true).unwrap();
+    assert!(session.underlay_generation(MAP).unwrap() > generation);
+    assert_eq!(whole_layer(&mut session), before);
+}
+
+#[test]
+fn adding_the_reference_map_after_an_import_without_it_takes_its_scale_once() {
+    let mut file = ProjectFile::from_project_json(&sample_with_map_scale(15000, AffineTransform2D::IDENTITY)).unwrap();
+    assert!(file.relink_underlay("underlay-map", "added.ocd"));
+    assert_eq!(file.align_map_scale("underlay-map", &synthetic_map()), Some(vec![15000.0, 10000.0]));
+    assert_eq!(file.align_map_scale("underlay-map", &synthetic_map()), None);
+    assert_eq!(ProjectFormat::decode(&file.project_json().unwrap()).unwrap().map_scale, 10000);
 }

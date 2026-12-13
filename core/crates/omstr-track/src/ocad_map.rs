@@ -7,7 +7,7 @@ use omstr_ocad::{
     OcadObjectType, OcadParameterString, OcadParameterType, OcadSymbol, OcadSymbolElement, OcadSymbolKind, OcadTextSymbol,
 };
 use omstr_model::event::RuleSetReference;
-use omstr_rules::{FeatureOrigin, FeatureShape, RuleSet, UnderlayFeatures};
+use omstr_rules::{ocad_grid_reference, FeatureOrigin, FeatureShape, RuleSet, UnderlayFeatures};
 
 use crate::frame::MapGeoreference;
 use crate::map::{
@@ -40,17 +40,7 @@ impl MapFeatures {
     pub fn from_ocad_for_course(bytes: &[u8], course: &MapGeoreference, contour_interval_m: f64) -> Result<MapFeatures, String> {
         check_contour_interval(contour_interval_m).map_err(|problem| problem.to_string())?;
         let file = parse(bytes)?;
-        let parameters = file.real_world_scale_parameters().ok_or("地図の OCAD に実座標（縮尺の設定）がありません")?;
-        let reference = GridReference {
-            origin_easting: parameters.real_world_offset_x,
-            origin_northing: parameters.real_world_offset_y,
-            rotation_degrees: parameters.angle_degrees,
-            map_scale: parameters.map_scale,
-            epsg: parameters.epsg,
-            ocad_grid: parameters.grid_and_zone,
-            local_offset_easting: parameters.local_easting_offset.unwrap_or(0.0),
-            local_offset_northing: parameters.local_northing_offset.unwrap_or(0.0),
-        };
+        let reference = ocad_grid_reference(&file).ok_or("地図の OCAD に実座標（縮尺の設定）がありません")?;
         let map = Georeferencer::from_reference(&reference, CoordinateSystemCatalog::bundled()).map_err(|problem| problem.explanation())?;
         let course = course.georeferencer();
         if map.projection != course.projection {

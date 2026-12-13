@@ -380,8 +380,9 @@ async function addMap(underlayId: string, file: File): Promise<void> {
   try {
     await open.putMap(underlayId, bytes);
     open.relinkUnderlay(underlayId, file.name);
+    const scaleChange = open.alignMapScale(underlayId, bytes);
     await open.saveNow();
-    openedStatus.textContent = `下絵 ${underlayId} に「${file.name}」を足しました。`;
+    openedStatus.textContent = `下絵 ${underlayId} に「${file.name}」を足しました。${mapScaleChangeMessage(scaleChange)}`;
   } catch (error) {
     openedStatus.textContent = problemText(error);
   }

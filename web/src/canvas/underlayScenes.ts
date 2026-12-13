@@ -15,8 +15,8 @@ async function buildScene(session: CanvasSession, ocad: Uint8Array, job: { under
 
 export async function loadOcadUnderlay(session: CanvasSession, scene: LayerScene, underlay: string, ocad: Uint8Array) {
   const built = await buildScene(session, ocad, { underlay, request: { kind: "whole" } });
-  session.load_ocad_underlay(underlay, ocad, Float64Array.from(built.bounds));
-  if (built.mesh) scene.addMesh(underlay, underlay, built.mesh);
+  session.load_ocad_underlay(underlay, ocad, Float64Array.from(built.nativeBounds));
+  if (built.mesh && built.wholeName) scene.addMesh(underlay, built.wholeName, built.mesh);
 }
 
 function jobsOf(session: CanvasSession, scene: LayerScene, layers: LayerJson[], ocad: ReadonlyMap<string, Uint8Array>, empty: ReadonlySet<string>): SceneJob[] {
@@ -27,6 +27,7 @@ function jobsOf(session: CanvasSession, scene: LayerScene, layers: LayerJson[], 
     const content = layer.content;
     if (content.kind !== "underlay" || !ocad.has(content.underlay)) continue;
     const name = content.scene.name;
+    if (content.scene.request.kind === "whole") scene.forgetOtherWholeScenes(content.underlay, name);
     if (scene.meshes.has(name) || named.has(name)) continue;
     named.add(name);
     missing.push({ underlay: content.underlay, name, request: content.scene.request, hidden: false });

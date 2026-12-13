@@ -219,12 +219,6 @@ pub struct ArchiveContents {
     map_scale_change: Option<MapScaleChange>,
 }
 
-impl ArchiveContents {
-    pub fn event(&self) -> &Event {
-        &self.event
-    }
-}
-
 #[wasm_bindgen]
 impl ArchiveContents {
     pub fn read(bytes: &[u8]) -> Result<ArchiveContents, ProjectFileError> {

@@ -38,13 +38,15 @@ impl CanvasSession {
             .iter()
             .filter_map(|loaded| {
                 let underlay = event.underlay(&loaded.id)?;
-                (underlay.purple_blend != loaded.purple_blend || underlay.lower_purple_position != loaded.lower_purple_position).then(|| loaded.id.raw_value().to_string())
+                let moved = self.placements.get(&loaded.id) != Some(&underlay.to_reference);
+                (moved || underlay.purple_blend != loaded.purple_blend || underlay.lower_purple_position != loaded.lower_purple_position).then(|| loaded.id.raw_value().to_string())
             })
             .collect();
         for id in gone {
             self.underlays.retain(|loaded| loaded.id != id);
             self.files.remove(&id);
-            self.bounds.remove(&id);
+            self.native_bounds.remove(&id);
+            self.placements.remove(&id);
         }
         for id in stale {
             let _ = self.load(&id);

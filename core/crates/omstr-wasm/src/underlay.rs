@@ -1,26 +1,10 @@
 use omstr_model::event::{PurpleBlend, Underlay, UnderlayID, UnderlayKind};
-use omstr_model::geodesy::GridReference;
-use omstr_ocad::OcadFile;
 use omstr_model::primitives::{AffineTransform2D, MapRect};
 use omstr_underlay::dpi::pixels_per_millimetre;
 use omstr_underlay::jpeg_orientation::without_orientation;
 use omstr_underlay::layer_order::{underlay_layer_order, PurpleMode};
 use omstr_underlay::{kind_of, native_bounds, pdf_page_box, reference_bounds, NativeSize, UnderlayLoadError};
 use wasm_bindgen::prelude::*;
-
-pub fn ocad_grid_reference(file: &OcadFile) -> Option<GridReference> {
-    let parameters = file.real_world_scale_parameters()?;
-    Some(GridReference {
-        origin_easting: parameters.real_world_offset_x,
-        origin_northing: parameters.real_world_offset_y,
-        rotation_degrees: parameters.angle_degrees,
-        map_scale: parameters.map_scale,
-        epsg: parameters.epsg,
-        ocad_grid: parameters.grid_and_zone,
-        local_offset_easting: parameters.local_easting_offset.unwrap_or(0.0),
-        local_offset_northing: parameters.local_northing_offset.unwrap_or(0.0),
-    })
-}
 
 fn rect_fields(rect: MapRect) -> Vec<f64> {
     vec![rect.min_x, rect.min_y, rect.max_x, rect.max_y]

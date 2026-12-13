@@ -75,8 +75,16 @@ export class LayerScene {
   }
 
   forgetUnderlay(underlay: string) {
+    this.forgetMeshes((name) => name === underlay || name.startsWith(`${underlay}:`));
+  }
+
+  forgetOtherWholeScenes(underlay: string, kept: string) {
+    this.forgetMeshes((name) => name !== kept && name.startsWith(`${underlay}:whole:`));
+  }
+
+  private forgetMeshes(matches: (name: string) => boolean) {
     for (const [name, mesh] of this.meshes) {
-      if (name !== underlay && !name.startsWith(`${underlay}:`)) continue;
+      if (!matches(name)) continue;
       this.compositor.gl.deleteBuffer(mesh.buffer);
       this.meshes.delete(name);
     }

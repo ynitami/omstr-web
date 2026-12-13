@@ -166,7 +166,7 @@ impl MapDocument {
             native_bounds: [extent.min_x(), extent.min_y(), extent.max_x(), extent.max_y()],
             map_scale: self.file.map_scale(),
             lower_purple_position: PurpleInsertion::estimate(&self.file).split_position,
-            grid_reference: underlay::ocad_grid_reference(&self.file).map(|reference| canvas::views::GridReferenceView {
+            grid_reference: omstr_rules::ocad_grid_reference(&self.file).map(|reference| canvas::views::GridReferenceView {
                 origin_easting: reference.origin_easting,
                 origin_northing: reference.origin_northing,
                 rotation_degrees: reference.rotation_degrees,

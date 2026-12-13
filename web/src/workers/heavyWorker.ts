@@ -7,14 +7,16 @@ type TaskTable = { [K in HeavyTaskName]: (input: HeavyTasks[K]["input"]) => Heav
 
 function underlayScene({ project, underlay, ocad, request }: UnderlaySceneRequest): HeavyTaskResult<"underlayScene"> {
   const built = build_underlay_scene(project, underlay, ocad, request);
-  const [minX, minY, maxX, maxY] = built.bounds();
-  const bounds: RectFields = [minX, minY, maxX, maxY];
+  const [minX, minY, maxX, maxY] = built.native_bounds();
+  const nativeBounds: RectFields = [minX, minY, maxX, maxY];
+  const wholeName = built.whole_name() ?? null;
   const mesh = built.take_mesh();
   built.free();
-  if (!mesh) return { output: { bounds, mesh: null } };
+  if (!mesh) return { output: { nativeBounds, wholeName, mesh: null } };
   const [originX, originY] = mesh.origin();
   const output: BuiltUnderlayScene = {
-    bounds,
+    nativeBounds,
+    wholeName,
     mesh: {
       vertices: mesh.vertices_view().slice(),
       layerRanges: mesh.layer_ranges(),
