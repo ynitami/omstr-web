@@ -2,6 +2,7 @@ pub mod class_editing;
 pub mod control_code;
 pub mod control_list;
 pub mod course_checks;
+pub mod course_layouts;
 pub mod course_structure;
 pub mod custom_editing;
 pub mod description_cell;

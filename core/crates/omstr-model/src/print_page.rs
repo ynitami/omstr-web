@@ -1,5 +1,6 @@
 use omstr_path::Rect;
 
+use crate::course_layout::CourseLayout;
 use crate::event::{Course, Event};
 use crate::rects::{map_rect, rect_applying, rect_intersection, rect_is_finite};
 use crate::sheet::{PaperOrientation, PaperSize, SheetPaper};
@@ -84,7 +85,11 @@ impl Event {
 
     pub fn automatic_print_content(&self, course: &Course) -> Option<Rect> {
         let source = self.course(&course.id).unwrap_or(course);
-        if let Some(extent) = self.course_extent(source) {
+        self.automatic_print_content_around(course, self.course_extent(source))
+    }
+
+    pub fn automatic_print_content_around(&self, course: &Course, course_extent: Option<Rect>) -> Option<Rect> {
+        if let Some(extent) = course_extent {
             let margin = PrintPage::COURSE_MARGIN_MILLIMETRES / self.paper_per_canonical(course);
             return Some(extent.inset_by(-margin, -margin));
         }
@@ -94,12 +99,10 @@ impl Event {
 
     pub fn course_extent(&self, course: &Course) -> Option<Rect> {
         let layout = if course.has_forking_elements() { self.overview_layout(course).ok() } else { self.layout(course).ok() };
-        layout?
-            .items
-            .iter()
-            .filter(|item| !item.is_special())
-            .filter_map(|item| item.bounding_box())
-            .filter(rect_is_finite)
-            .reduce(|united, next| united.union(&next))
+        layout_extent(&layout?)
     }
+}
+
+pub fn layout_extent(layout: &CourseLayout) -> Option<Rect> {
+    layout.items.iter().filter(|item| !item.is_special()).filter_map(|item| item.bounding_box()).filter(rect_is_finite).reduce(|united, next| united.union(&next))
 }

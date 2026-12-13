@@ -25,13 +25,13 @@ impl LegPlus {
 
 pub fn leg_pluses(event: &Event, from: &ControlID, to: &ControlID, course: &CourseID, map_per_point: f64, circles: &[ControlCircle]) -> Vec<LegPlus> {
     let Some(path) = event.leg_path(from, to, course).filter(|path| !path.segments.is_empty()) else { return Vec::new() };
-    let ends: Vec<f64> = (0..path.segments.len()).map(|index| path.distance_to_bend(index)).collect();
+    let ends = path.bend_distances();
     let pieces: Vec<(f64, f64)> = std::iter::once(0.0).chain(ends.iter().copied()).zip(ends.iter().copied()).collect();
     let hidden = inside_ranges(&path, circles);
     let grips: Vec<MapPoint> =
         handles(event, from, to, course).into_iter().map(|handle| handle.position).chain(bends(event, from, to, course)).collect();
     let reach = LegPlus::REACH_POINTS * map_per_point;
-    let pluses: Vec<LegPlus> = pieces
+    let (segments, middles): (Vec<usize>, Vec<f64>) = pieces
         .iter()
         .enumerate()
         .filter_map(|(segment, piece)| {
@@ -39,7 +39,14 @@ pub fn leg_pluses(event: &Event, from: &ControlID, to: &ControlID, course: &Cour
             if run.end() - run.start() < LegPlus::MINIMUM_VISIBLE_POINTS * map_per_point {
                 return None;
             }
-            let position: MapPoint = path.point_at_distance((run.start() + run.end()) / 2.0).into();
+            Some((segment, (run.start() + run.end()) / 2.0))
+        })
+        .unzip();
+    let pluses: Vec<LegPlus> = segments
+        .into_iter()
+        .zip(path.points_at_distances(&middles))
+        .filter_map(|(segment, position)| {
+            let position: MapPoint = position.into();
             if grips.iter().any(|grip| grip.distance(&position) <= reach) {
                 return None;
             }

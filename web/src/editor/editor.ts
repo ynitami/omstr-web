@@ -11,6 +11,7 @@ import { EditorChrome } from "./editorChrome";
 import type { EditorDocument } from "./editorDocument";
 import { elements } from "./editorElements";
 import { EditorMenu } from "./editorMenu";
+import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts, type CheckSources } from "./everyCourseCheck";
 import { findingsPageView } from "./findingsPage";
 import { KeyInput } from "./keyInput";
@@ -70,6 +71,7 @@ export class Editor {
     private readonly fonts: JapaneseFontLoader,
     private sources: CheckSources,
     pageViews: Partial<Record<PageName, PageView>>,
+    readonly costs: FrameWatch = UNWATCHED_FRAMES,
   ) {
     this.state = document.state();
     const unreadable = (error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
@@ -180,11 +182,11 @@ export class Editor {
   }
 
   refresh(): void {
-    this.state = this.document.state();
+    this.state = this.costs.measure("state", () => this.document.state());
     rememberPlace(this.project.id, { stage: this.state.stage, course: this.state.course });
-    this.chrome.render();
+    this.costs.measure("chrome.render", () => this.chrome.render());
     this.relayering = this.relayering.then(async () => {
-      await this.renderer.relayer(this.session);
+      await this.costs.relayering(() => this.renderer.relayer(this.session));
       this.showUnderlayText();
       this.requestFrame();
     });
@@ -199,7 +201,7 @@ export class Editor {
     this.frameRequested = true;
     requestAnimationFrame(() => {
       this.frameRequested = false;
-      void this.drawFrame();
+      void this.costs.drawing(() => this.drawFrame());
     });
   }
 
@@ -213,14 +215,16 @@ export class Editor {
       mapCanvas.width = backing.width;
       mapCanvas.height = backing.height;
     }
-    this.renderer.draw(this.session, { centre: view.centre, pixelsPerMm: backing.pixelsPerMm, width: backing.width, height: backing.height }, null);
-    const items = await this.renderer.overlayItems(this.session, view, this.hoverAt).catch(() => []);
+    this.costs.measure("webgl", () => this.renderer.draw(this.session, { centre: view.centre, pixelsPerMm: backing.pixelsPerMm, width: backing.width, height: backing.height }, null));
+    const hoverAt = this.hoverAt;
+    const items = await this.costs.measureAsync("overlay", () => this.renderer.overlayItems(this.session, view, hoverAt)).catch(() => []);
     if (overlayCanvas.width !== backing.width || overlayCanvas.height !== backing.height) {
       overlayCanvas.width = backing.width;
       overlayCanvas.height = backing.height;
     }
-    paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items);
+    this.costs.measure("paint", () => paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items));
     this.overlayKinds = items.map((item) => item.kind);
+    this.costs.drawn({ view, hoverAt, items });
     document.body.dataset.frames = String(Number(document.body.dataset.frames ?? "0") + 1);
   }
 

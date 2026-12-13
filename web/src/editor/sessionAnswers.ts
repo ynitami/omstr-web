@@ -1,4 +1,7 @@
-import { CanvasSession, MapDocument } from "../pkg/omstr_wasm.js";
+import { CanvasProbe, CanvasSession, MapDocument } from "../pkg/omstr_wasm.js";
+import type { CanvasView, MapPoint } from "../canvas/coordinates";
+import { viewportOf } from "../canvas/mapRenderer";
+import type { OverlayItem } from "../canvas/overlayPainter";
 import type { FindingDestinationJson } from "../heavy/protocol";
 import type {
   DockSlotJson,
@@ -51,4 +54,16 @@ export function ocadUnderlayFacts(bytes: Uint8Array): UnderlayFactsJson {
   } finally {
     map.free();
   }
+}
+
+export function overlayWithoutKeptLayouts(session: CanvasSession, view: CanvasView, hover: MapPoint | null): OverlayItem[] {
+  return JSON.parse(CanvasProbe.overlay_without_kept_layouts(session, view.pointsPerMm, new Float64Array(viewportOf(view)), new Float64Array(hover ? [hover.x, hover.y] : [])));
+}
+
+export function plusesAgainstRebuilt(session: CanvasSession, tolerance: number): { kept: number[][]; rebuilt: number[][] } {
+  return JSON.parse(CanvasProbe.pluses_against_rebuilt(session, tolerance)) as { kept: number[][]; rebuilt: number[][] };
+}
+
+export function layersAgainstRebuilt(session: CanvasSession): { drawn: string[]; differing: string[] } {
+  return JSON.parse(CanvasProbe.layers_against_rebuilt(session));
 }

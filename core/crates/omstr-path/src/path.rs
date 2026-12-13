@@ -1,4 +1,4 @@
-use crate::geometry::{bounds_of, AffineTransform, Point, Rect};
+use crate::geometry::{AffineTransform, Point, Rect};
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 pub const DEFAULT_TOLERANCE: f64 = 0.0002;
@@ -161,25 +161,26 @@ impl Path {
     }
 
     pub fn bounding_box(&self) -> Option<Rect> {
-        let mut points = Vec::new();
+        let mut bounds: Option<Rect> = None;
+        let mut include = |p: Point| bounds = Some(bounds.map_or(Rect::at_point(p), |r| r.including(p)));
         self.walk(|segment| match segment {
-            Segment::Start(p) => points.push(p),
-            Segment::Line(p) => points.push(p),
+            Segment::Start(p) => include(p),
+            Segment::Line(p) => include(p),
             Segment::Quad(p0, p1, p2) => {
-                points.push(p2);
+                include(p2);
                 for t in quad_extrema(p0, p1, p2) {
-                    points.push(quad_point(p0, p1, p2, t));
+                    include(quad_point(p0, p1, p2, t));
                 }
             }
             Segment::Cubic(p0, p1, p2, p3) => {
-                points.push(p3);
+                include(p3);
                 for t in cubic_extrema(p0, p1, p2, p3) {
-                    points.push(cubic_point(p0, p1, p2, p3, t));
+                    include(cubic_point(p0, p1, p2, p3, t));
                 }
             }
             Segment::Close => {}
         });
-        bounds_of(points)
+        bounds
     }
 
     pub fn flatten(&self, tolerance: f64) -> Vec<Polyline> {

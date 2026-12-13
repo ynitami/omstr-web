@@ -7,7 +7,7 @@ use super::map_windows::edited_print_area;
 use crate::later_stage::Outcome;
 use crate::leg_editing::{bend_leg, pull_bend};
 use crate::map_press::{map_per_point, Gesture, PendingPress, PressInput, PrintAreaHit, DRAG_THRESHOLD_POINTS};
-use crate::picking::{CourseView, Selection};
+use crate::picking::Selection;
 use crate::press_rules::{PressAction, PressGesture, PressTarget};
 use crate::tool::{MaskShapeKind, Tool};
 
@@ -206,11 +206,11 @@ impl DocumentState {
             }
             Gesture::Pan => None,
             Gesture::Move { selection, start, base } => {
-                let view = CourseView::with(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
+                let view = self.layouts.view(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
                 view.dragged(selection, *start, point, true, &mut self.random_bytes).ok()
             }
             Gesture::AddBend { selection, grabbed, start, base } => {
-                let view = CourseView::with(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
+                let view = self.layouts.view(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
                 match (selection.leg().and_then(|(from, to)| view.leg_controls(from, to)), &course) {
                     (Some((a, b)), Some(course)) => {
                         let mut edited = base.clone();
@@ -220,12 +220,12 @@ impl DocumentState {
                 }
             }
             Gesture::MoveGroup { group, start, base } => {
-                let view = CourseView::with(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
+                let view = self.layouts.view(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
                 view.dragged_group(group, *start, point).ok()
             }
             Gesture::Duplicate { draft, start } => Some(draft.dragged(point - *start)),
             Gesture::Reshape { selection, start, base, keeping_smooth } => {
-                let view = CourseView::with(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
+                let view = self.layouts.view(base, course.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
                 view.dragged(selection, *start, point, *keeping_smooth, &mut self.random_bytes).ok()
             }
             Gesture::BendLeg { from, to, grabbed, base } => course.as_ref().and_then(|course| {

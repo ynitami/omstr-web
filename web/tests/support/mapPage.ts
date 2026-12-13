@@ -231,7 +231,15 @@ declare global {
       overlayKinds(): string[];
       show(course: string | null, overview: boolean): void;
     };
-    omstrEditorProbe?: { refusedWhileSourced(): string[] };
+    omstrEditorProbe?: {
+      refusedWhileSourced(): string[];
+      frameCosts(): Record<string, number>;
+      frameWorks(): number[];
+      resetFrameCosts(): void;
+      drawnAgainstRebuilt(): { drawn: unknown[]; rebuilt: unknown[] } | null;
+      layersAgainstRebuilt(): { drawn: string[]; differing: string[] };
+      plusesAgainstRebuilt(): { kept: number[][]; rebuilt: number[][] };
+    };
   }
 }
 

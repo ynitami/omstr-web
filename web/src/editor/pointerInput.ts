@@ -22,10 +22,11 @@ export class PointerInput {
 
   bind(): void {
     const { mapCanvas } = elements;
-    mapCanvas.addEventListener("pointerdown", (event) => this.pointerDown(event));
-    mapCanvas.addEventListener("pointermove", (event) => this.pointerMoved(event));
+    const { costs } = this.editor;
+    mapCanvas.addEventListener("pointerdown", (event) => costs.handling(() => this.pointerDown(event)));
+    mapCanvas.addEventListener("pointermove", (event) => costs.handling(() => this.pointerMoved(event)));
     mapCanvas.addEventListener("pointerleave", () => this.hoverLeft());
-    mapCanvas.addEventListener("wheel", (event) => this.wheel(event), { passive: false });
+    mapCanvas.addEventListener("wheel", (event) => costs.handling(() => this.wheel(event)), { passive: false });
     mapCanvas.addEventListener("gesturestart", (event) => this.gestureStarted(event as GestureEvent), { passive: false });
     mapCanvas.addEventListener("gesturechange", (event) => this.gestureChanged(event as GestureEvent), { passive: false });
     mapCanvas.addEventListener("pointerup", () => {
@@ -85,8 +86,8 @@ export class PointerInput {
     if (!press) return this.hoverMoved(map);
     if (press.pointerId !== event.pointerId) return;
     if (!press.panning && press.inRust) {
-      press.panning = editor.document.edit((session) => session.drag_to(map.x, map.y)) ?? false;
-      editor.renderer.refreshWhite(editor.session);
+      press.panning = editor.costs.measure("drag_to", () => editor.document.edit((session) => session.drag_to(map.x, map.y))) ?? false;
+      editor.costs.measure("white_triangles", () => editor.renderer.refreshWhite(editor.session));
       if (!press.panning) {
         editor.refresh();
         return;
@@ -103,8 +104,8 @@ export class PointerInput {
     if (editor.state.paper) return;
     editor.hoverAt = map;
     const tolerance = pickTolerance(editor.view.canvasView);
-    editor.document.look((session) => session.hover_moved(map.x, map.y, tolerance));
-    editor.chrome.renderStatus(editor.document.state());
+    editor.costs.measure("hover_moved", () => editor.document.look((session) => session.hover_moved(map.x, map.y, tolerance)));
+    editor.chrome.renderStatus(editor.costs.measure("state", () => editor.document.state()));
     editor.requestFrame();
   }
 

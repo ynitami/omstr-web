@@ -34,6 +34,7 @@ use std::collections::HashMap;
 
 use omstr_model::custom_objects::CustomObjectID;
 use omstr_model::event::{Course, CourseID, Event};
+use omstr_model::print_page::PrintPage;
 use omstr_model::forking::ForkID;
 use omstr_model::course_mask::{MaskEditID, MaskSectionID};
 use omstr_model::sheet::{SheetID, SheetWindowID};
@@ -49,6 +50,7 @@ use crate::trace_target::CourseLeg;
 use trace::{TraceDraft, TracedLeg};
 use crate::map_press::{Gesture, MapCard, PageMessage, PendingPress};
 use crate::recent_description_symbols::RecentDescriptionSymbols;
+use crate::course_layouts::CourseLayouts;
 use crate::picking::{CourseDisplay, CourseView, Selection};
 use crate::press_rules::Stage;
 use crate::selection_group::SelectionGroup;
@@ -113,6 +115,7 @@ pub struct DocumentState {
     draws_hidden_symbols: bool,
     lightens_white: bool,
     revision: u64,
+    layouts: CourseLayouts,
 }
 
 impl DocumentState {
@@ -176,6 +179,7 @@ impl DocumentState {
             draws_hidden_symbols: false,
             lightens_white: false,
             revision: 0,
+            layouts: CourseLayouts::default(),
         }
     }
 
@@ -196,7 +200,15 @@ impl DocumentState {
     }
 
     pub fn view(&self) -> CourseView<'_> {
-        CourseView::with(&self.event, self.course_id.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls)
+        self.layouts.view(&self.event, self.course_id.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls)
+    }
+
+    pub fn print_page(&self, course: &Course) -> Option<PrintPage> {
+        self.layouts.print_page(&self.event, course)
+    }
+
+    pub fn replace_kept_layouts(&mut self, layouts: CourseLayouts) -> CourseLayouts {
+        std::mem::replace(&mut self.layouts, layouts)
     }
 
     pub fn course(&self) -> Option<&Course> {

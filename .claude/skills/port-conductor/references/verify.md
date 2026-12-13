@@ -63,14 +63,14 @@ du -sh tmp/deploy/web/dist && find tmp/deploy/web/dist -type f | wc -l && find t
 - 計画への追記: 報告の「計画への追記」を、計画の該当する段の表か「Swift 版と違えた規則」に写す
 - `docs/owner-checks.md`: 報告の「持ち主の確認」と、計画の段の表の「持ち主の確認点」を行にして足す。`tmp/owner-inbox.md` の控えを表に写し、控えを空にする。`<段>-fix` が完了したら、元の行の結果を「直した（<段>-fix、<コミット>）。もう一度確かめてほしい」に書き直す
 - 報告の「次の段へ」で、まだ始めていない段に効くものは、`docs/progress.md` のその段の備考に一行で書く
-- この段の実機の確認の行の「開き方と操作」に、プレビューの URL（`https://<段の小文字>.omstr.pages.dev` の形。実際の形は持ち主が初めて接続したときに `docs/progress.md` に書いたもの）を書く
+- この段の実機の確認の行の「開き方と操作」に、プレビューの URL（`https://<段の小文字>.o-mastery.pages.dev` の形。実際の形は持ち主が初めて接続したときに `docs/progress.md` に書いたもの）を書く
 - `git commit --only` で、書いたファイルだけを 1 つのコミットにする。件名は「Record <段> as done」の形で、本文に確かめた結果（テスト・確かめ役の件数・ブラウザで開いた結果・ビルドの確かめ）と、直しを頼んだ経緯を書く
 
 ## 7. PR と CI と main（W0a が完了してから）
 
 5 の 1〜3 がすべて通ったときだけ行う。`git status --short` が空で、HEAD が 6 の記録のコミットであること。force push はしない。push が拒まれたら止めて要対応にし、持ち主に聞く場面 4 として扱う。
 
-1. 段の名前を小文字にしたブランチ（例: `w1`）に push し、PR が無ければ作る。ブランチごとに Cloudflare がプレビューの URL（`<段の小文字>.omstr.pages.dev` の形）を作るので、持ち主はその段の時点の版を開ける。PR の本文は `.github/pull_request_template.md` の形で `tmp/stages/<段>-pr.md` に書き、「画面で確かめること」には 6 で `docs/owner-checks.md` に足したこの段の行を写す
+1. 段の名前を小文字にしたブランチ（例: `w1`）に push し、PR が無ければ作る。ブランチごとに Cloudflare がプレビューの URL（`<段の小文字>.o-mastery.pages.dev` の形）を作るので、持ち主はその段の時点の版を開ける。PR の本文は `.github/pull_request_template.md` の形で `tmp/stages/<段>-pr.md` に書き、「画面で確かめること」には 6 で `docs/owner-checks.md` に足したこの段の行を写す
 
 ```bash
 git push origin HEAD:refs/heads/<段の小文字>

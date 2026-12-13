@@ -2,7 +2,6 @@ use omstr_model::primitives::MapPoint;
 use omstr_path::Path;
 
 use super::DocumentState;
-use crate::picking::CourseView;
 use crate::press_rules::Stage;
 
 impl DocumentState {
@@ -16,7 +15,7 @@ impl DocumentState {
         }
         let id = self.selected_mask_section.as_ref()?;
         let event = self.drag_origin.as_ref().unwrap_or(&self.event);
-        let view = CourseView::with(event, self.course_id.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
+        let view = self.layouts.view(event, self.course_id.as_ref(), self.course_display, self.preferred_variation.as_ref(), self.shows_pool_controls);
         if view.shows_overview {
             return None;
         }
