@@ -275,15 +275,31 @@ test.describe("プランを直す・描く", () => {
   });
 
   test("線のドラッグで曲げ点が増え、消すと Delete で減り、なめらかと角で方向線が出入りし、方向線の端は Alt の有無で反対側が動くか決まり、端の点は動かない", async ({ playwright, browserName }) => {
-    const { window, page } = await openConfirmedRun(playwright, browserName, "analysis-plan-handles");
+    const { window, page, id } = await openConfirmedRun(playwright, browserName, "analysis-plan-handles");
     try {
-      const legKey = `${expected.drawnLeg.from}-${expected.drawnLeg.to}`;
+      const { from, to } = expected.drawnLeg;
+      const legKey = `${from}-${to}`;
+      const placed = [
+        { x: 110, y: -6 },
+        { x: 120, y: -6 },
+      ];
       await selectLeg(page, legKey);
       await page.getByTestId("draw-line").click();
       await expectEditing(page, "draw");
-      await clickMap(page, { x: 110, y: -6 });
-      await clickMap(page, { x: 120, y: -6 });
+      for (const point of placed) await clickMap(page, point);
       expect(bendsOf(await shapeNow(page))).toHaveLength(2);
+      await decide(page);
+      expect(await storedLeg(page, id, from, to)).toMatchObject({ how: "drawn" });
+
+      await page.getByTestId("edit-plan-line").click();
+      await expectEditing(page, "edit");
+      const reopened = await shapeNow(page);
+      expect(reopened.changed).toBe(false);
+      expect(reopened.anchors[0]).toMatchObject(controlAt(from));
+      expect(reopened.anchors.at(-1)).toMatchObject(controlAt(to));
+      const reopenedBends = bendsOf(reopened);
+      expect(reopenedBends).toHaveLength(placed.length);
+      for (const [index, point] of placed.entries()) expectNear(reopenedBends[index], point, PLACING_TOLERANCE_MM, `決めた線の曲げ点 ${index}`);
 
       const pulled = { x: 115, y: -10 };
       await dragMap(page, { x: 115, y: -6 }, pulled);

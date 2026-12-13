@@ -781,11 +781,27 @@ fn deciding_again_before_the_run_a_leg_whose_track_was_seen_stays_after_with_the
         let again = decide(Some(&seen_text), start.clone(), true, false, true);
         assert_eq!((again["when"].clone(), again["trackHidden"].clone()), (json!("after"), json!(false)), "{start:?}");
     }
-    let hidden_text = decided_text(None, PlanStartView::Drawn, true);
-    let drawn_on_screen = decide(Some(&hidden_text), PlanStartView::Plan, true, true, true);
+    let before_text = {
+        let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Drawn, changed: true, shape: Some(simple_shape()), track_seen: false, before_run: true };
+        decide_leg(None, &request).unwrap()
+    };
+    let drawn_on_screen = decide(Some(&before_text), PlanStartView::Plan, true, true, true);
     assert_eq!((drawn_on_screen["when"].clone(), drawn_on_screen["trackHidden"].clone()), (json!("after"), json!(false)));
-    let unseen = decide(Some(&hidden_text), PlanStartView::Plan, true, false, true);
+    let unseen = decide(Some(&before_text), PlanStartView::Plan, true, false, true);
     assert_eq!((unseen["when"].clone(), unseen["trackHidden"].clone()), (json!("before"), json!(true)));
+}
+
+#[test]
+fn deciding_again_before_the_run_a_leg_decided_after_the_run_with_the_track_hidden_stays_after_with_the_track_seen() {
+    let hidden_text = decided_text(None, PlanStartView::Drawn, true);
+    let hidden = serde_json::from_str::<Value>(&hidden_text).unwrap()["legs"][0].clone();
+    assert_eq!((hidden["when"].clone(), hidden["trackHidden"].clone()), (json!("after"), json!(true)));
+    for start in [PlanStartView::Plan, PlanStartView::Drawn, candidate_start(CandidateKindName::Paths)] {
+        let again = decide(Some(&hidden_text), start.clone(), true, false, true);
+        assert_eq!((again["when"].clone(), again["trackHidden"].clone()), (json!("after"), json!(false)), "{start:?}");
+    }
+    let after_run = decide(Some(&hidden_text), PlanStartView::Plan, true, false, false);
+    assert_eq!((after_run["when"].clone(), after_run["trackHidden"].clone()), (json!("after"), json!(true)));
 }
 
 fn is_curved(points: &[MapPointView]) -> bool {
@@ -953,7 +969,8 @@ fn the_judged_legs_name_how_and_when_each_plan_line_was_decided() {
 fn the_plan_legs_list_how_when_and_the_line_of_each_leg() {
     let session = session();
     let leg = one_leg(&session);
-    let plan = decide_leg(Some(&easiest_plan(&session, None)), &drawn_request(&leg, false, true)).unwrap();
+    let drawn_before_run = decide_leg(None, &drawn_request(&leg, false, true)).unwrap();
+    let (plan, _, _) = import_plan(Some(&easiest_plan(&session, None)), &drawn_before_run).unwrap();
     let legs = plan_leg_views(Some(&plan)).unwrap();
     assert_eq!(legs.len(), candidate_legs(&session).len());
     assert_eq!((legs[0].how, legs[0].when, legs[0].line_label.as_str(), legs[0].shaped), (PlanHowName::Drawn, PlanWhenName::Before, "自分で描いた線", true));

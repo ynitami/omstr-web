@@ -450,7 +450,8 @@ pub fn decide_leg(plan_json: Option<&str>, request: &TrackDecideRequest) -> Resu
             (plan_points(&shape), Some(plan_shape(&shape)))
         }
     };
-    let track_seen = request.track_seen || earlier.is_some_and(|index| plan.legs[index].track_hidden == Some(false));
+    let decided_after_run = request.before_run && earlier.is_some_and(|index| plan.legs[index].when == PlanWhen::After);
+    let track_seen = request.track_seen || decided_after_run || earlier.is_some_and(|index| plan.legs[index].track_hidden == Some(false));
     let leg = PlanLeg {
         from: request.from.clone(),
         to: request.to.clone(),
