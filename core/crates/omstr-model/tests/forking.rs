@@ -522,7 +522,7 @@ fn control_at(id: &str, control: &str) -> CourseElement {
 
 #[test]
 fn the_sample_fork_and_relay_assignments_are_reproduced() {
-    let mut object = support::object(&support::sample_bytes("format-v9"));
+    let mut object = support::object(&support::sample_bytes("format-v10"));
     let original = support::event_of(&mut object).clone();
     let mut stripped = original.clone();
     stripped.insert("forks".to_string(), json!([]));

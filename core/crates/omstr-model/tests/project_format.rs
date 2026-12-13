@@ -48,7 +48,7 @@ fn mutated_sample(change: impl FnOnce(&mut Vec<Value>)) -> Vec<u8> {
 #[test]
 fn current_output_is_the_committed_sample_as_normalized_json() {
     let written: Value = serde_json::from_slice(&ProjectFormat::encode(&current_sample()).unwrap()).unwrap();
-    let committed: Value = serde_json::from_slice(&sample_bytes("format-v9")).unwrap();
+    let committed: Value = serde_json::from_slice(&sample_bytes("format-v10")).unwrap();
     assert_eq!(first_difference(&written, &committed, ""), None);
 }
 
@@ -326,7 +326,7 @@ fn version_is_at_the_top_level_and_keys_are_sorted() {
     let written = ProjectFormat::encode(&current_sample()).unwrap();
     let TopLevelKeys(keys) = serde_json::from_slice(&written).unwrap();
     assert_eq!(keys.iter().map(|(key, _)| key.as_str()).collect::<Vec<_>>(), ["event", "formatVersion"]);
-    assert_eq!(keys[1].1, json!(9));
+    assert_eq!(keys[1].1, json!(10));
 }
 
 #[test]
@@ -392,8 +392,8 @@ fn older_versions_are_upgraded_step_by_step() {
 fn missing_migration_and_newer_versions_are_refused() {
     assert_eq!(ProjectFormat::decode(&sample_bytes("format-v0")), Err(ProjectFormatError::MissingMigration { from: 0 }));
     assert_eq!(
-        ProjectFormat::decode(br#"{"formatVersion": 10, "event": {}}"#),
-        Err(ProjectFormatError::NewerVersion { found: 10, supported: 9 })
+        ProjectFormat::decode(br#"{"formatVersion": 11, "event": {}}"#),
+        Err(ProjectFormatError::NewerVersion { found: 11, supported: 10 })
     );
 }
 

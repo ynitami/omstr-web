@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use omstr_edit::press_rules::Stage;
 use omstr_edit::symbol_hiding_editing::{
-    clear_symbol_hiding, copy_symbol_hiding, keep_only_group, plan, set_symbols_hidden, set_white_content, toggle_group, update_symbol_hiding,
+    clear_symbol_hiding, copy_symbol_hiding, keep_only_group, plan, set_draws_whole_map_in_circles, set_symbols_hidden, set_white_content, toggle_group, update_symbol_hiding,
     HidingTarget, StagePlanInput, SymbolHidingError, SymbolHidingNotice,
 };
 use omstr_edit::symbol_hiding_list::{GroupCheck, HidingCheck, HidingColumn, SymbolGroupKind, SymbolHidingList, SymbolHidingSummary};
@@ -221,6 +221,20 @@ fn copying_overwrites_the_chosen_underlay_and_leaves_the_white_content_alone() {
     assert_eq!(e.course(&course("B")).unwrap().white_content(), WhiteContent::White);
     assert_eq!(e.course(&course("C")).unwrap().symbol_hiding, vec![UnderlaySymbolHiding { underlay: map(), hidden_everywhere: codes(&["401.0"]), hidden_in_white: Vec::new() }]);
     assert_eq!(SymbolHidingSummary::copy_target(e.course(&course("B")).unwrap(), &map()), "全体 1・白 1");
+}
+
+#[test]
+fn copying_carries_whether_the_circles_draw_the_whole_map() {
+    let mut e = event();
+    set(&mut e, &["401.0"], true, HidingColumn::Everywhere, "A").unwrap();
+    set_draws_whole_map_in_circles(&mut e, true, &course("A")).unwrap();
+    set_draws_whole_map_in_circles(&mut e, true, &course("C")).unwrap();
+    copy_symbol_hiding(&mut e, &course("A"), &map(), &[course("B")]).unwrap();
+    assert!(e.course(&course("B")).unwrap().draws_whole_map_in_circles);
+    set_draws_whole_map_in_circles(&mut e, false, &course("A")).unwrap();
+    copy_symbol_hiding(&mut e, &course("A"), &map(), &[course("B"), course("C")]).unwrap();
+    assert!(!e.course(&course("B")).unwrap().draws_whole_map_in_circles);
+    assert!(!e.course(&course("C")).unwrap().draws_whole_map_in_circles);
 }
 
 #[test]

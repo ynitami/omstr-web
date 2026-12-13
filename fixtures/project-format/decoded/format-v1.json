@@ -71,6 +71,7 @@
     "courses" : [
       {
         "climb" : 120,
+        "drawsWholeMapInCircles" : false,
         "elements" : [
           {
             "control" : {
@@ -181,6 +182,7 @@
         ]
       },
       {
+        "drawsWholeMapInCircles" : false,
         "elements" : [
           {
             "control" : {
@@ -412,5 +414,5 @@
       }
     ]
   },
-  "formatVersion" : 9
+  "formatVersion" : 10
 }
