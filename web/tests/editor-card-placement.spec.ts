@@ -54,12 +54,12 @@ function inside(outer: Box, inner: Box): boolean {
 async function openAt(pane: Page, stage: number, course: string, centre: Point, scale = 6): Promise<void> {
   await enterStage(pane, stage);
   await pane.getByTestId("course-picker").selectOption(course);
-  await pane.evaluate(([at, pointsPerMm]) => window.omstrEditorTesting!.setViewport(at as Point, pointsPerMm as number), [centre, scale] as const);
+  await pane.evaluate(([at, pointsPerMm]) => window.omstrEditorTesting!.setViewport(at, pointsPerMm), [centre, scale] as const);
   await drawn(pane);
 }
 
 async function setViewport(pane: Page, centre: Point, scale = 6): Promise<void> {
-  await pane.evaluate(([at, pointsPerMm]) => window.omstrEditorTesting!.setViewport(at as Point, pointsPerMm as number), [centre, scale] as const);
+  await pane.evaluate(([at, pointsPerMm]) => window.omstrEditorTesting!.setViewport(at, pointsPerMm), [centre, scale] as const);
   await drawn(pane);
 }
 

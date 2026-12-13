@@ -277,7 +277,7 @@ if (options.results !== "") {
     }
   }
   if (options["webkit-skips"] !== "") {
-    const skipped = [...new Set(results.filter((result) => result.project === "webkit" && result.status === "skipped").map((result) => result.title))].sort();
+    const skipped = [...new Set(results.filter((result) => result.project === "webkit" && result.status === "skipped").map((result) => result.title))].sort((a, b) => a.localeCompare(b));
     const before = new Set(read(options["webkit-skips-before"]).split("\n").filter((line) => line !== ""));
     for (const title of skipped) if (!before.has(title)) fail(`webkit newly skips "${title}"`);
     console.log(`webkit skipped: ${skipped.length} (before ${before.size})`);
