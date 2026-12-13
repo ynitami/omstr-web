@@ -261,6 +261,7 @@ dependencies = [
  "omstr-rules",
  "omstr-symbolize",
  "omstr-text",
+ "omstr-track",
  "omstr-underlay",
  "serde",
  "serde_json",

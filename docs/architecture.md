@@ -53,6 +53,7 @@ flowchart TD
   omstr_track --> omstr_rules
   omstr_underlay --> omstr_model
   omstr_wasm --> omstr_export
+  omstr_wasm --> omstr_track
 ```
 
 | 部品 | 役目 |
@@ -84,6 +85,7 @@ flowchart TD
     renderCheck["renderCheck"]
   end
   subgraph shared["共有の部品"]
+    analysis["analysis"]
     canvas["canvas"]
     fonts["fonts"]
     heavy["heavy"]
@@ -131,6 +133,7 @@ flowchart TD
 
 | 部品 | 役目 |
 | --- | --- |
+| analysis | GPX の走りを振り返る画面 |
 | app | 入口の画面と、Service Worker の登録 |
 | bench | 描画の速さを測る画面。地図を描く部品の一部もまだここにある |
 | canvas | 地図をキャンバスに描く部品 |
