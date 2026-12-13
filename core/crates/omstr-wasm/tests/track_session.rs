@@ -588,7 +588,7 @@ fn one_leg(session: &TrackSession) -> CandidateLegView {
 
 fn drawn_request(leg: &CandidateLegView, track_seen: bool, before_run: bool) -> TrackDecideRequest {
     let shape = drawn_shape(&PlanShapeDrawRequest { from_at: leg.from_at, to_at: leg.to_at, placed: placed() });
-    TrackDecideRequest { from: leg.from.clone(), to: leg.to.clone(), start: PlanStartView::Drawn, changed: true, shape: shape_view(&shape), track_seen, before_run }
+    TrackDecideRequest { from: leg.from.clone(), to: leg.to.clone(), start: PlanStartView::Drawn, changed: true, shape: Some(shape_view(&shape)), track_seen, before_run }
 }
 
 fn written_plan(plan: &Plan) -> String {
@@ -700,6 +700,10 @@ fn a_candidate_too_short_to_fit_keeps_its_points_as_corners() {
     }
 }
 
+fn candidate_start(candidate: CandidateKindName) -> PlanStartView {
+    PlanStartView::Candidate { candidate, points: vec![MapPointView { x: 130.0, y: 0.0 }, MapPointView { x: 170.0, y: 0.0 }] }
+}
+
 fn simple_shape() -> PlanShapeView {
     shape_view(&drawn_shape(&PlanShapeDrawRequest {
         from_at: MapPointView { x: 130.0, y: 0.0 },
@@ -709,21 +713,21 @@ fn simple_shape() -> PlanShapeView {
 }
 
 fn decide(plan: Option<&str>, start: PlanStartView, changed: bool, track_seen: bool, before_run: bool) -> Value {
-    let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start, changed, shape: simple_shape(), track_seen, before_run };
+    let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start, changed, shape: Some(simple_shape()), track_seen, before_run };
     let text = decide_leg(plan, &request).unwrap();
     serde_json::from_str::<Value>(&text).unwrap()["legs"][0].clone()
 }
 
 fn decided_text(plan: Option<&str>, start: PlanStartView, changed: bool) -> String {
-    let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start, changed, shape: simple_shape(), track_seen: false, before_run: false };
+    let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start, changed, shape: Some(simple_shape()), track_seen: false, before_run: false };
     decide_leg(plan, &request).unwrap()
 }
 
 #[test]
 fn a_candidate_decided_unchanged_is_chosen_and_changed_is_edited_keeping_its_candidate() {
-    let chosen = decide(None, PlanStartView::Candidate { candidate: CandidateKindName::Paths }, false, false, false);
+    let chosen = decide(None, candidate_start(CandidateKindName::Paths), false, false, false);
     assert_eq!((chosen["how"].clone(), chosen["candidate"].clone(), chosen["when"].clone(), chosen["trackHidden"].clone()), (json!("chosen"), json!("paths"), json!("after"), json!(true)));
-    let edited = decide(None, PlanStartView::Candidate { candidate: CandidateKindName::Paths }, true, false, false);
+    let edited = decide(None, candidate_start(CandidateKindName::Paths), true, false, false);
     assert_eq!((edited["how"].clone(), edited["candidate"].clone()), (json!("edited"), json!("paths")));
     assert_eq!(edited["shape"], json!({"start": {"x": 130.0, "y": 0.0}, "segments": [{"end": {"x": 150.0, "y": 6.0}}, {"end": {"x": 170.0, "y": 0.0}}]}));
     assert_eq!(edited["points"], json!([{"x": 130.0, "y": 0.0}, {"x": 150.0, "y": 6.0}, {"x": 170.0, "y": 0.0}]));
@@ -738,7 +742,7 @@ fn a_drawn_line_is_drawn_without_a_candidate() {
 
 #[test]
 fn editing_a_planned_leg_keeps_drawn_lines_drawn_and_makes_chosen_or_edited_lines_edited() {
-    let chosen = decided_text(None, PlanStartView::Candidate { candidate: CandidateKindName::Straight }, false);
+    let chosen = decided_text(None, candidate_start(CandidateKindName::Straight), false);
     let edited = decide(Some(&chosen), PlanStartView::Plan, true, false, false);
     assert_eq!((edited["how"].clone(), edited["candidate"].clone()), (json!("edited"), json!("straight")));
     let edited_text = decided_text(Some(&chosen), PlanStartView::Plan, true);
@@ -749,7 +753,7 @@ fn editing_a_planned_leg_keeps_drawn_lines_drawn_and_makes_chosen_or_edited_line
     assert_eq!(redrawn["how"], json!("drawn"));
     assert!(redrawn.get("candidate").is_none());
     assert_eq!(decided_text(Some(&chosen), PlanStartView::Plan, false), chosen);
-    let unplanned = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Plan, changed: true, shape: simple_shape(), track_seen: false, before_run: false };
+    let unplanned = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Plan, changed: true, shape: Some(simple_shape()), track_seen: false, before_run: false };
     assert_eq!(decide_leg(None, &unplanned).unwrap_err().kind, TrackProblemKind::NoPlanLeg);
 }
 
@@ -760,11 +764,68 @@ fn a_line_decided_before_the_run_is_before_with_the_track_hidden_and_after_the_r
     let seen = decide(None, PlanStartView::Drawn, true, true, false);
     assert_eq!((seen["when"].clone(), seen["trackHidden"].clone()), (json!("after"), json!(false)));
     let seen_text = {
-        let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Drawn, changed: true, shape: simple_shape(), track_seen: true, before_run: false };
+        let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Drawn, changed: true, shape: Some(simple_shape()), track_seen: true, before_run: false };
         decide_leg(None, &request).unwrap()
     };
     let later = decide(Some(&seen_text), PlanStartView::Plan, true, false, false);
     assert_eq!(later["trackHidden"], json!(false));
+}
+
+#[test]
+fn deciding_again_before_the_run_a_leg_whose_track_was_seen_stays_after_with_the_track_seen() {
+    let seen_text = {
+        let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Drawn, changed: true, shape: Some(simple_shape()), track_seen: true, before_run: false };
+        decide_leg(None, &request).unwrap()
+    };
+    for start in [PlanStartView::Plan, PlanStartView::Drawn, candidate_start(CandidateKindName::Paths)] {
+        let again = decide(Some(&seen_text), start.clone(), true, false, true);
+        assert_eq!((again["when"].clone(), again["trackHidden"].clone()), (json!("after"), json!(false)), "{start:?}");
+    }
+    let hidden_text = decided_text(None, PlanStartView::Drawn, true);
+    let drawn_on_screen = decide(Some(&hidden_text), PlanStartView::Plan, true, true, true);
+    assert_eq!((drawn_on_screen["when"].clone(), drawn_on_screen["trackHidden"].clone()), (json!("after"), json!(false)));
+    let unseen = decide(Some(&hidden_text), PlanStartView::Plan, true, false, true);
+    assert_eq!((unseen["when"].clone(), unseen["trackHidden"].clone()), (json!("before"), json!(true)));
+}
+
+fn is_curved(points: &[MapPointView]) -> bool {
+    let (first, last) = (points[0], points[points.len() - 1]);
+    let (dx, dy) = (last.x - first.x, last.y - first.y);
+    let length = dx.hypot(dy);
+    points.iter().any(|at| ((at.x - first.x) * dy - (at.y - first.y) * dx).abs() / length > 1.0)
+}
+
+#[test]
+fn a_candidate_chosen_unchanged_writes_its_own_points_without_a_shape_before_and_after_the_run() {
+    let session = session();
+    let before_legs = match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: None }) {
+        TrackCandidatesAnswer::Candidates { legs, .. } => legs,
+        TrackCandidatesAnswer::Problem { problem } => panic!("走る前の候補が出ない: {problem:?}"),
+    };
+    let (leg, candidate) = before_legs
+        .iter()
+        .flat_map(|leg| leg.candidates.iter().map(move |candidate| (leg, candidate)))
+        .find(|(_, candidate)| is_curved(&candidate.points))
+        .expect("曲がった候補がある");
+    let expected: Vec<Value> = candidate.points.iter().map(|at| json!({"x": at.x, "y": at.y})).collect();
+    let start = PlanStartView::Candidate { candidate: candidate.kind, points: candidate.points.clone() };
+    let fitted = shape_view(&fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: candidate.points.clone() }));
+    let decided = |shape: Option<PlanShapeView>, before_run: bool| {
+        let request = TrackDecideRequest { from: leg.from.clone(), to: leg.to.clone(), start: start.clone(), changed: false, shape, track_seen: false, before_run };
+        serde_json::from_str::<Value>(&decide_leg(None, &request).unwrap()).unwrap()["legs"][0].clone()
+    };
+    let chosen_before = decided(None, true);
+    let edited_unchanged_after = decided(Some(fitted), false);
+    let chosen_after = {
+        let request = TrackChoiceRequest { from: leg.from.clone(), to: leg.to.clone(), candidate: candidate.kind, points: candidate.points.clone(), track_seen: false };
+        serde_json::from_str::<Value>(&choose_candidate(None, &request).unwrap()).unwrap()["legs"][0].clone()
+    };
+    for (name, chosen) in [("走る前に選んだ線", &chosen_before), ("直すから形を変えずに決めた線", &edited_unchanged_after), ("走った後に選んだ線", &chosen_after)] {
+        assert_eq!(chosen["how"], json!("chosen"), "{name}");
+        assert_eq!(chosen["points"], json!(expected), "{name}");
+        assert!(chosen.get("shape").is_none(), "{name}");
+    }
+    assert_eq!(chosen_before["when"], json!("before"));
 }
 
 fn plan_with(legs: Value) -> String {
@@ -871,17 +932,18 @@ fn the_judged_legs_name_how_and_when_each_plan_line_was_decided() {
     let legs = candidate_legs(&session);
     let mut plan: Option<String> = None;
     let starts = [
-        (PlanStartView::Candidate { candidate: CandidateKindName::Easiest }, false, false, "候補から選んだ", "最も走りやすい", PlanWhenName::After),
-        (PlanStartView::Candidate { candidate: CandidateKindName::Easiest }, true, true, "候補を直した", "最も走りやすいを直した線", PlanWhenName::Before),
+        (false, false, "候補から選んだ", "最も走りやすい", PlanWhenName::After),
+        (true, true, "候補を直した", "最も走りやすいを直した線", PlanWhenName::Before),
     ];
-    for (leg, (start, changed, before_run, _, _, _)) in legs.iter().zip(&starts) {
+    for (leg, (changed, before_run, _, _, _)) in legs.iter().zip(&starts) {
         let candidate = &leg.candidates[0];
         let shape = fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: candidate.points.clone() });
-        let request = TrackDecideRequest { from: leg.from.clone(), to: leg.to.clone(), start: *start, changed: *changed, shape: shape_view(&shape), track_seen: false, before_run: *before_run };
+        let start = PlanStartView::Candidate { candidate: CandidateKindName::Easiest, points: candidate.points.clone() };
+        let request = TrackDecideRequest { from: leg.from.clone(), to: leg.to.clone(), start, changed: *changed, shape: Some(shape_view(&shape)), track_seen: false, before_run: *before_run };
         plan = Some(decide_leg(plan.as_deref(), &request).unwrap());
     }
     let (judged_legs, _) = judged(&session, Some(kept(&session)), plan.as_deref());
-    for (leg, (_, _, _, how, line, when)) in judged_legs.iter().zip(&starts) {
+    for (leg, (_, _, how, line, when)) in judged_legs.iter().zip(&starts) {
         assert_eq!((leg.how_label.as_deref(), leg.line_label.as_deref(), leg.when), (Some(*how), Some(*line), Some(*when)), "{}", leg.leg_key);
     }
     assert_eq!(judged_legs[1].when_label.as_deref(), Some("走る前"));
@@ -906,7 +968,7 @@ fn editing_a_planned_leg_starts_from_its_shape_or_from_its_points_fitted() {
     let request = PlanLegShapeRequest { from: leg.from.clone(), to: leg.to.clone(), from_at: leg.from_at, to_at: leg.to_at };
     let drawn = decide_leg(None, &drawn_request(&leg, false, false)).unwrap();
     let stored = plan_leg_shape(Some(&drawn), &request).unwrap();
-    assert_eq!(shape_view(&stored), drawn_request(&leg, false, false).shape);
+    assert_eq!(Some(shape_view(&stored)), drawn_request(&leg, false, false).shape);
     let chosen = easiest_plan(&session, Some(ONE_LEG));
     let fitted = plan_leg_shape(Some(&chosen), &request).unwrap();
     assert_eq!(fitted, fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: leg.candidates[0].points.clone() }));
@@ -926,9 +988,9 @@ fn a_candidate_chosen_before_the_run_judges_the_run_within_a_second_of_the_same_
     let request = TrackDecideRequest {
         from: leg.from.clone(),
         to: leg.to.clone(),
-        start: PlanStartView::Candidate { candidate: CandidateKindName::Easiest },
+        start: PlanStartView::Candidate { candidate: CandidateKindName::Easiest, points: easiest.points.clone() },
         changed: false,
-        shape: shape_view(&shape),
+        shape: Some(shape_view(&shape)),
         track_seen: false,
         before_run: true,
     };

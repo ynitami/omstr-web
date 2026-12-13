@@ -172,9 +172,7 @@ pub fn choose_candidate(plan_json: Option<&str>, request: &TrackChoiceRequest) -
         Some(text) => read_plan(text)?,
         None => Plan { schema: PLAN_SCHEMA.to_string(), sequence: Vec::new(), legs: Vec::new() },
     };
-    if request.points.len() < 2 {
-        return Err(TrackProblemView { kind: TrackProblemKind::UnknownCandidate, text: "候補の線に点が 2 つ以上ありません。".to_string() });
-    }
+    let points = candidate_points(&request.points)?;
     let earlier = plan.legs.iter().position(|leg| leg.from == request.from && leg.to == request.to);
     let seen_before = earlier.is_some_and(|index| plan.legs[index].track_hidden == Some(false));
     let leg = PlanLeg {
@@ -184,7 +182,7 @@ pub fn choose_candidate(plan_json: Option<&str>, request: &TrackChoiceRequest) -
         candidate: Some(candidate_kind(request.candidate)),
         when: PlanWhen::After,
         track_hidden: Some(!(request.track_seen || seen_before)),
-        points: request.points.iter().map(|at| MapMillimetres { x: at.x, y: at.y }).collect(),
+        points,
         shape: None,
     };
     match earlier {
@@ -192,6 +190,13 @@ pub fn choose_candidate(plan_json: Option<&str>, request: &TrackChoiceRequest) -
         None => plan.legs.push(leg),
     }
     Ok(plan_text(&plan))
+}
+
+fn candidate_points(points: &[MapPointView]) -> Result<Vec<MapMillimetres>, TrackProblemView> {
+    if points.len() < 2 {
+        return Err(TrackProblemView { kind: TrackProblemKind::UnknownCandidate, text: "候補の線に点が 2 つ以上ありません。".to_string() });
+    }
+    Ok(points.iter().map(|at| MapMillimetres { x: at.x, y: at.y }).collect())
 }
 
 fn empty_plan() -> Plan {
@@ -422,10 +427,9 @@ pub fn plan_leg_shape(plan_json: Option<&str>, request: &PlanLegShapeRequest) ->
 
 pub fn decide_leg(plan_json: Option<&str>, request: &TrackDecideRequest) -> Result<String, TrackProblemView> {
     let mut plan = plan_or_empty(plan_json)?;
-    let shape = editable_shape(&request.shape)?;
     let earlier = plan.legs.iter().position(|leg| leg.from == request.from && leg.to == request.to);
-    let (how, candidate) = match request.start {
-        PlanStartView::Candidate { candidate } => (if request.changed { PlanHow::Edited } else { PlanHow::Chosen }, Some(candidate_kind(candidate))),
+    let (how, candidate) = match &request.start {
+        PlanStartView::Candidate { candidate, .. } => (if request.changed { PlanHow::Edited } else { PlanHow::Chosen }, Some(candidate_kind(*candidate))),
         PlanStartView::Drawn => (PlanHow::Drawn, None),
         PlanStartView::Plan => {
             let leg = &plan.legs[earlier.ok_or_else(|| no_plan_leg(&request.from, &request.to))?];
@@ -438,16 +442,24 @@ pub fn decide_leg(plan_json: Option<&str>, request: &TrackDecideRequest) -> Resu
             }
         }
     };
-    let seen_before = earlier.is_some_and(|index| plan.legs[index].track_hidden == Some(false));
+    let (points, shape) = match (&request.start, how) {
+        (PlanStartView::Candidate { points, .. }, PlanHow::Chosen) => (candidate_points(points)?, None),
+        _ => {
+            let view = request.shape.as_ref().ok_or_else(|| TrackProblemView { kind: TrackProblemKind::BadShape, text: "決める線の形がありません。".to_string() })?;
+            let shape = editable_shape(view)?;
+            (plan_points(&shape), Some(plan_shape(&shape)))
+        }
+    };
+    let track_seen = request.track_seen || earlier.is_some_and(|index| plan.legs[index].track_hidden == Some(false));
     let leg = PlanLeg {
         from: request.from.clone(),
         to: request.to.clone(),
         how,
         candidate,
-        when: if request.before_run { PlanWhen::Before } else { PlanWhen::After },
-        track_hidden: Some(!(request.track_seen || seen_before)),
-        points: plan_points(&shape),
-        shape: Some(plan_shape(&shape)),
+        when: if request.before_run && !track_seen { PlanWhen::Before } else { PlanWhen::After },
+        track_hidden: Some(!track_seen),
+        points,
+        shape,
     };
     match earlier {
         Some(index) => plan.legs[index] = leg,

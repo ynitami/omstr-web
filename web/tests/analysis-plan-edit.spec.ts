@@ -3,6 +3,7 @@ import {
   addGpx,
   analysisDrawn,
   candidatePointCount,
+  candidatePoints,
   clickMap,
   confirmSequenceWithout,
   controlAt,
@@ -175,11 +176,60 @@ test.describe("プランを直す・描く", () => {
     }
   });
 
+  test("描く間は線の上からドラッグしても線は曲がらずに地図が動き、置いた点はドラッグで動いて描くまま 1 つ戻すが使える", async ({ playwright, browserName }) => {
+    const { window, page } = await openConfirmedRun(playwright, browserName, "analysis-plan-drawing-drag");
+    try {
+      const legKey = `${expected.drawnLeg.from}-${expected.drawnLeg.to}`;
+      const first = { x: 110, y: -6 };
+      const end = controlAt(expected.drawnLeg.to);
+      const onLine = { x: (first.x + end.x) / 2, y: (first.y + end.y) / 2 };
+      await selectLeg(page, legKey);
+      await page.getByTestId("draw-line").click();
+      await expectEditing(page, "draw");
+      await clickMap(page, first);
+      const placed = await shapeNow(page);
+      expect(placed.placed).toBe(1);
+      expect(placed.handles).toEqual([]);
+
+      const centreBefore = await mapCentre(page);
+      await dragMap(page, onLine, { x: onLine.x + 4, y: onLine.y + 6 });
+      const afterLineDrag = await shapeNow(page);
+      expect(afterLineDrag.mode).toBe("draw");
+      expect(afterLineDrag.placed).toBe(1);
+      expect(bendsOf(afterLineDrag)).toHaveLength(1);
+      expectNear(bendsOf(afterLineDrag)[0], first, PLACING_TOLERANCE_MM, "線の上からのドラッグでも置いた点はそのまま");
+      expect(afterLineDrag.handles).toEqual([]);
+      await expectEditing(page, "draw");
+      const centreAfter = await mapCentre(page);
+      expect(Math.hypot(centreAfter.x - centreBefore.x, centreAfter.y - centreBefore.y), "地図が動いた").toBeGreaterThan(1);
+
+      const moved = { x: first.x + 2, y: first.y - 4 };
+      await dragMap(page, first, moved);
+      const afterPointDrag = await shapeNow(page);
+      expect(afterPointDrag.mode).toBe("draw");
+      expect(afterPointDrag.placed).toBe(1);
+      expect(bendsOf(afterPointDrag)).toHaveLength(1);
+      expectNear(bendsOf(afterPointDrag)[0], moved, DRAG_TOLERANCE_MM, "ドラッグで動いた点");
+      await expectEditing(page, "draw");
+      await expect(page.getByTestId("undo-point")).toBeEnabled();
+
+      await page.getByTestId("undo-point").click();
+      await analysisDrawn(page);
+      const undone = await shapeNow(page);
+      expect(undone.mode).toBe("draw");
+      expect(undone.placed).toBe(0);
+      expect(bendsOf(undone)).toHaveLength(0);
+    } finally {
+      await window.close();
+    }
+  });
+
   test("候補を直す: そのまま決めると chosen で、曲げ点をドラッグして決めると元の候補を残した edited になる", async ({ playwright, browserName }) => {
     const { window, page, id } = await openConfirmedRun(playwright, browserName, "analysis-plan-edit-candidate");
     try {
       await selectLeg(page, "61-62");
       const straightPoints = await candidatePointCount(page, "61-62", "straight");
+      const offeredStraight = await candidatePoints(page, "61-62", "straight");
       await page.locator('[data-testid=candidate-edit][data-kind="straight"]').click();
       await expectEditing(page, "edit");
       const fitted = await shapeNow(page);
@@ -191,6 +241,8 @@ test.describe("プランを直す・描く", () => {
       await decide(page);
       const chosen = await storedLeg(page, id, "61", "62");
       expect(chosen).toMatchObject({ how: "chosen", candidate: "straight", when: "after" });
+      expect("shape" in chosen).toBe(false);
+      expect(chosen.points).toEqual(offeredStraight);
 
       await selectLeg(page, "63-64");
       const lowClimbPoints = await candidatePointCount(page, "63-64", "lowClimb");

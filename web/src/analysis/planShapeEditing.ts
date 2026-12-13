@@ -70,6 +70,12 @@ export class ShapeEditing {
     this.redraw([...this.placed, { x: at.x, y: at.y }]);
   }
 
+  movePlaced(index: number, to: MapPoint): void {
+    if (this.mode !== "draw" || index >= this.placed.length) return;
+    this.redraw(this.placed.map((at, placedAt) => (placedAt === index ? { x: to.x, y: to.y } : at)));
+    this.selectedBend = index;
+  }
+
   undo(): void {
     if (this.mode !== "draw" || this.placed.length === 0) return;
     this.redraw(this.placed.slice(0, -1));

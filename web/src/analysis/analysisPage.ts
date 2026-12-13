@@ -11,7 +11,7 @@ import { StorageProblem } from "../storage/storageProblem";
 import { analysisOverlay, CANDIDATE_COLORS, cssColorOf, type AnalysisScene, type PlannedLine } from "./analysisOverlay";
 import { elements } from "./analysisElements";
 import { delayText, elapsedText, legName, metresText, secondsText } from "./analysisText";
-import { ShapeEditing, shapedOf, type EditedLeg } from "./planShapeEditing";
+import { ShapeEditing, type EditedLeg } from "./planShapeEditing";
 import { AnswerProblem, choosePlanCandidate, confirmedSequenceOf, decidePlanLeg, fitPlanShape, importPlanFile, planLegsOf, planShapeOfLeg, storedSequenceOf } from "./trackAnswers";
 import type {
   CandidateJson,
@@ -27,6 +27,7 @@ import type {
   TrackJudgmentAnswerJson,
   TrackMapJson,
   TrackOverviewJson,
+  TrackProblemJson,
 } from "./trackTypes";
 import { candidatesFor, judgeRun, proposeSequence, type TrackSources } from "./trackWork";
 
@@ -47,7 +48,8 @@ type Gesture =
   | { kind: "pan" }
   | { kind: "bend"; index: number; bendAt: MapPoint; base: PlanShapeJson; grabbed: MapPoint }
   | { kind: "handle"; segment: number; end: "start" | "end"; handleAt: MapPoint; base: PlanShapeJson; grabbed: MapPoint }
-  | { kind: "line"; base: PlanShapeJson; grabbed: MapPoint };
+  | { kind: "line"; base: PlanShapeJson; grabbed: MapPoint }
+  | { kind: "placed"; index: number; bendAt: MapPoint; grabbed: MapPoint };
 type Press = { downAt: ScreenPoint; last: ScreenPoint; moved: boolean; hit: PlanShapeHitJson | null; gesture: Gesture };
 
 const WHEEL_ZOOM = 1 / 400;
@@ -66,6 +68,10 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 function offsetBy(point: MapPoint, from: MapPoint, to: MapPoint): MapPoint {
   return { x: point.x + (to.x - from.x), y: point.y + (to.y - from.y) };
+}
+
+function pairKey(from: string, to: string): string {
+  return JSON.stringify([from, to]);
 }
 
 function whenMark(when: PlanWhenName | null): string {
@@ -217,10 +223,15 @@ export class AnalysisPage {
       return;
     }
     const grabbed = this.mapPointOf(event);
-    const hit = editing.hit(grabbed, HIT_TOLERANCE_PX / this.view.canvasView.pointsPerMm);
+    const found = editing.hit(grabbed, HIT_TOLERANCE_PX / this.view.canvasView.pointsPerMm);
+    const drawing = editing.mode === "draw";
+    const hit: PlanShapeHitJson = drawing && (found.kind === "handle" || found.kind === "line") ? { kind: "nothing" } : found;
     const base = editing.shape;
     let gesture: Gesture = { kind: "pan" };
-    if (hit.kind === "handle") {
+    if (drawing) {
+      const bend = hit.kind === "bend" ? editing.shaped.bends.find((candidate) => candidate.index === hit.index) : undefined;
+      if (bend) gesture = { kind: "placed", index: bend.index, bendAt: bend.at, grabbed };
+    } else if (hit.kind === "handle") {
       const handle = editing.shaped.handles.find((candidate) => candidate.segment === hit.segment && candidate.end === hit.end);
       if (handle) gesture = { kind: "handle", segment: hit.segment, end: hit.end, handleAt: handle.position, base, grabbed };
     } else if (hit.kind === "bend") {
@@ -244,7 +255,9 @@ export class AnalysisPage {
       this.view.panByScreen(at.x - press.last.x, at.y - press.last.y);
     } else {
       const current = this.mapPointOf(event);
-      if (gesture.kind === "bend") {
+      if (gesture.kind === "placed") {
+        editing.movePlaced(gesture.index, offsetBy(gesture.bendAt, gesture.grabbed, current));
+      } else if (gesture.kind === "bend") {
         if (editing.edit({ kind: "moveBend", index: gesture.index, to: offsetBy(gesture.bendAt, gesture.grabbed, current) }, gesture.base)) editing.select(gesture.index);
       } else if (gesture.kind === "handle") {
         editing.edit({ kind: "moveHandle", segment: gesture.segment, end: gesture.end, to: offsetBy(gesture.handleAt, gesture.grabbed, current), keepingSmooth: !event.altKey }, gesture.base);
@@ -353,21 +366,24 @@ export class AnalysisPage {
     this.planMessage = null;
     await this.work(async () => {
       const text = await file.text();
-      const counts = { replaced: 0, added: 0 };
+      const outcome: { replaced: number; added: number; refusal: TrackProblemJson | null } = { replaced: 0, added: 0, refusal: null };
       try {
         await this.context.runs.updatePlan((current) => {
           const answer = importPlanFile(current, text);
-          if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
-          counts.replaced = answer.replaced;
-          counts.added = answer.added;
+          if (answer.kind === "problem") {
+            outcome.refusal = answer.problem;
+            throw new AnswerProblem(answer.problem);
+          }
+          outcome.replaced = answer.replaced;
+          outcome.added = answer.added;
           return answer.planJson;
         });
       } catch (error) {
-        if (!(error instanceof AnswerProblem)) throw error;
-        this.planMessage = { kind: "problem", text: error.problem.text };
+        if (outcome.refusal === null) throw error;
+        this.planMessage = { kind: "problem", text: outcome.refusal.text };
         return;
       }
-      this.planMessage = { kind: "done", text: `${counts.replaced} 区間を置き換え、${counts.added} 区間を足しました。` };
+      this.planMessage = { kind: "done", text: `${outcome.replaced} 区間を置き換え、${outcome.added} 区間を足しました。` };
       this.editingShape = null;
       this.press = null;
       await this.reloadPlan();
@@ -508,9 +524,10 @@ export class AnalysisPage {
     this.view.fit(rectAround(points), NO_OBSTRUCTIONS);
   }
 
-  private trackSeenOf(legKey: string): boolean {
+  private trackSeenOf(leg: EditedLeg | CandidateLegJson): boolean {
+    if (this.shownTracks.has(pairKey(leg.from, leg.to))) return true;
     if (this.phase === "plan") return false;
-    return this.shownTracks.has(legKey) || (this.judgment?.legs.some((judged) => judged.legKey === legKey && judged.planned && judged.track.length > 0) ?? false);
+    return this.judgment?.legs.some((judged) => judged.legKey === leg.legKey && judged.planned && judged.track.length > 0) ?? false;
   }
 
   private editedLegOf(legKey: string): EditedLeg | null {
@@ -527,7 +544,7 @@ export class AnalysisPage {
   private editCandidate(leg: CandidateLegJson, candidate: CandidateJson): void {
     const edited = this.editedLegOf(leg.legKey);
     if (!edited) return;
-    void this.work(async () => this.startEditing(ShapeEditing.editing(edited, { kind: "candidate", candidate: candidate.kind }, fitPlanShape({ fromAt: edited.fromAt, toAt: edited.toAt, points: candidate.points }))));
+    void this.work(async () => this.startEditing(ShapeEditing.editing(edited, { kind: "candidate", candidate: candidate.kind, points: candidate.points }, fitPlanShape({ fromAt: edited.fromAt, toAt: edited.toAt, points: candidate.points }))));
   }
 
   private drawLine(legKey: string): void {
@@ -566,7 +583,7 @@ export class AnalysisPage {
 
   private async writeDecided(editing: ShapeEditing): Promise<void> {
     const { leg, start, changed, shape } = editing;
-    const trackSeen = this.trackSeenOf(leg.legKey);
+    const trackSeen = this.trackSeenOf(leg);
     const beforeRun = this.phase === "plan";
     await this.context.runs.updatePlan((current) => {
       const answer = decidePlanLeg(current, { from: leg.from, to: leg.to, start, changed, shape, trackSeen, beforeRun });
@@ -576,12 +593,11 @@ export class AnalysisPage {
   }
 
   private async choose(leg: CandidateLegJson, name: CandidateKindName, points: MapPoint[]): Promise<void> {
-    const trackSeen = this.trackSeenOf(leg.legKey);
+    const trackSeen = this.trackSeenOf(leg);
     const beforeRun = this.phase === "plan";
-    const shape = beforeRun ? shapedOf(fitPlanShape({ fromAt: leg.fromAt, toAt: leg.toAt, points })).shape : null;
     await this.context.runs.updatePlan((current) => {
-      const answer = shape
-        ? decidePlanLeg(current, { from: leg.from, to: leg.to, start: { kind: "candidate", candidate: name }, changed: false, shape, trackSeen, beforeRun })
+      const answer = beforeRun
+        ? decidePlanLeg(current, { from: leg.from, to: leg.to, start: { kind: "candidate", candidate: name, points }, changed: false, shape: null, trackSeen, beforeRun })
         : choosePlanCandidate(current, { from: leg.from, to: leg.to, candidate: name, points, trackSeen });
       if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
       return answer.planJson;
@@ -945,7 +961,10 @@ export class AnalysisPage {
     paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items);
     this.overlayKinds = items.map((item) => item.kind);
     this.trackLegs = analysis.trackLegs;
-    for (const legKey of analysis.trackLegs) this.shownTracks.add(legKey);
+    for (const legKey of analysis.trackLegs) {
+      const leg = this.judgment?.legs.find((judged) => judged.legKey === legKey);
+      if (leg) this.shownTracks.add(pairKey(leg.from, leg.to));
+    }
     document.body.dataset.frames = String(Number(document.body.dataset.frames ?? "0") + 1);
   }
 }

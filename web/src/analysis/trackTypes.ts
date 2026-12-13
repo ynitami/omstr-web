@@ -86,9 +86,9 @@ export type PlanShapeHitRequestJson = { shape: PlanShapeJson, at: MapPointJson, 
 
 export type PlanShapeHitJson = { "kind": "handle", segment: number, end: PlanHandleEndName, } | { "kind": "bend", index: number, } | { "kind": "end" } | { "kind": "line" } | { "kind": "nothing" };
 
-export type PlanStartJson = { "kind": "candidate", candidate: CandidateKindName, } | { "kind": "drawn" } | { "kind": "plan" };
+export type PlanStartJson = { "kind": "candidate", candidate: CandidateKindName, points: Array<MapPointJson>, } | { "kind": "drawn" } | { "kind": "plan" };
 
-export type TrackDecideRequestJson = { from: string, to: string, start: PlanStartJson, changed: boolean, shape: PlanShapeJson, trackSeen: boolean, beforeRun: boolean, };
+export type TrackDecideRequestJson = { from: string, to: string, start: PlanStartJson, changed: boolean, shape: PlanShapeJson | null, trackSeen: boolean, beforeRun: boolean, };
 
 export type TrackPlanImportAnswerJson = { "kind": "imported", planJson: string, replaced: number, added: number, } | { "kind": "problem", problem: TrackProblemJson, };
 

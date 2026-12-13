@@ -14,6 +14,8 @@ export function analysisTesting(page: AnalysisPage) {
     trackLegs: () => [...page.trackLegs],
     candidates: () => page.candidates?.map((leg) => ({ legKey: leg.legKey, kinds: leg.candidates.map((candidate) => ({ kind: candidate.kind, sameAs: [...candidate.sameAs] })) })) ?? null,
     candidatePointCount: (legKey: string, kind: string) => page.candidates?.find((leg) => leg.legKey === legKey)?.candidates.find((candidate) => candidate.kind === kind)?.points.length ?? null,
+    candidatePoints: (legKey: string, kind: string) =>
+      page.candidates?.find((leg) => leg.legKey === legKey)?.candidates.find((candidate) => candidate.kind === kind)?.points.map(({ x, y }) => ({ x, y })) ?? null,
     judgedTrackPoints: () => page.judged?.legs.map((leg) => ({ legKey: leg.legKey, planned: leg.planned, track: leg.track.length, planLine: leg.planLine.length })) ?? null,
     editingShape: () => {
       const editing = page.editing;

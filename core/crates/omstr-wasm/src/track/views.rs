@@ -455,11 +455,11 @@ pub enum PlanShapeHit {
     Nothing,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Deserialize, Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlanStartJson"))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PlanStartView {
-    Candidate { candidate: CandidateKindName },
+    Candidate { candidate: CandidateKindName, points: Vec<MapPointView> },
     Drawn,
     Plan,
 }
@@ -472,7 +472,7 @@ pub struct TrackDecideRequest {
     pub to: String,
     pub start: PlanStartView,
     pub changed: bool,
-    pub shape: PlanShapeView,
+    pub shape: Option<PlanShapeView>,
     pub track_seen: bool,
     pub before_run: bool,
 }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   addGpx,
   analysisRoot,
+  candidatePoints,
   chooseCandidate,
   clickMap,
   confirmSequenceWithout,
@@ -87,11 +88,13 @@ test.describe("走る前のプランとファイルの読み込み", () => {
 
       const { from, to, candidate } = expected.oneLeg;
       const chosenKey = keyOf(from, to);
+      const offeredPoints = await candidatePoints(page, chosenKey, candidate);
       await chooseCandidate(page, chosenKey, candidate);
       const chosen = await storedLeg(page, id, from, to);
       expect(chosen).toMatchObject({ how: "chosen", candidate, when: "before", trackHidden: true });
-      expect(chosen.shape).toBeTruthy();
+      expect("shape" in chosen).toBe(false);
       const chosenPoints = chosen.points as MapPoint[];
+      expect(chosenPoints).toEqual(offeredPoints);
       expect(chosenPoints[0]).toEqual(controlAt(from));
       expect(chosenPoints.at(-1)).toEqual(controlAt(to));
       const chosenRow = page.locator(`[data-testid=leg-row][data-leg-key="${chosenKey}"]`);

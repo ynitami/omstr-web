@@ -202,6 +202,10 @@ export async function candidatePointCount(page: Page, legKey: string, kind: stri
   return page.evaluate(({ legKey, kind }) => window.omstrAnalysisTesting!.candidatePointCount(legKey, kind), { legKey, kind });
 }
 
+export async function candidatePoints(page: Page, legKey: string, kind: string): Promise<MapPoint[] | null> {
+  return page.evaluate(({ legKey, kind }) => window.omstrAnalysisTesting!.candidatePoints(legKey, kind), { legKey, kind });
+}
+
 export async function editingShape(page: Page): Promise<EditingShape | null> {
   return page.evaluate(() => window.omstrAnalysisTesting!.editingShape());
 }
@@ -312,6 +316,7 @@ declare global {
       candidates(): ExpectedCandidates | null;
       judgedTrackPoints(): { legKey: string; planned: boolean; track: number; planLine: number }[] | null;
       candidatePointCount(legKey: string, kind: string): number | null;
+      candidatePoints(legKey: string, kind: string): { x: number; y: number }[] | null;
       editingShape(): EditingShape | null;
       drawn(): Promise<number>;
     };
