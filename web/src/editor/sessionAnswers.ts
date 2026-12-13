@@ -60,6 +60,10 @@ export function overlayWithoutKeptLayouts(session: CanvasSession, view: CanvasVi
   return JSON.parse(CanvasProbe.overlay_without_kept_layouts(session, view.pointsPerMm, new Float64Array(viewportOf(view)), new Float64Array(hover ? [hover.x, hover.y] : [])));
 }
 
+export function plusesAgainstRebuilt(session: CanvasSession, tolerance: number): { kept: number[][]; rebuilt: number[][] } {
+  return JSON.parse(CanvasProbe.pluses_against_rebuilt(session, tolerance)) as { kept: number[][]; rebuilt: number[][] };
+}
+
 export function layersAgainstRebuilt(session: CanvasSession): { drawn: string[]; differing: string[] } {
   return JSON.parse(CanvasProbe.layers_against_rebuilt(session));
 }

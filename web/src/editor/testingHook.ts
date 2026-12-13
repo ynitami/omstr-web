@@ -2,9 +2,10 @@ import { liveWorkerCount } from "../heavy/runInWorker";
 import { pickTolerance, screenPoint, type MapPoint } from "../canvas/coordinates";
 import type { ProjectSession } from "../storage/projectSession";
 import type { Editor } from "./editor";
+import type { FrameCosts } from "./frameCosts";
 import { elements } from "./editorElements";
 import type { CheckHold } from "./everyCourseCheck";
-import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts } from "./sessionAnswers";
+import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt } from "./sessionAnswers";
 
 export function editorTesting(editor: Editor) {
   return {
@@ -45,17 +46,18 @@ export function editorTesting(editor: Editor) {
   };
 }
 
-export function editorProbe(project: ProjectSession, editor: Editor) {
+export function editorProbe(project: ProjectSession, editor: Editor, costs: FrameCosts) {
   return {
-    frameCosts: () => editor.costs.taken(),
-    frameWorks: () => editor.costs.works(),
-    resetFrameCosts: () => editor.costs.reset(),
+    frameCosts: () => costs.taken(),
+    frameWorks: () => costs.works(),
+    resetFrameCosts: () => costs.reset(),
     drawnAgainstRebuilt: () => {
-      const drawn = editor.drawnOverlay;
+      const drawn = costs.lastDrawn;
       if (!drawn) return null;
       return { drawn: drawn.items, rebuilt: overlayWithoutKeptLayouts(editor.session, drawn.view, drawn.hoverAt) };
     },
     layersAgainstRebuilt: () => layersAgainstRebuilt(editor.session),
+    plusesAgainstRebuilt: () => plusesAgainstRebuilt(editor.session, pickTolerance(editor.view.canvasView)),
     refusedWhileSourced: (): string[] => {
       const calls: [string, () => unknown][] = [
         ["projectJson", () => project.projectJson()],

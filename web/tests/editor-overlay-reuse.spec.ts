@@ -14,7 +14,7 @@ function projectWithTwoCourses() {
   return project;
 }
 
-async function expectDrawnAsRebuilt(page: Page, step: string): Promise<void> {
+async function expectDrawnAsRebuilt(page: Page, step: string): Promise<number[][]> {
   await drawn(page);
   const compared = await page.evaluate(() => window.omstrEditorProbe!.drawnAgainstRebuilt());
   expect(compared, step).not.toBeNull();
@@ -22,6 +22,9 @@ async function expectDrawnAsRebuilt(page: Page, step: string): Promise<void> {
   expect(compared!.drawn, step).toEqual(compared!.rebuilt);
   const layers = await page.evaluate(() => window.omstrEditorProbe!.layersAgainstRebuilt());
   expect(layers.differing, step).toEqual([]);
+  const pluses = await page.evaluate(() => window.omstrEditorProbe!.plusesAgainstRebuilt());
+  expect(pluses.kept, step).toEqual(pluses.rebuilt);
+  return pluses.kept;
 }
 
 async function undoCount(page: Page): Promise<number> {
@@ -36,7 +39,7 @@ async function fitCourse(page: Page): Promise<void> {
   await drawn(page);
 }
 
-async function pressAndMove(page: Page, from: Point, moves: Point[], check: (step: number) => Promise<void>): Promise<void> {
+async function pressAndMove(page: Page, from: Point, moves: Point[], check: (step: number) => Promise<unknown>): Promise<void> {
   const start = await pageOf(page, from);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
@@ -151,6 +154,23 @@ test.describe("取っておいた配置で描いた物は、作り直した物�
         await expectDrawnAsRebuilt(pane, `ホイールで ${delta}`);
       }
       await pane.keyboard.up("Alt");
+
+      await fitCourse(pane);
+      await clickMap(pane, segmentMiddle(SELECTED_LEG, BENDS, 10));
+      expect((await mapState(pane)).selection?.kind, "取っ手を出したレッグ").toBe("leg");
+      const plusMiddle = segmentMiddle(SELECTED_LEG, BENDS, 6);
+      await pane.evaluate((centre) => window.omstrEditorTesting!.setViewport(centre, 4), plusMiddle);
+      const plusAt = await pageOf(pane, plusMiddle);
+      await pane.mouse.move(plusAt.x, plusAt.y);
+      await expectDrawnAsRebuilt(pane, "取っ手を出したレッグの上");
+      const plusesSeen = new Set<string>();
+      await pane.keyboard.down("Alt");
+      for (const delta of [-120, -120, -120, -120, -120, 120, 120, 120, 120, 120]) {
+        await pane.mouse.wheel(0, delta);
+        plusesSeen.add(JSON.stringify(await expectDrawnAsRebuilt(pane, `取っ手を出したままホイールで ${delta}`)));
+      }
+      await pane.keyboard.up("Alt");
+      expect(plusesSeen.size, "縮尺で＋の並びが変わる所を通った").toBeGreaterThan(1);
     } finally {
       await projects.close();
     }

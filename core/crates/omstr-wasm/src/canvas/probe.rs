@@ -73,6 +73,17 @@ impl CanvasProbe {
         json!({ "drawn": drawn_ids, "differing": differing }).to_string()
     }
 
+    pub fn pluses_against_rebuilt(session: &mut CanvasSession, tolerance: f64) -> String {
+        let listed = |session: &CanvasSession| -> Vec<[f64; 3]> {
+            session.state.pick_context(tolerance).pluses.iter().map(|plus| [plus.segment as f64, plus.position.x, plus.position.y]).collect()
+        };
+        let kept_pluses = listed(session);
+        let kept = session.state.replace_kept_layouts(CourseLayouts::default());
+        let rebuilt = listed(session);
+        session.state.replace_kept_layouts(kept);
+        json!({ "kept": kept_pluses, "rebuilt": rebuilt }).to_string()
+    }
+
     pub fn snapshot(session: &CanvasSession) -> String {
         format!("{:?}\n{:?}\n{}", session.state.event(), session.state.selection(), session.state.undo_count())
     }

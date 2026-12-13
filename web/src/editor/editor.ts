@@ -1,17 +1,17 @@
 import { underlay_kind_of, type CanvasSession } from "../pkg/omstr_wasm.js";
 import type { EveryCourseReport, FindingDestinationJson } from "../heavy/protocol";
 import { liveWorkerCount } from "../heavy/runInWorker";
-import { backingSize, mapPoint, type CanvasView, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
+import { backingSize, mapPoint, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
 import { underlaysOf, type MapRenderer } from "../canvas/mapRenderer";
 import { contentHash, openUnderlay } from "../heavy/underlays";
-import { paintOverlay, type OverlayItem } from "../canvas/overlayPainter";
+import { paintOverlay } from "../canvas/overlayPainter";
 import type { ProjectSession } from "../storage/projectSession";
 import { projectsUrl } from "../routes";
 import { EditorChrome } from "./editorChrome";
 import type { EditorDocument } from "./editorDocument";
 import { elements } from "./editorElements";
 import { EditorMenu } from "./editorMenu";
-import { FrameCosts } from "./frameCosts";
+import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts, type CheckSources } from "./everyCourseCheck";
 import { findingsPageView } from "./findingsPage";
 import { KeyInput } from "./keyInput";
@@ -26,15 +26,12 @@ import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView }
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson } from "./wasmTypes";
 
-export type DrawnOverlay = { view: CanvasView; hoverAt: MapPoint | null; items: OverlayItem[] };
-
 const LEFT_WITH_WORKERS_KEY = "omstr-editor-left-with-workers";
 
 export class Editor {
   readonly view = new MapView();
   readonly chrome = new EditorChrome(this);
   readonly menu = new EditorMenu(this);
-  readonly costs = new FrameCosts();
   private readonly pointer = new PointerInput(this);
   private readonly keys = new KeyInput(this);
   state: EditorStateJson;
@@ -43,7 +40,6 @@ export class Editor {
   spaceHeld = false;
   report: EveryCourseReport | null = null;
   overlayKinds: string[] = [];
-  drawnOverlay: DrawnOverlay | null = null;
   relayering: Promise<void> = Promise.resolve();
   private frameRequested = false;
   private missingCharacters = 0;
@@ -75,6 +71,7 @@ export class Editor {
     private readonly fonts: JapaneseFontLoader,
     private sources: CheckSources,
     pageViews: Partial<Record<PageName, PageView>>,
+    readonly costs: FrameWatch = UNWATCHED_FRAMES,
   ) {
     this.state = document.state();
     const unreadable = (error: unknown) => this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);
@@ -227,7 +224,7 @@ export class Editor {
     }
     this.costs.measure("paint", () => paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items));
     this.overlayKinds = items.map((item) => item.kind);
-    this.drawnOverlay = { view, hoverAt, items };
+    this.costs.drawn({ view, hoverAt, items });
     document.body.dataset.frames = String(Number(document.body.dataset.frames ?? "0") + 1);
   }
 

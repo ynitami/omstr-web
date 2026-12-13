@@ -238,6 +238,7 @@ declare global {
       resetFrameCosts(): void;
       drawnAgainstRebuilt(): { drawn: unknown[]; rebuilt: unknown[] } | null;
       layersAgainstRebuilt(): { drawn: string[]; differing: string[] };
+      plusesAgainstRebuilt(): { kept: number[][]; rebuilt: number[][] };
     };
   }
 }
