@@ -385,6 +385,7 @@ pub struct Course {
     pub mask: Option<CourseMask>,
     pub symbol_hiding: Vec<UnderlaySymbolHiding>,
     pub omits_north_lines: bool,
+    pub draws_whole_map_in_circles: bool,
 }
 
 impl Course {
@@ -403,6 +404,7 @@ impl Course {
             mask: None,
             symbol_hiding: Vec::new(),
             omits_north_lines: false,
+            draws_whole_map_in_circles: false,
         }
     }
 
