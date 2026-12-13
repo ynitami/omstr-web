@@ -185,6 +185,10 @@
       .dock button[data-pinned="true"] { font-weight: bold; }
       .map-card { position: absolute; left: 0; top: 0; width: 300px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.18); z-index: 3; }
       .map-card[hidden] { display: none; }
+      .map-card { overflow-y: auto; }
+      .map-card > * { flex-shrink: 0; }
+      .map-card :has(.grid-scroll), .map-card .grid-scroll { flex-shrink: 1; min-height: 0; }
+      .map-card .grid-scroll { min-height: 64px; }
       .card-header { display: flex; align-items: flex-start; gap: 8px; cursor: grab; touch-action: none; border-bottom: 0.5px solid var(--line); padding-bottom: 8px; }
       .card-title { flex: 1; margin: 0; font-size: 14px; }
       .card-close { border: 0; background: none; padding: 0 2px; font-weight: bold; cursor: pointer; }

@@ -381,6 +381,7 @@ export class MapCardView {
 
   private surroundings(view: CanvasView, visible: Rect): CardSurroundings | null {
     if (!this.points) return null;
+    this.fitWithin(visible);
     const box = this.root.getBoundingClientRect();
     const toScreen = (point: MapPoint) => screenPoint(view, point);
     return {
@@ -389,6 +390,11 @@ export class MapCardView {
       keptVisible: sampled(this.points.keepsVisible.map(toScreen)),
       keptVisibleFirst: sampled(this.points.keepsVisibleFirst.map(toScreen)),
     };
+  }
+
+  private fitWithin(visible: Rect): void {
+    const tallest = `${Math.max(0, Math.floor(visible.height))}px`;
+    if (this.root.style.maxHeight !== tallest) this.root.style.maxHeight = tallest;
   }
 
   revealShift(view: CanvasView, visible: Rect): ScreenPoint | null {

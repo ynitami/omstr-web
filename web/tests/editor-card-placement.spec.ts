@@ -107,6 +107,26 @@ test.describe("カードの置き場所", () => {
     }
   });
 
+  test("AnOpenSymbolGridKeepsTheCardOffTheDockAndScrollsToItsLastSymbol", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "card-place-grid", syntheticEvent("格子の計画", COURSE_CONTROLS, TWO_COURSES));
+    try {
+      await openAt(pane, 2, "course-a", { x: 50, y: -15 });
+      await clickMap(pane, CONTROL_31);
+      await pane.getByTestId("description-column-D").click();
+      await expect(pane.getByTestId("description-grid")).toHaveAttribute("data-column", "D");
+      const card = await cardBox(pane);
+      expect(inside(await visibleBox(pane), card)).toBe(true);
+      const scroller = pane.getByTestId("description-grid-scroll");
+      await scroller.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      const last = (await scroller.locator("[data-symbol]").last().boundingBox())!;
+      expect(inside(card, last)).toBe(true);
+    } finally {
+      await projects.close();
+    }
+  });
+
   test("TheCardSitsAboveOrBelowWhenBothSidesWouldCoverALeg", async ({ playwright, browserName }) => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "card-place-line", lineProject());
     try {

@@ -89,7 +89,7 @@ export function descriptionGrid(actions: DescriptionGridActions): HTMLElement {
         jump.title = group.heading;
         jump.dataset.testid = `description-group-${group.id}`;
         jump.addEventListener("click", () => {
-          scroller.scrollTop = section.offsetTop - scroller.offsetTop;
+          scroller.scrollTop = section.offsetTop;
         });
         groupBar.append(jump);
       }
