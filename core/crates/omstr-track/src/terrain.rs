@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use omstr_model::primitives::MapPoint;
 
+use crate::elevation::{Climb, HeightClues, HeightLine, Heights, LineKind};
 use crate::frame::MapFrame;
 use crate::geo::{distance_to_segment, Xy};
 use crate::map::{MapFeatures, Vegetation};
@@ -93,6 +94,7 @@ pub struct Terrain {
     contour_buckets: Buckets,
     path_buckets: Buckets,
     impassable_buckets: Buckets,
+    heights: Heights,
 }
 
 fn lines(lines: &[Vec<MapPoint>], frame: &MapFrame) -> Vec<Bounded<Vec<Xy>>> {
@@ -116,11 +118,38 @@ fn rings(rings: &[Vec<MapPoint>], frame: &MapFrame) -> Option<(Vec<Vec<Xy>>, Bou
     })
 }
 
+fn height_clues(features: &MapFeatures, frame: &MapFrame, traces: &[Vec<(Xy, f64)>]) -> HeightClues {
+    let points = |line: &[MapPoint]| line.iter().map(|p| frame.from_paper(p.point())).collect::<Vec<Xy>>();
+    let height_line = |line: &[MapPoint], kind: LineKind, encloses| HeightLine { points: points(line), kind, encloses };
+    let lines = features
+        .contours
+        .iter()
+        .map(|line| height_line(line, LineKind::Contour, None))
+        .chain(features.index_contours.iter().map(|line| height_line(line, LineKind::Index, None)))
+        .chain(features.relief_contours.iter().map(|contour| height_line(&contour.line, LineKind::Contour, Some(contour.relief))))
+        .chain(features.form_lines.iter().map(|line| height_line(line, LineKind::Form, None)))
+        .collect();
+    HeightClues {
+        lines,
+        slope_ticks: features.slope_lines.iter().map(|line| points(line)).collect(),
+        knolls: features.knolls.iter().map(|p| frame.from_paper(p.point())).collect(),
+        hollows: features.hollows.iter().map(|p| frame.from_paper(p.point())).collect(),
+        water: features.water.iter().map(|rings| rings.iter().map(|ring| points(ring)).collect()).collect(),
+        spot_heights: features.spot_heights.iter().map(|spot| (frame.from_paper(spot.at.point()), spot.height_m)).collect(),
+        traces: traces.to_vec(),
+    }
+}
+
 impl Terrain {
     pub fn new(features: &MapFeatures, frame: &MapFrame) -> Terrain {
+        Terrain::with_height_traces(features, frame, &[])
+    }
+
+    pub fn with_height_traces(features: &MapFeatures, frame: &MapFrame, traces: &[Vec<(Xy, f64)>]) -> Terrain {
+        let all_contours: Vec<Vec<MapPoint>> = features.all_contours().cloned().collect();
         let mut terrain = Terrain {
             contour_interval_m: features.contour_interval_m,
-            contours: lines(&features.contours, frame),
+            contours: lines(&all_contours, frame),
             areas: features
                 .vegetation
                 .iter()
@@ -133,6 +162,7 @@ impl Terrain {
             contour_buckets: Buckets::default(),
             path_buckets: Buckets::default(),
             impassable_buckets: Buckets::default(),
+            heights: Heights::build(&height_clues(features, frame, traces), features.contour_interval_m),
         };
         terrain.area_buckets = Buckets::of(&terrain.areas);
         terrain.contour_buckets = Buckets::of(&terrain.contours);
@@ -149,6 +179,18 @@ impl Terrain {
             barriers: self.barriers.len(),
             impassable: self.impassable.len(),
         }
+    }
+
+    pub fn heights(&self) -> &Heights {
+        &self.heights
+    }
+
+    pub fn climb_between(&self, a: Xy, b: Xy) -> Climb {
+        self.heights.climb_between(a, b)
+    }
+
+    pub fn climb_along(&self, line: &[Xy]) -> Climb {
+        self.heights.climb_along(line)
     }
 
     pub fn contours(&self) -> impl Iterator<Item = &[Xy]> {

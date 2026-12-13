@@ -1,19 +1,24 @@
+use omstr_model::primitives::MapPoint;
 use serde::{Deserialize, Serialize};
 
 use crate::alignment::estimate_translation;
+use crate::candidates::{choose, found_line, straight_route, Candidate, CandidateKind, CandidateSettings};
 use crate::causes::{diagnose, terrain_facts, track_between, CauseThresholds, Diagnosis, LegPlace, TerrainFacts};
 use crate::comparison::{compare, median, ComparisonSettings, LegComparison, LegEntry};
-use crate::course::PublishedCourse;
+use crate::course::{ControlRole, PublishedCourse};
 use crate::frame::{MapFrame, DegenerateGeoreference};
-use crate::geo::Xy;
+use crate::geo::{path_length, Xy};
 use crate::gpx::{parse_gpx, GpxError};
+use crate::judge::{judge, JudgeSettings, LegInput, PendingReason, RunInputs, RunJudgment};
 use crate::legs::{leg_facts, LegFacts, LegSettings, LegSpan};
 use crate::map::{MapFeatures, UnusableContourInterval};
 use crate::passage::{detect, CoursePoint, Detection, PassageSettings};
+use crate::plan::{add_sequence, Plan, PLAN_END_LIMIT_M};
 use crate::route::{profile, CostGrid, CostModel, RouteProfile, MAX_GRID_CELLS};
+use crate::sequence::{known_controls, propose, KnownControl, KnownSource, ProposalSettings, ProposedControl};
 use crate::terrain::Terrain;
 use crate::time::parse_iso8601;
-use crate::track::{Track, TrackSettings};
+use crate::track::{looks_barometric, BarometricSettings, Track, TrackSettings};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AnalysisSettings {
@@ -22,6 +27,9 @@ pub struct AnalysisSettings {
     pub legs: LegSettings,
     pub comparison: ComparisonSettings,
     pub map: MapSettings,
+    pub judge: JudgeSettings,
+    pub proposal: ProposalSettings,
+    pub barometric: BarometricSettings,
     pub alignment_rounds: usize,
     pub first_round_radius_factor: f64,
     pub max_offset_m: f64,
@@ -35,6 +43,9 @@ impl Default for AnalysisSettings {
             legs: LegSettings::default(),
             comparison: ComparisonSettings::default(),
             map: MapSettings::default(),
+            judge: JudgeSettings::default(),
+            proposal: ProposalSettings::default(),
+            barometric: BarometricSettings::default(),
             alignment_rounds: 3,
             first_round_radius_factor: 2.0,
             max_offset_m: 40.0,
@@ -47,6 +58,7 @@ impl Default for AnalysisSettings {
 pub struct MapSettings {
     pub cost: CostModel,
     pub causes: CauseThresholds,
+    pub candidates: CandidateSettings,
     pub grid_cell_m: f64,
     pub grid_margin_m: f64,
     pub reference_leg_min_m: f64,
@@ -57,6 +69,7 @@ impl Default for MapSettings {
         MapSettings {
             cost: CostModel::default(),
             causes: CauseThresholds::default(),
+            candidates: CandidateSettings::default(),
             grid_cell_m: 5.0,
             grid_margin_m: 300.0,
             reference_leg_min_m: 80.0,
@@ -94,13 +107,26 @@ impl MapSettings {
             ("causes.roughShareGap", causes.rough_share_gap),
             ("causes.stopSpeedMps", causes.stop_speed_mps),
             ("causes.climbGradient", causes.climb_gradient),
+            ("causes.climbGapM", causes.climb_gap_m),
             ("causes.straightAheadMinM", causes.straight_ahead_min_m),
             ("causes.gradientWindowS", causes.gradient_window_s),
             ("causes.thinningM", causes.thinning_m),
+            ("candidates.discardRatio", self.candidates.discard_ratio),
+            ("candidates.sameMeanM", self.candidates.same_mean_m),
+            ("candidates.sameMaxM", self.candidates.same_max_m),
+            ("candidates.sameMaxShare", self.candidates.same_max_share),
+            ("candidates.pathsPathFactor", self.candidates.paths_path_factor),
+            ("candidates.pathsOffPathFactor", self.candidates.paths_off_path_factor),
+            ("candidates.lowClimbFactor", self.candidates.low_climb_factor),
+            ("candidates.straightGain", self.candidates.straight_gain),
             ("gridMarginM", self.grid_margin_m),
             ("referenceLegMinM", self.reference_leg_min_m),
         ];
-        let above_zero = [("gridCellM", self.grid_cell_m)];
+        let above_zero = [
+            ("gridCellM", self.grid_cell_m),
+            ("candidates.straightReachM", self.candidates.straight_reach_m),
+            ("candidates.sampleM", self.candidates.sample_m),
+        ];
         let bad = at_least_zero
             .into_iter()
             .find(|(_, value)| !(value.is_finite() && *value >= 0.0))
@@ -118,6 +144,8 @@ pub enum AnalysisError {
     MapSettings(MapSettingsProblem),
     ContourInterval(UnusableContourInterval),
     ReferenceSpeed { run: usize, value: f64 },
+    PaceFactor { run: usize, value: f64 },
+    OtherCourseGeoreference { run: usize, course: usize },
 }
 
 impl std::fmt::Display for AnalysisError {
@@ -128,6 +156,12 @@ impl std::fmt::Display for AnalysisError {
             AnalysisError::ContourInterval(problem) => problem.fmt(f),
             AnalysisError::ReferenceSpeed { run, value } => {
                 write!(f, "{} 本目の走りの基準の速さ {value} m/s は使えません（0 より大きい有限の数にします）", run + 1)
+            }
+            AnalysisError::PaceFactor { run, value } => {
+                write!(f, "{} 本目の走りの速さの係数 {value} は使えません（0 より大きい有限の数にします）", run + 1)
+            }
+            AnalysisError::OtherCourseGeoreference { run, course } => {
+                write!(f, "{} 本目の走りに足した {} 番目のコースの座標設定が縮退しています", run + 1, course + 1)
             }
         }
     }
@@ -162,12 +196,45 @@ pub struct RunInput {
     pub passages: Vec<PassageInput>,
     #[serde(default)]
     pub reference_speed_mps: Option<f64>,
+    #[serde(default)]
+    pub plan: Option<Plan>,
+    #[serde(default)]
+    pub pace_factor: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other_courses: Vec<PublishedCourse>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub barometric_elevation: Option<bool>,
 }
 
 impl RunInput {
     pub fn new(name: impl Into<String>, gpx: impl Into<String>) -> RunInput {
-        RunInput { name: name.into(), gpx: gpx.into(), offset: None, variation: None, passages: Vec::new(), reference_speed_mps: None }
+        RunInput {
+            name: name.into(),
+            gpx: gpx.into(),
+            offset: None,
+            variation: None,
+            passages: Vec::new(),
+            reference_speed_mps: None,
+            plan: None,
+            pace_factor: None,
+            other_courses: Vec::new(),
+            barometric_elevation: None,
+        }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BarometricSource {
+    Given,
+    Judged,
+}
+
+/// 走りの GPX の標高を、等高線から高さを作る手がかりに使ったか。clue は気圧計らしく、地図があって標高が 2 点以上あったとき
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ElevationUse {
+    pub barometric: bool,
+    pub source: BarometricSource,
+    pub clue: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,6 +257,7 @@ pub struct CourseLeg {
     pub straight: RouteProfile,
     pub straight_blocked: bool,
     pub easiest: Option<(Vec<Xy>, RouteProfile)>,
+    pub candidates: Vec<Candidate>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -222,6 +290,20 @@ pub struct RunAnalysis {
     pub legs: Vec<Option<LegFacts>>,
     pub routes: Vec<Option<LegRoute>>,
     pub reference_speed: Option<(f64, ReferenceSpeedSource)>,
+    pub recording_interval_s: Option<f64>,
+    pub proposal: Vec<ProposedControl>,
+    pub elevation: Option<ElevationUse>,
+    pub plan: Option<RunPlan>,
+    pub judgment: Option<RunJudgment>,
+}
+
+/// usable は schema が読めたか、sequence_confirmed は並びを確かめた変化で区間を作ったか
+#[derive(Clone, Debug, PartialEq)]
+pub struct RunPlan {
+    pub plan: Plan,
+    pub usable: bool,
+    pub sequence_confirmed: bool,
+    pub warnings: Vec<String>,
 }
 
 impl RunAnalysis {
@@ -287,20 +369,47 @@ pub fn analyze_on_map(
     {
         return Err(AnalysisError::ReferenceSpeed { run, value });
     }
+    if let Some((run, value)) = runs
+        .iter()
+        .enumerate()
+        .find_map(|(run, input)| input.pace_factor.filter(|pace| !(pace.is_finite() && *pace > 0.0)).map(|value| (run, value)))
+    {
+        return Err(AnalysisError::PaceFactor { run, value });
+    }
+    let original_variations = course.variations.len();
     let frame = MapFrame::new(&course.georeference).map_err(AnalysisError::Georeference)?;
+    let extras: Vec<Vec<KnownControl>> =
+        runs.iter().enumerate().map(|(run, input)| extra_known(input, map, &frame).map_err(|course| AnalysisError::OtherCourseGeoreference { run, course })).collect::<Result<_, _>>()?;
+    let (course, plans) = with_plans(course, runs, &extras, &frame);
+    let course = &course;
     let positions: Vec<CoursePoint> = course
         .controls
         .iter()
         .map(|control| CoursePoint { role: control.role, position: frame.from_paper(control.map.point()) })
         .collect();
-    let map = map.map(|features| map_analysis(course, &positions, &Terrain::new(features, &frame), &settings.map)).transpose()?;
-    let runs: Vec<_> = runs
+    let mut analyzed: Vec<Result<RunAnalysis, (String, RunProblem)>> = runs
         .iter()
-        .map(|input| {
-            let mut run = analyze_run(course, &positions, &frame, input, settings).map_err(|problem| (input.name.clone(), problem))?;
+        .zip(plans)
+        .zip(&extras)
+        .map(|((input, (plan, forced)), extra)| {
+            let mut run =
+                analyze_run(course, &positions, &frame, input, (forced, original_variations), extra, settings).map_err(|problem| (input.name.clone(), problem))?;
+            run.plan = plan;
+            Ok(run)
+        })
+        .collect();
+    let map = map
+        .map(|features| map_analysis(course, &positions, &Terrain::with_height_traces(features, &frame, &height_traces(&mut analyzed)), &settings.map))
+        .transpose()?;
+    let runs: Vec<_> = analyzed
+        .into_iter()
+        .zip(runs)
+        .map(|(analyzed, input)| {
+            let mut run = analyzed?;
             if let Some(map) = &map {
                 read_routes(&mut run, course, &positions, map, input.reference_speed_mps, settings);
             }
+            judge_run(&mut run, course, &positions, &frame, map.as_ref(), input.pace_factor, settings);
             Ok(run)
         })
         .collect();
@@ -308,6 +417,86 @@ pub fn analyze_on_map(
         Analysis { course: course.clone(), frame, settings: *settings, runs, comparisons: Vec::new(), speed_factors: Vec::new(), map };
     analysis.compare_runs();
     Ok(analysis)
+}
+
+/// 走りのプランの具合と、走りを決め打ちするプランの variation
+type PlanForRun = (Option<RunPlan>, Option<usize>);
+
+/// 確かめた並びのあるプランごとに、コースに無いコントロールと並びの変化を足したコースを作る
+fn with_plans(course: &PublishedCourse, runs: &[RunInput], extras: &[Vec<KnownControl>], frame: &MapFrame) -> (PublishedCourse, Vec<PlanForRun>) {
+    let mut course = course.clone();
+    let first_added = course.variations.len();
+    let plans = runs
+        .iter()
+        .zip(extras)
+        .map(|(input, extra)| {
+            let Some(plan) = &input.plan else { return (None, None) };
+            let mut state = RunPlan { plan: plan.clone(), usable: true, sequence_confirmed: false, warnings: Vec::new() };
+            if let Err(problem) = plan.check_schema() {
+                state.usable = false;
+                state.warnings.push(problem);
+                return (Some(state), None);
+            }
+            if plan.sequence.is_empty() {
+                state.warnings.push("プランに確かめた並び（sequence）が無いので、区間はプラン待ちにします".into());
+                return (Some(state), None);
+            }
+            let mut trial = course.clone();
+            let placed: Vec<(String, MapPoint)> = extra.iter().map(|k| (k.code.clone(), paper_point(frame, k.position))).collect();
+            match plan.resolve_sequence_with(&mut trial, &placed) {
+                Ok(sequence) => {
+                    course = trial;
+                    state.sequence_confirmed = true;
+                    let variation = add_sequence(&mut course, sequence, first_added);
+                    (Some(state), Some(variation))
+                }
+                Err(problem) => {
+                    state.warnings.push(problem);
+                    (Some(state), None)
+                }
+            }
+        })
+        .collect();
+    (course, plans)
+}
+
+fn paper_point(frame: &MapFrame, xy: Xy) -> MapPoint {
+    let paper = frame.to_paper(xy);
+    MapPoint::new(paper.x, paper.y)
+}
+
+/// 地図に刷られたコントロールの記号（記号は m1、m2 …）と、走りに足したほかのコースのコントロール。座標設定の縮退したコースはその番号を返す
+fn extra_known(input: &RunInput, map: Option<&MapFeatures>, frame: &MapFrame) -> Result<Vec<KnownControl>, usize> {
+    let mut extra: Vec<KnownControl> = map
+        .into_iter()
+        .flat_map(|features| &features.controls)
+        .enumerate()
+        .map(|(index, at)| KnownControl { code: format!("m{}", index + 1), position: frame.from_paper(at.point()), source: KnownSource::Map })
+        .collect();
+    for (index, other) in input.other_courses.iter().enumerate() {
+        let other_frame = MapFrame::new(&other.georeference).map_err(|_| index)?;
+        extra.extend(other.controls.iter().filter(|control| control.role == ControlRole::Control).map(|control| KnownControl {
+            code: control.code.clone(),
+            position: frame.from_geographic(other_frame.to_geographic(other_frame.from_paper(control.map.point()))),
+            source: KnownSource::OtherCourse,
+        }));
+    }
+    Ok(extra)
+}
+
+/// 標高を手がかりに使う走りの (位置, 標高)。使ったかどうかを走りに書き込む
+fn height_traces(runs: &mut [Result<RunAnalysis, (String, RunProblem)>]) -> Vec<Vec<(Xy, f64)>> {
+    let mut traces = Vec::new();
+    for run in runs.iter_mut().flatten() {
+        let Some(elevation) = &mut run.elevation else { continue };
+        let trace: Vec<(Xy, f64)> =
+            run.track.smoothed.iter().zip(&run.track.samples).filter_map(|(at, sample)| sample.elevation.map(|elevation| (*at, elevation))).collect();
+        if elevation.barometric && trace.len() >= 2 {
+            elevation.clue = true;
+            traces.push(trace);
+        }
+    }
+    traces
 }
 
 fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &Terrain, settings: &MapSettings) -> Result<MapAnalysis, AnalysisError> {
@@ -332,6 +521,11 @@ fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &T
         return Err(AnalysisError::MapSettings(MapSettingsProblem { field, value }));
     }
     let grid = CostGrid::build(terrain, &settings.cost, min, max, settings.grid_cell_m);
+    let candidate = &settings.candidates;
+    let paths_model = candidate.paths_model(&settings.cost);
+    let low_climb_model = candidate.low_climb_model(&settings.cost);
+    let paths_grid = CostGrid::build(terrain, &paths_model, min, max, settings.grid_cell_m);
+    let low_climb_grid = CostGrid::build(terrain, &low_climb_model, min, max, settings.grid_cell_m);
     let legs = pairs
         .into_iter()
         .map(|(from, to)| {
@@ -350,7 +544,19 @@ fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &T
                 _ if straight_blocked => None,
                 _ => Some((line.to_vec(), straight)),
             };
-            CourseLeg { from, to, straight, straight_blocked, easiest }
+            let candidates = match &easiest {
+                Some((easiest_line, _)) => {
+                    let (a, b) = (line[0], line[1]);
+                    let mut found = vec![(CandidateKind::Easiest, easiest_line.clone())];
+                    found.extend(found_line(terrain, &paths_model, paths_grid.easiest_route(a, b), a, b).map(|l| (CandidateKind::Paths, l)));
+                    found.extend(found_line(terrain, &low_climb_model, low_climb_grid.easiest_route(a, b), a, b).map(|l| (CandidateKind::LowClimb, l)));
+                    let straight_grid = straight_route(terrain, &settings.cost, candidate, a, b, settings.grid_cell_m, settings.grid_margin_m);
+                    found.extend(found_line(terrain, &settings.cost, straight_grid, a, b).map(|l| (CandidateKind::Straight, l)));
+                    choose(found, terrain, &settings.cost, candidate, a.distance(b))
+                }
+                None => Vec::new(),
+            };
+            CourseLeg { from, to, straight, straight_blocked, easiest, candidates }
         })
         .collect();
     Ok(MapAnalysis { terrain: terrain.clone(), legs })
@@ -419,22 +625,38 @@ fn analyze_run(
     positions: &[CoursePoint],
     frame: &MapFrame,
     input: &RunInput,
+    (forced, original_variations): (Option<usize>, usize),
+    extra: &[KnownControl],
     settings: &AnalysisSettings,
 ) -> Result<RunAnalysis, RunProblem> {
     let gpx = parse_gpx(&input.gpx).map_err(RunProblem::Gpx)?;
+    let mut timed_elevations: Vec<(f64, f64)> = gpx.points.iter().filter_map(|p| Some((p.time?, p.elevation?))).collect();
+    timed_elevations.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let elevations: Vec<f64> = timed_elevations.iter().map(|(_, e)| *e).collect();
+    let elevation = (!elevations.is_empty()).then(|| match input.barometric_elevation {
+        Some(barometric) => ElevationUse { barometric, source: BarometricSource::Given, clue: false },
+        None => ElevationUse { barometric: looks_barometric(&elevations, &settings.barometric), source: BarometricSource::Judged, clue: false },
+    });
+    let mut raw_times: Vec<f64> = gpx.points.iter().filter_map(|p| p.time).collect();
+    raw_times.sort_by(f64::total_cmp);
+    raw_times.dedup();
+    let gaps: Vec<f64> = raw_times.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    let recording_interval_s = (!gaps.is_empty()).then(|| median(&gaps));
     let track = Track::prepare(&gpx, frame, &settings.track).map_err(RunProblem::Gpx)?;
     let fixed: Vec<(usize, f64)> = input
         .passages
         .iter()
         .map(|p| parse_iso8601(&p.time).map(|time| (p.index, time)).ok_or_else(|| RunProblem::BadPassageTime(p.time.clone())))
         .collect::<Result<_, _>>()?;
-    let candidates: Vec<usize> = match &input.variation {
-        Some(code) => vec![course
+    let candidates: Vec<usize> = match (forced, &input.variation) {
+        (Some(variation), _) => vec![variation],
+        (None, Some(code)) => vec![course
             .variations
             .iter()
+            .take(original_variations)
             .position(|v| &v.code == code)
             .ok_or_else(|| RunProblem::UnknownVariation(code.clone()))?],
-        None => (0..course.variations.len()).collect(),
+        (None, None) => (0..original_variations).collect(),
     };
     let manual_offset = input.offset.map(|o| Xy::new(o.right_m, o.up_m));
 
@@ -464,7 +686,112 @@ fn analyze_run(
         })
         .collect();
     let routes = vec![None; sequence.len() - 1];
-    Ok(RunAnalysis { name: input.name.clone(), track, variation, offset, offset_source, detection, legs, routes, reference_speed: None })
+    let course_known: Vec<(String, Xy)> = course.controls.iter().zip(positions).map(|(control, point)| (control.code.clone(), point.position)).collect();
+    let known = known_controls(&course_known, extra.iter().cloned(), settings.proposal.same_control_m);
+    let proposal = propose(&track, &known, &settings.proposal);
+    Ok(RunAnalysis {
+        name: input.name.clone(),
+        track,
+        variation,
+        offset,
+        offset_source,
+        detection,
+        legs,
+        routes,
+        reference_speed: None,
+        recording_interval_s,
+        proposal,
+        elevation,
+        plan: None,
+        judgment: None,
+    })
+}
+
+/// 各区間をプランと比べる。プランの無い区間は最も走りやすいルート（地図が無ければ直線）を遅れと速さの係数のためだけに使う
+fn judge_run(
+    run: &mut RunAnalysis,
+    course: &PublishedCourse,
+    positions: &[CoursePoint],
+    frame: &MapFrame,
+    map: Option<&MapAnalysis>,
+    given_pace: Option<f64>,
+    settings: &AnalysisSettings,
+) {
+    let sequence = course.variations[run.variation].sequence.clone();
+    let code = |index: usize| course.controls[index].code.as_str();
+    let mut seen: Vec<(usize, usize)> = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
+    let references: Vec<Result<(Vec<Xy>, crate::plan::PlanMeta), PendingReason>> = sequence
+        .windows(2)
+        .map(|pair| {
+            let (a, b) = (pair[0], pair[1]);
+            let occurrence = seen.iter().filter(|p| **p == (a, b)).count();
+            seen.push((a, b));
+            let Some(state) = &run.plan else { return Err(PendingReason::NoPlan) };
+            if !(state.usable && state.sequence_confirmed) {
+                return Err(PendingReason::SequenceUnconfirmed);
+            }
+            let matching: Vec<_> = state.plan.legs.iter().filter(|leg| leg.from == code(a) && leg.to == code(b)).collect();
+            let leg = matching.get(occurrence).or(matching.last()).ok_or(PendingReason::NoPlan)?;
+            leg.line(frame, positions[a].position, positions[b].position, PLAN_END_LIMIT_M)
+                .map(|line| (line, leg.meta()))
+                .map_err(|problem| {
+                    if !warnings.contains(&problem) {
+                        warnings.push(problem);
+                    }
+                    PendingReason::PlanRejected
+                })
+        })
+        .collect();
+    if let Some(state) = &mut run.plan {
+        state.warnings.extend(warnings);
+    }
+    let cost = |line: &[Xy]| match map {
+        Some(map) => profile(&map.terrain, &settings.map.cost, line).equivalent_m,
+        None => path_length(line),
+    };
+    let base_speed = run.reference_speed.map(|(speed, _)| speed).or_else(|| distance_speed(run, settings.map.reference_leg_min_m));
+    let legs: Vec<Option<LegInput>> = run
+        .legs
+        .iter()
+        .zip(references)
+        .enumerate()
+        .map(|(leg, (facts, reference))| {
+            let facts = facts.as_ref()?;
+            let (a, b) = (sequence[leg], sequence[leg + 1]);
+            let (from, to) = (positions[a].position, positions[b].position);
+            let easiest = map.and_then(|m| m.leg(a, b)).and_then(|l| l.easiest.as_ref()).map_or_else(|| vec![from, to], |(line, _)| line.clone());
+            Some(LegInput {
+                from,
+                to,
+                to_is_control: course.controls[b].role == ControlRole::Control,
+                start_time: run.detection.passages[leg]?.time,
+                end_time: run.detection.passages[leg + 1]?.time,
+                facts,
+                reference,
+                easiest,
+            })
+        })
+        .collect();
+    let inputs = RunInputs {
+        track: &run.track,
+        legs,
+        cost: &cost,
+        base_speed_mps: base_speed,
+        given_pace,
+        recording_interval_s: run.recording_interval_s,
+        settings: &settings.judge,
+    };
+    let judgment = judge(&inputs);
+    run.judgment = Some(judgment);
+}
+
+/// 地図が無いときの基準の速さ。道のりを手間とみなす
+fn distance_speed(run: &RunAnalysis, min_leg_m: f64) -> Option<f64> {
+    let mut speeds: Vec<f64> =
+        run.legs.iter().flatten().filter(|facts| facts.straight_distance_m >= min_leg_m).map(|facts| facts.run_distance_m / facts.time_s.max(1.0)).collect();
+    speeds.sort_by(f64::total_cmp);
+    speeds.get(speeds.len() * 3 / 4).copied()
 }
 
 /// 最初は広い半径で通過をざっくり拾ってずれを求め、直してから元の半径で拾い直す

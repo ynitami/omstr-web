@@ -3,11 +3,16 @@ use std::collections::BinaryHeap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::elevation::{Climb, Heights};
 use crate::geo::Xy;
 use crate::map::Vegetation;
 use crate::terrain::{segments_cross, Terrain};
 
-const DESCENT_SHARE: f64 = 0.2;
+pub const GENTLE_DESCENT_GAIN: f64 = 1.5;
+pub const STEEP_DESCENT_FROM: f64 = 0.2;
+pub const STEEP_DESCENT_PER_GRADIENT: f64 = 6.0;
+pub const TOO_STEEP_GRADIENT: f64 = 0.6;
+pub const TOO_STEEP_FACTOR: f64 = 25.0;
 
 pub const MAX_GRID_CELLS: f64 = 20_000_000.0;
 
@@ -45,8 +50,28 @@ impl CostModel {
         }
     }
 
-    pub fn contour_crossing(&self, interval_m: f64) -> f64 {
-        interval_m * self.climb_per_m * (1.0 + DESCENT_SHARE) / 2.0
+    pub fn along_slope(&self, gradient: f64) -> f64 {
+        let descent = -gradient;
+        if gradient >= 0.0 {
+            1.0 + self.climb_per_m * gradient
+        } else if descent <= STEEP_DESCENT_FROM {
+            1.0 - GENTLE_DESCENT_GAIN * descent
+        } else {
+            1.0 - GENTLE_DESCENT_GAIN * STEEP_DESCENT_FROM + STEEP_DESCENT_PER_GRADIENT * (descent - STEEP_DESCENT_FROM)
+        }
+    }
+
+    pub fn slope_factor(&self, gradient: f64, steepness: f64, direction_known: bool) -> f64 {
+        if steepness.max(gradient.abs()) > TOO_STEEP_GRADIENT {
+            return TOO_STEEP_FACTOR;
+        }
+        let along = if direction_known { self.along_slope(gradient) } else { (self.along_slope(gradient) + self.along_slope(-gradient)) / 2.0 };
+        let across = (steepness * steepness - gradient * gradient).max(0.0).sqrt();
+        along * (1.0 + across)
+    }
+
+    pub fn least_slope_factor(&self) -> f64 {
+        (1.0 - GENTLE_DESCENT_GAIN * STEEP_DESCENT_FROM).clamp(0.0, 1.0)
     }
 }
 
@@ -57,6 +82,7 @@ pub struct RouteProfile {
     pub open_m: f64,
     pub rough_m: f64,
     pub contour_crossings: usize,
+    pub climb: Climb,
     pub equivalent_m: f64,
 }
 
@@ -70,18 +96,31 @@ impl RouteProfile {
     }
 }
 
+fn slope_between(heights: &Heights, model: &CostModel, a: Xy, b: Xy) -> f64 {
+    let length = a.distance(b);
+    if !(length > 0.0) {
+        return 1.0;
+    }
+    let middle = (a + b).scale(0.5);
+    let gradient = (heights.height_at(b) - heights.height_at(a)) / length;
+    model.slope_factor(gradient, heights.gradient_at(middle).length(), heights.direction_known_at(middle))
+}
+
 pub fn profile(terrain: &Terrain, model: &CostModel, line: &[Xy]) -> RouteProfile {
     let mut result = RouteProfile::default();
+    let heights = terrain.heights();
     for pair in line.windows(2) {
         let length = pair[0].distance(pair[1]);
         let steps = (length / 2.0).ceil().max(1.0) as usize;
         for step in 0..steps {
-            let p = pair[0] + (pair[1] - pair[0]).scale((step as f64 + 0.5) / steps as f64);
+            let at = |share: f64| pair[0] + (pair[1] - pair[0]).scale(share / steps as f64);
+            let p = at(step as f64 + 0.5);
             let piece = length / steps as f64;
+            let slope = slope_between(heights, model, at(step as f64), at(step as f64 + 1.0));
             result.distance_m += piece;
             if terrain.distance_to_path(p, model.path_tolerance_m).is_some() {
                 result.path_m += piece;
-                result.equivalent_m += piece * model.path;
+                result.equivalent_m += piece * model.path * slope;
                 continue;
             }
             let class = terrain.vegetation_at(p);
@@ -90,12 +129,11 @@ pub fn profile(terrain: &Terrain, model: &CostModel, line: &[Xy]) -> RouteProfil
                 Vegetation::Slow | Vegetation::Walk | Vegetation::Fight => result.rough_m += piece,
                 Vegetation::Forest => {}
             }
-            result.equivalent_m += piece * model.per_metre(class);
+            result.equivalent_m += piece * model.per_metre(class) * slope;
         }
-        let crossings = terrain.contour_crossings(pair[0], pair[1]);
-        result.contour_crossings += crossings;
-        result.equivalent_m += crossings as f64 * model.contour_crossing(terrain.contour_interval_m);
+        result.contour_crossings += terrain.contour_crossings(pair[0], pair[1]);
     }
+    result.climb = heights.climb_along(line);
     result
 }
 
@@ -105,8 +143,10 @@ pub struct CostGrid {
     width: usize,
     height: usize,
     factor: Vec<f32>,
-    contour: Vec<bool>,
-    crossing_cost: f64,
+    elevation: Vec<f32>,
+    slope: Vec<(f32, f32)>,
+    known: Vec<bool>,
+    model: CostModel,
     blocking_edges: Vec<(Xy, Xy)>,
     edges_near_cell: Vec<Vec<u32>>,
 }
@@ -125,8 +165,10 @@ impl CostGrid {
             width,
             height,
             factor: vec![0.0; width * height],
-            contour: vec![false; width * height],
-            crossing_cost: model.contour_crossing(terrain.contour_interval_m),
+            elevation: vec![0.0; width * height],
+            slope: vec![(0.0, 0.0); width * height],
+            known: vec![false; width * height],
+            model: *model,
             blocking_edges: terrain.blocking_edges().collect(),
             edges_near_cell: vec![Vec::new(); width * height],
         };
@@ -134,7 +176,13 @@ impl CostGrid {
             for column in 0..width {
                 let p = grid.center(column, row);
                 let factor = if terrain.is_impassable(p) { f64::INFINITY } else { model.per_metre(terrain.vegetation_at(p)) };
-                grid.factor[row * width + column] = factor as f32;
+                let cell = row * width + column;
+                let heights = terrain.heights();
+                let slope = heights.gradient_at(p);
+                grid.factor[cell] = factor as f32;
+                grid.elevation[cell] = heights.height_at(p) as f32;
+                grid.slope[cell] = (slope.x as f32, slope.y as f32);
+                grid.known[cell] = heights.direction_known_at(p);
             }
         }
         for path in terrain.paths() {
@@ -142,11 +190,6 @@ impl CostGrid {
                 if grid.factor[cell].is_finite() {
                     grid.factor[cell] = grid.factor[cell].min(model.path as f32);
                 }
-            }
-        }
-        for contour in terrain.contours() {
-            for cell in grid.cells_along(contour) {
-                grid.contour[cell] = true;
             }
         }
         for (index, &(p, q)) in grid.blocking_edges.iter().enumerate() {
@@ -164,6 +207,31 @@ impl CostGrid {
             }
         }
         grid
+    }
+
+    pub fn scale_cells(&mut self, by: impl Fn(Xy) -> f64) {
+        for row in 0..self.height {
+            for column in 0..self.width {
+                let cell = row * self.width + column;
+                self.factor[cell] = (self.factor[cell] as f64 * by(self.center(column, row))) as f32;
+            }
+        }
+    }
+
+    fn slope_factor(&self, from: usize, to: usize, rise: f64, length: f64) -> f64 {
+        let (a, b) = (self.slope[from], self.slope[to]);
+        let steepness = Xy::new((a.0 + b.0) as f64 / 2.0, (a.1 + b.1) as f64 / 2.0).length();
+        self.model.slope_factor(rise / length, steepness, self.known[from] && self.known[to])
+    }
+
+    fn elevation_at(&self, p: Xy) -> f64 {
+        let x = ((p.x - self.origin.x) / self.cell_m - 0.5).clamp(0.0, (self.width - 1) as f64);
+        let y = ((p.y - self.origin.y) / self.cell_m - 0.5).clamp(0.0, (self.height - 1) as f64);
+        let (c0, r0) = (x.floor() as usize, y.floor() as usize);
+        let (c1, r1) = ((c0 + 1).min(self.width - 1), (r0 + 1).min(self.height - 1));
+        let (fx, fy) = (x - c0 as f64, y - r0 as f64);
+        let at = |c: usize, r: usize| self.elevation[r * self.width + c] as f64;
+        (at(c0, r0) * (1.0 - fx) + at(c1, r0) * fx) * (1.0 - fy) + (at(c0, r1) * (1.0 - fx) + at(c1, r1) * fx) * fy
     }
 
     fn center(&self, column: usize, row: usize) -> Xy {
@@ -219,7 +287,7 @@ impl CostGrid {
         let goal = self.nearest_open(to)?;
         let index = |(c, r): (usize, usize)| r * self.width + c;
         let goal_center = self.center(goal.0, goal.1);
-        let fastest = self.factor.iter().copied().fold(f32::INFINITY, f32::min) as f64;
+        let fastest = self.factor.iter().copied().fold(f32::INFINITY, f32::min) as f64 * self.model.least_slope_factor();
         let heuristic = |cell: (usize, usize)| self.center(cell.0, cell.1).distance(goal_center) * fastest;
         let scale = 100.0;
         let mut best = vec![f64::INFINITY; self.width * self.height];
@@ -247,10 +315,8 @@ impl CostGrid {
                     continue;
                 }
                 let length = if dc != 0 && dr != 0 { std::f64::consts::SQRT_2 } else { 1.0 } * self.cell_m;
-                let mut cost = best[current] + length * (factor + self.factor[current] as f64) / 2.0;
-                if self.contour[next] && !self.contour[current] {
-                    cost += self.crossing_cost;
-                }
+                let rise = (self.elevation[next] - self.elevation[current]) as f64;
+                let cost = best[current] + length * (factor + self.factor[current] as f64) / 2.0 * self.slope_factor(current, next, rise, length);
                 if cost < best[next] {
                     best[next] = cost;
                     came_from[next] = current;
@@ -309,20 +375,18 @@ impl CostGrid {
     fn segment_cost(&self, a: Xy, b: Xy) -> f64 {
         let length = a.distance(b);
         let steps = (length / (self.cell_m * 0.5)).ceil().max(1.0) as usize;
+        let piece = length / steps as f64;
         let mut cost = 0.0;
-        let mut previous_contour = self.cell_of(a).is_some_and(|(c, r)| self.contour[r * self.width + c]);
         for step in 1..=steps {
-            let p = a + (b - a).scale((step as f64 - 0.5) / steps as f64);
+            let at = |share: f64| a + (b - a).scale(share / steps as f64);
+            let p = at(step as f64 - 0.5);
             let Some((c, r)) = self.cell_of(p) else { return f64::INFINITY };
             let cell = r * self.width + c;
             if self.crosses_blocking_edge_near(cell, a, b) {
                 return f64::INFINITY;
             }
-            cost += self.factor[cell] as f64 * length / steps as f64;
-            if self.contour[cell] && !previous_contour {
-                cost += self.crossing_cost;
-            }
-            previous_contour = self.contour[cell];
+            let rise = self.elevation_at(at(step as f64)) - self.elevation_at(at(step as f64 - 1.0));
+            cost += self.factor[cell] as f64 * piece * self.slope_factor(cell, cell, rise, piece);
         }
         cost
     }
@@ -367,6 +431,51 @@ mod tests {
         let grid = CostGrid::build(&terrain, &CostModel::default(), Xy::new(-50.0, -100.0), Xy::new(150.0, 100.0), 5.0);
         let route = grid.easiest_route(Xy::new(0.0, 0.0), Xy::new(100.0, 0.0)).unwrap();
         (terrain, route)
+    }
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-9
+    }
+
+    #[test]
+    fn climbing_one_metre_costs_eight_flat_metres_and_a_gentle_descent_is_faster_than_flat() {
+        let model = CostModel::default();
+        assert!(close(model.along_slope(0.1), 1.8));
+        assert!(close(model.along_slope(0.0), 1.0));
+        assert!(close(model.along_slope(-0.1), 0.85));
+        assert!(close(model.along_slope(-0.2), 0.7));
+    }
+
+    #[test]
+    fn a_steep_descent_slows_again_and_matches_flat_at_a_quarter() {
+        let model = CostModel::default();
+        assert!(close(model.along_slope(-0.25), 1.0));
+        assert!(close(model.along_slope(-0.3), 1.3));
+        assert!(model.along_slope(-0.3) > model.along_slope(-0.1));
+    }
+
+    #[test]
+    fn crossing_a_slope_and_a_too_steep_slope_cost_more() {
+        let model = CostModel::default();
+        assert!(close(model.slope_factor(0.0, 0.3, true), 1.3));
+        assert!(close(model.slope_factor(0.3, 0.3, true), model.along_slope(0.3)));
+        assert_eq!(model.slope_factor(0.0, 0.65, true), TOO_STEEP_FACTOR);
+        assert_eq!(model.slope_factor(-0.65, 0.65, true), TOO_STEEP_FACTOR);
+    }
+
+    #[test]
+    fn where_the_direction_is_unknown_only_the_steepness_counts() {
+        let model = CostModel::default();
+        let unknown = model.slope_factor(0.1, 0.1, false);
+        assert!(close(unknown, model.slope_factor(-0.1, 0.1, false)));
+        assert!(close(unknown, (1.8 + 0.85) / 2.0));
+    }
+
+    #[test]
+    fn doubling_the_climb_parameter_doubles_only_the_uphill_part() {
+        let model = CostModel { climb_per_m: 16.0, ..CostModel::default() };
+        assert!(close(model.along_slope(0.1), 2.6));
+        assert!(close(model.along_slope(-0.1), CostModel::default().along_slope(-0.1)));
     }
 
     #[test]

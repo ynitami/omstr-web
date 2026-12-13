@@ -440,3 +440,19 @@ fn unusable_map_settings_are_refused() {
     assert!(analyze_on_map(&course, Some(&map), &[], &AnalysisSettings::default()).is_ok());
 }
 
+
+#[cfg(feature = "ocad")]
+#[test]
+fn control_circles_printed_on_the_map_survive_the_ocad_file() {
+    let mut written = synth::map_features();
+    written.controls = vec![MapPoint::new(40.0, -12.5), MapPoint::new(-8.0, 30.0)];
+    let bytes = written.to_ocad(&synth::grid_reference()).unwrap();
+    let course = synth::course(synth::MAPPED);
+    let read = MapFeatures::from_ocad_for_course(&bytes, &course.georeference, synth::CONTOUR_INTERVAL_M).unwrap();
+    assert_eq!(read.controls.len(), written.controls.len());
+    for (a, b) in read.controls.iter().zip(&written.controls) {
+        assert!((a.x - b.x).abs() < 0.02 && (a.y - b.y).abs() < 0.02, "{a:?} against {b:?}");
+    }
+    let without = synth::map_features().to_ocad(&synth::grid_reference()).unwrap();
+    assert!(MapFeatures::from_ocad_for_course(&without, &course.georeference, synth::CONTOUR_INTERVAL_M).unwrap().controls.is_empty());
+}
