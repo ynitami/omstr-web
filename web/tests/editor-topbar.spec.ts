@@ -27,6 +27,22 @@ test.describe("上の帯", () => {
     }
   });
 
+  test("TheBarStaysOnOneLineWhenItsTextsGrow", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "map-top-bar-with-a-name-long-enough-to-crowd-the-bar-on-a-laptop-screen");
+    try {
+      const mapTop = async () => (await pane.getByTestId("map-canvas").boundingBox())!.y;
+      const shortTexts = await mapTop();
+      await pane.evaluate(() => {
+        document.querySelector("[data-testid=top-findings]")!.textContent = "検査 警告 999・注意 999";
+        document.querySelector("[data-testid=save-state]")!.textContent = "保存できませんでした";
+      });
+      expect(await mapTop()).toBe(shortTexts);
+      await expect(pane.getByTestId("save-menu-open")).toBeInViewport({ ratio: 1 });
+    } finally {
+      await projects.close();
+    }
+  });
+
   test("UndoAndRedoFollowRust", async ({ playwright, browserName }) => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "map-undo-buttons");
     try {
