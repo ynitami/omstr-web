@@ -69,3 +69,7 @@ export const PERSIST_DENIED_MESSAGE =
   "このブラウザは端末内のデータを守る設定（永続化）を許していません。空き容量が足りなくなると、ブラウザが端末内のデータを消すことがあります。Safari では、7 日間このサイトを使わないと消えることがあります。大事なプロジェクトは書き出して残してください。";
 
 export const PERSIST_GRANTED_MESSAGE = "このブラウザは端末内のデータを守る設定（永続化）を許しています。";
+
+export function mapScaleChangeMessage(change: { from: number; to: number } | null): string {
+  return change ? `地図の縮尺を、基準の OCAD の下絵の縮尺に合わせて 1:${change.from} から 1:${change.to} にしました。` : "";
+}

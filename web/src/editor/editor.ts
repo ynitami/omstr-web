@@ -23,7 +23,7 @@ import { PointerInput } from "./pointerInput";
 import { goToFinding, ocadUnderlayFacts } from "./sessionAnswers";
 import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
 import { underlaysPageView } from "./underlaysPage";
-import type { EditorStateJson } from "./wasmTypes";
+import type { EditorStateJson, GridReferenceJson } from "./wasmTypes";
 
 const LEFT_WITH_WORKERS_KEY = "omstr-editor-left-with-workers";
 
@@ -258,12 +258,12 @@ export class Editor {
     if (!kind) return this.failUnderlay(`下絵を読めませんでした: ${file.name}`);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const id = crypto.randomUUID().toUpperCase();
-    let facts: { nativeBounds: number[]; pixelsPerMillimetre: number | null; mapScale: number | null; lowerPurplePosition: number | null };
+    let facts: { nativeBounds: number[]; pixelsPerMillimetre: number | null; mapScale: number | null; lowerPurplePosition: number | null; gridReference: GridReferenceJson | null };
     try {
       if (kind === "ocad") facts = { ...ocadUnderlayFacts(bytes), pixelsPerMillimetre: null };
       else {
         const opened = await openUnderlay({ bytes: bytes.slice().buffer, fileName: file.name, pdfPage: 0, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0], placing: { near: null }, tileLimit: this.renderer.tileLimit });
-        facts = { nativeBounds: [...opened.nativeBounds], pixelsPerMillimetre: kind === "image" ? opened.pixelsPerMillimetre : null, mapScale: null, lowerPurplePosition: null };
+        facts = { nativeBounds: [...opened.nativeBounds], pixelsPerMillimetre: kind === "image" ? opened.pixelsPerMillimetre : null, mapScale: null, lowerPurplePosition: null, gridReference: null };
       }
     } catch (error) {
       return this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);

@@ -383,6 +383,23 @@ pub struct UnderlayFactsView {
     pub map_scale: Option<f64>,
     #[cfg_attr(test, ts(type = "number"))]
     pub lower_purple_position: i64,
+    pub grid_reference: Option<GridReferenceView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "GridReferenceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct GridReferenceView {
+    pub origin_easting: f64,
+    pub origin_northing: f64,
+    pub rotation_degrees: f64,
+    pub map_scale: f64,
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub epsg: Option<i64>,
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub ocad_grid: Option<i64>,
+    pub local_offset_easting: f64,
+    pub local_offset_northing: f64,
 }
 
 #[cfg(test)]
@@ -429,6 +446,7 @@ mod generated_typescript {
             FindingArrivalView::decl(&config),
             RegistrationPairView::decl(&config),
             RegistrationBandView::decl(&config),
+            GridReferenceView::decl(&config),
             UnderlayFactsView::decl(&config),
         ]
         .iter()

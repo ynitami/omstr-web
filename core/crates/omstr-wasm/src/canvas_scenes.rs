@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use omstr_export::hidden_scenes::{build_hidden_scene, build_north_line_scene, HiddenSceneKey, HiddenSceneKind};
 use omstr_export::loaded_underlay::LoadedUnderlay;
 use omstr_model::event::{Event, Underlay};
-use omstr_model::primitives::MapPoint;
+use omstr_model::primitives::{AffineTransform2D, MapPoint};
 use omstr_model::project_format::ProjectFormat;
 use omstr_ocad::OcadFile;
 use omstr_symbolize::map_scene::{winding, MapScene};
@@ -55,6 +55,14 @@ pub fn scene_reference_bounds(scene: &MapScene, underlay: &Underlay) -> Rect {
     let max_x = corners.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
     let max_y = corners.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
     Rect::new(min_x, min_y, max_x - min_x, max_y - min_y)
+}
+
+pub fn placed_mesh(scene: &MapScene, underlay: &Underlay) -> SceneMesh {
+    let mesh = scene.triangulate();
+    if underlay.to_reference == AffineTransform2D::IDENTITY {
+        return mesh;
+    }
+    mesh.transformed(&underlay.to_reference.affine_transform())
 }
 
 fn underlay_of<'a>(event: &'a Event, id: &str) -> Result<&'a Underlay, JsError> {
@@ -110,7 +118,7 @@ pub fn build_underlay_scene(project: &[u8], underlay: &str, ocad: &[u8], request
     let file = OcadFile::parse(ocad).map_err(|error| JsError::new(&format!("OCAD を読めない: {error:?}")))?;
     let request: Value = serde_json::from_str(request).map_err(|error| JsError::new(&format!("場面の頼みを読めない: {error}")))?;
     let (scene, bounds) = built_scene(&file, found, &request)?;
-    Ok(BuiltUnderlayScene { mesh: scene.map(|scene| scene.triangulate()), bounds })
+    Ok(BuiltUnderlayScene { mesh: scene.map(|scene| placed_mesh(&scene, found)), bounds })
 }
 
 #[wasm_bindgen]

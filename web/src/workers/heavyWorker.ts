@@ -1,6 +1,6 @@
 import init, { build_underlay_scene, CheckUnderlays, core_version } from "../pkg/omstr_wasm.js";
 import { openUnderlay } from "./underlayRaster";
-import { readArchive, readSwiftProject, writeArchive } from "./projectFiles";
+import { alignMapScale, readArchive, readSwiftProject, writeArchive } from "./projectFiles";
 import type { BuiltUnderlayScene, EveryCourseReport, EveryCourseRequest, HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, RectFields, UnderlaySceneRequest } from "../heavy/protocol";
 
 type TaskTable = { [K in HeavyTaskName]: (input: HeavyTasks[K]["input"]) => HeavyTaskResult<K> | Promise<HeavyTaskResult<K>> };
@@ -49,6 +49,7 @@ const tasks: TaskTable = {
   readArchive,
   writeArchive,
   readSwiftProject,
+  alignMapScale,
   underlayScene,
   checkEveryCourse,
 };

@@ -4,6 +4,7 @@ use omstr_model::event::{Event, UnderlayID, UnderlayKind};
 use omstr_model::forking::ForkingError;
 use omstr_model::project_archive::{ArchiveReadError, ArchiveWriteError, ProjectArchive};
 use omstr_model::project_format::{ProjectEncodeError, ProjectFormat, ProjectFormatError};
+use omstr_ocad::OcadFile;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 
@@ -144,6 +145,31 @@ fn summary_of(event: &Event) -> String {
     json!({ "eventName": event.name, "courseCount": event.courses.len(), "underlays": underlays }).to_string()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MapScaleChange {
+    pub from: i64,
+    pub to: i64,
+}
+
+impl MapScaleChange {
+    fn fields(self) -> Vec<f64> {
+        vec![self.from as f64, self.to as f64]
+    }
+}
+
+pub fn align_map_scale(event: &mut Event, underlay: &UnderlayID, ocad: &[u8]) -> Option<MapScaleChange> {
+    let reference = event.reference_underlay().filter(|reference| &reference.id == underlay && reference.kind == UnderlayKind::Ocad)?;
+    let ocad_scale = OcadFile::parse(ocad).ok()?.map_scale().filter(|scale| scale.is_finite() && *scale > 0.0)?;
+    let stretch = reference.to_reference.affine_transform().determinant().abs().sqrt();
+    let to = Some(ocad_scale / stretch).filter(|scale| scale.is_finite() && *scale >= 1.0)?.round() as i64;
+    if to == event.map_scale {
+        return None;
+    }
+    let change = MapScaleChange { from: event.map_scale, to };
+    event.map_scale = to;
+    Some(change)
+}
+
 #[wasm_bindgen]
 pub struct ProjectFile {
     event: Event,
@@ -173,6 +199,10 @@ impl ProjectFile {
         self.event.name = name.to_string();
     }
 
+    pub fn align_map_scale(&mut self, underlay_id: &str, ocad: &[u8]) -> Option<Vec<f64>> {
+        align_map_scale(&mut self.event, &UnderlayID::new(underlay_id), ocad).map(MapScaleChange::fields)
+    }
+
     pub fn relink_underlay(&mut self, id: &str, file_name: &str) -> bool {
         let Some(underlay) = self.event.underlays.iter_mut().find(|underlay| underlay.id.raw_value() == id) else { return false };
         let folder = underlay.relative_path.rfind('/').map_or("", |slash| &underlay.relative_path[..=slash]);
@@ -186,13 +216,29 @@ impl ProjectFile {
 pub struct ArchiveContents {
     event: Event,
     maps: BTreeMap<UnderlayID, Vec<u8>>,
+    map_scale_change: Option<MapScaleChange>,
+}
+
+impl ArchiveContents {
+    pub fn event(&self) -> &Event {
+        &self.event
+    }
 }
 
 #[wasm_bindgen]
 impl ArchiveContents {
     pub fn read(bytes: &[u8]) -> Result<ArchiveContents, ProjectFileError> {
-        let archive = ProjectArchive::read(bytes)?;
-        Ok(ArchiveContents { event: archive.event, maps: archive.maps })
+        let mut archive = ProjectArchive::read(bytes)?;
+        let map_scale_change = archive
+            .event
+            .reference_underlay_id
+            .clone()
+            .and_then(|reference| archive.maps.get(&reference).and_then(|ocad| align_map_scale(&mut archive.event, &reference, ocad)));
+        Ok(ArchiveContents { event: archive.event, maps: archive.maps, map_scale_change })
+    }
+
+    pub fn map_scale_change(&self) -> Option<Vec<f64>> {
+        self.map_scale_change.map(MapScaleChange::fields)
     }
 
     pub fn project_json(&self) -> Result<Vec<u8>, ProjectFileError> {
@@ -226,7 +272,10 @@ impl ArchiveBuilder {
     }
 
     pub fn add_map(&mut self, id: &str, bytes: Vec<u8>) {
-        self.maps.insert(UnderlayID::new(id), bytes);
+        let id = UnderlayID::new(id);
+        if self.event.underlay(&id).is_some() {
+            self.maps.insert(id, bytes);
+        }
     }
 
     pub fn finish(&self) -> Result<Vec<u8>, ProjectFileError> {

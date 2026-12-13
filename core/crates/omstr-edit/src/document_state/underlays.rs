@@ -1,4 +1,5 @@
 use omstr_model::event::{Correspondence, Underlay, UnderlayID, UnderlayKind};
+use omstr_model::geodesy::GridReference;
 use omstr_model::primitives::{AffineTransform2D, MapPoint, MapRect};
 
 use super::DocumentState;
@@ -16,6 +17,7 @@ pub struct NewUnderlay {
     pub content_hash: Option<String>,
     pub lower_purple_position: Option<i64>,
     pub map_scale: Option<i64>,
+    pub grid_reference: Option<GridReference>,
 }
 
 impl DocumentState {
@@ -25,6 +27,7 @@ impl DocumentState {
         underlay.extent = Some(new.native_bounds);
         underlay.content_hash = new.content_hash;
         underlay.lower_purple_position = new.lower_purple_position;
+        underlay.grid_reference = new.grid_reference;
         let is_reference = self.event.reference_underlay_id.is_none();
         if let (false, Some(centre)) = (is_reference, centre) {
             let bounds = new.native_bounds;
