@@ -8,17 +8,18 @@ import { STORAGE_MESSAGES } from "../storage/messages";
 import type { ProjectSession } from "../storage/projectSession";
 import { runNameOf, type ProjectRuns, type RunId, type RunListing, type StoredRun } from "../storage/runStore";
 import { StorageProblem } from "../storage/storageProblem";
-import { analysisOverlay, CANDIDATE_COLORS, cssColorOf, type AnalysisScene } from "./analysisOverlay";
+import { analysisOverlay, CANDIDATE_COLORS, cssColorOf, type AnalysisScene, type PlannedLine } from "./analysisOverlay";
 import { elements } from "./analysisElements";
 import { delayText, elapsedText, legName, metresText, secondsText } from "./analysisText";
-import { ShapeEditing, type EditedLeg } from "./planShapeEditing";
-import { AnswerProblem, choosePlanCandidate, confirmedSequenceOf, decidePlanLeg, fitPlanShape, planShapeOfLeg, storedSequenceOf } from "./trackAnswers";
+import { ShapeEditing, shapedOf, type EditedLeg } from "./planShapeEditing";
+import { AnswerProblem, choosePlanCandidate, confirmedSequenceOf, decidePlanLeg, fitPlanShape, importPlanFile, planLegsOf, planShapeOfLeg, storedSequenceOf } from "./trackAnswers";
 import type {
   CandidateJson,
   CandidateKindName,
   CandidateLegJson,
   JudgedLegJson,
   PlanControlJson,
+  PlanLegJson,
   PlanShapeHitJson,
   PlanShapeJson,
   PlanWhenName,
@@ -39,8 +40,9 @@ export type AnalysisContext = {
 };
 
 type Judged = Extract<TrackJudgmentAnswerJson, { kind: "judged" }>;
-type Phase = "noRun" | "sequence" | "legs";
-type LegRow = { legKey: string; from: string; to: string; timeS: number | null; planned: boolean; lineLabel: string | null; when: PlanWhenName | null };
+type Phase = "noRun" | "sequence" | "legs" | "plan";
+type LegRow = { legKey: string; from: string; to: string; timeS: number | null; planned: boolean; lineLabel: string | null; when: PlanWhenName | null; whenLabel: string | null };
+type PlanMessage = { kind: "done" | "problem"; text: string };
 type Gesture =
   | { kind: "pan" }
   | { kind: "bend"; index: number; bendAt: MapPoint; base: PlanShapeJson; grabbed: MapPoint }
@@ -68,6 +70,12 @@ function offsetBy(point: MapPoint, from: MapPoint, to: MapPoint): MapPoint {
 
 function whenMark(when: PlanWhenName | null): string {
   return when === "before" ? "（走る前）" : "";
+}
+
+function planLegsIn(planJson: string | null): PlanLegJson[] {
+  const answer = planLegsOf(planJson);
+  if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
+  return answer.legs;
 }
 
 function problemText(error: unknown): string {
@@ -127,6 +135,9 @@ export class AnalysisPage {
   private frameRequested = false;
   private editingShape: ShapeEditing | null = null;
   private press: Press | null = null;
+  private planning: string | null = null;
+  private planLegs: PlanLegJson[] = [];
+  private planMessage: PlanMessage | null = null;
 
   constructor(private readonly context: AnalysisContext) {}
 
@@ -155,7 +166,7 @@ export class AnalysisPage {
   }
 
   private bind(): void {
-    const { runGpx, runPicker, confirmSequence, mapCanvas } = elements;
+    const { runGpx, runPicker, confirmSequence, mapCanvas, startPlan, planCourse, planFile } = elements;
     runGpx.addEventListener("change", () => {
       const file = runGpx.files?.[0];
       if (file) void this.addRun(file);
@@ -165,6 +176,11 @@ export class AnalysisPage {
       if (run) void this.work(() => this.openRun(run));
     });
     confirmSequence.addEventListener("click", () => void this.work(() => this.confirmSequence()));
+    startPlan.addEventListener("click", () => void this.work(() => this.startPlanning(planCourse.value)));
+    planFile.addEventListener("change", () => {
+      const file = planFile.files?.[0];
+      if (file) void this.importPlan(file);
+    });
     mapCanvas.addEventListener(
       "wheel",
       (event) => {
@@ -264,8 +280,9 @@ export class AnalysisPage {
   }
 
   private fillCourses(): void {
-    const { runCourse } = elements;
-    runCourse.replaceChildren(...this.context.overview.courses.map(({ id, name }) => Object.assign(document.createElement("option"), { value: id, textContent: name })));
+    const options = () => this.context.overview.courses.map(({ id, name }) => Object.assign(document.createElement("option"), { value: id, textContent: name }));
+    elements.runCourse.replaceChildren(...options());
+    elements.planCourse.replaceChildren(...options());
   }
 
   private resized(): void {
@@ -312,6 +329,67 @@ export class AnalysisPage {
     this.answeredMap = null;
     this.editingShape = null;
     this.press = null;
+    this.planning = null;
+    this.planLegs = [];
+  }
+
+  private async startPlanning(courseId: string): Promise<void> {
+    this.clearRun();
+    this.planning = courseId;
+    elements.planCourse.value = courseId;
+    this.render();
+    await this.showCourse(courseId);
+    const { runs, sources } = this.context;
+    const [candidates, plan] = await Promise.all([candidatesFor(sources, { courseId, sequence: null }), runs.readPlan()]);
+    if (this.planning !== courseId) return;
+    if (candidates.kind === "problem") throw new AnswerProblem(candidates.problem);
+    this.candidateLegs = candidates.legs;
+    this.answeredMap = candidates.map;
+    this.planLegs = planLegsIn(plan);
+  }
+
+  private async importPlan(file: File): Promise<void> {
+    elements.planFile.value = "";
+    this.planMessage = null;
+    await this.work(async () => {
+      const text = await file.text();
+      const counts = { replaced: 0, added: 0 };
+      try {
+        await this.context.runs.updatePlan((current) => {
+          const answer = importPlanFile(current, text);
+          if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
+          counts.replaced = answer.replaced;
+          counts.added = answer.added;
+          return answer.planJson;
+        });
+      } catch (error) {
+        if (!(error instanceof AnswerProblem)) throw error;
+        this.planMessage = { kind: "problem", text: error.problem.text };
+        return;
+      }
+      this.planMessage = { kind: "done", text: `${counts.replaced} 区間を置き換え、${counts.added} 区間を足しました。` };
+      this.editingShape = null;
+      this.press = null;
+      await this.reloadPlan();
+    });
+  }
+
+  private async reloadPlan(): Promise<void> {
+    const planning = this.planning;
+    if (planning === null) return this.rejudge();
+    const plan = await this.context.runs.readPlan();
+    if (this.planning === planning) this.planLegs = planLegsIn(plan);
+  }
+
+  private planLegOf(from: string, to: string): PlanLegJson | undefined {
+    return this.planLegs.find((leg) => leg.from === from && leg.to === to);
+  }
+
+  private plannedLines(): PlannedLine[] {
+    return (this.candidateLegs ?? []).flatMap((leg) => {
+      const planned = this.planLegOf(leg.from, leg.to);
+      return planned ? [{ legKey: leg.legKey, fromAt: leg.fromAt, toAt: leg.toAt, points: planned.points }] : [];
+    });
   }
 
   private async showCourse(courseId: string): Promise<void> {
@@ -410,7 +488,7 @@ export class AnalysisPage {
   }
 
   private selectLeg(legKey: string): void {
-    const planned = this.judgment?.legs.find((leg) => leg.legKey === legKey)?.planned ?? false;
+    const planned = this.legRows().find((leg) => leg.legKey === legKey)?.planned ?? false;
     this.editingShape = null;
     this.press = null;
     this.selectedLeg = legKey;
@@ -423,13 +501,15 @@ export class AnalysisPage {
     const candidate = this.candidateLegs?.find((leg) => leg.legKey === legKey);
     const judged = this.judgment?.legs.find((leg) => leg.legKey === legKey);
     const ends = candidate ? [candidate.fromAt, candidate.toAt] : judged ? [judged.fromAt, judged.toAt] : [];
-    const lines = this.choosing ? (candidate?.candidates.flatMap((line) => line.points) ?? []) : [...(judged?.planLine ?? []), ...(judged?.track ?? [])];
+    const planned = this.phase === "plan" && candidate ? (this.planLegOf(candidate.from, candidate.to)?.points ?? []) : [...(judged?.planLine ?? []), ...(judged?.track ?? [])];
+    const lines = this.choosing ? (candidate?.candidates.flatMap((line) => line.points) ?? []) : planned;
     const points = [...ends, ...lines];
     if (points.length === 0) return;
     this.view.fit(rectAround(points), NO_OBSTRUCTIONS);
   }
 
   private trackSeenOf(legKey: string): boolean {
+    if (this.phase === "plan") return false;
     return this.shownTracks.has(legKey) || (this.judgment?.legs.some((judged) => judged.legKey === legKey && judged.planned && judged.track.length > 0) ?? false);
   }
 
@@ -480,15 +560,16 @@ export class AnalysisPage {
     if (this.editingShape !== editing) return;
     this.editingShape = null;
     this.choosing = false;
-    await this.rejudge();
+    await this.reloadPlan();
     this.fitLeg(leg.legKey);
   }
 
   private async writeDecided(editing: ShapeEditing): Promise<void> {
     const { leg, start, changed, shape } = editing;
     const trackSeen = this.trackSeenOf(leg.legKey);
+    const beforeRun = this.phase === "plan";
     await this.context.runs.updatePlan((current) => {
-      const answer = decidePlanLeg(current, { from: leg.from, to: leg.to, start, changed, shape, trackSeen, beforeRun: false });
+      const answer = decidePlanLeg(current, { from: leg.from, to: leg.to, start, changed, shape, trackSeen, beforeRun });
       if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
       return answer.planJson;
     });
@@ -496,28 +577,34 @@ export class AnalysisPage {
 
   private async choose(leg: CandidateLegJson, name: CandidateKindName, points: MapPoint[]): Promise<void> {
     const trackSeen = this.trackSeenOf(leg.legKey);
+    const beforeRun = this.phase === "plan";
+    const shape = beforeRun ? shapedOf(fitPlanShape({ fromAt: leg.fromAt, toAt: leg.toAt, points })).shape : null;
     await this.context.runs.updatePlan((current) => {
-      const answer = choosePlanCandidate(current, { from: leg.from, to: leg.to, candidate: name, points, trackSeen });
+      const answer = shape
+        ? decidePlanLeg(current, { from: leg.from, to: leg.to, start: { kind: "candidate", candidate: name }, changed: false, shape, trackSeen, beforeRun })
+        : choosePlanCandidate(current, { from: leg.from, to: leg.to, candidate: name, points, trackSeen });
       if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
       return answer.planJson;
     });
     this.choosing = false;
-    await this.rejudge();
+    await this.reloadPlan();
     this.fitLeg(leg.legKey);
   }
 
   private get phase(): Phase {
+    if (this.planning !== null) return "plan";
     if (!this.run) return "noRun";
     return confirmedSequenceOf(this.run) === null ? "sequence" : "legs";
   }
 
   private scene(): AnalysisScene {
     if (this.phase === "sequence" && this.proposal) return { kind: "proposal", controls: this.proposal, kept: this.kept };
-    if (this.phase !== "legs") return { kind: "empty" };
+    if (this.phase !== "legs" && this.phase !== "plan") return { kind: "empty" };
     const editing = this.editingShape;
     if (editing) return { kind: "shape", fromAt: editing.leg.fromAt, toAt: editing.leg.toAt, shaped: editing.shaped, selectedBend: editing.selectedBend };
     const candidateLeg = this.candidateLegs?.find((leg) => leg.legKey === this.selectedLeg);
     if (this.selectedLeg !== null && this.choosing) return candidateLeg ? { kind: "candidates", leg: candidateLeg } : { kind: "empty" };
+    if (this.phase === "plan") return { kind: "planned", lines: this.plannedLines(), selected: this.selectedLeg };
     if (!this.judgment) return { kind: "empty" };
     return { kind: "judged", legs: this.judgment.legs, mistakes: this.judgment.mistakes, selected: this.selectedLeg };
   }
@@ -532,6 +619,7 @@ export class AnalysisPage {
     runProblem.textContent = this.problem ?? "";
     this.renderNotices();
     this.renderRuns();
+    this.renderPlanning();
     this.renderSequence();
     this.renderLegs();
     this.renderResults();
@@ -569,6 +657,18 @@ export class AnalysisPage {
     runsNote.textContent = notes.join("");
   }
 
+  private renderPlanning(): void {
+    const { planStart, startPlan, planState, planMessage } = elements;
+    const { overview } = this.context;
+    planStart.hidden = !overview.canAddRuns;
+    startPlan.disabled = this.busy > 0;
+    const courseName = overview.courses.find((course) => course.id === this.planning)?.name ?? this.planning;
+    planState.hidden = this.planning === null;
+    planState.textContent = this.planning === null ? "" : `${courseName} の走る前のプランを作っています。区間を押して、候補を選ぶか直すか自分で描いてください。決めた線は走る前のプランとして残り、走りを開くと判定に使います。`;
+    planMessage.textContent = this.planMessage?.text ?? "";
+    planMessage.dataset.kind = this.planMessage?.kind ?? "";
+  }
+
   private renderSequence(): void {
     const { sequenceReview, sequenceList, confirmSequence } = elements;
     const proposal = this.phase === "sequence" ? this.proposal : null;
@@ -604,12 +704,24 @@ export class AnalysisPage {
 
   private legRows(): LegRow[] {
     if (this.judgment) return this.judgment.legs;
-    return (this.candidateLegs ?? []).map((leg) => ({ legKey: leg.legKey, from: leg.from, to: leg.to, timeS: null, planned: false, lineLabel: null, when: null }));
+    return (this.candidateLegs ?? []).map((leg) => {
+      const planned = this.phase === "plan" ? this.planLegOf(leg.from, leg.to) : undefined;
+      return {
+        legKey: leg.legKey,
+        from: leg.from,
+        to: leg.to,
+        timeS: null,
+        planned: planned !== undefined,
+        lineLabel: planned?.lineLabel ?? null,
+        when: planned?.when ?? null,
+        whenLabel: planned?.whenLabel ?? null,
+      };
+    });
   }
 
   private renderLegs(): void {
     const { legs, legList } = elements;
-    legs.hidden = this.phase !== "legs";
+    legs.hidden = this.phase !== "legs" && this.phase !== "plan";
     if (legs.hidden) {
       legList.replaceChildren();
       elements.legDetail.replaceChildren();
@@ -621,6 +733,7 @@ export class AnalysisPage {
         row.className = "leg-row";
         row.dataset.legKey = leg.legKey;
         row.dataset.planned = String(leg.planned);
+        row.dataset.when = leg.when ?? "";
         row.setAttribute("aria-current", String(leg.legKey === this.selectedLeg));
         row.append(textElement("span", legName(leg.from, leg.to), "key"), textElement("span", elapsedText(leg.timeS)), textElement("span", leg.planned ? `${leg.lineLabel ?? "プランあり"}${whenMark(leg.when)}` : "プラン待ち", "state"));
         return row;
@@ -643,8 +756,7 @@ export class AnalysisPage {
     }
     const heading = textElement("h2", `${legName(selected.from, selected.to)} の${this.choosing ? "候補" : "プラン"}`);
     if (!this.choosing) {
-      const judged = this.judgment?.legs.find((leg) => leg.legKey === selected.legKey);
-      const when = judged?.whenLabel ? `（${judged.whenLabel}に決めた）` : "";
+      const when = selected.whenLabel ? `（${selected.whenLabel}に決めた）` : "";
       const editLine = button("edit-plan-line", "線を直す", () => this.editPlanLine(selected.legKey));
       editLine.disabled = this.busy > 0;
       legDetail.replaceChildren(heading, textElement("p", `選んだ線: ${selected.lineLabel ?? "—"}${when}`, "note"), button("rechoose", "選び直す", () => this.startChoosing()), editLine);

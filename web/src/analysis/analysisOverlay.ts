@@ -4,11 +4,14 @@ import type { CandidateLegJson, JudgedLegJson, MapPointJson, MistakeJson, PlanSh
 
 export const TRACK_KIND = "track";
 
+export type PlannedLine = { legKey: string; fromAt: MapPointJson; toAt: MapPointJson; points: MapPointJson[] };
+
 export type AnalysisScene =
   | { kind: "empty" }
   | { kind: "proposal"; controls: ProposedControlJson[]; kept: boolean[] }
   | { kind: "candidates"; leg: CandidateLegJson }
   | { kind: "judged"; legs: JudgedLegJson[]; mistakes: MistakeJson[]; selected: string | null }
+  | { kind: "planned"; lines: PlannedLine[]; selected: string | null }
   | { kind: "shape"; fromAt: MapPointJson; toAt: MapPointJson; shaped: ShapedAnswer; selectedBend: number | null };
 
 export type AnalysisOverlay = { items: OverlayItem[]; trackLegs: string[] };
@@ -115,6 +118,14 @@ function judgedItems(legs: JudgedLegJson[], mistakes: MistakeJson[], selected: s
   return { items, trackLegs: shown.filter((leg) => leg.track.length >= 2).map((leg) => leg.legKey) };
 }
 
+function plannedItems(lines: PlannedLine[], selected: string | null): OverlayItem[] {
+  const shown = lines.filter((line) => selected === null || line.legKey === selected);
+  const items = shown.flatMap((line) => polyline("analysis-plan-line", line.points, PLAN_COLOR, 3, [6, 4]));
+  const selectedLine = lines.find((line) => line.legKey === selected);
+  if (selectedLine) items.push(...legEnds(selectedLine.fromAt, selectedLine.toAt));
+  return items;
+}
+
 export function analysisOverlay(scene: AnalysisScene): AnalysisOverlay {
   switch (scene.kind) {
     case "empty":
@@ -125,6 +136,8 @@ export function analysisOverlay(scene: AnalysisScene): AnalysisOverlay {
       return { items: candidateItems(scene.leg), trackLegs: [] };
     case "judged":
       return judgedItems(scene.legs, scene.mistakes, scene.selected);
+    case "planned":
+      return { items: plannedItems(scene.lines, scene.selected), trackLegs: [] };
     case "shape":
       return { items: shapeItems(scene.fromAt, scene.toAt, scene.shaped, scene.selectedBend), trackLegs: [] };
   }

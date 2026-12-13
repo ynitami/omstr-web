@@ -1,4 +1,4 @@
-import { choose_plan_candidate, decide_plan_leg, draw_plan_shape, edit_plan_shape, fit_plan_shape, hit_plan_shape, plan_shape_of_leg, TrackSession } from "../pkg/omstr_wasm.js";
+import { choose_plan_candidate, decide_plan_leg, draw_plan_shape, edit_plan_shape, fit_plan_shape, hit_plan_shape, import_plan_file, plan_legs_of, plan_shape_of_leg, TrackSession } from "../pkg/omstr_wasm.js";
 import type { JsonValue, StoredRun } from "../storage/runStore";
 import type {
   PlanControlJson,
@@ -15,6 +15,8 @@ import type {
   TrackJudgmentAnswerJson,
   TrackOverviewJson,
   TrackPlanAnswerJson,
+  TrackPlanImportAnswerJson,
+  TrackPlanLegsAnswerJson,
   TrackProblemJson,
   TrackProposalAnswerJson,
 } from "./trackTypes";
@@ -72,6 +74,14 @@ export function hitPlanShape(request: PlanShapeHitRequestJson): PlanShapeHitJson
 
 export function decidePlanLeg(planJson: string | null, request: TrackDecideRequestJson): TrackPlanAnswerJson {
   return JSON.parse(decide_plan_leg(planJson ?? undefined, JSON.stringify(request))) as TrackPlanAnswerJson;
+}
+
+export function importPlanFile(planJson: string | null, file: string): TrackPlanImportAnswerJson {
+  return JSON.parse(import_plan_file(planJson ?? undefined, file)) as TrackPlanImportAnswerJson;
+}
+
+export function planLegsOf(planJson: string | null): TrackPlanLegsAnswerJson {
+  return JSON.parse(plan_legs_of(planJson ?? undefined)) as TrackPlanLegsAnswerJson;
 }
 
 export function confirmedSequenceOf(run: StoredRun): PlanControlJson[] | null {

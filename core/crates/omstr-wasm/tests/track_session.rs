@@ -576,6 +576,7 @@ fn the_analysis_fixtures_are_written_by_the_cli_path_byte_for_byte() {
 
 const DRAWN_PLACED: [(f64, f64); 1] = [(112.5, -8.0)];
 const FIT_DEVIATION_MM: f64 = 1.0;
+const BEFORE_RUN_CHOICE_TOLERANCE_S: f64 = 1.0;
 
 fn placed() -> Vec<MapPointView> {
     DRAWN_PLACED.iter().map(|(x, y)| MapPointView { x: *x, y: *y }).collect()
@@ -910,4 +911,34 @@ fn editing_a_planned_leg_starts_from_its_shape_or_from_its_points_fitted() {
     let fitted = plan_leg_shape(Some(&chosen), &request).unwrap();
     assert_eq!(fitted, fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: leg.candidates[0].points.clone() }));
     assert_eq!(plan_leg_shape(None, &request).unwrap_err().kind, TrackProblemKind::NoPlanLeg);
+}
+
+#[test]
+fn a_candidate_chosen_before_the_run_judges_the_run_within_a_second_of_the_same_candidate_chosen_after_it() {
+    let session = session();
+    let before_legs = match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: None }) {
+        TrackCandidatesAnswer::Candidates { legs, .. } => legs,
+        TrackCandidatesAnswer::Problem { problem } => panic!("走る前の候補が出ない: {problem:?}"),
+    };
+    let leg = before_legs.iter().find(|leg| (leg.from.as_str(), leg.to.as_str()) == ONE_LEG).expect("走る前の区間に S2-61 がある");
+    let easiest = leg.candidates.iter().find(|c| c.kind == CandidateKindName::Easiest).expect("最も走りやすい候補がある");
+    let shape = fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: easiest.points.clone() });
+    let request = TrackDecideRequest {
+        from: leg.from.clone(),
+        to: leg.to.clone(),
+        start: PlanStartView::Candidate { candidate: CandidateKindName::Easiest },
+        changed: false,
+        shape: shape_view(&shape),
+        track_seen: false,
+        before_run: true,
+    };
+    let before = decide_leg(None, &request).unwrap();
+    let (before_judged, _) = judged(&session, Some(kept(&session)), Some(&before));
+    let (after_judged, _) = judged(&session, Some(kept(&session)), Some(&easiest_plan(&session, Some(ONE_LEG))));
+    let of = |legs: &[omstr_wasm::track::JudgedLegView]| legs.iter().find(|judged| judged.leg_key == "S2-61").cloned().expect("S2-61 の判定がある");
+    let (before_leg, after_leg) = (of(&before_judged), of(&after_judged));
+    assert!(before_leg.planned);
+    assert_eq!((before_leg.how, before_leg.when, before_leg.track_hidden), (Some(PlanHowName::Chosen), Some(PlanWhenName::Before), Some(true)));
+    let (before_s, after_s) = (before_leg.expected_s.unwrap(), after_leg.expected_s.unwrap());
+    assert!((before_s - after_s).abs() <= BEFORE_RUN_CHOICE_TOLERANCE_S, "{before_s} と {after_s}");
 }

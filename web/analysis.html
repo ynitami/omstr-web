@@ -48,6 +48,7 @@
       .notices li { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); font-size: 12px; }
       .notices li[data-kind="warning"] { border-color: #f2b8b8; color: var(--warn); }
       .problem { margin: 0; color: var(--warn); font-size: 12px; }
+      .note[data-kind="problem"] { color: var(--warn); }
       .note { margin: 0; color: var(--muted); font-size: 12px; }
       .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
       .rows li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 5px; }
@@ -100,6 +101,17 @@
               <label>GPX を足す <input type="file" accept=".gpx,application/gpx+xml" data-testid="run-gpx" /></label>
             </div>
             <p class="problem" data-testid="run-problem" aria-live="polite"></p>
+          </section>
+
+          <section data-testid="plan-before">
+            <h2>走る前のプラン</h2>
+            <div data-testid="plan-start">
+              <label>コース <select data-testid="plan-course"></select></label>
+              <button type="button" data-testid="start-plan">走る前のプランを作る</button>
+            </div>
+            <p class="note" data-testid="plan-state" hidden></p>
+            <label>プランのファイルを読み込む <input type="file" accept=".json,application/json" data-testid="plan-file" /></label>
+            <p class="note" data-testid="plan-message" aria-live="polite"></p>
           </section>
 
           <section data-testid="sequence-review" hidden>
