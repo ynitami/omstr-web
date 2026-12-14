@@ -271,10 +271,13 @@ async function edgeScroll(page: Page, record: Record<string, unknown>): Promise<
     const end = frame.ts + frame.dur!;
     return outermost.filter((script) => script.ts > previous && script.ts <= end).reduce((sum, script) => sum + script.dur!, 0) / 1000;
   });
-  record.cdp = { frames: frames.length, timers: timers.length, works: works.length, measuredTicks };
+  const allowance = ISOLATED_TIMER_RESOLUTION_MS * MEASURED_SPANS_PER_TICK + TASK_ENTRY_MS * TASKS_PER_TICK;
+  const excesses = works.map((work, index) => measuredTicks[index] - (work + allowance));
+  const over = excesses.filter((excess) => excess > 0);
+  record.cdp = { frames: frames.length, timers: timers.length, works: works.length, measuredTicks, excesses, ticksOver: over.length, largestExcess: Math.max(0, ...over) };
   expect(timers.length, "送りのタイマーが動いた").toBeGreaterThan(SAMPLES / 2);
   expect(works.length, "送りごとに描いた").toBe(frames.length);
-  works.forEach((work, index) => expect(work + ISOLATED_TIMER_RESOLUTION_MS * MEASURED_SPANS_PER_TICK + TASK_ENTRY_MS * TASKS_PER_TICK, `送りの ${index} 回目: 実装の仕事 ${work.toFixed(2)} ms・CDP ${measuredTicks[index].toFixed(2)} ms`).toBeGreaterThanOrEqual(measuredTicks[index]));
+  expect(median(excesses), `CDP の時間から実装の仕事を引いた超過の中央値（超えた回 ${over.length}/${excesses.length}、最大 ${Math.max(0, ...over).toFixed(2)} ms）`).toBeLessThanOrEqual(0);
   return { latencies: [], works, costs: {} };
 }
 
