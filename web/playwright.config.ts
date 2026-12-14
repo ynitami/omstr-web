@@ -29,7 +29,7 @@ export default defineConfig({
       use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } },
     },
     { name: "chromium", testIgnore: timingTests, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
-    { name: "chromium-timing", testMatch: timingTests, retries: process.env.CI ? 1 : 0, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+    { name: "chromium-timing", testMatch: timingTests, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: [
     {
