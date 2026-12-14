@@ -1,4 +1,5 @@
 use omstr_edit::document_state::pages::PageEntry;
+use omstr_edit::leg_trace::TraceTolerance;
 use omstr_edit::leg_editing::{clear_gaps, set_length_measure, set_marked_route, straighten_leg};
 use omstr_edit::map_press::{CardSubject, MapCard};
 use omstr_edit::picking::Selection;
@@ -7,7 +8,7 @@ use omstr_model::primitives::MapPoint;
 use wasm_bindgen::prelude::*;
 
 use super::editor::{stage_number, to_json};
-use super::views::{CardKindView, CardPointsView, CardSubjectView, CardView, LegCardView};
+use super::views::{CardKindView, CardPointsView, CardSubjectView, CardView, LegCardView, TraceCardView, TraceToleranceView};
 use super::CanvasSession;
 
 fn card_kind(card: &MapCard) -> CardKindView {
@@ -99,7 +100,7 @@ impl CanvasSession {
         };
         Some(CardView {
             kind: card_kind(card),
-            title: state.card_title(&subject),
+            title: if *card == MapCard::Trace { state.trace_heading() } else { state.card_title(&subject) },
             subject: subject_view(&subject),
             lines,
             owner_stage,
@@ -121,6 +122,22 @@ impl CanvasSession {
                 _ => None,
             },
             description: if selection_card { self.card_description_view() } else { None },
+            trace: (*card == MapCard::Trace).then(|| self.trace_card_view()).flatten(),
+        })
+    }
+
+    fn trace_card_view(&self) -> Option<TraceCardView> {
+        let state = &self.state;
+        let traced = state.traced()?;
+        let notices = state.trace_notices();
+        Some(TraceCardView {
+            tolerances: TraceTolerance::ALL_CASES
+                .iter()
+                .map(|tolerance| TraceToleranceView { name: tolerance.raw_value(), title: state.trace_tolerance_title(*tolerance), chosen: traced.tolerance == *tolerance })
+                .collect(),
+            summary: state.trace_summary(),
+            notice: notices.as_ref().map(|notices| notices.line.clone()),
+            notice_detail: notices.map(|notices| notices.detail),
         })
     }
 
@@ -206,6 +223,13 @@ impl CanvasSession {
 
     pub fn card_clear_leg_gaps(&mut self) -> Result<(), JsError> {
         self.edit_card_leg("subject", "切れ目をすべて消す", clear_gaps)
+    }
+
+    pub fn choose_trace_tolerance(&mut self, name: &str) -> Result<(), JsError> {
+        let tolerance = TraceTolerance::ALL_CASES.into_iter().find(|tolerance| tolerance.raw_value() == name).ok_or_else(|| JsError::new(&format!("沿い方 {name} は無い")))?;
+        self.state.choose_trace_tolerance(tolerance);
+        self.after_change();
+        Ok(())
     }
 
     pub fn set_card_special_only_current(&mut self, only_current: bool) {

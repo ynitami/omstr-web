@@ -15,7 +15,7 @@ use omstr_model::symbology::PurpleLayer;
 use omstr_model::event::PurpleBlend;
 use omstr_export::canvas_tags::{map_window_tags, split_tags, BundledTagFont};
 use omstr_edit::map_press::Gesture;
-use omstr_export::canvas_overlay::{canvas_overlay, FillRule, OverlayInputs, OverlayItem, OverlayPart, OverlayStroke, Rgba, HIGHLIGHT, PRINT_AREA_BORDER, PRINT_AREA_DASH};
+use omstr_export::canvas_overlay::{canvas_overlay, FillRule, MovedGapEnd, OverlayInputs, OverlayItem, OverlayPart, OverlayStroke, Rgba, HIGHLIGHT, PRINT_AREA_BORDER, PRINT_AREA_DASH};
 use omstr_export::paper_notice_tags::paper_notice_tags;
 use omstr_edit::sheet_notices::{sheet_notices, SheetNotice, SheetNoticeContext};
 use omstr_model::sheet::{SheetID, SheetWindowID};
@@ -617,8 +617,12 @@ impl CanvasSession {
                 let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
                 hover_target(&mut self.state, &sources, MapPoint::new(*x, *y), 4.0 / points_per_mm).map_err(glyphs)?
             }
-            _ => None,
+            _ => {
+                self.state.leave_hover();
+                None
+            }
         };
+        let moved_gap_ends: Vec<MovedGapEnd> = self.state.moved_gap_ends().into_iter().map(|(point, angle)| MovedGapEnd { point, angle }).collect();
         let finding_markers: Vec<MapPoint> = findings.chunks(2).filter(|pair| pair.len() == 2).map(|pair| MapPoint::new(pair[0], pair[1])).collect();
         let notices = self.sheet_notices();
         let [min_x, min_y, max_x, max_y] = viewport.as_slice() else { return Err(JsError::new("見える範囲は 4 つの数")) };
@@ -627,7 +631,7 @@ impl CanvasSession {
             viewport: Rect::new(*min_x, *min_y, max_x - min_x, max_y - min_y),
             hover: hover.as_ref(),
             finding_markers: &finding_markers,
-            moved_gap_ends: &[],
+            moved_gap_ends: &moved_gap_ends,
             custom: &custom,
             fonts: &self.fonts,
             sheet_notices: &notices,

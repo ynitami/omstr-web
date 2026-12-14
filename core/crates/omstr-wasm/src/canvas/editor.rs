@@ -15,9 +15,10 @@ use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
 use wasm_bindgen::prelude::*;
 
+use super::status::canvas_legend;
 use super::{decoded, stage_of, CanvasSession};
 use super::views::{
-    CanvasHitsView, ClickView, CourseRowView, DockSlotView, EditorStateView, HandleEndView, HistoryStepView, HitKind, HitTestView, LaterWorkView, LetterKeyView, MapMenuView,
+    CanvasHitsView, ClickView, CourseRowView, DockSlotView, EditorStateView, HandleEndView, HistoryStepView, HitKind, HitTestView, LaterWorkView, LegendItemView, LetterKeyView, MapMenuView,
     MenuEntryView, MenuItemView, OutcomeView, PageMessageView, SelectionView, StageRowView, ToolView, WindowHitView,
 };
 use crate::dock::{self, DockSlot};
@@ -237,6 +238,8 @@ impl CanvasSession {
             controls: self.controls_page_view(),
             course_settings: self.course_settings_view(),
             georeference: self.georeference_page_view(),
+            legend: canvas_legend(state).into_iter().map(|(gesture, effect)| LegendItemView { gesture, effect }).collect(),
+            tracing: state.tracing().is_some(),
         }
     }
 }

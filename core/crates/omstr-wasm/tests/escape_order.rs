@@ -88,3 +88,79 @@ fn escape_closes_the_info_first_then_follows_the_order_of_its_origin() {
         assert_eq!(after["card"].is_object(), row.expects_card, "{}", row.name);
     }
 }
+
+#[derive(Clone, Copy, Debug)]
+enum TraceScene {
+    Tracing,
+    KeptTrace,
+    TraceCard,
+}
+
+fn trace_points(from: (f64, f64), to: (f64, f64)) -> Vec<(f64, f64)> {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    let length = dx.hypot(dy);
+    (0..=24)
+        .map(|step| {
+            let t = f64::from(step) / 24.0;
+            let bulge = 4.0 * (std::f64::consts::PI * t).sin();
+            (from.0 + dx * t - dy / length * bulge, from.1 + dy * t + dx / length * bulge)
+        })
+        .collect()
+}
+
+fn traced_session(scene: TraceScene) -> CanvasSession {
+    let mut session = session(Opened::Card);
+    session.close_card();
+    session.choose_slot("curve").unwrap();
+    let to = match scene {
+        TraceScene::KeptTrace => (60.0, -30.0),
+        TraceScene::Tracing | TraceScene::TraceCard => (6.0, -55.0),
+    };
+    let points = trace_points((31.0, -9.0), to);
+    session.press_with(points[0].0, points[0].1, TOLERANCE, 1, 0).unwrap();
+    for (x, y) in &points[1..] {
+        session.drag_to(*x, *y);
+    }
+    if !matches!(scene, TraceScene::Tracing) {
+        session.release();
+    }
+    session
+}
+
+struct TraceRow {
+    scene: TraceScene,
+    origin: &'static str,
+    step_before: &'static str,
+    undo_count: u64,
+    expects_card: bool,
+    expects_leg: bool,
+}
+
+#[test]
+fn escape_stops_a_trace_then_drops_a_kept_trace_then_closes_only_the_trace_card() {
+    let rows = [
+        TraceRow { scene: TraceScene::Tracing, origin: "canvas", step_before: "tracing", undo_count: 0, expects_card: false, expects_leg: false },
+        TraceRow { scene: TraceScene::Tracing, origin: "card", step_before: "tracing", undo_count: 0, expects_card: false, expects_leg: false },
+        TraceRow { scene: TraceScene::KeptTrace, origin: "canvas", step_before: "keptTrace", undo_count: 0, expects_card: false, expects_leg: false },
+        TraceRow { scene: TraceScene::KeptTrace, origin: "card", step_before: "keptTrace", undo_count: 0, expects_card: false, expects_leg: false },
+        TraceRow { scene: TraceScene::TraceCard, origin: "canvas", step_before: "traceCard", undo_count: 1, expects_card: false, expects_leg: true },
+        TraceRow { scene: TraceScene::TraceCard, origin: "card", step_before: "traceCard", undo_count: 1, expects_card: false, expects_leg: true },
+    ];
+    for row in rows {
+        let name = format!("{:?}, from the {}", row.scene, row.origin);
+        let mut session = traced_session(row.scene);
+        assert_eq!(state(&session)["escapeStep"], row.step_before, "{name}: 用意");
+        session.escape(row.origin).unwrap();
+        let after = state(&session);
+        assert_eq!(after["tracing"], false, "{name}");
+        assert_ne!(after["escapeStep"], row.step_before, "{name}");
+        assert_eq!(after["tool"]["slot"], "curve", "{name}");
+        if matches!(row.scene, TraceScene::Tracing) {
+            session.release();
+        }
+        let released = state(&session);
+        assert_eq!(released["undo"]["count"], row.undo_count, "{name}");
+        assert_eq!(released["card"].is_object(), row.expects_card, "{name}");
+        assert_eq!(released["selection"]["kind"] == "leg", row.expects_leg, "{name}: {}", released["selection"]);
+    }
+}

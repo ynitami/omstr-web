@@ -48,6 +48,7 @@ use omstr_model::variations::Variation;
 use crate::event_editing::EditError;
 use crate::insertion_anchor::InsertionAnchor;
 use crate::later_stage::RegistrationSession;
+use crate::leg_plus::LegPlus;
 use crate::leg_trace::TraceTolerance;
 use crate::trace_target::CourseLeg;
 use trace::{TraceDraft, TracedLeg};
@@ -82,6 +83,7 @@ pub struct DocumentState {
     moved_gap_legs: Vec<CourseLeg>,
     trace_tolerance: TraceTolerance,
     just_inserted_bend: Option<Selection>,
+    hover_plus: Option<LegPlus>,
     description_field: Option<DescriptionColumn>,
     recent_description_symbols: RecentDescriptionSymbols,
     selected_mask_section: Option<MaskSectionID>,
@@ -147,6 +149,7 @@ impl DocumentState {
             moved_gap_legs: Vec::new(),
             trace_tolerance,
             just_inserted_bend: None,
+            hover_plus: None,
             description_field: None,
             recent_description_symbols: RecentDescriptionSymbols::new(),
             selected_mask_section: None,
@@ -310,6 +313,10 @@ impl DocumentState {
 
     pub fn traced(&self) -> Option<&TracedLeg> {
         self.traced.as_ref()
+    }
+
+    pub fn hover_plus(&self) -> Option<&LegPlus> {
+        self.hover_plus.as_ref()
     }
 
     pub fn just_inserted_bend(&self) -> Option<&Selection> {

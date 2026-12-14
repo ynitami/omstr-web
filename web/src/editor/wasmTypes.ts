@@ -58,7 +58,13 @@ export type CourseSettingsJson = { name: string, printScale: number, printScales
 
 export type CardKindJson = "selection" | "group" | "otherStage" | "section" | "trace";
 
-export type CardJson = { kind: CardKindJson, title: string, subject: CardSubjectJson, lines: Array<string>, ownerStage: number | null, finishRefusal: string | null, canAddToCourse: boolean, deleteQuestion: string | null, leg: LegCardJson | null, onlyCurrentCourse: boolean | null, description: CardDescriptionJson | null, };
+export type CardJson = { kind: CardKindJson, title: string, subject: CardSubjectJson, lines: Array<string>, ownerStage: number | null, finishRefusal: string | null, canAddToCourse: boolean, deleteQuestion: string | null, leg: LegCardJson | null, onlyCurrentCourse: boolean | null, description: CardDescriptionJson | null, trace: TraceCardJson | null, };
+
+export type TraceCardJson = { tolerances: Array<TraceToleranceJson>, summary: string, notice: string | null, noticeDetail: string | null, };
+
+export type TraceToleranceJson = { name: string, title: string, chosen: boolean, };
+
+export type LegendItemJson = { gesture: string, effect: string, };
 
 export type CardSubjectJson = "control" | "poolControl" | "leg" | "special" | "group" | "custom";
 
@@ -66,7 +72,7 @@ export type LegCardJson = { title: string, metres: number | null, alongPath: boo
 
 export type CardPointsJson = { anchor: [number, number] | null, keepsVisible: Array<[number, number]>, keepsVisibleFirst: Array<[number, number]>, };
 
-export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, };
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, legend: Array<LegendItemJson>, tracing: boolean, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 

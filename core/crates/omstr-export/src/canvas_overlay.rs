@@ -365,7 +365,11 @@ impl<'a> Overlay<'a> {
                     self.circle_at("hover", control.position, radius, stroke(HOVER_HALO, 4.0));
                 }
             }
-            Selection::Handle { .. } => {}
+            Selection::Handle { from, to, segment, end } => {
+                if let Some(handle) = self.view.handle(from, to, *segment, *end) {
+                    self.circle_at("hover", handle.position, 7.0, stroke(HOVER_HALO, 3.0));
+                }
+            }
             Selection::Bend { from, to, index } => {
                 let course = self.state.course_id().cloned();
                 if let (Some((a, b)), Some(course)) = (self.view.leg_controls(from, to), course) {
@@ -541,6 +545,7 @@ impl<'a> Overlay<'a> {
                     if let Some(path) = self.view.leg_controls(from, to).and_then(|(a, b)| self.view.leg_path(&a, &b)) {
                         self.push(item("selected", vec![OverlayPart::Map(path.to_path())], None, stroke(HIGHLIGHT, 2.5)));
                     }
+                    self.leg_handles(from, to);
                     if let (Some(Selection::Bend { from, to, index }), Some(course)) = (self.state.selection(), self.state.course_id()) {
                         if let Some(bend) = self.view.leg_controls(from, to).and_then(|(a, b)| bends(event, &a, &b, course).get(*index).copied()) {
                             self.circle_at("selected", bend, 6.0, stroke(HIGHLIGHT, 2.5));
@@ -562,6 +567,35 @@ impl<'a> Overlay<'a> {
         if let Some(anchor) = self.state.insertion_anchor_point() {
             let radius = self.radius() + 7.0;
             self.circle_at("insertion-anchor", anchor, radius, dashed(ANCHOR_MARK, 3.0, &[3.0, 3.0]));
+        }
+    }
+
+    fn leg_handles(&mut self, from: &omstr_model::event::CourseControlID, to: &omstr_model::event::CourseControlID) {
+        const HANDLE_RADIUS: f64 = 3.5;
+        let (Some((a, b)), Some(course)) = (self.view.leg_controls(from, to), self.state.course_id()) else { return };
+        let handles = omstr_edit::leg_handles::handles(self.state.event(), &a, &b, course);
+        for handle in &handles {
+            let line = segments(&[Point::new(handle.anchor.x, handle.anchor.y), Point::new(handle.position.x, handle.position.y)]);
+            self.push(item("handle-line", vec![OverlayPart::Map(line)], None, stroke(HIGHLIGHT, 1.0)));
+        }
+        for handle in &handles {
+            let chosen = matches!(self.state.selection(), Some(Selection::Handle { segment, end, .. }) if *segment == handle.segment && *end == handle.end);
+            let fill = if chosen { HIGHLIGHT } else { WHITE };
+            self.push(item("handle", vec![at(handle.position, circle(Point::new(0.0, 0.0), HANDLE_RADIUS))], filled(fill), stroke(HIGHLIGHT, 1.0)));
+        }
+    }
+
+    fn leg_pluses(&mut self) {
+        const SMALL_PLUS_ARM: f64 = 4.0;
+        let reach = omstr_edit::leg_plus::LegPlus::REACH_POINTS;
+        for plus in self.state.leg_pluses(1.0 / self.scale()) {
+            if self.state.hover_plus() == Some(&plus) {
+                self.push(item("plus-ring", vec![at(plus.position, circle(Point::new(0.0, 0.0), reach))], filled(WHITE), stroke(HIGHLIGHT, 2.0)));
+                self.push(item("plus", vec![at(plus.position, cross_path(reach / 2.0))], None, rounded(HIGHLIGHT, 2.0)));
+            } else {
+                self.push(item("plus-underlay", vec![at(plus.position, cross_path(SMALL_PLUS_ARM))], None, rounded(WHITE, 4.0)));
+                self.push(item("plus", vec![at(plus.position, cross_path(SMALL_PLUS_ARM))], None, rounded(HIGHLIGHT, 2.0)));
+            }
         }
     }
 
@@ -745,6 +779,7 @@ pub fn canvas_overlay(state: &DocumentState, inputs: &OverlayInputs) -> Result<V
     overlay.mask_list();
     overlay.selected();
     overlay.insertion_anchor();
+    overlay.leg_pluses();
     overlay.trace()?;
     overlay.findings();
     overlay.branch_markers()?;

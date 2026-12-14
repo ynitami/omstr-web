@@ -7,7 +7,7 @@ use super::sheet_rows::degrees_text;
 use super::DocumentState;
 use crate::map_press::{reaches, PressInput};
 use crate::picking::Selection;
-use crate::press_rules::{PressGesture, Stage};
+use crate::press_rules::{PressGesture, PressTarget, Stage};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShownMapWindow {
@@ -72,11 +72,16 @@ impl DocumentState {
 
     pub fn hover_target(&mut self, input: &PressInput) -> Option<Selection> {
         let pending = self.begin_press_quietly(input, true);
+        self.hover_plus = if pending.target == PressTarget::LegPlus { pending.plus } else { None };
         let action = self.press(&pending, PressGesture::Click).action();
         if reaches(&action) {
             pending.picked
         } else {
             None
         }
+    }
+
+    pub fn leave_hover(&mut self) {
+        self.hover_plus = None;
     }
 }

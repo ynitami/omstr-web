@@ -163,6 +163,16 @@ pub struct EditorStateView {
     pub controls: ControlsPageView,
     pub course_settings: Option<CourseSettingsView>,
     pub georeference: GeoreferencePageView,
+    pub legend: Vec<LegendItemView>,
+    pub tracing: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LegendItemJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct LegendItemView {
+    pub gesture: &'static str,
+    pub effect: &'static str,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -269,6 +279,26 @@ pub struct CardView {
     pub leg: Option<LegCardView>,
     pub only_current_course: Option<bool>,
     pub description: Option<CardDescriptionView>,
+    pub trace: Option<TraceCardView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TraceCardJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct TraceCardView {
+    pub tolerances: Vec<TraceToleranceView>,
+    pub summary: String,
+    pub notice: Option<String>,
+    pub notice_detail: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TraceToleranceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct TraceToleranceView {
+    pub name: &'static str,
+    pub title: String,
+    pub chosen: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -653,6 +683,9 @@ mod generated_typescript {
             CourseSettingsView::decl(&config),
             CardKindView::decl(&config),
             CardView::decl(&config),
+            TraceCardView::decl(&config),
+            TraceToleranceView::decl(&config),
+            LegendItemView::decl(&config),
             CardSubjectView::decl(&config),
             LegCardView::decl(&config),
             CardPointsView::decl(&config),

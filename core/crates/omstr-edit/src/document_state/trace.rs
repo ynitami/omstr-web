@@ -75,6 +75,26 @@ impl DocumentState {
         &self.moved_gap_legs
     }
 
+    pub fn moved_gap_ends(&self) -> Vec<(MapPoint, f64)> {
+        let view = self.view();
+        let Some(course) = self.course_id.as_ref() else { return Vec::new() };
+        self.moved_gap_legs
+            .iter()
+            .flat_map(|leg| {
+                let Some((a, b)) = view.leg_controls(&leg.from, &leg.to) else { return Vec::new() };
+                let Some(path) = self.event.leg_path(&a, &b, course) else { return Vec::new() };
+                let gaps = self.event.leg(&a, &b, course).map(|leg| leg.gaps.clone()).unwrap_or_default();
+                gaps.iter()
+                    .flat_map(|gap| [gap.start, gap.start + gap.length])
+                    .map(|distance| {
+                        let point = path.point_at_distance(distance);
+                        (MapPoint::new(point.x, point.y), path.tangent_angle_at_distance(distance))
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
     pub(super) fn start_trace(&mut self, pending: &PendingPress) -> Gesture {
         let start = pending.picked.as_ref().map_or(Err(TraceStartRefusal::NotInCourse), |picked| self.view().trace_start(picked));
         if let Err(refusal) = &start {

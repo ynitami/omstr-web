@@ -37,6 +37,16 @@ pub fn canvas_cursor(state: &DocumentState, hover: Option<&Hover>) -> CanvasCurs
     }
 }
 
+const PAN: (&str, &str) = ("空いた所からドラッグ・2 本指", "地図を動かす");
+
+pub fn canvas_legend(state: &DocumentState) -> Vec<(&'static str, &'static str)> {
+    match (state.is_paper(), state.stage(), state.tool()) {
+        (false, Stage::Course, Tool::Curve) => vec![PAN, ("コントロールから引く", "レッグをなぞる"), ("レッグを引く", "曲げる"), ("＋ を押す・引く", "曲げ点を足す")],
+        (false, Stage::WhiteAndSpecial, Tool::Select) => vec![PAN, ("⇧ ドラッグ", "囲んで選ぶ"), ("右クリック", "ほかの操作"), ("選んだレッグの曲げ点・＋ を引く", "曲げる")],
+        _ => Vec::new(),
+    }
+}
+
 fn insertion_note(state: &DocumentState) -> Option<String> {
     (state.stage() == Stage::Course && state.course().is_some()).then(|| format!("{}に足します", state.insertion_target_title()))
 }
