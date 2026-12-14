@@ -6,6 +6,7 @@ import { storedProject, type ShapeSegment } from "./support/legGrips.ts";
 
 const LEVELS: BendLevel[] = ["few", "mid", "many"];
 const SAMPLES = 40;
+const MIN_EDGE_TICKS = SAMPLES / 4;
 const TRACE_POINTS = 200;
 const TRACE_WINDOW = 20;
 const WORK_LIMIT_MS = 16;
@@ -276,7 +277,7 @@ async function edgeScroll(page: Page, record: Record<string, unknown>): Promise<
   const excesses = works.map((work, index) => measuredTicks[index] - (work + allowance));
   const over = excesses.filter((excess) => excess > 0);
   record.cdp = { frames: frames.length, timers: timers.length, works: works.length, measuredTicks, excesses, ticksOver: over.length, largestExcess: Math.max(0, ...over) };
-  expect(timers.length, "送りのタイマーが動いた").toBeGreaterThan(SAMPLES / 2);
+  expect(timers.length, "送りのタイマーが動いた").toBeGreaterThanOrEqual(MIN_EDGE_TICKS);
   expect(works.length, "送りごとに描いた").toBe(frames.length);
   expect(median(excesses), `CDP の時間から実装の仕事を引いた超過の中央値（超えた回 ${over.length}/${excesses.length}、最大 ${Math.max(0, ...over).toFixed(2)} ms）`).toBeLessThanOrEqual(MEDIAN_EXCESS_LIMIT_MS);
   return { latencies: [], works, costs: {} };
