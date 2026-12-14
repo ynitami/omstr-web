@@ -6,6 +6,7 @@ import {
   clickMap,
   confirmSequenceWithout,
   controlAt,
+  dragMap,
   expectLegMistakes,
   expected,
   importAnalysisProject,
@@ -27,6 +28,9 @@ import { launchProjects, skipWithoutOpfs, type ProjectsWindow } from "./support/
 const PROPOSAL_LABELS = ["S", "1(61)", "2(62)", "3(63)", "4(64)", "5(u1)", "6(65)", "F"];
 const COURSE_LABELS = ["S", "1(61)", "2(62)", "3(63)", "4(64)", "5(65)", "F"];
 const LEG_NAMES = ["区間 1: S2→61", "区間 2: 61→62", "区間 3: 62→63", "区間 4: 63→64", "区間 5: 64→65", "区間 6: 65→F2"];
+const FORKED_COURSE = "forked";
+const FORKED_LEG_KEYS = ["S-31", "31-41", "41-32", "31-42", "42-32", "32-F"];
+const FORKED_CODES = ["S", "31", "41", "42", "32", "F"];
 const JUDGING_WORDS = ["見込み", "遅れ", "プラン待ち"];
 const ELAPSED = /\d+:\d\d/;
 
@@ -182,6 +186,27 @@ test.describe("振り返りの流れ", () => {
     }
   });
 
+  test("地図を動かしてから並びを決めると、全体の地図をコース全体に合わせる", async ({ playwright, browserName }) => {
+    const { window, page } = await openRun(playwright, browserName, "analysis-flow-fit-after-sequence");
+    try {
+      const proposed = await overviewView(page);
+      await dragMap(page, controlAt("63"), controlAt("61"));
+      const moved = await overviewView(page);
+      expect(Math.hypot(moved.centre.x - proposed.centre.x, moved.centre.y - proposed.centre.y), "地図を動かした").toBeGreaterThan(1);
+      await confirmSequenceWithout(page, expected.removed);
+      await expect(page.getByTestId("leg-overview")).toBeVisible();
+      const confirmed = await overviewView(page);
+      await selectLeg(page, courseLegKeys()[2]);
+      await showOverview(page);
+      const course = await overviewView(page);
+      expect(confirmed.pointsPerMm).toBeCloseTo(course.pointsPerMm, 6);
+      expect(confirmed.centre.x).toBeCloseTo(course.centre.x, 6);
+      expect(confirmed.centre.y).toBeCloseTo(course.centre.y, 6);
+    } finally {
+      await window.close();
+    }
+  });
+
   test("全体の地図で区間を押すと、その区間に寄って候補のルートを出す", async ({ playwright, browserName }) => {
     const { window, page } = await openRun(playwright, browserName, "analysis-flow-map-pick");
     try {
@@ -194,6 +219,35 @@ test.describe("振り返りの流れ", () => {
       expect(await overlayKinds(page)).toContain("analysis-candidate");
       const after = await mapCentre(page);
       expect(Math.hypot(after.x - before.x, after.y - before.y), "区間に寄った").toBeGreaterThan(1);
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("分岐のあるコースの走る前のプランは、区間が 1 本につながらないので番号を振らず、区間の名前を「記号→記号」、地図の文字を記号だけにする", async ({ playwright, browserName }) => {
+    const window = await launchProjects(playwright, browserName, "analysis-flow-plan-forked");
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      const id = await importAnalysisProject(window.page);
+      const page = await openAnalysis(window, id);
+      const problems = collectPageProblems(page);
+      await page.getByTestId("plan-course").selectOption(FORKED_COURSE);
+      await page.getByTestId("start-plan").click();
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "plan");
+      await waitAnalysisIdle(page);
+      const rows = await legRows(page);
+      expect(rows.map((row) => row.legKey).sort()).toEqual([...FORKED_LEG_KEYS].sort());
+      for (const row of rows) {
+        expect(row.order, row.legKey).toBeNull();
+        const [from, to] = row.legKey.split("-");
+        const parts = await page.locator(`[data-testid=leg-row][data-leg-key="${row.legKey}"] > span`).allTextContents();
+        expect(parts).toEqual([`${from}→${to}`, "線はまだ"]);
+      }
+      expect((await mapLabels(page)).sort()).toEqual([...FORKED_CODES].sort());
+      await selectLeg(page, "31-42");
+      await expect(page.getByTestId("leg-heading")).toHaveText("31→42");
+      expect((await mapLabels(page)).sort()).toEqual([...FORKED_CODES].sort());
+      expect(problems).toEqual([]);
     } finally {
       await window.close();
     }

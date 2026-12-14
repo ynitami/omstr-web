@@ -13,8 +13,9 @@ export function metresText(metres: number): string {
   return `${Math.round(metres)} m`;
 }
 
-export function legName(order: number, from: string, to: string): string {
-  return `区間 ${order}: ${from}→${to}`;
+export function legName(order: number | null, from: string, to: string): string {
+  const name = `${from}→${to}`;
+  return order === null ? name : `区間 ${order}: ${name}`;
 }
 
 export function controlLabel(order: number, last: number, code: string): string {

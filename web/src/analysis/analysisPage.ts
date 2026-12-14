@@ -45,7 +45,7 @@ type Judged = Extract<TrackJudgmentAnswerJson, { kind: "judged" }>;
 type Phase = "noRun" | "sequence" | "legs" | "plan";
 type LegRow = {
   legKey: string;
-  order: number;
+  order: number | null;
   from: string;
   to: string;
   fromAt: MapPoint;
@@ -99,6 +99,19 @@ function distanceToSegment(point: MapPoint, from: MapPoint, to: MapPoint): numbe
   const lengthSquared = dx * dx + dy * dy;
   const along = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared));
   return Math.hypot(point.x - (from.x + along * dx), point.y - (from.y + along * dy));
+}
+
+function isChained(legs: LegRow[]): boolean {
+  return legs.every((leg, index) => index === 0 || leg.from === legs[index - 1].to);
+}
+
+function codeLabels(legs: LegRow[]): MapLabel[] {
+  const controls = new Map<string, MapPoint>();
+  for (const leg of legs) {
+    controls.set(leg.from, leg.fromAt);
+    controls.set(leg.to, leg.toAt);
+  }
+  return [...controls].map(([code, at]) => ({ text: code, at }));
 }
 
 function planLegsIn(planJson: string | null): PlanLegJson[] {
@@ -502,6 +515,7 @@ export class AnalysisPage {
     ]);
     if (this.run?.id !== run.id) return;
     this.proposal = null;
+    this.fitCourse();
     if (candidates.kind === "problem") throw new AnswerProblem(candidates.problem);
     this.candidateLegs = candidates.legs;
     this.answeredMap = candidates.map;
@@ -602,7 +616,7 @@ export class AnalysisPage {
     this.editingShape = null;
     this.choosing = false;
     await this.reloadPlan();
-    this.fitLeg(leg.legKey);
+    if (this.selectedLeg === leg.legKey) this.fitLeg(leg.legKey);
   }
 
   private async writeDecided(editing: ShapeEditing): Promise<void> {
@@ -626,9 +640,9 @@ export class AnalysisPage {
       if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
       return answer.planJson;
     });
-    this.choosing = false;
+    if (this.selectedLeg === leg.legKey) this.choosing = false;
     await this.reloadPlan();
-    this.fitLeg(leg.legKey);
+    if (this.selectedLeg === leg.legKey) this.fitLeg(leg.legKey);
   }
 
   private get phase(): Phase {
@@ -742,6 +756,11 @@ export class AnalysisPage {
   }
 
   private legRows(): LegRow[] {
+    const rows = this.orderedLegRows();
+    return isChained(rows) ? rows : rows.map((row) => ({ ...row, order: null }));
+  }
+
+  private orderedLegRows(): LegRow[] {
     if (this.judgment) return this.judgment.legs.map((leg, index) => ({ ...leg, order: index + 1 }));
     return (this.candidateLegs ?? []).map((leg, index) => {
       const planned = this.phase === "plan" ? this.planLegOf(leg.from, leg.to) : undefined;
@@ -769,6 +788,7 @@ export class AnalysisPage {
     if (this.phase !== "legs" && this.phase !== "plan") return [];
     const legs = this.legRows();
     if (legs.length === 0) return [];
+    if (legs[0].order === null) return codeLabels(legs);
     const controls = [{ code: legs[0].from, at: legs[0].fromAt }, ...legs.map((leg) => ({ code: leg.to, at: leg.toAt }))];
     return controls.map((control, order) => ({ text: controlLabel(order, controls.length - 1, control.code), at: control.at }));
   }
@@ -828,7 +848,7 @@ export class AnalysisPage {
     const row = button("leg-row", "", () => this.selectLeg(leg.legKey));
     row.className = "leg-row";
     row.dataset.legKey = leg.legKey;
-    row.dataset.order = String(leg.order);
+    row.dataset.order = leg.order === null ? "" : String(leg.order);
     row.dataset.planned = String(leg.planned);
     row.dataset.when = leg.when ?? "";
     row.dataset.timeS = leg.timeS === null ? "" : String(leg.timeS);

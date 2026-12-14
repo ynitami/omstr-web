@@ -180,9 +180,9 @@ export async function mistakeRows(page: Page): Promise<{ legKey: string; kind: s
   );
 }
 
-export async function legRows(page: Page): Promise<{ legKey: string; order: number; planned: boolean; when: string; timeS: number | null; text: string }[]> {
+export async function legRows(page: Page): Promise<{ legKey: string; order: number | null; planned: boolean; when: string; timeS: number | null; text: string }[]> {
   const rows = await page.getByTestId("leg-row").evaluateAll((rows) => rows.map((row) => ({ data: Object.fromEntries(Object.entries((row as HTMLElement).dataset)), text: row.textContent ?? "" })));
-  return rows.map(({ data, text }) => ({ legKey: data.legKey!, order: Number(data.order), planned: data.planned === "true", when: data.when ?? "", timeS: numberOf(data.timeS), text }));
+  return rows.map(({ data, text }) => ({ legKey: data.legKey!, order: numberOf(data.order), planned: data.planned === "true", when: data.when ?? "", timeS: numberOf(data.timeS), text }));
 }
 
 export async function mapLabels(page: Page): Promise<string[]> {
