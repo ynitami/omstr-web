@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cells, count, headerAbove, isSeparator, mentions, resultsOf, rowsOf, sections } from "./testPortTables.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -43,9 +44,6 @@ const ASSIGNED_FILES = [
   "SelfTestPressRulesTests",
 ];
 
-const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
-const isSeparator = (line) => /^\|\s*:?-{3,}/.test(line ?? "");
-
 function read(path) {
   if (!existsSync(path)) {
     fail(`missing input: ${path}`);
@@ -54,44 +52,18 @@ function read(path) {
   return readFileSync(path, "utf8");
 }
 
-function sections(markdown) {
-  const found = {};
-  let current = null;
-  for (const line of markdown.split("\n")) {
-    const heading = line.match(/^## (.+)$/);
-    if (heading) {
-      current = heading[1].trim();
-      found[current] = [];
-    } else if (current) {
-      found[current].push(line);
-    }
-  }
-  return found;
-}
-
 function tableOf(lines, name) {
   if (!lines) {
     fail(`missing section "## ${name}"`);
     return [];
   }
-  const rows = lines.filter((line) => line.startsWith("|"));
-  if (rows.length < 2) return [];
-  const header = cells(rows[0]);
-  return rows.slice(2).map((line) => Object.fromEntries(cells(line).map((cell, index) => [header[index], cell])));
+  return rowsOf(lines);
 }
 
 const table = (all, name) => tableOf(all[name], name);
 
-function headerAbove(lines, index) {
-  for (let at = index; at > 0; at -= 1) {
-    if (isSeparator(lines[at])) return cells(lines[at - 1]);
-    if (!lines[at].startsWith("|")) return null;
-  }
-  return null;
-}
-
 export function upstreamW4bLines(portedDir, destinationHeaders = DESTINATION_HEADERS) {
-  const own = new Set(["W4a-1.md", "W4a-2.md", "W4b-1.md"]);
+  const own = new Set(["W4a-1.md", "W4a-2.md", "W4b-1.md", "W4b-2.md"]);
   const hits = [];
   for (const file of readdirSync(portedDir).filter((name) => name.endsWith(".md") && !own.has(name)).sort()) {
     const lines = readFileSync(resolve(portedDir, file), "utf8").split("\n");
@@ -132,14 +104,6 @@ function lineOf(key) {
   if (!existsSync(path)) return "";
   return readFileSync(path, "utf8").split("\n")[Number(match[2]) - 1] ?? "";
 }
-
-const snake = (method) =>
-  method
-    .replace(/^test/, "")
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .replace(/([A-Z])([A-Z][a-z])/g, "$1_$2")
-    .toLowerCase();
-const mentions = (text, method) => text.includes(method) || text.includes(snake(method));
 
 const swiftMethodsOf = (file) => [...read(resolve(options.swift, `${file}.swift`)).matchAll(/func (test\w+)\(/g)].map((match) => match[1]);
 
@@ -182,7 +146,6 @@ const placed = [
   ...inRows.map((row) => row["鍵"]),
 ];
 
-const count = (list) => list.reduce((counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1), new Map());
 for (const [key, times] of count(placed)) if (times > 1) fail(`"${key}" appears ${times} times`);
 const expected = [...inputOne.map((row) => row.key), ...inputTwo];
 for (const [key, times] of count(expected)) if (times > 1) fail(`source key "${key}" comes from ${times} sources`);
@@ -252,20 +215,6 @@ if (options.listed !== "") {
 if (options.ignored !== "") {
   const ignored = new Set(read(options.ignored).split("\n").filter((line) => line.endsWith(": test")).map(testName));
   for (const name of new Set(rustNames)) if (ignored.has(name)) fail(`rust test "${name}" is ignored`);
-}
-
-function resultsOf(report) {
-  const found = [];
-  const walk = (suite, titles) => {
-    for (const child of suite.suites ?? []) walk(child, [...titles, child.title]);
-    for (const spec of suite.specs ?? []) {
-      for (const test of spec.tests ?? []) {
-        for (const result of test.results ?? []) found.push({ title: spec.title, project: test.projectName, status: result.status });
-      }
-    }
-  };
-  for (const suite of report.suites ?? []) walk(suite, [suite.title]);
-  return found;
 }
 
 if (options.results !== "") {
