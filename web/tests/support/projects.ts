@@ -178,6 +178,7 @@ async function waitForNextImport(page: Page, before: number): Promise<void> {
 }
 
 async function pickAndWaitForImport(page: Page, pick: () => Promise<void>): Promise<void> {
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
   const before = await importsDone(page);
   const picking = pick().catch(() => undefined);
   await waitForNextImport(page, before);
