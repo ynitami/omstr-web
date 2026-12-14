@@ -321,13 +321,13 @@ export class Editor {
     rememberPlace(this.project.id, { stage: this.state.stage, course: this.state.course });
     this.costs.measure("chrome.render", () => this.chrome.render());
     this.costs.measure("card", () => this.card.render(this.state.card, this.state.revision));
-    this.relayering = this.relayering.then(async () => {
-      await this.costs.relayering(() => this.renderer.relayer(this.session));
-      this.costs.handling(() => {
+    this.relayering = this.relayering.then(() =>
+      this.costs.relayering(async () => {
+        await this.renderer.relayer(this.session);
         this.showUnderlayText();
         this.requestFrame();
-      });
-    });
+      }),
+    );
   }
 
   showUnderlayText(): void {
