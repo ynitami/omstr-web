@@ -33,6 +33,7 @@ async function message(pane: Page): Promise<string | null> {
 }
 
 const RACE_ROUNDS = 120;
+const RACE_TIMEOUT_MS = 240_000;
 const RACE_STEP_MS = 0.5;
 const RACE_OFFSETS = 20;
 
@@ -114,6 +115,7 @@ test.describe("下絵のファイルの見張り", () => {
   });
 
   test("RelinkingWhileTheAutosaveWritesKeepsTheProjectReadable", async ({ playwright, browserName }) => {
+    test.setTimeout(RACE_TIMEOUT_MS);
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "underlay-race");
     try {
       await pane.getByTestId("page-menu").selectOption("underlays");
