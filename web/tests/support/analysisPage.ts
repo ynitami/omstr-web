@@ -129,37 +129,65 @@ export async function confirmSequenceWithout(page: Page, removed: string): Promi
   await waitAnalysisIdle(page);
 }
 
-export async function chooseCandidate(page: Page, legKey: string, kind: string): Promise<void> {
-  await page.locator(`[data-testid=leg-row][data-leg-key="${legKey}"]`).click();
+export async function showOverview(page: Page): Promise<void> {
+  const back = page.getByTestId("back-to-overview");
+  if (!(await back.isVisible())) return;
+  await back.click();
+  await expect(page.getByTestId("leg-overview")).toBeVisible();
   await analysisDrawn(page);
+}
+
+export async function selectLeg(page: Page, legKey: string): Promise<void> {
+  await showOverview(page);
+  await page.locator(`[data-testid=leg-row][data-leg-key="${legKey}"]`).click();
+  await expect(page.getByTestId("leg-detail")).toBeVisible();
+  await analysisDrawn(page);
+}
+
+export async function chooseCandidate(page: Page, legKey: string, kind: string): Promise<void> {
+  await selectLeg(page, legKey);
   await page.locator(`[data-testid=candidate-choose][data-kind="${kind}"]`).click();
   await waitAnalysisIdle(page);
 }
 
 const numberOf = (text: string | undefined) => (text === undefined || text === "" ? null : Number(text));
 
-export async function legTable(page: Page): Promise<{ legKey: string; candidate: string | null; lineLabel: string; how: string; when: string; timeS: number | null; expectedS: number | null; delayS: number | null }[]> {
-  const rows = await page.getByTestId("leg-table-row").evaluateAll((rows) => rows.map((row) => Object.fromEntries(Object.entries((row as HTMLElement).dataset))));
-  return rows.map((row) => ({
-    legKey: row.legKey!,
-    candidate: row.candidate ? row.candidate : null,
-    lineLabel: row.lineLabel ?? "",
-    how: row.how ?? "",
-    when: row.when ?? "",
-    timeS: numberOf(row.timeS),
-    expectedS: numberOf(row.expectedS),
-    delayS: numberOf(row.delayS),
-  }));
+export type JudgedLeg = { legKey: string; planned: boolean; candidate: string | null; how: string | null; when: string | null; lineLabel: string | null; timeS: number | null; expectedS: number | null; delayS: number | null };
+export type JudgedMistake = { legKey: string; kind: string; detail: string | null; fromS: number; toS: number; estimatedLossS: number };
+export type PendingLeg = { legKey: string; timeS: number; expectedS: number | null; delayS: number | null };
+
+export async function plannedLegs(page: Page): Promise<JudgedLeg[]> {
+  const legs = await page.evaluate(() => window.omstrAnalysisTesting!.judgedLegs());
+  return (legs ?? []).filter((leg) => leg.planned);
 }
 
-export async function mistakeRows(page: Page): Promise<{ legKey: string; kind: string; detail: string; fromS: number | null; toS: number | null; lossS: number | null }[]> {
-  const rows = await page.getByTestId("mistake-row").evaluateAll((rows) => rows.map((row) => Object.fromEntries(Object.entries((row as HTMLElement).dataset))));
-  return rows.map((row) => ({ legKey: row.legKey!, kind: row.kind!, detail: row.detail!, fromS: numberOf(row.fromS), toS: numberOf(row.toS), lossS: numberOf(row.lossS) }));
+export async function judgedMistakes(page: Page): Promise<JudgedMistake[]> {
+  return (await page.evaluate(() => window.omstrAnalysisTesting!.judgedMistakes())) ?? [];
 }
 
-export async function pendingRows(page: Page): Promise<{ legKey: string; timeS: number | null; expectedS: number | null; delayS: number | null }[]> {
-  const rows = await page.getByTestId("pending-row").evaluateAll((rows) => rows.map((row) => Object.fromEntries(Object.entries((row as HTMLElement).dataset))));
-  return rows.map((row) => ({ legKey: row.legKey!, timeS: numberOf(row.timeS), expectedS: numberOf(row.expectedS), delayS: numberOf(row.delayS) }));
+export async function pendingLegs(page: Page): Promise<PendingLeg[]> {
+  return (await page.evaluate(() => window.omstrAnalysisTesting!.pendingLegs())) ?? [];
+}
+
+export async function mistakeRows(page: Page): Promise<{ legKey: string; kind: string; group: string; detail: string; fromS: number | null; toS: number | null; cells: string[] }[]> {
+  return page.getByTestId("mistake-row").evaluateAll((rows) =>
+    rows.map((row) => {
+      const data = (row as HTMLElement).dataset;
+      const group = row.closest<HTMLElement>("[data-testid=mistake-group]")?.dataset.kind ?? "";
+      const cells = [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? "");
+      return { legKey: data.legKey!, kind: data.kind!, group, detail: data.detail!, fromS: data.fromS === undefined || data.fromS === "" ? null : Number(data.fromS), toS: data.toS === undefined || data.toS === "" ? null : Number(data.toS), cells };
+    }),
+  );
+}
+
+export async function legRows(page: Page): Promise<{ legKey: string; order: number | null; planned: boolean; when: string; timeS: number | null; text: string }[]> {
+  const rows = await page.getByTestId("leg-row").evaluateAll((rows) => rows.map((row) => ({ data: Object.fromEntries(Object.entries((row as HTMLElement).dataset)), text: row.textContent ?? "" })));
+  return rows.map(({ data, text }) => ({ legKey: data.legKey!, order: numberOf(data.order), planned: data.planned === "true", when: data.when ?? "", timeS: numberOf(data.timeS), text }));
+}
+
+export async function mapLabels(page: Page): Promise<string[]> {
+  await analysisDrawn(page);
+  return page.evaluate(() => window.omstrAnalysisTesting!.labels());
 }
 
 export function expectTenth(actual: number | null, wanted: number, label: string): void {
@@ -169,33 +197,50 @@ export function expectTenth(actual: number | null, wanted: number, label: string
 
 export async function expectResult(page: Page, result: ExpectedResult): Promise<void> {
   const planned = result.legs.filter((leg) => leg.planned);
-  const table = await legTable(page);
-  expect(table.map((row) => row.legKey)).toEqual(planned.map((leg) => leg.legKey));
+  const legs = await plannedLegs(page);
+  expect(legs.map((row) => row.legKey)).toEqual(planned.map((leg) => leg.legKey));
   for (const [index, leg] of planned.entries()) {
-    expect(table[index].candidate).toBe(leg.candidate);
-    expectTenth(table[index].timeS, leg.timeS, `${leg.legKey} の区間タイム`);
-    expectTenth(table[index].expectedS, leg.expectedS, `${leg.legKey} のプランの見込み`);
-    expectTenth(table[index].delayS, leg.delayS, `${leg.legKey} の遅れ`);
+    expect(legs[index].candidate).toBe(leg.candidate);
+    expectTenth(legs[index].timeS, leg.timeS, `${leg.legKey} の区間タイム`);
+    expectTenth(legs[index].expectedS, leg.expectedS, `${leg.legKey} のプランの見込み`);
+    expectTenth(legs[index].delayS, leg.delayS, `${leg.legKey} の遅れ`);
   }
-  const mistakes = await mistakeRows(page);
-  expect(mistakes.map((row) => [row.legKey, row.kind, row.detail])).toEqual(result.mistakes.map((mistake) => [mistake.legKey, mistake.kind, mistake.detail ?? ""]));
+  const mistakes = await judgedMistakes(page);
+  expect(mistakes.map((row) => [row.legKey, row.kind, row.detail ?? ""])).toEqual(result.mistakes.map((mistake) => [mistake.legKey, mistake.kind, mistake.detail ?? ""]));
   for (const [index, mistake] of result.mistakes.entries()) {
     expectTenth(mistakes[index].fromS, mistake.fromS, `ミス ${index} の始まり`);
     expectTenth(mistakes[index].toS, mistake.toS, `ミス ${index} の終わり`);
-    expectTenth(mistakes[index].lossS, mistake.estimatedLossS, `ミス ${index} の推定の損`);
+    expectTenth(mistakes[index].estimatedLossS, mistake.estimatedLossS, `ミス ${index} の推定の損`);
   }
-  const pending = await pendingRows(page);
+  const pending = await pendingLegs(page);
   expect(pending.map((row) => row.legKey)).toEqual(result.pending.map((leg) => leg.legKey));
   for (const [index, leg] of result.pending.entries()) {
-    expectTenth(pending[index].timeS, leg.timeS, `プラン待ち ${leg.legKey} の区間タイム`);
-    expectTenth(pending[index].expectedS, leg.expectedS, `プラン待ち ${leg.legKey} の見込み`);
-    expectTenth(pending[index].delayS, leg.delayS, `プラン待ち ${leg.legKey} の遅れ`);
+    expectTenth(pending[index].timeS, leg.timeS, `線の無い ${leg.legKey} の区間タイム`);
+    expectTenth(pending[index].expectedS, leg.expectedS, `線の無い ${leg.legKey} の見込み`);
+    expectTenth(pending[index].delayS, leg.delayS, `線の無い ${leg.legKey} の遅れ`);
   }
 }
 
-export async function selectLeg(page: Page, legKey: string): Promise<void> {
-  await page.locator(`[data-testid=leg-row][data-leg-key="${legKey}"]`).click();
-  await analysisDrawn(page);
+export async function expectLegMistakes(page: Page, legKey: string, wanted: ExpectedMistake[]): Promise<void> {
+  const groups = await page.getByTestId("mistake-group").evaluateAll((groups) =>
+    groups.map((group) => ({ kind: (group as HTMLElement).dataset.kind!, heading: group.querySelector("h4")?.textContent ?? "", none: group.querySelector("[data-testid=mistake-none]")?.textContent ?? null })),
+  );
+  expect(groups.map((group) => [group.kind, group.heading])).toEqual([
+    ["exit", "脱出"],
+    ["en_route", "途中"],
+    ["attack", "アタック"],
+    ["at_control", "コントロールでの時間"],
+  ]);
+  const ofLeg = wanted.filter((mistake) => mistake.legKey === legKey);
+  for (const group of groups) expect(group.none, `${group.kind} の「なし」`).toBe(ofLeg.some((mistake) => mistake.kind === group.kind) ? null : "なし");
+  const rows = await mistakeRows(page);
+  const grouped = ["exit", "en_route", "attack", "at_control"].flatMap((kind) => ofLeg.filter((mistake) => mistake.kind === kind));
+  expect(rows.map((row) => [row.legKey, row.group, row.kind, row.detail])).toEqual(grouped.map((mistake) => [mistake.legKey, mistake.kind, mistake.kind, mistake.detail ?? ""]));
+  for (const [index, mistake] of grouped.entries()) {
+    expectTenth(rows[index].fromS, mistake.fromS, `ミス ${index} の始まり`);
+    expectTenth(rows[index].toS, mistake.toS, `ミス ${index} の終わり`);
+    expect(rows[index].cells[3]).toBe(`${rows[index].fromS!.toFixed(1)}–${rows[index].toS!.toFixed(1)} 秒`);
+  }
 }
 
 export async function candidatePointCount(page: Page, legKey: string, kind: string): Promise<number | null> {
@@ -313,6 +358,10 @@ declare global {
       screenPointOf(point: { x: number; y: number }): { x: number; y: number };
       overlayKinds(): string[];
       trackLegs(): string[];
+      labels(): string[];
+      judgedLegs(): JudgedLeg[] | null;
+      judgedMistakes(): JudgedMistake[] | null;
+      pendingLegs(): PendingLeg[] | null;
       candidates(): ExpectedCandidates | null;
       judgedTrackPoints(): { legKey: string; planned: boolean; track: number; planLine: number }[] | null;
       candidatePointCount(legKey: string, kind: string): number | null;

@@ -7,8 +7,10 @@ import {
   expected,
   fixtureProject,
   importAnalysisProject,
+  legRows,
   openAnalysis,
-  pendingRows,
+  pendingLegs,
+  plannedLegs,
   runGpx,
   waitAnalysisReady,
 } from "./support/analysisPage.ts";
@@ -81,7 +83,7 @@ test.describe("下絵と緯度経度で出す扱い", () => {
     }
   });
 
-  test("OCAD の下絵の無い企画では、候補を出さず、並びと区間のタイムとプラン待ちだけを出す", async ({ playwright, browserName }) => {
+  test("OCAD の下絵の無い企画では、候補を出さず、並びと区間のタイムを出し、候補 0 本の区間でも自分で描ける", async ({ playwright, browserName }) => {
     const window = await launchProjects(playwright, browserName, "analysis-no-ocad");
     try {
       await skipWithoutOpfs(window.page, browserName);
@@ -94,15 +96,18 @@ test.describe("下絵と緯度経度で出す扱い", () => {
       await addGpx(page, expected.courseId, `${expected.runName}.gpx`, runGpx);
       await expect(analysisRoot(page)).toHaveAttribute("data-phase", "sequence");
       await confirmSequenceWithout(page, expected.removed);
-      const legKeys = await page.getByTestId("leg-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.legKey!));
+      const rows = await legRows(page);
+      const legKeys = rows.map((row) => row.legKey);
       expect(legKeys).toEqual(expected.sequence.slice(1).map((to, index) => `${expected.sequence[index]}-${to}`));
+      expect(rows.every((row) => row.timeS !== null && row.timeS > 0)).toBe(true);
       await page.getByTestId("leg-row").first().click();
       await expect(page.getByTestId("leg-detail")).toContainText("この区間には候補のルートを出せません。");
       await expect(page.getByTestId("candidate")).toHaveCount(0);
-      await expect(page.getByTestId("leg-table-row")).toHaveCount(0);
-      const pending = await pendingRows(page);
+      await expect(page.getByTestId("draw-line")).toBeEnabled();
+      expect(await plannedLegs(page)).toEqual([]);
+      const pending = await pendingLegs(page);
       expect(pending.map((row) => row.legKey).sort()).toEqual([...legKeys].sort());
-      expect(pending.every((row) => row.timeS !== null && row.timeS > 0)).toBe(true);
+      expect(pending.every((row) => row.timeS > 0)).toBe(true);
     } finally {
       await window.close();
     }

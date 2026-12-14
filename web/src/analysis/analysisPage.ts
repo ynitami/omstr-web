@@ -8,16 +8,17 @@ import { STORAGE_MESSAGES } from "../storage/messages";
 import type { ProjectSession } from "../storage/projectSession";
 import { runNameOf, type ProjectRuns, type RunId, type RunListing, type StoredRun } from "../storage/runStore";
 import { StorageProblem } from "../storage/storageProblem";
-import { analysisOverlay, CANDIDATE_COLORS, cssColorOf, type AnalysisScene, type PlannedLine } from "./analysisOverlay";
+import { analysisOverlay, CANDIDATE_COLORS, cssColorOf, paintLabels, type AnalysisScene, type MapLabel, type PlannedLine } from "./analysisOverlay";
 import { elements } from "./analysisElements";
-import { delayText, elapsedText, legName, metresText, secondsText } from "./analysisText";
+import { controlLabel, elapsedText, legName, metresText, secondsRangeText } from "./analysisText";
 import { ShapeEditing, type EditedLeg } from "./planShapeEditing";
 import { AnswerProblem, choosePlanCandidate, confirmedSequenceOf, decidePlanLeg, fitPlanShape, importPlanFile, planLegsOf, planShapeOfLeg, storedSequenceOf } from "./trackAnswers";
 import type {
   CandidateJson,
   CandidateKindName,
   CandidateLegJson,
-  JudgedLegJson,
+  MistakeJson,
+  MistakeKindName,
   PlanControlJson,
   PlanLegJson,
   PlanShapeHitJson,
@@ -42,7 +43,19 @@ export type AnalysisContext = {
 
 type Judged = Extract<TrackJudgmentAnswerJson, { kind: "judged" }>;
 type Phase = "noRun" | "sequence" | "legs" | "plan";
-type LegRow = { legKey: string; from: string; to: string; timeS: number | null; planned: boolean; lineLabel: string | null; when: PlanWhenName | null; whenLabel: string | null };
+type LegRow = {
+  legKey: string;
+  order: number | null;
+  from: string;
+  to: string;
+  fromAt: MapPoint;
+  toAt: MapPoint;
+  timeS: number | null;
+  planned: boolean;
+  lineLabel: string | null;
+  when: PlanWhenName | null;
+  whenLabel: string | null;
+};
 type PlanMessage = { kind: "done" | "problem"; text: string };
 type Gesture =
   | { kind: "pan" }
@@ -58,6 +71,13 @@ const LEG_MINIMUM_SPAN_MM = 20;
 const NO_OBSTRUCTIONS = { left: 0, right: 0, top: 0, bottom: 0 };
 const CLICK_SLOP_PX = 4;
 const HIT_TOLERANCE_PX = 8;
+const LEG_HIT_TOLERANCE_PX = 10;
+const MISTAKE_GROUPS: [MistakeKindName, string][] = [
+  ["exit", "脱出"],
+  ["en_route", "途中"],
+  ["attack", "アタック"],
+  ["at_control", "コントロールでの時間"],
+];
 const TYPING_INPUTS = new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "time", "datetime-local", "month", "week"]);
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -74,8 +94,24 @@ function pairKey(from: string, to: string): string {
   return JSON.stringify([from, to]);
 }
 
-function whenMark(when: PlanWhenName | null): string {
-  return when === "before" ? "（走る前）" : "";
+function distanceToSegment(point: MapPoint, from: MapPoint, to: MapPoint): number {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const lengthSquared = dx * dx + dy * dy;
+  const along = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared));
+  return Math.hypot(point.x - (from.x + along * dx), point.y - (from.y + along * dy));
+}
+
+function isChained(legs: LegRow[]): boolean {
+  return legs.every((leg, index) => index === 0 || leg.from === legs[index - 1].to);
+}
+
+function codeLabels(legs: LegRow[]): MapLabel[] {
+  const controls = new Map<string, MapPoint>();
+  for (const leg of legs) {
+    controls.set(leg.from, leg.fromAt);
+    controls.set(leg.to, leg.toAt);
+  }
+  return [...controls].map(([code, at]) => ({ text: code, at }));
 }
 
 function planLegsIn(planJson: string | null): PlanLegJson[] {
@@ -106,10 +142,6 @@ function button(testId: string, text: string, action: () => void): HTMLButtonEle
   return made;
 }
 
-function numberCell(text: string): HTMLTableCellElement {
-  return textElement("td", text, "number");
-}
-
 function rectAround(points: MapPoint[]): MapRect {
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
@@ -123,6 +155,7 @@ export class AnalysisPage {
   readonly view = new MapView();
   overlayKinds: string[] = [];
   trackLegs: string[] = [];
+  labels: string[] = [];
   relayering: Promise<void> = Promise.resolve();
   drawing: Promise<void> = Promise.resolve();
   private readonly shownTracks = new Set<string>();
@@ -270,8 +303,12 @@ export class AnalysisPage {
   private released(event: PointerEvent): void {
     const press = this.press;
     this.press = null;
+    if (!press) return;
     const editing = this.editingShape;
-    if (!press || !editing) return;
+    if (!editing) {
+      if (!press.moved) this.pickLeg(this.mapPointOf(event));
+      return;
+    }
     if (!press.moved) this.clicked(editing, press.hit, this.mapPointOf(event));
     this.render();
   }
@@ -478,6 +515,7 @@ export class AnalysisPage {
     ]);
     if (this.run?.id !== run.id) return;
     this.proposal = null;
+    this.fitCourse();
     if (candidates.kind === "problem") throw new AnswerProblem(candidates.problem);
     this.candidateLegs = candidates.legs;
     this.answeredMap = candidates.map;
@@ -573,12 +611,16 @@ export class AnalysisPage {
     const editing = this.editingShape;
     if (!editing) return;
     const { leg } = editing;
-    if (editing.start.kind !== "plan" || editing.changed) await this.writeDecided(editing);
-    if (this.editingShape !== editing) return;
-    this.editingShape = null;
-    this.choosing = false;
+    const writes = editing.start.kind !== "plan" || editing.changed;
+    if (writes) await this.writeDecided(editing);
+    const stillEditing = this.editingShape === editing;
+    if (!stillEditing && !writes) return;
+    if (stillEditing) {
+      this.editingShape = null;
+      this.choosing = false;
+    }
     await this.reloadPlan();
-    this.fitLeg(leg.legKey);
+    if (this.selectedLeg === leg.legKey) this.fitLeg(leg.legKey);
   }
 
   private async writeDecided(editing: ShapeEditing): Promise<void> {
@@ -602,9 +644,9 @@ export class AnalysisPage {
       if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
       return answer.planJson;
     });
-    this.choosing = false;
+    if (this.selectedLeg === leg.legKey) this.choosing = false;
     await this.reloadPlan();
-    this.fitLeg(leg.legKey);
+    if (this.selectedLeg === leg.legKey) this.fitLeg(leg.legKey);
   }
 
   private get phase(): Phase {
@@ -638,7 +680,6 @@ export class AnalysisPage {
     this.renderPlanning();
     this.renderSequence();
     this.renderLegs();
-    this.renderResults();
     this.requestFrame();
   }
 
@@ -719,13 +760,21 @@ export class AnalysisPage {
   }
 
   private legRows(): LegRow[] {
-    if (this.judgment) return this.judgment.legs;
-    return (this.candidateLegs ?? []).map((leg) => {
+    const rows = this.orderedLegRows();
+    return isChained(rows) ? rows : rows.map((row) => ({ ...row, order: null }));
+  }
+
+  private orderedLegRows(): LegRow[] {
+    if (this.judgment) return this.judgment.legs.map((leg, index) => ({ ...leg, order: index + 1 }));
+    return (this.candidateLegs ?? []).map((leg, index) => {
       const planned = this.phase === "plan" ? this.planLegOf(leg.from, leg.to) : undefined;
       return {
         legKey: leg.legKey,
+        order: index + 1,
         from: leg.from,
         to: leg.to,
+        fromAt: leg.fromAt,
+        toAt: leg.toAt,
         timeS: null,
         planned: planned !== undefined,
         lineLabel: planned?.lineLabel ?? null,
@@ -735,51 +784,116 @@ export class AnalysisPage {
     });
   }
 
-  private renderLegs(): void {
-    const { legs, legList } = elements;
-    legs.hidden = this.phase !== "legs" && this.phase !== "plan";
-    if (legs.hidden) {
-      legList.replaceChildren();
-      elements.legDetail.replaceChildren();
-      return;
+  private mapLabels(): MapLabel[] {
+    if (this.phase === "sequence") {
+      const kept = (this.proposal ?? []).filter((_, index) => this.kept[index]);
+      return kept.map((control, order) => ({ text: controlLabel(order, kept.length - 1, control.code), at: control.at }));
     }
-    legList.replaceChildren(
-      ...this.legRows().map((leg) => {
-        const row = button("leg-row", "", () => this.selectLeg(leg.legKey));
-        row.className = "leg-row";
-        row.dataset.legKey = leg.legKey;
-        row.dataset.planned = String(leg.planned);
-        row.dataset.when = leg.when ?? "";
-        row.setAttribute("aria-current", String(leg.legKey === this.selectedLeg));
-        row.append(textElement("span", legName(leg.from, leg.to), "key"), textElement("span", elapsedText(leg.timeS)), textElement("span", leg.planned ? `${leg.lineLabel ?? "プランあり"}${whenMark(leg.when)}` : "プラン待ち", "state"));
-        return row;
-      }),
-    );
-    this.renderLegDetail();
+    if (this.phase !== "legs" && this.phase !== "plan") return [];
+    const legs = this.legRows();
+    if (legs.length === 0) return [];
+    if (legs[0].order === null) return codeLabels(legs);
+    const controls = [{ code: legs[0].from, at: legs[0].fromAt }, ...legs.map((leg) => ({ code: leg.to, at: leg.toAt }))];
+    return controls.map((control, order) => ({ text: controlLabel(order, controls.length - 1, control.code), at: control.at }));
   }
 
-  private renderLegDetail(): void {
-    const { legDetail } = elements;
-    const selected = this.legRows().find((leg) => leg.legKey === this.selectedLeg);
-    if (!selected) {
-      legDetail.replaceChildren(textElement("p", "区間を押すと、候補のルートを出します。", "note"));
-      return;
+  private legAt(at: MapPoint): string | null {
+    let nearest = LEG_HIT_TOLERANCE_PX / this.view.canvasView.pointsPerMm;
+    let found: string | null = null;
+    for (const leg of this.legRows()) {
+      const distance = distanceToSegment(at, leg.fromAt, leg.toAt);
+      if (distance <= nearest) {
+        nearest = distance;
+        found = leg.legKey;
+      }
     }
+    return found;
+  }
+
+  private pickLeg(at: MapPoint): void {
+    if (this.phase !== "legs" && this.phase !== "plan") return;
+    if (this.selectedLeg !== null) return;
+    const legKey = this.legAt(at);
+    if (legKey !== null) this.selectLeg(legKey);
+  }
+
+  private showOverview(): void {
+    this.editingShape = null;
+    this.press = null;
+    this.selectedLeg = null;
+    this.choosing = false;
+    this.fitCourse();
+    this.render();
+  }
+
+  private renderLegs(): void {
+    const { legs, legOverview, legList, legDetail } = elements;
+    legs.hidden = this.phase !== "legs" && this.phase !== "plan";
+    const rows = legs.hidden ? [] : this.legRows();
+    const selected = rows.find((leg) => leg.legKey === this.selectedLeg);
+    legOverview.hidden = legs.hidden || selected !== undefined;
+    legDetail.hidden = legs.hidden || selected === undefined;
+    if (legOverview.hidden) legList.replaceChildren();
+    else this.renderOverview(rows);
+    if (selected) this.renderLegDetail(selected);
+    else legDetail.replaceChildren();
+  }
+
+  private renderOverview(rows: LegRow[]): void {
+    const { totalTime, legList, planWarnings } = elements;
+    const judgment = this.phase === "legs" ? this.judgment : null;
+    totalTime.hidden = judgment?.totalS == null;
+    totalTime.textContent = judgment?.totalS != null ? `全体のタイム ${elapsedText(judgment.totalS)}` : "";
+    legList.replaceChildren(...rows.map((leg) => this.legRow(leg)));
+    planWarnings.replaceChildren(...(judgment?.warnings.map((text) => textElement("li", text)) ?? []));
+  }
+
+  private legRow(leg: LegRow): HTMLButtonElement {
+    const row = button("leg-row", "", () => this.selectLeg(leg.legKey));
+    row.className = "leg-row";
+    row.dataset.legKey = leg.legKey;
+    row.dataset.order = leg.order === null ? "" : String(leg.order);
+    row.dataset.planned = String(leg.planned);
+    row.dataset.when = leg.when ?? "";
+    row.dataset.timeS = leg.timeS === null ? "" : String(leg.timeS);
+    row.append(textElement("span", legName(leg.order, leg.from, leg.to), "key"));
+    if (this.phase === "legs") row.append(textElement("span", elapsedText(leg.timeS), "time"));
+    row.append(textElement("span", leg.planned ? "線を決めた" : "線はまだ", "state"));
+    return row;
+  }
+
+  private legHeading(selected: LegRow): HTMLElement[] {
+    const back = button("back-to-overview", "全体へ戻る", () => this.showOverview());
+    const heading = textElement("h2", legName(selected.order, selected.from, selected.to));
+    heading.dataset.testid = "leg-heading";
+    if (this.phase !== "legs") return [back, heading];
+    const time = textElement("p", `区間タイム ${elapsedText(selected.timeS)}`, "note");
+    time.dataset.testid = "leg-time";
+    return [back, heading, time];
+  }
+
+  private renderLegDetail(selected: LegRow): void {
+    const { legDetail } = elements;
+    const parts = this.legHeading(selected);
     const editing = this.editingShape;
     if (editing && editing.leg.legKey === selected.legKey) {
-      legDetail.replaceChildren(...this.editingParts(selected, editing));
+      legDetail.replaceChildren(...parts, ...this.editingParts(editing));
       return;
     }
-    const heading = textElement("h2", `${legName(selected.from, selected.to)} の${this.choosing ? "候補" : "プラン"}`);
     if (!this.choosing) {
       const when = selected.whenLabel ? `（${selected.whenLabel}に決めた）` : "";
       const editLine = button("edit-plan-line", "線を直す", () => this.editPlanLine(selected.legKey));
       editLine.disabled = this.busy > 0;
-      legDetail.replaceChildren(heading, textElement("p", `選んだ線: ${selected.lineLabel ?? "—"}${when}`, "note"), button("rechoose", "選び直す", () => this.startChoosing()), editLine);
+      const actions = document.createElement("div");
+      actions.className = "names";
+      actions.append(editLine, button("rechoose", "選び直す", () => this.startChoosing()));
+      parts.push(textElement("p", `決めた線: ${selected.lineLabel ?? "—"}${when}`, "note"), actions);
+      if (this.phase === "legs") parts.push(...this.mistakeParts(selected));
+      legDetail.replaceChildren(...parts);
       return;
     }
+    parts.push(textElement("h3", "候補のルート"));
     const candidateLeg = this.candidateLegs?.find((leg) => leg.legKey === selected.legKey);
-    const parts: HTMLElement[] = [heading];
     if (!candidateLeg || candidateLeg.candidates.length === 0) parts.push(textElement("p", "この区間には候補のルートを出せません。", "note"));
     else parts.push(...candidateLeg.candidates.map((candidate, index) => this.candidateBox(candidateLeg, candidate, index)));
     const draw = button("draw-line", "自分で描く", () => this.drawLine(selected.legKey));
@@ -789,9 +903,58 @@ export class AnalysisPage {
     legDetail.replaceChildren(...parts);
   }
 
-  private editingParts(selected: LegRow, editing: ShapeEditing): HTMLElement[] {
+  private mistakeParts(selected: LegRow): HTMLElement[] {
+    const mistakes = this.judgment?.mistakes.filter((mistake) => mistake.legKey === selected.legKey) ?? [];
+    const heading = textElement("h3", "実行のミス");
+    return [
+      heading,
+      ...MISTAKE_GROUPS.map(([kind, label]) => {
+        const group = document.createElement("div");
+        group.className = "mistake-group";
+        group.dataset.testid = "mistake-group";
+        group.dataset.kind = kind;
+        const rows = mistakes.filter((mistake) => mistake.kind === kind);
+        group.append(textElement("h4", label));
+        if (rows.length === 0) {
+          const none = textElement("p", "なし", "note");
+          none.dataset.testid = "mistake-none";
+          group.append(none);
+          return group;
+        }
+        const table = document.createElement("table");
+        const head = document.createElement("tr");
+        head.append(...["区間", "種類", "中身", "区間の中の秒"].map((text) => textElement("th", text)));
+        const body = document.createElement("tbody");
+        body.append(...rows.map((mistake) => this.mistakeRow(selected, mistake)));
+        const thead = document.createElement("thead");
+        thead.append(head);
+        table.append(thead, body);
+        group.append(table);
+        return group;
+      }),
+    ];
+  }
+
+  private mistakeRow(leg: LegRow, mistake: MistakeJson): HTMLTableRowElement {
+    const row = document.createElement("tr");
+    row.dataset.testid = "mistake-row";
+    row.dataset.legKey = mistake.legKey;
+    row.dataset.kind = mistake.kind;
+    row.dataset.detail = mistake.detail ?? "";
+    row.dataset.fromS = String(mistake.fromS);
+    row.dataset.toS = String(mistake.toS);
+    row.append(
+      textElement("td", legName(leg.order, leg.from, leg.to)),
+      textElement("td", mistake.kindLabel),
+      textElement("td", mistake.detailLabel ?? "—"),
+      textElement("td", secondsRangeText(mistake.fromS, mistake.toS), "number"),
+    );
+    return row;
+  }
+
+  private editingParts(editing: ShapeEditing): HTMLElement[] {
     const drawing = editing.mode === "draw";
-    const heading = textElement("h2", `${legName(selected.from, selected.to)} の線を${drawing ? "描く" : "直す"}`);
+    const heading = textElement("h3", drawing ? "線を描く" : "線を直す");
     const note = drawing
       ? "地図を押すと点を置きます。ドラッグすると地図が動きます。置いた点を押して選べます。"
       : "曲げ点・方向線の端・線をドラッグして直します。曲げ点を押して選べます。";
@@ -824,7 +987,7 @@ export class AnalysisPage {
     return [heading, textElement("p", note, "note"), actions];
   }
 
-  private candidateBox(leg: CandidateLegJson, candidate: CandidateLegJson["candidates"][number], index: number): HTMLElement {
+  private candidateBox(leg: CandidateLegJson, candidate: CandidateJson, index: number): HTMLElement {
     const box = document.createElement("div");
     box.className = "candidate";
     box.dataset.testid = "candidate";
@@ -840,7 +1003,7 @@ export class AnalysisPage {
     names.className = "names";
     const choices: [CandidateKindName, string][] = [[candidate.kind, candidate.label], ...candidate.sameAs.map((kind, at): [CandidateKindName, string] => [kind, candidate.sameAsLabels[at] ?? kind])];
     for (const [kind, label] of choices) {
-      const choice = button("candidate-choose", `${label}として選ぶ`, () => void this.work(() => this.choose(leg, kind, candidate.points)));
+      const choice = button("candidate-choose", choices.length === 1 ? "そのまま選ぶ" : `そのまま選ぶ（${label}）`, () => void this.work(() => this.choose(leg, kind, candidate.points)));
       choice.dataset.kind = kind;
       choice.disabled = this.busy > 0;
       names.append(choice);
@@ -865,67 +1028,6 @@ export class AnalysisPage {
     this.choosing = false;
     this.fitLeg(this.selectedLeg);
     this.render();
-  }
-
-  private renderResults(): void {
-    const { results, pending, totalTime, legTable, mistakeTable, planWarnings, pendingList } = elements;
-    const judgment = this.phase === "legs" ? this.judgment : null;
-    results.hidden = judgment === null;
-    pending.hidden = judgment === null;
-    totalTime.textContent = judgment?.totalS != null ? `全体のタイム ${elapsedText(judgment.totalS)}` : "";
-    legTable.tBodies[0].replaceChildren(...(judgment?.legs.filter((leg) => leg.planned).map((leg) => this.legTableRow(leg)) ?? []));
-    mistakeTable.tBodies[0].replaceChildren(
-      ...(judgment?.mistakes.map((mistake) => {
-        const row = document.createElement("tr");
-        row.dataset.testid = "mistake-row";
-        row.dataset.legKey = mistake.legKey;
-        row.dataset.kind = mistake.kind;
-        row.dataset.detail = mistake.detail ?? "";
-        row.dataset.fromS = String(mistake.fromS);
-        row.dataset.toS = String(mistake.toS);
-        row.dataset.lossS = String(mistake.estimatedLossS);
-        const leg = judgment.legs.find((candidate) => candidate.legKey === mistake.legKey);
-        row.dataset.how = leg?.how ?? "";
-        row.dataset.when = leg?.when ?? "";
-        row.append(
-          textElement("td", leg ? `${legName(leg.from, leg.to)}${whenMark(leg.when)}` : mistake.legKey),
-          textElement("td", mistake.kindLabel),
-          textElement("td", mistake.detailLabel ?? "—"),
-          numberCell(`${mistake.fromS.toFixed(1)}–${mistake.toS.toFixed(1)} 秒`),
-          numberCell(secondsText(mistake.estimatedLossS)),
-        );
-        return row;
-      }) ?? []),
-    );
-    planWarnings.replaceChildren(...(judgment?.warnings.map((text) => textElement("li", text)) ?? []));
-    pendingList.replaceChildren(
-      ...(judgment?.pending.map((leg) => {
-        const row = button("pending-row", "", () => this.selectLeg(leg.legKey));
-        row.className = "leg-row";
-        row.dataset.legKey = leg.legKey;
-        row.dataset.timeS = String(leg.timeS);
-        row.dataset.expectedS = String(leg.expectedS ?? "");
-        row.dataset.delayS = String(leg.delayS ?? "");
-        row.dataset.reason = leg.reason;
-        row.append(textElement("span", legName(leg.from, leg.to), "key"), textElement("span", `遅れ ${delayText(leg.delayS)}`), textElement("span", leg.reasonLabel, "state"));
-        return row;
-      }) ?? []),
-    );
-  }
-
-  private legTableRow(leg: JudgedLegJson): HTMLTableRowElement {
-    const row = document.createElement("tr");
-    row.dataset.testid = "leg-table-row";
-    row.dataset.legKey = leg.legKey;
-    row.dataset.candidate = leg.candidate ?? "";
-    row.dataset.timeS = String(leg.timeS ?? "");
-    row.dataset.expectedS = String(leg.expectedS ?? "");
-    row.dataset.delayS = String(leg.delayS ?? "");
-    row.dataset.how = leg.how ?? "";
-    row.dataset.when = leg.when ?? "";
-    row.dataset.lineLabel = leg.lineLabel ?? "";
-    row.append(textElement("td", `${legName(leg.from, leg.to)}${whenMark(leg.when)}`), textElement("td", leg.lineLabel ?? leg.candidateLabel ?? "—"), numberCell(elapsedText(leg.timeS)), numberCell(elapsedText(leg.expectedS)), numberCell(delayText(leg.delayS)));
-    return row;
   }
 
   screenPointOf(point: MapPoint): MapPoint {
@@ -958,8 +1060,12 @@ export class AnalysisPage {
     const mapItems = await renderer.overlayItems(session, view, null).catch(() => []);
     const analysis = analysisOverlay(this.scene());
     const items = [...mapItems, ...analysis.items];
-    paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items);
+    const labels = this.mapLabels();
+    const context = overlayCanvas.getContext("2d")!;
+    paintOverlay(context, view, ratio, items);
+    paintLabels(context, view, ratio, labels);
     this.overlayKinds = items.map((item) => item.kind);
+    this.labels = labels.map((label) => label.text);
     this.trackLegs = analysis.trackLegs;
     for (const legKey of analysis.trackLegs) {
       const leg = this.judgment?.legs.find((judged) => judged.legKey === legKey);

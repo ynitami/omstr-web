@@ -11,12 +11,13 @@ import {
   expected,
   fixtureProject,
   importAnalysisProject,
-  legTable,
   openAnalysis,
   overlayKinds,
-  pendingRows,
+  pendingLegs,
+  plannedLegs,
   runGpx,
   selectLeg,
+  showOverview,
   storedPlan,
   waitAnalysisIdle,
   type MapPoint,
@@ -97,10 +98,12 @@ test.describe("走る前のプランとファイルの読み込み", () => {
       expect(chosenPoints).toEqual(offeredPoints);
       expect(chosenPoints[0]).toEqual(controlAt(from));
       expect(chosenPoints.at(-1)).toEqual(controlAt(to));
+      await expect(page.getByTestId("leg-detail")).toContainText("（走る前に決めた）");
+      await showOverview(page);
       const chosenRow = page.locator(`[data-testid=leg-row][data-leg-key="${chosenKey}"]`);
       await expect(chosenRow).toHaveAttribute("data-planned", "true");
       await expect(chosenRow).toHaveAttribute("data-when", "before");
-      await expect(chosenRow).toContainText("（走る前）");
+      await expect(chosenRow).toContainText("線を決めた");
       const plannedKinds = await overlayKinds(page);
       expect(plannedKinds).toContain("analysis-plan-line");
       expect(plannedKinds).not.toContain("track");
@@ -123,7 +126,7 @@ test.describe("走る前のプランとファイルの読み込み", () => {
       await addGpx(page, expected.courseId, `${expected.runName}.gpx`, runGpx);
       await expect(analysisRoot(page)).toHaveAttribute("data-phase", "sequence");
       await confirmSequenceWithout(page, expected.removed);
-      const table = await legTable(page);
+      const table = await plannedLegs(page);
       expect(table.map((row) => row.legKey)).toEqual([chosenKey, drawnKey]);
       expect(table.map((row) => [row.how, row.when])).toEqual([
         ["chosen", "before"],
@@ -133,8 +136,10 @@ test.describe("走る前のプランとファイルの読み込み", () => {
       expect(table[1].lineLabel).toBe("自分で描いた線");
       const easiest = expected.oneLeg.result.legs.find((leg) => leg.legKey === chosenKey)!;
       expect(Math.abs(table[0].expectedS! - easiest.expectedS), `走る前に選んだ線の見込み ${table[0].expectedS} と ${easiest.expectedS}`).toBeLessThanOrEqual(EXPECTED_TOLERANCE_S);
-      await expect(page.locator(`[data-testid=leg-table-row][data-leg-key="${chosenKey}"] td`).first()).toHaveText(`${from}→${to}（走る前）`);
-      const pending = (await pendingRows(page)).map((row) => row.legKey);
+      await selectLeg(page, chosenKey);
+      await expect(page.getByTestId("leg-heading")).toHaveText(`区間 1: ${from}→${to}`);
+      await expect(page.getByTestId("leg-detail")).toContainText("（走る前に決めた）");
+      const pending = (await pendingLegs(page)).map((row) => row.legKey);
       expect(pending).not.toContain(chosenKey);
       expect(pending).not.toContain(drawnKey);
       expect(pending.sort()).toEqual(courseLegKeys().filter((key) => key !== chosenKey && key !== drawnKey).sort());
@@ -163,6 +168,7 @@ test.describe("走る前のプランとファイルの読み込み", () => {
       await clickMap(page, DRAWN_LEG.placed);
       await decide(page);
       expect(await storedLeg(page, id, DRAWN_LEG.from, DRAWN_LEG.to)).toMatchObject({ how: "drawn", when: "before", trackHidden: true });
+      await showOverview(page);
       await expect(page.locator(`[data-testid=leg-row][data-leg-key="${drawnKey}"]`)).toHaveAttribute("data-planned", "true");
     } finally {
       await window.close();
@@ -199,7 +205,9 @@ test.describe("走る前のプランとファイルの読み込み", () => {
       expect(merged).toEqual({ schema: "omstr-plan/1", legs: [replacing, kept, adding] });
       expect(merged && "sequence" in merged).toBe(false);
       await expect(page.locator('[data-testid=leg-row][data-leg-key="61-62"]')).toHaveAttribute("data-planned", "true");
-      await expect(page.locator('[data-testid=leg-row][data-leg-key="S2-61"]')).toContainText("自分で描いた線（走る前）");
+      await expect(page.locator('[data-testid=leg-row][data-leg-key="S2-61"]')).toHaveAttribute("data-when", "before");
+      await selectLeg(page, "S2-61");
+      await expect(page.getByTestId("leg-detail")).toContainText("決めた線: 自分で描いた線（走る前に決めた）");
 
       const before = await planText(page, id);
       await importPlanFile(page, "other.json", JSON.stringify({ schema: "omstr-plan/2", legs: [] }));
