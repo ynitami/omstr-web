@@ -168,6 +168,7 @@ test.describe("走る前のプランとファイルの読み込み", () => {
       await clickMap(page, DRAWN_LEG.placed);
       await decide(page);
       expect(await storedLeg(page, id, DRAWN_LEG.from, DRAWN_LEG.to)).toMatchObject({ how: "drawn", when: "before", trackHidden: true });
+      await showOverview(page);
       await expect(page.locator(`[data-testid=leg-row][data-leg-key="${drawnKey}"]`)).toHaveAttribute("data-planned", "true");
     } finally {
       await window.close();
