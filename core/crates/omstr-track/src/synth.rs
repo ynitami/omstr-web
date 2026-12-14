@@ -644,6 +644,7 @@ pub fn plan_leg(from: &str, to: &str, points: &[Xy], candidate: CandidateKind) -
         when: PlanWhen::After,
         track_hidden: Some(true),
         points: points.iter().map(|p| plan_point(*p)).collect(),
+        shape: None,
     }
 }
 

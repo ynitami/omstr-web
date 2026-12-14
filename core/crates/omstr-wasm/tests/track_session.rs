@@ -2,13 +2,15 @@ use omstr_model::event::{CourseID, Event, UnderlayKind};
 use omstr_model::primitives::{AffineTransform2D, MapPoint};
 use omstr_model::project_format::ProjectFormat;
 use omstr_track::candidates::CandidateKind;
-use omstr_track::plan::{plan_from_candidates, with_sequence, PlacedHow, Plan, PlanControl, PlanWhen};
-use omstr_track::report::{CourseLegReport, ProposedControlReport, ProposedHowReport, Report};
+use omstr_track::plan::{plan_from_candidates, with_sequence, PlacedHow, Plan, PlanControl, PlanHow, PlanWhen};
+use omstr_track::report::{CourseLegReport, MapMillimetres, ProposedControlReport, ProposedHowReport, Report};
 use omstr_track::synth;
 use omstr_track::{analyze_on_map, AnalysisSettings, MapFeatures, PublishedCourse, RunInput};
 use omstr_wasm::track::{
-    choose_candidate, CandidateKindName, CandidateLegView, PlanControlView, ProposedControlView, TrackCandidatesAnswer, TrackCandidatesRequest,
-    TrackChoiceRequest, TrackJudgeRequest, TrackJudgmentAnswer, TrackMapStateName, TrackProblemKind, TrackProposalAnswer, TrackProposalRequest,
+    choose_candidate, decide_leg, drawn_shape, fitted_shape, import_plan, plan_leg_shape, plan_leg_views, plan_points, shape_view, CandidateKindName, CandidateLegView,
+    MapPointView, PlanControlView, PlanHowName, PlanLegShapeRequest, PlanShapeDrawRequest, PlanShapeFitRequest, PlanShapeView, PlanStartView, PlanWhenName, ProposedControlView,
+    TrackCandidatesAnswer, TrackCandidatesRequest, TrackChoiceRequest, TrackDecideRequest, TrackJudgeRequest, TrackJudgmentAnswer, TrackMapStateName, TrackProblemKind,
+    TrackProposalAnswer, TrackProposalRequest,
 };
 use omstr_wasm::TrackSession;
 use serde_json::{json, Value};
@@ -93,9 +95,30 @@ impl CliPath {
     }
 
     fn report(&self, only: Option<(&str, &str)>) -> Report {
+        self.report_with(self.plan(only))
+    }
+
+    fn report_with(&self, plan: Plan) -> Report {
         let mut input = RunInput::new(RUN_NAME, gpx());
-        input.plan = Some(self.plan(only));
+        input.plan = Some(plan);
         analyze_on_map(&self.course, Some(&self.map), &[input], &settings()).unwrap().report()
+    }
+
+    fn drawn_plan(&self) -> Plan {
+        let mut plan = self.plan(Some(ONE_LEG));
+        let (course, _) = with_sequence(&self.course, &self.sequence()).unwrap();
+        let at = |code: &str| {
+            let map = course.controls.iter().find(|control| control.code == code).unwrap().map;
+            MapMillimetres { x: map.x, y: map.y }
+        };
+        let mut points = vec![at(ONE_LEG.0)];
+        points.extend(DRAWN_PLACED.iter().map(|(x, y)| MapMillimetres { x: *x, y: *y }));
+        points.push(at(ONE_LEG.1));
+        let leg = &mut plan.legs[0];
+        leg.points = points;
+        leg.how = PlanHow::Drawn;
+        leg.candidate = None;
+        plan
     }
 }
 
@@ -111,7 +134,7 @@ fn kept(session: &TrackSession) -> Vec<PlanControlView> {
 }
 
 fn candidate_legs(session: &TrackSession) -> Vec<CandidateLegView> {
-    match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: kept(session) }) {
+    match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: Some(kept(session)) }) {
         TrackCandidatesAnswer::Candidates { legs, .. } => legs,
         TrackCandidatesAnswer::Problem { problem } => panic!("候補が出ない: {problem:?}"),
     }
@@ -375,7 +398,7 @@ fn a_project_without_an_ocad_underlay_proposes_and_times_but_offers_no_candidate
     assert!(overview.map_underlay.is_none());
     assert!(overview.map_notice.unwrap().contains(".ocd が無い"));
     assert_eq!(kept(&session).iter().map(|c| c.code.as_str()).collect::<Vec<_>>(), ["S2", "61", "62", "63", "64", "65", "F2"]);
-    match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: kept(&session) }) {
+    match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: Some(kept(&session)) }) {
         TrackCandidatesAnswer::Candidates { map, legs } => {
             assert_eq!(map.state, TrackMapStateName::NoOcad);
             assert!(legs.is_empty());
@@ -518,6 +541,12 @@ fn expected_json() -> Value {
         })).collect::<Vec<_>>(),
         "oneLeg": {"from": ONE_LEG.0, "to": ONE_LEG.1, "candidate": "easiest", "result": table(&cli.report(Some(ONE_LEG)))},
         "everyLeg": {"candidate": "easiest", "result": table(&cli.report(None))},
+        "drawnLeg": {
+            "from": ONE_LEG.0,
+            "to": ONE_LEG.1,
+            "placed": DRAWN_PLACED.iter().map(|(x, y)| json!({"x": x, "y": y})).collect::<Vec<_>>(),
+            "result": table(&cli.report_with(cli.drawn_plan())),
+        },
     })
 }
 
@@ -542,4 +571,453 @@ fn the_analysis_fixtures_are_written_by_the_cli_path_byte_for_byte() {
         let fixed = std::fs::read(directory.join(name)).unwrap_or_default();
         assert!(&fixed == bytes, "fixtures/track/analysis/{name} が書き直したものと違う。OMSTR_TRACK_BLESS=1 cargo test -p omstr-wasm --test track_session で書き直す");
     }
+}
+
+
+const DRAWN_PLACED: [(f64, f64); 1] = [(112.5, -8.0)];
+const FIT_DEVIATION_MM: f64 = 1.0;
+const BEFORE_RUN_CHOICE_TOLERANCE_S: f64 = 1.0;
+
+fn placed() -> Vec<MapPointView> {
+    DRAWN_PLACED.iter().map(|(x, y)| MapPointView { x: *x, y: *y }).collect()
+}
+
+fn one_leg(session: &TrackSession) -> CandidateLegView {
+    candidate_legs(session).into_iter().find(|leg| (leg.from.as_str(), leg.to.as_str()) == ONE_LEG).expect("区間 S2-61 がある")
+}
+
+fn drawn_request(leg: &CandidateLegView, track_seen: bool, before_run: bool) -> TrackDecideRequest {
+    let shape = drawn_shape(&PlanShapeDrawRequest { from_at: leg.from_at, to_at: leg.to_at, placed: placed() });
+    TrackDecideRequest { from: leg.from.clone(), to: leg.to.clone(), start: PlanStartView::Drawn, changed: true, shape: Some(shape_view(&shape)), track_seen, before_run }
+}
+
+fn written_plan(plan: &Plan) -> String {
+    let mut text = serde_json::to_string_pretty(plan).unwrap();
+    text.push('\n');
+    text
+}
+
+#[test]
+fn a_plan_chosen_on_the_analysis_page_reads_and_writes_back_to_the_same_text_without_a_shape() {
+    let session = session();
+    let plan = easiest_plan(&session, None);
+    let read: Plan = serde_json::from_str(&plan).unwrap();
+    assert!(read.legs.iter().all(|leg| leg.shape.is_none()));
+    assert!(!plan.contains("shape"));
+    assert_eq!(written_plan(&read), plan);
+}
+
+#[test]
+fn the_report_of_a_plan_with_shapes_is_the_report_of_the_same_points_without_them() {
+    let session = session();
+    let leg = one_leg(&session);
+    let decided = decide_leg(None, &drawn_request(&leg, false, false)).unwrap();
+    let mut without: Plan = serde_json::from_str(&decided).unwrap();
+    assert!(without.legs[0].shape.is_some());
+    without.legs[0].shape = None;
+    let request = judge_request(Some(kept(&session)));
+    assert_eq!(session.report(&request, &gpx(), Some(&decided)).unwrap(), session.report(&request, &gpx(), Some(&written_plan(&without))).unwrap());
+}
+
+fn polyline_distance(from: &[MapPoint], to: &[MapPoint]) -> f64 {
+    let along = |a: MapPoint, b: MapPoint| {
+        let steps = (a.distance(&b) / 0.05).ceil().max(1.0);
+        (0..=steps as u32).map(move |k| {
+            let t = f64::from(k) / steps;
+            MapPoint::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+        })
+    };
+    let nearest = |point: MapPoint| {
+        to.windows(2)
+            .map(|pair| {
+                let (a, b) = (pair[0], pair[1]);
+                let (dx, dy) = (b.x - a.x, b.y - a.y);
+                let squared = dx * dx + dy * dy;
+                let t = if squared > 0.0 { (((point.x - a.x) * dx + (point.y - a.y) * dy) / squared).clamp(0.0, 1.0) } else { 0.0 };
+                point.distance(&MapPoint::new(a.x + dx * t, a.y + dy * t))
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    from.windows(2).flat_map(|pair| along(pair[0], pair[1])).map(nearest).fold(0.0, f64::max)
+}
+
+fn assert_fitted(name: &str, from: MapPointView, to: MapPointView, points: &[MapPointView]) -> usize {
+    let shape = fitted_shape(&PlanShapeFitRequest { from_at: from, to_at: to, points: points.to_vec() });
+    let original: Vec<MapPoint> = points.iter().map(|at| MapPoint::new(at.x, at.y)).collect();
+    let flattened: Vec<MapPoint> = plan_points(&shape).iter().map(|at| MapPoint::new(at.x, at.y)).collect();
+    assert_eq!((shape.start(), shape.end()), (MapPoint::new(from.x, from.y), MapPoint::new(to.x, to.y)), "{name}: 端");
+    assert!(shape.bends().len() < points.len(), "{name}: 曲げ点 {} と元の点 {}", shape.bends().len(), points.len());
+    let distance = polyline_distance(&flattened, &original).max(polyline_distance(&original, &flattened));
+    assert!(distance <= FIT_DEVIATION_MM, "{name}: 元の候補から {distance} mm");
+    shape.bends().len()
+}
+
+fn arc(center: (f64, f64), radius: f64, from_degrees: f64, to_degrees: f64, count: u32) -> Vec<MapPointView> {
+    (0..=count)
+        .map(|k| {
+            let angle = (from_degrees + (to_degrees - from_degrees) * f64::from(k) / f64::from(count)).to_radians();
+            MapPointView { x: hundredths(center.0 + radius * angle.cos()), y: hundredths(center.1 + radius * angle.sin()) }
+        })
+        .collect()
+}
+
+fn hundredths(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+#[test]
+fn the_candidates_of_the_fixture_fit_into_fewer_bends_within_a_millimetre_and_end_on_the_controls() {
+    let session = session();
+    let legs = candidate_legs(&session);
+    assert!(!legs.is_empty());
+    for leg in &legs {
+        for candidate in &leg.candidates {
+            assert_fitted(&format!("{} {:?}", leg.leg_key, candidate.kind), leg.from_at, leg.to_at, &candidate.points);
+        }
+    }
+}
+
+#[test]
+fn a_curved_candidate_with_a_corner_fits_into_a_few_bends_within_a_millimetre() {
+    let mut points = arc((20.0, 0.0), 20.0, 180.0, 90.0, 40);
+    points.extend(arc((20.0, 40.0), 20.0, -90.0, 0.0, 40).into_iter().skip(1));
+    points.push(MapPointView { x: 60.0, y: 40.0 });
+    let (from, to) = (points[0], points[points.len() - 1]);
+    let bends = assert_fitted("弧と角", from, to, &points);
+    assert!((1..10).contains(&bends), "曲げ点 {bends}");
+}
+
+#[test]
+fn a_candidate_too_short_to_fit_keeps_its_points_as_corners() {
+    let from = MapPointView { x: 10.0, y: 10.0 };
+    let to = MapPointView { x: 11.0, y: 10.0 };
+    let middle = MapPointView { x: 10.5, y: 10.3 };
+    for points in [vec![from, to], vec![from, middle, to]] {
+        let shape = fitted_shape(&PlanShapeFitRequest { from_at: from, to_at: to, points: points.clone() });
+        let expected: Vec<MapPoint> = points.iter().map(|at| MapPoint::new(at.x, at.y)).collect();
+        assert_eq!(shape.anchors, expected);
+        assert!(shape.segments.iter().all(|segment| segment.control1.is_none() && segment.control2.is_none()));
+    }
+}
+
+fn candidate_start(candidate: CandidateKindName) -> PlanStartView {
+    PlanStartView::Candidate { candidate, points: vec![MapPointView { x: 130.0, y: 0.0 }, MapPointView { x: 170.0, y: 0.0 }] }
+}
+
+fn simple_shape() -> PlanShapeView {
+    shape_view(&drawn_shape(&PlanShapeDrawRequest {
+        from_at: MapPointView { x: 130.0, y: 0.0 },
+        to_at: MapPointView { x: 170.0, y: 0.0 },
+        placed: vec![MapPointView { x: 150.0, y: 6.0 }],
+    }))
+}
+
+fn decide(plan: Option<&str>, start: PlanStartView, changed: bool, track_seen: bool, before_run: bool) -> Value {
+    let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start, changed, shape: Some(simple_shape()), track_seen, before_run };
+    let text = decide_leg(plan, &request).unwrap();
+    serde_json::from_str::<Value>(&text).unwrap()["legs"][0].clone()
+}
+
+fn decided_text(plan: Option<&str>, start: PlanStartView, changed: bool) -> String {
+    let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start, changed, shape: Some(simple_shape()), track_seen: false, before_run: false };
+    decide_leg(plan, &request).unwrap()
+}
+
+#[test]
+fn a_candidate_decided_unchanged_is_chosen_and_changed_is_edited_keeping_its_candidate() {
+    let chosen = decide(None, candidate_start(CandidateKindName::Paths), false, false, false);
+    assert_eq!((chosen["how"].clone(), chosen["candidate"].clone(), chosen["when"].clone(), chosen["trackHidden"].clone()), (json!("chosen"), json!("paths"), json!("after"), json!(true)));
+    let edited = decide(None, candidate_start(CandidateKindName::Paths), true, false, false);
+    assert_eq!((edited["how"].clone(), edited["candidate"].clone()), (json!("edited"), json!("paths")));
+    assert_eq!(edited["shape"], json!({"start": {"x": 130.0, "y": 0.0}, "segments": [{"end": {"x": 150.0, "y": 6.0}}, {"end": {"x": 170.0, "y": 0.0}}]}));
+    assert_eq!(edited["points"], json!([{"x": 130.0, "y": 0.0}, {"x": 150.0, "y": 6.0}, {"x": 170.0, "y": 0.0}]));
+}
+
+#[test]
+fn a_drawn_line_is_drawn_without_a_candidate() {
+    let drawn = decide(None, PlanStartView::Drawn, true, false, false);
+    assert_eq!(drawn["how"], json!("drawn"));
+    assert!(drawn.get("candidate").is_none());
+}
+
+#[test]
+fn editing_a_planned_leg_keeps_drawn_lines_drawn_and_makes_chosen_or_edited_lines_edited() {
+    let chosen = decided_text(None, candidate_start(CandidateKindName::Straight), false);
+    let edited = decide(Some(&chosen), PlanStartView::Plan, true, false, false);
+    assert_eq!((edited["how"].clone(), edited["candidate"].clone()), (json!("edited"), json!("straight")));
+    let edited_text = decided_text(Some(&chosen), PlanStartView::Plan, true);
+    let again = decide(Some(&edited_text), PlanStartView::Plan, true, false, false);
+    assert_eq!((again["how"].clone(), again["candidate"].clone()), (json!("edited"), json!("straight")));
+    let drawn = decided_text(None, PlanStartView::Drawn, true);
+    let redrawn = decide(Some(&drawn), PlanStartView::Plan, true, false, false);
+    assert_eq!(redrawn["how"], json!("drawn"));
+    assert!(redrawn.get("candidate").is_none());
+    assert_eq!(decided_text(Some(&chosen), PlanStartView::Plan, false), chosen);
+    let unplanned = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Plan, changed: true, shape: Some(simple_shape()), track_seen: false, before_run: false };
+    assert_eq!(decide_leg(None, &unplanned).unwrap_err().kind, TrackProblemKind::NoPlanLeg);
+}
+
+#[test]
+fn a_line_decided_before_the_run_is_before_with_the_track_hidden_and_after_the_run_follows_the_track_seen() {
+    let before = decide(None, PlanStartView::Drawn, true, false, true);
+    assert_eq!((before["when"].clone(), before["trackHidden"].clone()), (json!("before"), json!(true)));
+    let seen = decide(None, PlanStartView::Drawn, true, true, false);
+    assert_eq!((seen["when"].clone(), seen["trackHidden"].clone()), (json!("after"), json!(false)));
+    let seen_text = {
+        let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Drawn, changed: true, shape: Some(simple_shape()), track_seen: true, before_run: false };
+        decide_leg(None, &request).unwrap()
+    };
+    let later = decide(Some(&seen_text), PlanStartView::Plan, true, false, false);
+    assert_eq!(later["trackHidden"], json!(false));
+}
+
+#[test]
+fn deciding_again_before_the_run_a_leg_whose_track_was_seen_stays_after_with_the_track_seen() {
+    let seen_text = {
+        let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Drawn, changed: true, shape: Some(simple_shape()), track_seen: true, before_run: false };
+        decide_leg(None, &request).unwrap()
+    };
+    for start in [PlanStartView::Plan, PlanStartView::Drawn, candidate_start(CandidateKindName::Paths)] {
+        let again = decide(Some(&seen_text), start.clone(), true, false, true);
+        assert_eq!((again["when"].clone(), again["trackHidden"].clone()), (json!("after"), json!(false)), "{start:?}");
+    }
+    let before_text = {
+        let request = TrackDecideRequest { from: "61".into(), to: "62".into(), start: PlanStartView::Drawn, changed: true, shape: Some(simple_shape()), track_seen: false, before_run: true };
+        decide_leg(None, &request).unwrap()
+    };
+    let drawn_on_screen = decide(Some(&before_text), PlanStartView::Plan, true, true, true);
+    assert_eq!((drawn_on_screen["when"].clone(), drawn_on_screen["trackHidden"].clone()), (json!("after"), json!(false)));
+    let unseen = decide(Some(&before_text), PlanStartView::Plan, true, false, true);
+    assert_eq!((unseen["when"].clone(), unseen["trackHidden"].clone()), (json!("before"), json!(true)));
+}
+
+#[test]
+fn deciding_again_before_the_run_a_leg_decided_after_the_run_with_the_track_hidden_stays_after_with_the_track_seen() {
+    let hidden_text = decided_text(None, PlanStartView::Drawn, true);
+    let hidden = serde_json::from_str::<Value>(&hidden_text).unwrap()["legs"][0].clone();
+    assert_eq!((hidden["when"].clone(), hidden["trackHidden"].clone()), (json!("after"), json!(true)));
+    for start in [PlanStartView::Plan, PlanStartView::Drawn, candidate_start(CandidateKindName::Paths)] {
+        let again = decide(Some(&hidden_text), start.clone(), true, false, true);
+        assert_eq!((again["when"].clone(), again["trackHidden"].clone()), (json!("after"), json!(false)), "{start:?}");
+    }
+    let after_run = decide(Some(&hidden_text), PlanStartView::Plan, true, false, false);
+    assert_eq!((after_run["when"].clone(), after_run["trackHidden"].clone()), (json!("after"), json!(true)));
+}
+
+fn is_curved(points: &[MapPointView]) -> bool {
+    let (first, last) = (points[0], points[points.len() - 1]);
+    let (dx, dy) = (last.x - first.x, last.y - first.y);
+    let length = dx.hypot(dy);
+    points.iter().any(|at| ((at.x - first.x) * dy - (at.y - first.y) * dx).abs() / length > 1.0)
+}
+
+#[test]
+fn a_candidate_chosen_unchanged_writes_its_own_points_without_a_shape_before_and_after_the_run() {
+    let session = session();
+    let before_legs = match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: None }) {
+        TrackCandidatesAnswer::Candidates { legs, .. } => legs,
+        TrackCandidatesAnswer::Problem { problem } => panic!("走る前の候補が出ない: {problem:?}"),
+    };
+    let (leg, candidate) = before_legs
+        .iter()
+        .flat_map(|leg| leg.candidates.iter().map(move |candidate| (leg, candidate)))
+        .find(|(_, candidate)| is_curved(&candidate.points))
+        .expect("曲がった候補がある");
+    let expected: Vec<Value> = candidate.points.iter().map(|at| json!({"x": at.x, "y": at.y})).collect();
+    let start = PlanStartView::Candidate { candidate: candidate.kind, points: candidate.points.clone() };
+    let fitted = shape_view(&fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: candidate.points.clone() }));
+    let decided = |shape: Option<PlanShapeView>, before_run: bool| {
+        let request = TrackDecideRequest { from: leg.from.clone(), to: leg.to.clone(), start: start.clone(), changed: false, shape, track_seen: false, before_run };
+        serde_json::from_str::<Value>(&decide_leg(None, &request).unwrap()).unwrap()["legs"][0].clone()
+    };
+    let chosen_before = decided(None, true);
+    let edited_unchanged_after = decided(Some(fitted), false);
+    let chosen_after = {
+        let request = TrackChoiceRequest { from: leg.from.clone(), to: leg.to.clone(), candidate: candidate.kind, points: candidate.points.clone(), track_seen: false };
+        serde_json::from_str::<Value>(&choose_candidate(None, &request).unwrap()).unwrap()["legs"][0].clone()
+    };
+    for (name, chosen) in [("走る前に選んだ線", &chosen_before), ("直すから形を変えずに決めた線", &edited_unchanged_after), ("走った後に選んだ線", &chosen_after)] {
+        assert_eq!(chosen["how"], json!("chosen"), "{name}");
+        assert_eq!(chosen["points"], json!(expected), "{name}");
+        assert!(chosen.get("shape").is_none(), "{name}");
+    }
+    assert_eq!(chosen_before["when"], json!("before"));
+}
+
+fn plan_with(legs: Value) -> String {
+    let mut text = serde_json::to_string_pretty(&json!({"schema": "omstr-plan/1", "legs": legs})).unwrap();
+    text.push('\n');
+    text
+}
+
+#[test]
+fn an_imported_plan_replaces_the_legs_with_the_same_ends_keeps_the_others_and_drops_its_sequence() {
+    let current = plan_with(json!([
+        {"from": "S2", "to": "61", "how": "chosen", "candidate": "easiest", "when": "after", "trackHidden": true, "points": [{"x": 100.0, "y": 0.0}, {"x": 130.0, "y": 0.0}]},
+        {"from": "61", "to": "62", "how": "chosen", "candidate": "paths", "when": "after", "trackHidden": false, "points": [{"x": 130.0, "y": 0.0}, {"x": 170.0, "y": 0.0}]},
+    ]));
+    let replacing = json!({"from": "S2", "to": "61", "how": "drawn", "when": "before", "trackHidden": true, "points": [{"x": 100.0, "y": 0.0}, {"x": 112.5, "y": -8.0}, {"x": 130.0, "y": 0.0}], "shape": {"start": {"x": 100.0, "y": 0.0}, "segments": [{"end": {"x": 112.5, "y": -8.0}}, {"control1": {"x": 118.0, "y": -6.0}, "control2": {"x": 126.0, "y": -2.0}, "end": {"x": 130.0, "y": 0.0}}]}});
+    let adding = json!({"from": "62", "to": "63", "how": "edited", "candidate": "lowClimb", "when": "before", "points": [{"x": 170.0, "y": 0.0}, {"x": 170.0, "y": 30.0}]});
+    let file = serde_json::to_string(&json!({"schema": "omstr-plan/1", "sequence": [{"code": "S2"}, {"code": "61"}, {"code": "62"}, {"code": "63"}], "legs": [replacing, adding]})).unwrap();
+    let (merged, replaced, added) = import_plan(Some(&current), &file).unwrap();
+    assert_eq!((replaced, added), (1, 1));
+    let merged: Value = serde_json::from_str(&merged).unwrap();
+    assert!(merged.get("sequence").is_none());
+    let current: Value = serde_json::from_str(&current).unwrap();
+    assert_eq!(merged["legs"], json!([replacing, current["legs"][1], adding]));
+    let (fresh, replaced, added) = import_plan(None, &file).unwrap();
+    assert_eq!((replaced, added), (0, 2));
+    assert!(serde_json::from_str::<Value>(&fresh).unwrap().get("sequence").is_none());
+}
+
+#[test]
+fn a_file_that_is_not_an_omstr_plan_1_is_refused_in_japanese() {
+    for file in [r#"{"schema": "omstr-plan/2", "legs": []}"#, "not json", r#"{"legs": []}"#] {
+        let problem = import_plan(None, file).unwrap_err();
+        assert_eq!(problem.kind, TrackProblemKind::UnreadablePlan, "{file}");
+        assert!(problem.text.starts_with("このファイルをプラン（omstr-plan/1）として読めませんでした（"), "{}", problem.text);
+    }
+}
+
+#[test]
+fn the_candidates_without_a_sequence_are_the_ones_the_cli_plans_from_for_each_variation_of_the_course() {
+    let cli = CliPath::of(&synth::event());
+    let session = session();
+    let legs = match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: None }) {
+        TrackCandidatesAnswer::Candidates { legs, .. } => legs,
+        TrackCandidatesAnswer::Problem { problem } => panic!("{problem:?}"),
+    };
+    let mut expected_keys: Vec<String> = Vec::new();
+    for variation in &cli.course.variations {
+        let sequence: Vec<PlanControl> = variation.sequence.iter().map(|i| PlanControl { code: cli.course.controls[*i].code.clone(), map: None, how: None }).collect();
+        let (course, added) = with_sequence(&cli.course, &sequence).unwrap();
+        let report = analyze_on_map(&course, Some(&cli.map), &[], &settings()).unwrap().report();
+        for pair in course.variations[added].sequence.windows(2) {
+            let key = course.leg_key(pair[0], pair[1]);
+            let expected = report.map.as_ref().unwrap().legs.iter().find(|leg| leg.leg_key == key).unwrap();
+            let actual = legs.iter().find(|leg| leg.leg_key == key).unwrap_or_else(|| panic!("{key} が無い"));
+            let actual: Vec<Value> = actual.candidates.iter().map(|c| json!({"kind": c.kind, "sameAs": c.same_as, "distanceM": c.distance_m, "equivalentM": c.equivalent_m, "points": c.points.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>()})).collect();
+            let expected: Vec<Value> = expected.candidates.iter().map(|c| json!({"kind": c.kind, "sameAs": c.same_as, "distanceM": c.distance_m, "equivalentM": c.equivalent_m, "points": c.route.iter().map(|l| [l.map.x, l.map.y]).collect::<Vec<_>>()})).collect();
+            assert!(!expected.is_empty(), "{key}");
+            assert_eq!(actual, expected, "{key}");
+            if !expected_keys.contains(&key) {
+                expected_keys.push(key);
+            }
+        }
+    }
+    assert_eq!(legs.iter().map(|leg| leg.leg_key.clone()).collect::<Vec<_>>(), expected_keys);
+}
+
+#[test]
+fn the_legs_without_a_sequence_are_offered_for_drawing_even_without_a_map() {
+    let mut event = synth::event();
+    event.underlays[0].kind = UnderlayKind::Image;
+    let session = session_of(&event);
+    match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: None }) {
+        TrackCandidatesAnswer::Candidates { map, legs } => {
+            assert_eq!(map.state, TrackMapStateName::NoOcad);
+            assert_eq!(legs.iter().map(|leg| leg.leg_key.as_str()).collect::<Vec<_>>(), ["S2-61", "61-62", "62-63", "63-64", "64-65", "65-F2"]);
+            assert!(legs.iter().all(|leg| leg.candidates.is_empty()));
+        }
+        TrackCandidatesAnswer::Problem { problem } => panic!("{problem:?}"),
+    }
+}
+
+#[test]
+fn a_drawn_line_changes_the_judgment_as_the_cli_judges_the_same_drawn_points() {
+    let cli = CliPath::of(&synth::event());
+    let session = session();
+    let leg = one_leg(&session);
+    let plan = decide_leg(None, &drawn_request(&leg, false, false)).unwrap();
+    let report = session.report(&judge_request(Some(kept(&session))), &gpx(), Some(&plan)).unwrap();
+    let expected = cli.report_with(cli.drawn_plan());
+    assert_eq!(without_track_hidden(report.clone()), without_track_hidden(expected));
+    let easiest = cli.report(Some(ONE_LEG));
+    let reference = |report: &Report| report.runs[0].legs[0].phases.as_ref().and_then(|phases| phases.reference_s).unwrap();
+    assert!((reference(&report) - reference(&easiest)).abs() >= 5.0, "{} と {}", reference(&report), reference(&easiest));
+    let (legs, _) = judged(&session, Some(kept(&session)), Some(&plan));
+    let drawn = &legs[0];
+    assert_eq!((drawn.how, drawn.when), (Some(PlanHowName::Drawn), Some(PlanWhenName::After)));
+    assert_eq!((drawn.how_label.as_deref(), drawn.when_label.as_deref(), drawn.line_label.as_deref()), (Some("自分で描いた"), Some("走った後"), Some("自分で描いた線")));
+    assert!(legs[1..].iter().all(|leg| leg.how.is_none() && leg.line_label.is_none()));
+}
+
+#[test]
+fn the_judged_legs_name_how_and_when_each_plan_line_was_decided() {
+    let session = session();
+    let legs = candidate_legs(&session);
+    let mut plan: Option<String> = None;
+    let starts = [
+        (false, false, "候補から選んだ", "最も走りやすい", PlanWhenName::After),
+        (true, true, "候補を直した", "最も走りやすいを直した線", PlanWhenName::Before),
+    ];
+    for (leg, (changed, before_run, _, _, _)) in legs.iter().zip(&starts) {
+        let candidate = &leg.candidates[0];
+        let shape = fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: candidate.points.clone() });
+        let start = PlanStartView::Candidate { candidate: CandidateKindName::Easiest, points: candidate.points.clone() };
+        let request = TrackDecideRequest { from: leg.from.clone(), to: leg.to.clone(), start, changed: *changed, shape: Some(shape_view(&shape)), track_seen: false, before_run: *before_run };
+        plan = Some(decide_leg(plan.as_deref(), &request).unwrap());
+    }
+    let (judged_legs, _) = judged(&session, Some(kept(&session)), plan.as_deref());
+    for (leg, (_, _, how, line, when)) in judged_legs.iter().zip(&starts) {
+        assert_eq!((leg.how_label.as_deref(), leg.line_label.as_deref(), leg.when), (Some(*how), Some(*line), Some(*when)), "{}", leg.leg_key);
+    }
+    assert_eq!(judged_legs[1].when_label.as_deref(), Some("走る前"));
+}
+
+#[test]
+fn the_plan_legs_list_how_when_and_the_line_of_each_leg() {
+    let session = session();
+    let leg = one_leg(&session);
+    let drawn_before_run = decide_leg(None, &drawn_request(&leg, false, true)).unwrap();
+    let (plan, _, _) = import_plan(Some(&easiest_plan(&session, None)), &drawn_before_run).unwrap();
+    let legs = plan_leg_views(Some(&plan)).unwrap();
+    assert_eq!(legs.len(), candidate_legs(&session).len());
+    assert_eq!((legs[0].how, legs[0].when, legs[0].line_label.as_str(), legs[0].shaped), (PlanHowName::Drawn, PlanWhenName::Before, "自分で描いた線", true));
+    assert_eq!((legs[1].how, legs[1].line_label.as_str(), legs[1].shaped), (PlanHowName::Chosen, "最も走りやすい", false));
+    assert!(plan_leg_views(None).unwrap().is_empty());
+}
+
+#[test]
+fn editing_a_planned_leg_starts_from_its_shape_or_from_its_points_fitted() {
+    let session = session();
+    let leg = one_leg(&session);
+    let request = PlanLegShapeRequest { from: leg.from.clone(), to: leg.to.clone(), from_at: leg.from_at, to_at: leg.to_at };
+    let drawn = decide_leg(None, &drawn_request(&leg, false, false)).unwrap();
+    let stored = plan_leg_shape(Some(&drawn), &request).unwrap();
+    assert_eq!(Some(shape_view(&stored)), drawn_request(&leg, false, false).shape);
+    let chosen = easiest_plan(&session, Some(ONE_LEG));
+    let fitted = plan_leg_shape(Some(&chosen), &request).unwrap();
+    assert_eq!(fitted, fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: leg.candidates[0].points.clone() }));
+    assert_eq!(plan_leg_shape(None, &request).unwrap_err().kind, TrackProblemKind::NoPlanLeg);
+}
+
+#[test]
+fn a_candidate_chosen_before_the_run_judges_the_run_within_a_second_of_the_same_candidate_chosen_after_it() {
+    let session = session();
+    let before_legs = match session.candidates(&TrackCandidatesRequest { course_id: COURSE.into(), sequence: None }) {
+        TrackCandidatesAnswer::Candidates { legs, .. } => legs,
+        TrackCandidatesAnswer::Problem { problem } => panic!("走る前の候補が出ない: {problem:?}"),
+    };
+    let leg = before_legs.iter().find(|leg| (leg.from.as_str(), leg.to.as_str()) == ONE_LEG).expect("走る前の区間に S2-61 がある");
+    let easiest = leg.candidates.iter().find(|c| c.kind == CandidateKindName::Easiest).expect("最も走りやすい候補がある");
+    let shape = fitted_shape(&PlanShapeFitRequest { from_at: leg.from_at, to_at: leg.to_at, points: easiest.points.clone() });
+    let request = TrackDecideRequest {
+        from: leg.from.clone(),
+        to: leg.to.clone(),
+        start: PlanStartView::Candidate { candidate: CandidateKindName::Easiest, points: easiest.points.clone() },
+        changed: false,
+        shape: Some(shape_view(&shape)),
+        track_seen: false,
+        before_run: true,
+    };
+    let before = decide_leg(None, &request).unwrap();
+    let (before_judged, _) = judged(&session, Some(kept(&session)), Some(&before));
+    let (after_judged, _) = judged(&session, Some(kept(&session)), Some(&easiest_plan(&session, Some(ONE_LEG))));
+    let of = |legs: &[omstr_wasm::track::JudgedLegView]| legs.iter().find(|judged| judged.leg_key == "S2-61").cloned().expect("S2-61 の判定がある");
+    let (before_leg, after_leg) = (of(&before_judged), of(&after_judged));
+    assert!(before_leg.planned);
+    assert_eq!((before_leg.how, before_leg.when, before_leg.track_hidden), (Some(PlanHowName::Chosen), Some(PlanWhenName::Before), Some(true)));
+    let (before_s, after_s) = (before_leg.expected_s.unwrap(), after_leg.expected_s.unwrap());
+    assert!((before_s - after_s).abs() <= BEFORE_RUN_CHOICE_TOLERANCE_S, "{before_s} と {after_s}");
 }

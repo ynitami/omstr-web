@@ -10,7 +10,7 @@ export type TrackMapStateName = "ready" | "noOcad" | "notLoaded" | "missing" | "
 
 export type TrackMapJson = { state: TrackMapStateName, notice: string | null, };
 
-export type TrackProblemKind = "badRequest" | "noGeoreference" | "unknownCourse" | "unusableCourse" | "unreadableGpx" | "tooFewControls" | "badSequence" | "unreadablePlan" | "unknownCandidate" | "failed";
+export type TrackProblemKind = "badRequest" | "noGeoreference" | "unknownCourse" | "unusableCourse" | "unreadableGpx" | "tooFewControls" | "badSequence" | "unreadablePlan" | "unknownCandidate" | "badShape" | "noSuchBend" | "noPlanLeg" | "failed";
 
 export type TrackProblemJson = { kind: TrackProblemKind, text: string, };
 
@@ -38,7 +38,7 @@ export type MistakeDetailName = "wrong_direction" | "hesitant_start" | "drift" |
 
 export type PendingReasonName = "noPlan" | "sequenceUnconfirmed" | "planRejected";
 
-export type JudgedLegJson = { legKey: string, from: string, to: string, fromAt: MapPointJson, toAt: MapPointJson, timeS: number | null, planned: boolean, candidate: CandidateKindName | null, candidateLabel: string | null, trackHidden: boolean | null, expectedS: number | null, delayS: number | null, planLine: Array<MapPointJson>, track: Array<MapPointJson>, };
+export type JudgedLegJson = { legKey: string, from: string, to: string, fromAt: MapPointJson, toAt: MapPointJson, timeS: number | null, planned: boolean, candidate: CandidateKindName | null, candidateLabel: string | null, trackHidden: boolean | null, how: PlanHowName | null, howLabel: string | null, when: PlanWhenName | null, whenLabel: string | null, lineLabel: string | null, expectedS: number | null, delayS: number | null, planLine: Array<MapPointJson>, track: Array<MapPointJson>, };
 
 export type MistakeJson = { legKey: string, kind: MistakeKindName, kindLabel: string, detail: MistakeDetailName | null, detailLabel: string | null, fromS: number, toS: number, estimatedLossS: number, at: MapPointJson, };
 
@@ -50,8 +50,48 @@ export type TrackPlanAnswerJson = { "kind": "chosen", planJson: string, } | { "k
 
 export type TrackProposalRequestJson = { courseId: string, runName: string, };
 
-export type TrackCandidatesRequestJson = { courseId: string, sequence: Array<PlanControlJson>, };
+export type TrackCandidatesRequestJson = { courseId: string, sequence: Array<PlanControlJson> | null, };
 
 export type TrackJudgeRequestJson = { courseId: string, runName: string, sequence: Array<PlanControlJson> | null, };
 
 export type TrackChoiceRequestJson = { from: string, to: string, candidate: CandidateKindName, points: Array<MapPointJson>, trackSeen: boolean, };
+
+export type PlanHowName = "chosen" | "edited" | "drawn";
+
+export type PlanWhenName = "before" | "after";
+
+export type PlanSegmentJson = { control1: MapPointJson | null, control2: MapPointJson | null, end: MapPointJson, };
+
+export type PlanShapeJson = { start: MapPointJson, segments: Array<PlanSegmentJson>, };
+
+export type PlanHandleEndName = "start" | "end";
+
+export type PlanHandleJson = { segment: number, end: PlanHandleEndName, position: MapPointJson, anchor: MapPointJson, };
+
+export type PlanBendJson = { index: number, at: MapPointJson, smooth: boolean, };
+
+export type PlanShapeAnswerJson = { "kind": "shaped", shape: PlanShapeJson, points: Array<MapPointJson>, bends: Array<PlanBendJson>, handles: Array<PlanHandleJson>, } | { "kind": "problem", problem: TrackProblemJson, };
+
+export type PlanShapeFitRequestJson = { fromAt: MapPointJson, toAt: MapPointJson, points: Array<MapPointJson>, };
+
+export type PlanShapeDrawRequestJson = { fromAt: MapPointJson, toAt: MapPointJson, placed: Array<MapPointJson>, };
+
+export type PlanLegShapeRequestJson = { from: string, to: string, fromAt: MapPointJson, toAt: MapPointJson, };
+
+export type PlanShapeEditJson = { "kind": "bendLine", grabbed: MapPointJson, current: MapPointJson, } | { "kind": "addBend", near: MapPointJson, } | { "kind": "moveBend", index: number, to: MapPointJson, } | { "kind": "removeBend", index: number, } | { "kind": "toggleSmooth", index: number, } | { "kind": "moveHandle", segment: number, end: PlanHandleEndName, to: MapPointJson, keepingSmooth: boolean, };
+
+export type PlanShapeEditRequestJson = { shape: PlanShapeJson, edit: PlanShapeEditJson, };
+
+export type PlanShapeHitRequestJson = { shape: PlanShapeJson, at: MapPointJson, toleranceMm: number, };
+
+export type PlanShapeHitJson = { "kind": "handle", segment: number, end: PlanHandleEndName, } | { "kind": "bend", index: number, } | { "kind": "end" } | { "kind": "line" } | { "kind": "nothing" };
+
+export type PlanStartJson = { "kind": "candidate", candidate: CandidateKindName, points: Array<MapPointJson>, } | { "kind": "drawn" } | { "kind": "plan" };
+
+export type TrackDecideRequestJson = { from: string, to: string, start: PlanStartJson, changed: boolean, shape: PlanShapeJson | null, trackSeen: boolean, beforeRun: boolean, };
+
+export type TrackPlanImportAnswerJson = { "kind": "imported", planJson: string, replaced: number, added: number, } | { "kind": "problem", problem: TrackProblemJson, };
+
+export type PlanLegJson = { from: string, to: string, how: PlanHowName, howLabel: string, candidate: CandidateKindName | null, candidateLabel: string | null, when: PlanWhenName, whenLabel: string, trackHidden: boolean | null, lineLabel: string, points: Array<MapPointJson>, shaped: boolean, };
+
+export type TrackPlanLegsAnswerJson = { "kind": "legs", legs: Array<PlanLegJson>, } | { "kind": "problem", problem: TrackProblemJson, };

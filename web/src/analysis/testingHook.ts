@@ -13,7 +13,30 @@ export function analysisTesting(page: AnalysisPage) {
     overlayKinds: () => [...page.overlayKinds],
     trackLegs: () => [...page.trackLegs],
     candidates: () => page.candidates?.map((leg) => ({ legKey: leg.legKey, kinds: leg.candidates.map((candidate) => ({ kind: candidate.kind, sameAs: [...candidate.sameAs] })) })) ?? null,
+    candidatePointCount: (legKey: string, kind: string) => page.candidates?.find((leg) => leg.legKey === legKey)?.candidates.find((candidate) => candidate.kind === kind)?.points.length ?? null,
+    candidatePoints: (legKey: string, kind: string) =>
+      page.candidates?.find((leg) => leg.legKey === legKey)?.candidates.find((candidate) => candidate.kind === kind)?.points.map(({ x, y }) => ({ x, y })) ?? null,
     judgedTrackPoints: () => page.judged?.legs.map((leg) => ({ legKey: leg.legKey, planned: leg.planned, track: leg.track.length, planLine: leg.planLine.length })) ?? null,
+    editingShape: () => {
+      const editing = page.editing;
+      if (!editing) return null;
+      const { shape, bends, handles, points } = editing.shaped;
+      const end = shape.segments.at(-1)?.end ?? shape.start;
+      return {
+        legKey: editing.leg.legKey,
+        mode: editing.mode,
+        placed: editing.placedCount,
+        changed: editing.changed,
+        selectedBend: editing.selectedBend,
+        anchors: [
+          { x: shape.start.x, y: shape.start.y, end: true, smooth: false },
+          ...bends.map((bend) => ({ x: bend.at.x, y: bend.at.y, end: false, smooth: bend.smooth })),
+          { x: end.x, y: end.y, end: true, smooth: false },
+        ],
+        handles: handles.map((handle) => ({ segment: handle.segment, end: handle.end, x: handle.position.x, y: handle.position.y })),
+        points: points.length,
+      };
+    },
     drawn: async () => {
       await page.relayering;
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

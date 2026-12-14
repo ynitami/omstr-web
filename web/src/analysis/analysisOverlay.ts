@@ -1,13 +1,18 @@
 import type { OverlayCommand, OverlayItem, OverlayPart, OverlayRgba } from "../canvas/overlayPainter";
-import type { CandidateLegJson, JudgedLegJson, MapPointJson, MistakeJson, ProposedControlJson } from "./trackTypes";
+import type { ShapedAnswer } from "./planShapeEditing";
+import type { CandidateLegJson, JudgedLegJson, MapPointJson, MistakeJson, PlanShapeJson, ProposedControlJson } from "./trackTypes";
 
 export const TRACK_KIND = "track";
+
+export type PlannedLine = { legKey: string; fromAt: MapPointJson; toAt: MapPointJson; points: MapPointJson[] };
 
 export type AnalysisScene =
   | { kind: "empty" }
   | { kind: "proposal"; controls: ProposedControlJson[]; kept: boolean[] }
   | { kind: "candidates"; leg: CandidateLegJson }
-  | { kind: "judged"; legs: JudgedLegJson[]; mistakes: MistakeJson[]; selected: string | null };
+  | { kind: "judged"; legs: JudgedLegJson[]; mistakes: MistakeJson[]; selected: string | null }
+  | { kind: "planned"; lines: PlannedLine[]; selected: string | null }
+  | { kind: "shape"; fromAt: MapPointJson; toAt: MapPointJson; shaped: ShapedAnswer; selectedBend: number | null };
 
 export type AnalysisOverlay = { items: OverlayItem[]; trackLegs: string[] };
 
@@ -22,6 +27,9 @@ const KEPT_COLOR: OverlayRgba = [0.12, 0.42, 0.86, 0.95];
 const DROPPED_COLOR: OverlayRgba = [0.5, 0.5, 0.55, 0.8];
 const MISTAKE_COLOR: OverlayRgba = [0.95, 0.5, 0.0, 0.95];
 const END_COLOR: OverlayRgba = [0.42, 0.09, 0.66, 0.95];
+const SHAPE_COLOR: OverlayRgba = [0.12, 0.42, 0.86, 0.95];
+const HANDLE_COLOR: OverlayRgba = [0.35, 0.35, 0.4, 0.9];
+const SELECTED_BEND_COLOR: OverlayRgba = [0.95, 0.5, 0.0, 0.95];
 const CIRCLE_BEZIER = 0.5523;
 
 export function cssColorOf([red, green, blue, alpha]: OverlayRgba): string {
@@ -74,6 +82,32 @@ function candidateItems(leg: CandidateLegJson): OverlayItem[] {
   ];
 }
 
+function shapeCommands(shape: PlanShapeJson): OverlayCommand[] {
+  const d: OverlayCommand[] = [["M", shape.start.x, shape.start.y]];
+  let from = shape.start;
+  for (const segment of shape.segments) {
+    const { control1, control2, end } = segment;
+    if (control1 === null && control2 === null) d.push(["L", end.x, end.y]);
+    else {
+      const first = control1 ?? from;
+      const second = control2 ?? end;
+      d.push(["C", first.x, first.y, second.x, second.y, end.x, end.y]);
+    }
+    from = end;
+  }
+  return d;
+}
+
+function shapeItems(fromAt: MapPointJson, toAt: MapPointJson, shaped: ShapedAnswer, selectedBend: number | null): OverlayItem[] {
+  const line: OverlayItem = { kind: "analysis-shape-line", parts: [{ anchor: null, d: shapeCommands(shaped.shape) }], fill: null, stroke: { color: SHAPE_COLOR, width: 3, dash: [], round: true }, clipOut: [] };
+  const handleLines = shaped.handles.flatMap((handle) => polyline("analysis-shape-handle-line", [handle.anchor, handle.position], HANDLE_COLOR, 1.5));
+  const handleEnds = shaped.handles.map((handle) => dot("analysis-shape-handle", handle.position, 4, HANDLE_COLOR));
+  const bends = shaped.bends.map((bend) =>
+    bend.index === selectedBend ? dot("analysis-shape-bend", bend.at, 6, SELECTED_BEND_COLOR) : ring("analysis-shape-bend", bend.at, 5, SHAPE_COLOR, bend.smooth ? [] : [2, 2]),
+  );
+  return [line, ...handleLines, ...handleEnds, ...bends, ...legEnds(fromAt, toAt)];
+}
+
 function judgedItems(legs: JudgedLegJson[], mistakes: MistakeJson[], selected: string | null): AnalysisOverlay {
   const shown = legs.filter((leg) => leg.planned && (selected === null || leg.legKey === selected));
   const items = shown.flatMap((leg) => [...polyline("analysis-plan-line", leg.planLine, PLAN_COLOR, 3, [6, 4]), ...polyline(TRACK_KIND, leg.track, TRACK_COLOR, 2.5)]);
@@ -82,6 +116,14 @@ function judgedItems(legs: JudgedLegJson[], mistakes: MistakeJson[], selected: s
   const selectedLeg = legs.find((leg) => leg.legKey === selected);
   if (selectedLeg) items.push(...legEnds(selectedLeg.fromAt, selectedLeg.toAt));
   return { items, trackLegs: shown.filter((leg) => leg.track.length >= 2).map((leg) => leg.legKey) };
+}
+
+function plannedItems(lines: PlannedLine[], selected: string | null): OverlayItem[] {
+  const shown = lines.filter((line) => selected === null || line.legKey === selected);
+  const items = shown.flatMap((line) => polyline("analysis-plan-line", line.points, PLAN_COLOR, 3, [6, 4]));
+  const selectedLine = lines.find((line) => line.legKey === selected);
+  if (selectedLine) items.push(...legEnds(selectedLine.fromAt, selectedLine.toAt));
+  return items;
 }
 
 export function analysisOverlay(scene: AnalysisScene): AnalysisOverlay {
@@ -94,5 +136,9 @@ export function analysisOverlay(scene: AnalysisScene): AnalysisOverlay {
       return { items: candidateItems(scene.leg), trackLegs: [] };
     case "judged":
       return judgedItems(scene.legs, scene.mistakes, scene.selected);
+    case "planned":
+      return { items: plannedItems(scene.lines, scene.selected), trackLegs: [] };
+    case "shape":
+      return { items: shapeItems(scene.fromAt, scene.toAt, scene.shaped, scene.selectedBend), trackLegs: [] };
   }
 }

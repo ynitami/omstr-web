@@ -1,12 +1,15 @@
+mod shape;
 mod views;
 
+pub use shape::*;
 pub use views::*;
 
 use omstr_model::event::{CourseID, Event, UnderlayKind};
+use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
 use omstr_track::candidates::CandidateKind;
 use omstr_track::judge::{MistakeDetail, MistakeKind};
-use omstr_track::plan::{with_sequence, PlacedHow, Plan, PlanControl, PlanHow, PlanLeg, PlanWhen, PLAN_SCHEMA};
+use omstr_track::plan::{with_sequence, PlacedHow, Plan, PlanControl, PlanHow, PlanLeg, PlanSegment, PlanShape, PlanWhen, PLAN_SCHEMA};
 use omstr_track::report::{MapMillimetres, PendingReasonReport, ProposedHowReport, Report};
 use omstr_track::{analyze_on_map, analyze_sequence, Analysis, AnalysisSettings, MapFeatures, PublishedCourse, RunInput};
 use wasm_bindgen::prelude::*;
@@ -169,9 +172,7 @@ pub fn choose_candidate(plan_json: Option<&str>, request: &TrackChoiceRequest) -
         Some(text) => read_plan(text)?,
         None => Plan { schema: PLAN_SCHEMA.to_string(), sequence: Vec::new(), legs: Vec::new() },
     };
-    if request.points.len() < 2 {
-        return Err(TrackProblemView { kind: TrackProblemKind::UnknownCandidate, text: "候補の線に点が 2 つ以上ありません。".to_string() });
-    }
+    let points = candidate_points(&request.points)?;
     let earlier = plan.legs.iter().position(|leg| leg.from == request.from && leg.to == request.to);
     let seen_before = earlier.is_some_and(|index| plan.legs[index].track_hidden == Some(false));
     let leg = PlanLeg {
@@ -181,13 +182,342 @@ pub fn choose_candidate(plan_json: Option<&str>, request: &TrackChoiceRequest) -
         candidate: Some(candidate_kind(request.candidate)),
         when: PlanWhen::After,
         track_hidden: Some(!(request.track_seen || seen_before)),
-        points: request.points.iter().map(|at| MapMillimetres { x: at.x, y: at.y }).collect(),
+        points,
+        shape: None,
     };
     match earlier {
         Some(index) => plan.legs[index] = leg,
         None => plan.legs.push(leg),
     }
     Ok(plan_text(&plan))
+}
+
+fn candidate_points(points: &[MapPointView]) -> Result<Vec<MapMillimetres>, TrackProblemView> {
+    if points.len() < 2 {
+        return Err(TrackProblemView { kind: TrackProblemKind::UnknownCandidate, text: "候補の線に点が 2 つ以上ありません。".to_string() });
+    }
+    Ok(points.iter().map(|at| MapMillimetres { x: at.x, y: at.y }).collect())
+}
+
+fn empty_plan() -> Plan {
+    Plan { schema: PLAN_SCHEMA.to_string(), sequence: Vec::new(), legs: Vec::new() }
+}
+
+fn plan_or_empty(plan_json: Option<&str>) -> Result<Plan, TrackProblemView> {
+    plan_json.map_or_else(|| Ok(empty_plan()), read_plan)
+}
+
+fn map_point(view: MapPointView) -> MapPoint {
+    MapPoint::new(view.x, view.y)
+}
+
+fn point_view(point: MapPoint) -> MapPointView {
+    MapPointView { x: point.x, y: point.y }
+}
+
+fn millimetres(point: MapPoint) -> MapMillimetres {
+    MapMillimetres { x: point.x, y: point.y }
+}
+
+fn hundredths(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+fn handle_end(end: ShapeHandleEnd) -> PlanHandleEndName {
+    match end {
+        ShapeHandleEnd::Start => PlanHandleEndName::Start,
+        ShapeHandleEnd::End => PlanHandleEndName::End,
+    }
+}
+
+fn shape_handle_end(end: PlanHandleEndName) -> ShapeHandleEnd {
+    match end {
+        PlanHandleEndName::Start => ShapeHandleEnd::Start,
+        PlanHandleEndName::End => ShapeHandleEnd::End,
+    }
+}
+
+fn plan_how(how: PlanHow) -> PlanHowName {
+    match how {
+        PlanHow::Chosen => PlanHowName::Chosen,
+        PlanHow::Edited => PlanHowName::Edited,
+        PlanHow::Drawn => PlanHowName::Drawn,
+    }
+}
+
+fn plan_when(when: PlanWhen) -> PlanWhenName {
+    match when {
+        PlanWhen::Before => PlanWhenName::Before,
+        PlanWhen::After => PlanWhenName::After,
+    }
+}
+
+pub fn how_label(how: PlanHowName) -> &'static str {
+    match how {
+        PlanHowName::Chosen => "候補から選んだ",
+        PlanHowName::Edited => "候補を直した",
+        PlanHowName::Drawn => "自分で描いた",
+    }
+}
+
+pub fn when_label(when: PlanWhenName) -> &'static str {
+    match when {
+        PlanWhenName::Before => "走る前",
+        PlanWhenName::After => "走った後",
+    }
+}
+
+pub fn line_label(how: PlanHowName, candidate: Option<CandidateKindName>) -> String {
+    let label = candidate.map(candidate_label);
+    match how {
+        PlanHowName::Chosen => label.unwrap_or("候補の線").to_string(),
+        PlanHowName::Edited => format!("{}を直した線", label.unwrap_or("候補")),
+        PlanHowName::Drawn => "自分で描いた線".to_string(),
+    }
+}
+
+fn shape_problem(error: ShapeError) -> TrackProblemView {
+    match error {
+        ShapeError::NoSegments => TrackProblemView { kind: TrackProblemKind::BadShape, text: "線の形に区切りがありません。".to_string() },
+        ShapeError::NoSuchBend => TrackProblemView {
+            kind: TrackProblemKind::NoSuchBend,
+            text: "その曲げ点はありません。線の端は前後のコントロールの位置なので、動かしたり消したりできません。".to_string(),
+        },
+        ShapeError::NoSuchHandle => TrackProblemView { kind: TrackProblemKind::NoSuchBend, text: "その方向線はありません。".to_string() },
+    }
+}
+
+pub fn editable_shape(view: &PlanShapeView) -> Result<EditableShape, TrackProblemView> {
+    let mut anchors = vec![map_point(view.start)];
+    anchors.extend(view.segments.iter().map(|segment| map_point(segment.end)));
+    let segments = view.segments.iter().map(|segment| SegmentControls { control1: segment.control1.map(map_point), control2: segment.control2.map(map_point) }).collect();
+    EditableShape::new(anchors, segments).map_err(shape_problem)
+}
+
+fn editable_plan_shape(shape: &PlanShape) -> Result<EditableShape, TrackProblemView> {
+    let point = |at: MapMillimetres| MapPoint::new(at.x, at.y);
+    let mut anchors = vec![point(shape.start)];
+    anchors.extend(shape.segments.iter().map(|segment| point(segment.end)));
+    let segments = shape.segments.iter().map(|segment| SegmentControls { control1: segment.control1.map(point), control2: segment.control2.map(point) }).collect();
+    EditableShape::new(anchors, segments).map_err(shape_problem)
+}
+
+pub fn shape_view(shape: &EditableShape) -> PlanShapeView {
+    PlanShapeView {
+        start: point_view(shape.start()),
+        segments: shape
+            .segments
+            .iter()
+            .enumerate()
+            .map(|(index, controls)| PlanSegmentView {
+                control1: controls.control1.map(point_view),
+                control2: controls.control2.map(point_view),
+                end: point_view(shape.anchors[index + 1]),
+            })
+            .collect(),
+    }
+}
+
+fn plan_shape(shape: &EditableShape) -> PlanShape {
+    PlanShape {
+        start: millimetres(shape.start()),
+        segments: shape
+            .segments
+            .iter()
+            .enumerate()
+            .map(|(index, controls)| PlanSegment {
+                control1: controls.control1.map(millimetres),
+                control2: controls.control2.map(millimetres),
+                end: millimetres(shape.anchors[index + 1]),
+            })
+            .collect(),
+    }
+}
+
+pub fn plan_points(shape: &EditableShape) -> Vec<MapMillimetres> {
+    let flattened = shape.flattened();
+    let last = flattened.len() - 1;
+    flattened
+        .iter()
+        .enumerate()
+        .map(|(index, point)| if index == 0 || index == last { millimetres(*point) } else { MapMillimetres { x: hundredths(point.x), y: hundredths(point.y) } })
+        .collect()
+}
+
+pub fn shape_answer(shape: &EditableShape) -> PlanShapeAnswer {
+    PlanShapeAnswer::Shaped {
+        shape: shape_view(shape),
+        points: plan_points(shape).into_iter().map(point).collect(),
+        bends: shape.bends().iter().enumerate().map(|(index, at)| PlanBendView { index, at: point_view(*at), smooth: shape.is_smooth_bend(index) }).collect(),
+        handles: shape
+            .handles()
+            .into_iter()
+            .map(|handle| PlanHandleView { segment: handle.segment, end: handle_end(handle.end), position: point_view(handle.position), anchor: point_view(handle.anchor) })
+            .collect(),
+    }
+}
+
+fn answer_of(result: Result<EditableShape, TrackProblemView>) -> PlanShapeAnswer {
+    match result {
+        Ok(shape) => shape_answer(&shape),
+        Err(problem) => PlanShapeAnswer::Problem { problem },
+    }
+}
+
+pub fn fitted_shape(request: &PlanShapeFitRequest) -> EditableShape {
+    let points: Vec<MapPoint> = request.points.iter().copied().map(map_point).collect();
+    EditableShape::fitted(map_point(request.from_at), map_point(request.to_at), &points)
+}
+
+pub fn drawn_shape(request: &PlanShapeDrawRequest) -> EditableShape {
+    let placed: Vec<MapPoint> = request.placed.iter().copied().map(map_point).collect();
+    EditableShape::corners(map_point(request.from_at), map_point(request.to_at), &placed)
+}
+
+pub fn edited_shape(request: &PlanShapeEditRequest) -> Result<EditableShape, TrackProblemView> {
+    let mut shape = editable_shape(&request.shape)?;
+    let result = match request.edit {
+        PlanShapeEdit::BendLine { grabbed, current } => shape.bend_line(map_point(grabbed), map_point(current)),
+        PlanShapeEdit::AddBend { near } => {
+            shape.add_bend(map_point(near));
+            Ok(())
+        }
+        PlanShapeEdit::MoveBend { index, to } => shape.move_bend(index, map_point(to)),
+        PlanShapeEdit::RemoveBend { index } => shape.remove_bend(index),
+        PlanShapeEdit::ToggleSmooth { index } => shape.toggle_smooth(index),
+        PlanShapeEdit::MoveHandle { segment, end, to, keeping_smooth } => shape.move_handle(segment, shape_handle_end(end), map_point(to), keeping_smooth),
+    };
+    result.map_err(shape_problem)?;
+    Ok(shape)
+}
+
+pub fn shape_hit(request: &PlanShapeHitRequest) -> PlanShapeHit {
+    let Ok(shape) = editable_shape(&request.shape) else { return PlanShapeHit::Nothing };
+    match shape.hit(map_point(request.at), request.tolerance_mm) {
+        ShapeHit::Handle { segment, end } => PlanShapeHit::Handle { segment, end: handle_end(end) },
+        ShapeHit::Bend { index } => PlanShapeHit::Bend { index },
+        ShapeHit::End => PlanShapeHit::End,
+        ShapeHit::Line => PlanShapeHit::Line,
+        ShapeHit::Nothing => PlanShapeHit::Nothing,
+    }
+}
+
+fn no_plan_leg(from: &str, to: &str) -> TrackProblemView {
+    TrackProblemView { kind: TrackProblemKind::NoPlanLeg, text: format!("区間 {from}-{to} にはまだプランがありません。") }
+}
+
+pub fn plan_leg_shape(plan_json: Option<&str>, request: &PlanLegShapeRequest) -> Result<EditableShape, TrackProblemView> {
+    let plan = plan_or_empty(plan_json)?;
+    let leg = plan.legs.iter().find(|leg| leg.from == request.from && leg.to == request.to).ok_or_else(|| no_plan_leg(&request.from, &request.to))?;
+    let (from, to) = (map_point(request.from_at), map_point(request.to_at));
+    match &leg.shape {
+        Some(stored) => {
+            let mut shape = editable_plan_shape(stored)?;
+            let last = shape.anchors.len() - 1;
+            shape.anchors[0] = from;
+            shape.anchors[last] = to;
+            Ok(shape)
+        }
+        None => {
+            let points: Vec<MapPoint> = leg.points.iter().map(|at| MapPoint::new(at.x, at.y)).collect();
+            Ok(EditableShape::fitted(from, to, &points))
+        }
+    }
+}
+
+pub fn decide_leg(plan_json: Option<&str>, request: &TrackDecideRequest) -> Result<String, TrackProblemView> {
+    let mut plan = plan_or_empty(plan_json)?;
+    let earlier = plan.legs.iter().position(|leg| leg.from == request.from && leg.to == request.to);
+    let (how, candidate) = match &request.start {
+        PlanStartView::Candidate { candidate, .. } => (if request.changed { PlanHow::Edited } else { PlanHow::Chosen }, Some(candidate_kind(*candidate))),
+        PlanStartView::Drawn => (PlanHow::Drawn, None),
+        PlanStartView::Plan => {
+            let leg = &plan.legs[earlier.ok_or_else(|| no_plan_leg(&request.from, &request.to))?];
+            if !request.changed {
+                return Ok(plan_text(&plan));
+            }
+            match leg.how {
+                PlanHow::Drawn => (PlanHow::Drawn, None),
+                PlanHow::Chosen | PlanHow::Edited => (PlanHow::Edited, leg.candidate),
+            }
+        }
+    };
+    let (points, shape) = match (&request.start, how) {
+        (PlanStartView::Candidate { points, .. }, PlanHow::Chosen) => (candidate_points(points)?, None),
+        _ => {
+            let view = request.shape.as_ref().ok_or_else(|| TrackProblemView { kind: TrackProblemKind::BadShape, text: "決める線の形がありません。".to_string() })?;
+            let shape = editable_shape(view)?;
+            (plan_points(&shape), Some(plan_shape(&shape)))
+        }
+    };
+    let decided_after_run = request.before_run && earlier.is_some_and(|index| plan.legs[index].when == PlanWhen::After);
+    let track_seen = request.track_seen || decided_after_run || earlier.is_some_and(|index| plan.legs[index].track_hidden == Some(false));
+    let leg = PlanLeg {
+        from: request.from.clone(),
+        to: request.to.clone(),
+        how,
+        candidate,
+        when: if request.before_run && !track_seen { PlanWhen::Before } else { PlanWhen::After },
+        track_hidden: Some(!track_seen),
+        points,
+        shape,
+    };
+    match earlier {
+        Some(index) => plan.legs[index] = leg,
+        None => plan.legs.push(leg),
+    }
+    Ok(plan_text(&plan))
+}
+
+pub fn import_plan(plan_json: Option<&str>, file: &str) -> Result<(String, usize, usize), TrackProblemView> {
+    let mut plan = plan_or_empty(plan_json)?;
+    let unreadable = |reason: String| TrackProblemView {
+        kind: TrackProblemKind::UnreadablePlan,
+        text: format!("このファイルをプラン（omstr-plan/1）として読めませんでした（{reason}）。"),
+    };
+    let imported: Plan = serde_json::from_str(file).map_err(|error| unreadable(error.to_string()))?;
+    imported.check_schema().map_err(unreadable)?;
+    let (mut replaced, mut added) = (0, 0);
+    for leg in imported.legs {
+        match plan.legs.iter().position(|existing| existing.from == leg.from && existing.to == leg.to) {
+            Some(index) => {
+                plan.legs[index] = leg;
+                replaced += 1;
+            }
+            None => {
+                plan.legs.push(leg);
+                added += 1;
+            }
+        }
+    }
+    Ok((plan_text(&plan), replaced, added))
+}
+
+pub fn plan_leg_views(plan_json: Option<&str>) -> Result<Vec<PlanLegView>, TrackProblemView> {
+    let plan = plan_or_empty(plan_json)?;
+    Ok(plan
+        .legs
+        .iter()
+        .map(|leg| {
+            let how = plan_how(leg.how);
+            let when = plan_when(leg.when);
+            let candidate = leg.candidate.map(candidate_name);
+            PlanLegView {
+                from: leg.from.clone(),
+                to: leg.to.clone(),
+                how,
+                how_label: how_label(how).to_string(),
+                candidate,
+                candidate_label: candidate.map(|kind| candidate_label(kind).to_string()),
+                when,
+                when_label: when_label(when).to_string(),
+                track_hidden: leg.track_hidden,
+                line_label: line_label(how, candidate),
+                points: leg.points.iter().map(|at| point(*at)).collect(),
+                shaped: leg.shape.is_some(),
+            }
+        })
+        .collect())
 }
 
 impl TrackSession {
@@ -338,28 +668,52 @@ impl TrackSession {
     }
 
     fn candidate_legs(&self, request: &TrackCandidatesRequest) -> Result<Vec<CandidateLegView>, Problem> {
-        let (course, variation, _) = self.sequenced_course(&request.course_id, &request.sequence)?;
-        let Some(features) = self.map_features() else { return Ok(Vec::new()) };
-        let analysis = analyze_on_map(&course, Some(features), &[], &AnalysisSettings::default())
-            .map_err(|error| Problem(TrackProblemKind::Failed, sentence(&error.to_string())))?;
-        let report = analysis.report();
-        let map = report.map.as_ref().expect("地図を渡した分析は地図の区間を持つ");
+        let (course, pairs) = match &request.sequence {
+            Some(sequence) => {
+                let (course, variation, _) = self.sequenced_course(&request.course_id, sequence)?;
+                if self.map_features().is_none() {
+                    return Ok(Vec::new());
+                }
+                let pairs: Vec<(usize, usize)> = course.variations[variation].sequence.windows(2).map(|pair| (pair[0], pair[1])).collect();
+                (course, pairs)
+            }
+            None => {
+                let course = self.course(&request.course_id)?;
+                let mut pairs: Vec<(usize, usize)> = Vec::new();
+                for variation in &course.variations {
+                    for pair in variation.sequence.windows(2) {
+                        if !pairs.iter().any(|known| course.leg_key(known.0, known.1) == course.leg_key(pair[0], pair[1])) {
+                            pairs.push((pair[0], pair[1]));
+                        }
+                    }
+                }
+                (course, pairs)
+            }
+        };
+        let report = match self.map_features() {
+            Some(features) => Some(
+                analyze_on_map(&course, Some(features), &[], &AnalysisSettings::default())
+                    .map_err(|error| Problem(TrackProblemKind::Failed, sentence(&error.to_string())))?
+                    .report(),
+            ),
+            None => None,
+        };
+        let map_legs = report.as_ref().and_then(|report| report.map.as_ref()).map(|map| map.legs.as_slice()).unwrap_or_default();
         let at = |index: usize| {
             let paper = course.controls[index].map;
             MapPointView { x: paper.x, y: paper.y }
         };
-        let legs = course.variations[variation]
-            .sequence
-            .windows(2)
-            .map(|pair| {
-                let key = course.leg_key(pair[0], pair[1]);
-                let leg = map.legs.iter().find(|leg| leg.leg_key == key);
+        let legs = pairs
+            .into_iter()
+            .map(|(from, to)| {
+                let key = course.leg_key(from, to);
+                let leg = map_legs.iter().find(|leg| leg.leg_key == key);
                 CandidateLegView {
                     leg_key: key,
-                    from: course.controls[pair[0]].code.clone(),
-                    to: course.controls[pair[1]].code.clone(),
-                    from_at: at(pair[0]),
-                    to_at: at(pair[1]),
+                    from: course.controls[from].code.clone(),
+                    to: course.controls[to].code.clone(),
+                    from_at: at(from),
+                    to_at: at(to),
                     candidates: leg
                         .map(|leg| {
                             leg.candidates
@@ -442,6 +796,8 @@ impl TrackSession {
                 let time_s = leg.summary.as_ref().map(|summary| summary.time_s);
                 let expected_s = leg.phases.as_ref().and_then(|phases| phases.reference_s);
                 let candidate = status.and_then(|status| status.candidate).map(candidate_name);
+                let how = status.filter(|status| status.planned).and_then(|status| status.how).map(plan_how);
+                let when = status.filter(|status| status.planned).and_then(|status| status.when).map(plan_when);
                 JudgedLegView {
                     leg_key: leg.leg_key.clone(),
                     from: leg.from.clone(),
@@ -453,6 +809,11 @@ impl TrackSession {
                     candidate,
                     candidate_label: candidate.map(|kind| candidate_label(kind).to_string()),
                     track_hidden: status.and_then(|status| status.track_hidden),
+                    how,
+                    how_label: how.map(|how| how_label(how).to_string()),
+                    when,
+                    when_label: when.map(|when| when_label(when).to_string()),
+                    line_label: how.map(|how| line_label(how, candidate)),
                     expected_s,
                     delay_s: time_s.zip(expected_s).map(|(time, expected)| round_tenth(time - expected)),
                     plan_line: if planned {
@@ -574,6 +935,71 @@ pub fn choose_plan_candidate(plan_json: Option<String>, request: &str) -> String
             Err(problem) => TrackPlanAnswer::Problem { problem },
         },
         Err(problem) => TrackPlanAnswer::Problem { problem: problem.view() },
+    };
+    to_json(&answer)
+}
+
+fn to_plan_answer(result: Result<String, TrackProblemView>) -> String {
+    let answer = match result {
+        Ok(plan_json) => TrackPlanAnswer::Chosen { plan_json },
+        Err(problem) => TrackPlanAnswer::Problem { problem },
+    };
+    to_json(&answer)
+}
+
+fn shape_answer_json(request: &str, shape_of: impl FnOnce(&str) -> Result<EditableShape, TrackProblemView>) -> String {
+    to_json(&answer_of(shape_of(request)))
+}
+
+fn parsed<T: serde::de::DeserializeOwned>(request: &str) -> Result<T, TrackProblemView> {
+    parse_request(request).map_err(Problem::view)
+}
+
+#[wasm_bindgen]
+pub fn fit_plan_shape(request: &str) -> String {
+    shape_answer_json(request, |text| parsed::<PlanShapeFitRequest>(text).map(|request| fitted_shape(&request)))
+}
+
+#[wasm_bindgen]
+pub fn draw_plan_shape(request: &str) -> String {
+    shape_answer_json(request, |text| parsed::<PlanShapeDrawRequest>(text).map(|request| drawn_shape(&request)))
+}
+
+#[wasm_bindgen]
+pub fn edit_plan_shape(request: &str) -> String {
+    shape_answer_json(request, |text| parsed::<PlanShapeEditRequest>(text).and_then(|request| edited_shape(&request)))
+}
+
+#[wasm_bindgen]
+pub fn hit_plan_shape(request: &str) -> String {
+    let hit = parsed::<PlanShapeHitRequest>(request).map_or(PlanShapeHit::Nothing, |request| shape_hit(&request));
+    to_json(&hit)
+}
+
+#[wasm_bindgen]
+pub fn plan_shape_of_leg(plan_json: Option<String>, request: &str) -> String {
+    shape_answer_json(request, |text| parsed::<PlanLegShapeRequest>(text).and_then(|request| plan_leg_shape(plan_json.as_deref(), &request)))
+}
+
+#[wasm_bindgen]
+pub fn decide_plan_leg(plan_json: Option<String>, request: &str) -> String {
+    to_plan_answer(parsed::<TrackDecideRequest>(request).and_then(|request| decide_leg(plan_json.as_deref(), &request)))
+}
+
+#[wasm_bindgen]
+pub fn import_plan_file(plan_json: Option<String>, file: &str) -> String {
+    let answer = match import_plan(plan_json.as_deref(), file) {
+        Ok((plan_json, replaced, added)) => TrackPlanImportAnswer::Imported { plan_json, replaced, added },
+        Err(problem) => TrackPlanImportAnswer::Problem { problem },
+    };
+    to_json(&answer)
+}
+
+#[wasm_bindgen]
+pub fn plan_legs_of(plan_json: Option<String>) -> String {
+    let answer = match plan_leg_views(plan_json.as_deref()) {
+        Ok(legs) => TrackPlanLegsAnswer::Legs { legs },
+        Err(problem) => TrackPlanLegsAnswer::Problem { problem },
     };
     to_json(&answer)
 }

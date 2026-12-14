@@ -14,6 +14,8 @@ export type ExpectedPending = { legKey: string; timeS: number; expectedS: number
 export type ExpectedResult = { legs: ExpectedLeg[]; mistakes: ExpectedMistake[]; pending: ExpectedPending[] };
 export type ExpectedCandidates = { legKey: string; kinds: { kind: string; sameAs: string[] }[] }[];
 
+export type MapPoint = { x: number; y: number };
+
 export type AnalysisExpectation = {
   courseId: string;
   runName: string;
@@ -23,6 +25,18 @@ export type AnalysisExpectation = {
   candidates: ExpectedCandidates;
   oneLeg: { from: string; to: string; candidate: string; result: ExpectedResult };
   everyLeg: { candidate: string; result: ExpectedResult };
+  drawnLeg: { from: string; to: string; placed: MapPoint[]; result: ExpectedResult };
+};
+
+export type EditingShape = {
+  legKey: string;
+  mode: "edit" | "draw";
+  placed: number;
+  changed: boolean;
+  selectedBend: number | null;
+  anchors: { x: number; y: number; end: boolean; smooth: boolean }[];
+  handles: { segment: number; end: "start" | "end"; x: number; y: number }[];
+  points: number;
 };
 
 export const expected = JSON.parse(readFileSync(resolve(analysisFixtures, "expected.json"), "utf8")) as AnalysisExpectation;
@@ -124,9 +138,18 @@ export async function chooseCandidate(page: Page, legKey: string, kind: string):
 
 const numberOf = (text: string | undefined) => (text === undefined || text === "" ? null : Number(text));
 
-export async function legTable(page: Page): Promise<{ legKey: string; candidate: string; timeS: number | null; expectedS: number | null; delayS: number | null }[]> {
+export async function legTable(page: Page): Promise<{ legKey: string; candidate: string | null; lineLabel: string; how: string; when: string; timeS: number | null; expectedS: number | null; delayS: number | null }[]> {
   const rows = await page.getByTestId("leg-table-row").evaluateAll((rows) => rows.map((row) => Object.fromEntries(Object.entries((row as HTMLElement).dataset))));
-  return rows.map((row) => ({ legKey: row.legKey!, candidate: row.candidate!, timeS: numberOf(row.timeS), expectedS: numberOf(row.expectedS), delayS: numberOf(row.delayS) }));
+  return rows.map((row) => ({
+    legKey: row.legKey!,
+    candidate: row.candidate ? row.candidate : null,
+    lineLabel: row.lineLabel ?? "",
+    how: row.how ?? "",
+    when: row.when ?? "",
+    timeS: numberOf(row.timeS),
+    expectedS: numberOf(row.expectedS),
+    delayS: numberOf(row.delayS),
+  }));
 }
 
 export async function mistakeRows(page: Page): Promise<{ legKey: string; kind: string; detail: string; fromS: number | null; toS: number | null; lossS: number | null }[]> {
@@ -170,6 +193,101 @@ export async function expectResult(page: Page, result: ExpectedResult): Promise<
   }
 }
 
+export async function selectLeg(page: Page, legKey: string): Promise<void> {
+  await page.locator(`[data-testid=leg-row][data-leg-key="${legKey}"]`).click();
+  await analysisDrawn(page);
+}
+
+export async function candidatePointCount(page: Page, legKey: string, kind: string): Promise<number | null> {
+  return page.evaluate(({ legKey, kind }) => window.omstrAnalysisTesting!.candidatePointCount(legKey, kind), { legKey, kind });
+}
+
+export async function candidatePoints(page: Page, legKey: string, kind: string): Promise<MapPoint[] | null> {
+  return page.evaluate(({ legKey, kind }) => window.omstrAnalysisTesting!.candidatePoints(legKey, kind), { legKey, kind });
+}
+
+export async function editingShape(page: Page): Promise<EditingShape | null> {
+  return page.evaluate(() => window.omstrAnalysisTesting!.editingShape());
+}
+
+export async function expectEditing(page: Page, mode: "edit" | "draw" | ""): Promise<void> {
+  await expect(analysisRoot(page)).toHaveAttribute("data-editing", mode);
+  await analysisDrawn(page);
+}
+
+export async function mapCentre(page: Page): Promise<MapPoint> {
+  return page.evaluate(() => window.omstrAnalysisTesting!.view().centre);
+}
+
+const VISIBLE_MARGIN_PX = 16;
+const ZOOM_OUT_STEPS = 6;
+
+async function pagePointOf(page: Page, point: MapPoint): Promise<{ at: MapPoint; inside: boolean; centre: MapPoint }> {
+  return page.evaluate(
+    ({ point, margin }) => {
+      const testing = window.omstrAnalysisTesting!;
+      const box = testing.canvasBox();
+      const screen = testing.screenPointOf(point);
+      const inside = screen.x >= margin && screen.y >= margin && screen.x <= box.width - margin && screen.y <= box.height - margin;
+      return { at: { x: box.left + screen.x, y: box.top + screen.y }, inside, centre: { x: box.left + box.width / 2, y: box.top + box.height / 2 } };
+    },
+    { point, margin: VISIBLE_MARGIN_PX },
+  );
+}
+
+export async function showOnMap(page: Page, points: MapPoint[]): Promise<void> {
+  for (let step = 0; step < ZOOM_OUT_STEPS; step++) {
+    const placed = await Promise.all(points.map((point) => pagePointOf(page, point)));
+    if (placed.every((one) => one.inside)) return;
+    await page.mouse.move(placed[0].centre.x, placed[0].centre.y);
+    await page.mouse.wheel(0, 200);
+    await analysisDrawn(page);
+  }
+  const placed = await Promise.all(points.map((point) => pagePointOf(page, point)));
+  expect(placed.every((one) => one.inside), "地図の点が画面に入る").toBe(true);
+}
+
+export async function pagePoint(page: Page, point: MapPoint): Promise<MapPoint> {
+  return (await pagePointOf(page, point)).at;
+}
+
+export async function clickMap(page: Page, point: MapPoint): Promise<void> {
+  await showOnMap(page, [point]);
+  const at = await pagePoint(page, point);
+  await page.mouse.click(at.x, at.y);
+  await analysisDrawn(page);
+}
+
+const DRAG_STEPS = 12;
+
+export async function dragMap(page: Page, from: MapPoint, to: MapPoint, options: { alt?: boolean } = {}): Promise<void> {
+  await showOnMap(page, [from, to]);
+  const [start, end] = [await pagePoint(page, from), await pagePoint(page, to)];
+  await dragScreen(page, start, end, options);
+}
+
+export async function dragScreen(page: Page, start: MapPoint, end: MapPoint, options: { alt?: boolean } = {}): Promise<void> {
+  await page.mouse.move(start.x, start.y);
+  if (options.alt) await page.keyboard.down("Alt");
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: DRAG_STEPS });
+  await page.mouse.up();
+  if (options.alt) await page.keyboard.up("Alt");
+  await analysisDrawn(page);
+}
+
+export function expectNear(actual: MapPoint, wanted: MapPoint, toleranceMm: number, label: string): void {
+  const distance = Math.hypot(actual.x - wanted.x, actual.y - wanted.y);
+  expect(distance, `${label}: (${actual.x}, ${actual.y}) と (${wanted.x}, ${wanted.y})`).toBeLessThanOrEqual(toleranceMm);
+}
+
+export function controlAt(code: string, project: FixtureProject = fixtureProject()): MapPoint {
+  const controls = project.event.controls as { code: string; position: MapPoint }[];
+  const control = controls.find((candidate) => candidate.code === code);
+  expect(control, `コントロール ${code}`).toBeDefined();
+  return control!.position;
+}
+
 export async function storedRunIds(page: Page, projectId: string): Promise<string[]> {
   const prefix = `omstr/projects/${projectId}/runs/`;
   return Object.keys(await opfsSnapshot(page))
@@ -197,6 +315,9 @@ declare global {
       trackLegs(): string[];
       candidates(): ExpectedCandidates | null;
       judgedTrackPoints(): { legKey: string; planned: boolean; track: number; planLine: number }[] | null;
+      candidatePointCount(legKey: string, kind: string): number | null;
+      candidatePoints(legKey: string, kind: string): { x: number; y: number }[] | null;
+      editingShape(): EditingShape | null;
       drawn(): Promise<number>;
     };
   }
