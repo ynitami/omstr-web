@@ -11,9 +11,9 @@ const CONTROL_32 = COURSE_CONTROLS[2].at;
 
 function lineProject() {
   const controls = [
-    { id: "line-s", code: "S1", kind: "start" as const, at: { x: 30, y: -40 } },
+    { id: "line-s", code: "S1", kind: "start" as const, at: { x: -10, y: -40 } },
     { id: "line-31", code: "31", at: { x: 50, y: -40 } },
-    { id: "line-f", code: "F1", kind: "finish" as const, at: { x: 70, y: -40 } },
+    { id: "line-f", code: "F1", kind: "finish" as const, at: { x: 110, y: -40 } },
   ];
   return syntheticEvent("一列の計画", controls, [{ id: "line", name: "L", controls: ["line-s", "line-31", "line-f"] }]);
 }
@@ -45,6 +45,28 @@ async function visibleBox(pane: Page): Promise<Box> {
   const hint = (await pane.getByTestId("map-hint").boundingBox())!;
   const top = hint.y + hint.height;
   return { x: area.x + INSET, y: top, width: area.width - 2 * INSET, height: dock.y - top };
+}
+
+function clampedDown(frame: Box, visible: Box): Box {
+  const bottom = visible.y + visible.height;
+  const lift = frame.y < visible.y ? visible.y - frame.y : frame.y + frame.height > bottom ? bottom - frame.y - frame.height : 0;
+  return { ...frame, y: frame.y + lift };
+}
+
+function swiftBesidePoint(point: Point, card: Box, visible: Box): Box[] {
+  const ys = [point.y - card.height / 2, point.y + CARD_GAP / 2, point.y - CARD_GAP / 2 - card.height];
+  const xs = [point.x + CARD_GAP, point.x - CARD_GAP - card.width];
+  return ys.flatMap((y) => xs.map((x) => clampedDown({ x, y, width: card.width, height: card.height }, visible)));
+}
+
+function firstFree(candidates: Box[], visible: Box, kept: Point[]): Box | undefined {
+  return candidates.find((frame) => inside(visible, frame) && kept.every((point) => !holds(frame, point)));
+}
+
+function expectAt(card: Box, expected: Box | undefined): void {
+  expect(expected).toBeDefined();
+  expect(Math.abs(card.x - expected!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(card.y - expected!.y)).toBeLessThanOrEqual(1);
 }
 
 function inside(outer: Box, inner: Box): boolean {
@@ -80,7 +102,8 @@ test.describe("カードの置き場所", () => {
       expect(kept.filter((point) => holds(card, point))).toEqual([]);
       expect(inside(await visibleBox(pane), card)).toBe(true);
       const anchor = (await onPage(pane, [CONTROL_31]))[0];
-      expect([anchor.x + CARD_GAP, anchor.x - CARD_GAP - card.width].map(Math.round)).toContain(Math.round(card.x));
+      const visible = await visibleBox(pane);
+      expectAt(card, firstFree(swiftBesidePoint(anchor, card, visible), visible, kept));
 
       await clickMap(pane, { x: 60, y: -5 });
       expect((await mapState(pane)).card?.subject).toBe("leg");
@@ -133,11 +156,13 @@ test.describe("カードの置き場所", () => {
       await openAt(pane, 2, "line", { x: 50, y: -40 });
       await clickMap(pane, { x: 50, y: -40 });
       const card = await cardBox(pane);
-      const [point, start, finish] = await onPage(pane, [{ x: 50, y: -40 }, { x: 30, y: -40 }, { x: 70, y: -40 }]);
+      const [point, start, finish] = await onPage(pane, [{ x: 50, y: -40 }, { x: -10, y: -40 }, { x: 110, y: -40 }]);
       expect(sampled([point, start, point, finish]).filter((each) => holds(card, each))).toEqual([]);
       expect(card.y >= point.y || card.y + card.height <= point.y).toBe(true);
       expect(inside(await visibleBox(pane), card)).toBe(true);
       expect(Math.abs(card.y - (point.y + CARD_GAP / 2))).toBeLessThanOrEqual(WHOLE_PIXEL_ROUNDING);
+      const visible = await visibleBox(pane);
+      expectAt(card, firstFree(swiftBesidePoint(point, card, visible), visible, sampled([point, start, point, finish])));
     } finally {
       await projects.close();
     }
