@@ -195,6 +195,30 @@ MISE_PNPM_VERSION=10.34.10 OMSTR_SPECS='tests/editor-trace.spec.ts' sh scripts/t
 
 exit 0 で、「すべて通った」まで進んだ。WebKit と Chromium の組がそれぞれ 16 passed。時間切れになったテストは WebKit で 13.6 秒、Chromium で 10.9 秒だった。
 
+## 本番の配信の仕事が飛ばされる
+
+### 困っていたこと
+
+e3be98f の main の push の CI（run 49359792962）は `test` が success になったが、本番のビルドを頼む `deploy` が skipped になった。main の push の CI の記録を並べると、`rust` が success だった回（38a13db まで）は `deploy` も success で、`rust` を main で流さなくした dab4b7b のあとは、`test` が通った回でも `deploy` が skipped になっている。
+
+GitHub Actions の文書（`https://docs.github.com/en/actions/reference/workflows-and-actions/expressions` の Status check functions と、`https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax` の `jobs.<job_id>.needs`）では、状態の関数を含まない `if` には `success()` が暗に付く。また、前の仕事の失敗や skip は、依存の鎖のその先の仕事すべてに及ぶ。`deploy` の `if` は状態の関数を持たず、さかのぼった先の `rust` が skipped なので、`test` が通っても飛ばされていた。
+
+### 変えたこと
+
+`deploy` の `if` を次にした。
+
+```yaml
+if: ${{ !cancelled() && needs.test.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+```
+
+`!cancelled()` で暗の `success()` を外し、`test` の結果を直に見る。`test` は Rust と画面の結果をまとめて判定する仕事で、main の push で `rust` が skipped のときの扱いもそこで決めている。PR と週ごとの実行では push でないので動かない。main の push で `test` が落ちたときは `needs.test.result` が success でないので動かない。
+
+`needs` に `rust` と `web` を足して結果を並べる案は採らなかった。通ったかどうかの判定が `test` と `deploy` の二か所に分かれ、片方だけ直す食い違いが起きうるため。
+
+### 確かめ
+
+手元では GitHub Actions の判定を流せない。Ruby の YAML で読み、`deploy` の `if` が上の式のとおり読めることだけを確かめた。
+
 ## 未検証
 
 - 速さの組の新しい線が、CI の機械でどれだけ余裕を持つか。CI の記録は落ちた 4 回分しか無い。CI の機械でわざと壊したときの値も測っていない
@@ -202,3 +226,4 @@ exit 0 で、「すべて通った」まで進んだ。WebKit と Chromium の�
 - Linux の WebKit で、コース名のほかの文字の入力の見た目。ページのフォームのテストは全ページの入力が列に収まることを見るが、写しは撮っていない
 - CI の上限の 60 分と、なぞりの組の 120 秒が CI で足りること。手元では CI の機械の遅さと apt の取得の待ちを再現できない。main の push の CI と PR の CI で分かる
 - なぞりのテストが CI で何秒になるか。手元の比から 40 秒ほどと見込んだだけで、CI で測っていない
+- 本番の配信の仕事が動くこと。main の push の CI で `deploy` が success になることで確かめる。PR の CI で `deploy` が skipped のままであることも、次の PR の CI で分かる
