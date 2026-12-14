@@ -4,7 +4,7 @@ import { mapsFixtureDir, ports, testOutDir, urls } from "./tests/support/environ
 
 const workers = Number(process.env.OMSTR_WORKERS ?? 2);
 const vite = "./node_modules/.bin/vite";
-const timingTests = /editor-(bend|card)-cost\.spec\.ts/;
+const timingTests = /editor-(bend|card|grip)-cost\.spec\.ts/;
 
 export default defineConfig({
   testDir: "tests",

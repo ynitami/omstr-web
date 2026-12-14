@@ -298,8 +298,10 @@ export class Editor {
     this.costs.measure("card", () => this.card.render(this.state.card, this.state.revision));
     this.relayering = this.relayering.then(async () => {
       await this.costs.relayering(() => this.renderer.relayer(this.session));
-      this.showUnderlayText();
-      this.requestFrame();
+      this.costs.handling(() => {
+        this.showUnderlayText();
+        this.requestFrame();
+      });
     });
   }
 
