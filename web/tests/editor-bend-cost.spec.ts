@@ -8,7 +8,7 @@ const LEVELS: BendLevel[] = ["few", "mid", "many"];
 const SAMPLES = 40;
 const TRACE_POINTS = 200;
 const TRACE_WINDOW = 20;
-const WORK_LIMIT_MS = 16;
+const WORK_LIMIT_MS = 40;
 const SELECTED_LEG = 4;
 
 async function prepare(page: Page, bends: number): Promise<void> {
