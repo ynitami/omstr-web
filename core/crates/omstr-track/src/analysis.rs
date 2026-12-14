@@ -555,7 +555,7 @@ fn map_analysis(course: &PublishedCourse, positions: &[CoursePoint], terrain: &T
     let legs = pairs
         .into_iter()
         .map(|(from, to)| {
-            let line = [positions[from].position, positions[to].position];
+            let line = [positions[from].position, positions[to].position].map(|p| terrain.open_point_near(p, PLAN_END_LIMIT_M).unwrap_or(p));
             let straight = profile(terrain, &settings.cost, &line);
             let straight_blocked = terrain.crosses_impassable(&line);
             let found = grid

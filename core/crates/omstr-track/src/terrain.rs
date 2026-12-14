@@ -37,6 +37,7 @@ struct Bounded<T> {
 }
 
 const BUCKET_M: f64 = 100.0;
+const EDGE_STEP_M: f64 = 1.0;
 
 #[derive(Clone, Debug, PartialEq, Default)]
 struct Buckets(HashMap<(i64, i64), Vec<usize>>);
@@ -236,6 +237,25 @@ impl Terrain {
             let steps = (pair[0].distance(pair[1]) / 2.0).ceil().max(1.0) as usize;
             (0..=steps).any(|step| self.is_impassable(pair[0] + (pair[1] - pair[0]).scale(step as f64 / steps as f64)))
         }) || self.blocking_edges().any(|(p, q)| line.windows(2).any(|pair| segments_cross(pair[0], pair[1], p, q)))
+    }
+
+    pub fn open_point_near(&self, p: Xy, within: f64) -> Option<Xy> {
+        if !self.is_impassable(p) {
+            return Some(p);
+        }
+        let mut edges: Vec<(f64, Xy, Xy)> = self
+            .impassable_rings()
+            .flat_map(|ring| (0..ring.len()).map(move |i| (ring[i], ring[(i + 1) % ring.len()])))
+            .map(|(a, b)| (distance_to_segment(p, a, b), a, b))
+            .filter(|(d, _, _)| *d <= within)
+            .collect();
+        edges.sort_by(|x, y| x.0.total_cmp(&y.0));
+        edges.into_iter().find_map(|(_, a, b)| {
+            let along = (b - a).normalized()?;
+            let foot = a + along.scale((p - a).dot(along).clamp(0.0, a.distance(b)));
+            let across = Xy::new(-along.y, along.x).scale(EDGE_STEP_M);
+            [foot + across, foot - across].into_iter().find(|q| !self.is_impassable(*q))
+        })
     }
 
     pub fn vegetation_at(&self, p: Xy) -> Vegetation {
