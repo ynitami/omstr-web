@@ -7,6 +7,7 @@ export type StorageProblemKind =
   | "layoutChangedByNewerTab"
   | "waitingForOtherTabs"
   | "projectMissing"
+  | "runMissing"
   | "writeFailed"
   | "saveFileChangedElsewhere"
   | "saveFilePermissionDenied"

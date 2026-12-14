@@ -1,4 +1,4 @@
-import { mapPoint, type CanvasView, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
+import { mapPoint, type CanvasView, type MapPoint, type ScreenPoint } from "./coordinates";
 
 export const ACTUAL_SIZE_POINTS_PER_MM = 72 / 25.4;
 export const ZOOM_RANGE = { lower: 0.05, upper: 64 } as const;

@@ -1,10 +1,11 @@
 import { CanvasSession } from "../pkg/omstr_wasm.js";
 import type { FetchedJapaneseFonts } from "../fonts/japaneseFonts";
 import { contentHash } from "../heavy/underlays";
-import { type MapRenderer, type UnderlayInfo, underlaysOf } from "../canvas/mapRenderer";
 import type { ProjectSession } from "../storage/projectSession";
-import type { CheckSources } from "./everyCourseCheck";
-import { ocadUnderlayFacts } from "./sessionAnswers";
+import { type MapRenderer, type UnderlayInfo, underlaysOf } from "./mapRenderer";
+import { ocadNativeBounds } from "./underlayFacts";
+
+export type CheckSources = Map<string, Uint8Array | null>;
 
 export type JapaneseFontLoader = () => Promise<FetchedJapaneseFonts>;
 
@@ -25,9 +26,9 @@ export async function loadUnderlay(session: CanvasSession, renderer: MapRenderer
   const hash = await contentHash(bytes.slice().buffer);
   try {
     if (underlay.kind === "ocad") {
-      const facts = ocadUnderlayFacts(bytes);
+      const nativeBounds = ocadNativeBounds(bytes);
       await renderer.addOcadUnderlay(session, underlay.id, bytes);
-      session.underlay_file_read(underlay.id, Float64Array.from(facts.nativeBounds), hash);
+      session.underlay_file_read(underlay.id, Float64Array.from(nativeBounds), hash);
       sources.set(underlay.id, bytes);
     } else {
       const native = await renderer.addRasterUnderlay(session, underlay, bytes.slice().buffer);

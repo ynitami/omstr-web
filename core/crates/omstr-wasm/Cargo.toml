@@ -18,7 +18,9 @@ omstr-ocad.workspace = true
 omstr-symbolize.workspace = true
 omstr-text.workspace = true
 omstr-model.workspace = true
+omstr-path.workspace = true
 omstr-underlay.workspace = true
+omstr-track = { path = "../omstr-track", features = ["ocad"] }
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

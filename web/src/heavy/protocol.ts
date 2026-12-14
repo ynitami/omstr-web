@@ -89,6 +89,13 @@ export type EveryCourseReport = {
 export type CheckUnderlaySource = { id: string; ocad: Uint8Array | null };
 export type EveryCourseRequest = { projectJson: Uint8Array; fonts: { regular: Uint8Array; bold: Uint8Array } | null; underlays: CheckUnderlaySource[]; holdMs: number };
 
+export type TrackMapSource = { kind: "none" } | { kind: "missing" } | { kind: "ocad"; bytes: Uint8Array };
+
+export type TrackWork = { projectJson: Uint8Array; map: TrackMapSource };
+export type TrackProposalWork = TrackWork & { request: string; gpx: Uint8Array };
+export type TrackCandidatesWork = TrackWork & { request: string };
+export type TrackJudgmentWork = TrackWork & { request: string; gpx: Uint8Array; plan: string | null };
+
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
   openUnderlay: { input: UnderlayRasterRequest; output: OpenedUnderlay };
@@ -98,6 +105,9 @@ export type HeavyTasks = {
   alignMapScale: { input: { projectJson: Uint8Array; maps: MapBytes[] }; output: ProjectFileOutcome<AlignedProject> };
   underlayScene: { input: UnderlaySceneRequest; output: BuiltUnderlayScene };
   checkEveryCourse: { input: EveryCourseRequest; output: EveryCourseReport };
+  proposeTrackSequence: { input: TrackProposalWork; output: string };
+  trackCandidates: { input: TrackCandidatesWork; output: string };
+  judgeTrack: { input: TrackJudgmentWork; output: string };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;

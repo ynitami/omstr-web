@@ -388,6 +388,24 @@ fn a_pond_on_the_straight_line_blocks_it_and_the_easiest_route_goes_round() {
 }
 
 #[test]
+fn a_control_just_inside_a_pond_still_gets_routes_that_stop_at_the_bank() {
+    let mut features = synth::map_features();
+    features.impassable.push(vec![vec![paper(1299.5, -6.0), paper(1311.5, -6.0), paper(1311.5, 6.0), paper(1299.5, 6.0)]]);
+    let analysis = analyze_on_map(&synth::course(synth::MAPPED), Some(&features), &[], &AnalysisSettings::default()).unwrap();
+    let terrain = &analysis.map.as_ref().unwrap().terrain;
+    let control = omstr_track::geo::Xy::new(1300.0, 0.0);
+    assert!(terrain.is_impassable(control));
+    let leg = leg(&analysis, "S2-61");
+    let (line, _) = leg.easiest.as_ref().unwrap();
+    assert!(!terrain.crosses_impassable(line), "{line:?}");
+    assert!(line.last().unwrap().distance(control) < 2.0, "{line:?}");
+    assert!(!leg.candidates.is_empty());
+    for candidate in &leg.candidates {
+        assert!(!terrain.crosses_impassable(&candidate.line), "{:?}", candidate.line);
+    }
+}
+
+#[test]
 fn the_straight_line_is_kept_when_the_grid_route_costs_more() {
     let mut features = MapFeatures::new(synth::CONTOUR_INTERVAL_M);
     features.vegetation.push(VegetationArea { class: Vegetation::Fight, rings: vec![vec![paper(1120.0, 20.0), paper(1130.0, 20.0), paper(1130.0, 30.0), paper(1120.0, 30.0)]] });

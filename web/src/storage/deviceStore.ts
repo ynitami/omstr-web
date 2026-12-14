@@ -38,7 +38,7 @@ function generationOf(projectFile: string): number {
   return match ? Number(match[1]) : 0;
 }
 
-async function writeFile(folder: FileSystemDirectoryHandle, name: string, data: Uint8Array | string): Promise<void> {
+export async function writeFile(folder: FileSystemDirectoryHandle, name: string, data: Uint8Array | string): Promise<void> {
   const handle = await folder.getFileHandle(name, { create: true });
   const writable = await handle.createWritable();
   try {
@@ -50,11 +50,11 @@ async function writeFile(folder: FileSystemDirectoryHandle, name: string, data: 
   }
 }
 
-async function readBytes(folder: FileSystemDirectoryHandle, name: string): Promise<Uint8Array> {
+export async function readBytes(folder: FileSystemDirectoryHandle, name: string): Promise<Uint8Array> {
   return new Uint8Array(await (await (await folder.getFileHandle(name)).getFile()).arrayBuffer());
 }
 
-async function readJson(folder: FileSystemDirectoryHandle, name: string): Promise<Record<string, unknown>> {
+export async function readJson(folder: FileSystemDirectoryHandle, name: string): Promise<Record<string, unknown>> {
   const text = await (await (await folder.getFileHandle(name)).getFile()).text();
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new SyntaxError(`${name} is not an object`);
@@ -155,6 +155,10 @@ export class DeviceProjectStore implements ProjectStore {
     const folder = await projects.getDirectoryHandle(id);
     const meta = (await readJson(folder, META_FILE)) as ProjectMeta;
     return { folder, meta };
+  }
+
+  inProjectFolder<T>(id: ProjectId, work: (folder: FileSystemDirectoryHandle) => Promise<T>): Promise<T> {
+    return this.underLayout(async (projects) => work((await this.projectFolder(projects, id)).folder));
   }
 
   list(): Promise<ProjectListing[]> {

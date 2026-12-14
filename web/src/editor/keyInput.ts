@@ -1,7 +1,7 @@
+import { ACTUAL_SIZE_POINTS_PER_MM } from "../canvas/mapView";
 import type { Editor } from "./editor";
 import { elements } from "./editorElements";
 import { isTextField, keyAction, type KeyAction } from "./keys";
-import { ACTUAL_SIZE_POINTS_PER_MM } from "./mapView";
 import { pressLetterKey } from "./sessionAnswers";
 
 export class KeyInput {

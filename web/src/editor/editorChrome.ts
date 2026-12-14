@@ -2,10 +2,12 @@ import { CanvasSession } from "../pkg/omstr_wasm.js";
 import type { Editor } from "./editor";
 import { elements } from "./editorElements";
 import { findingsButtonText } from "./findingsPage";
+import { ANALYSIS_TITLE } from "./outline";
 import { pageMenu, registrationBandOf } from "./sessionAnswers";
 import type { EditorStateJson } from "./wasmTypes";
 
 const ALL_CONTROLS_TITLE = "すべてのコントロール";
+const ANALYSIS_MENU_VALUE = "openAnalysis";
 
 export class EditorChrome {
   constructor(private readonly editor: Editor) {}
@@ -88,6 +90,11 @@ export class EditorChrome {
     menu.addEventListener("change", () => {
       const name = menu.value;
       if (name === "") return;
+      if (name === ANALYSIS_MENU_VALUE) {
+        menu.value = editor.state.page.name;
+        editor.openAnalysis();
+        return;
+      }
       if (name === "findings") editor.openFindings();
       else editor.showPage(name);
       mapCanvas.focus();
@@ -103,7 +110,9 @@ export class EditorChrome {
       optgroup.append(...options);
       return [optgroup];
     });
-    elements.pageMenu.replaceChildren(...groups.flat());
+    const analysis = Object.assign(document.createElement("option"), { value: ANALYSIS_MENU_VALUE, textContent: ANALYSIS_TITLE });
+    analysis.dataset.testid = "page-menu-analysis";
+    elements.pageMenu.replaceChildren(...groups.flat(), analysis);
   }
 
   render(): void {
