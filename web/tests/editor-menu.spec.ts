@@ -38,8 +38,24 @@ async function buildCourse(page: Page) {
 }
 
 async function openMenu(page: Page, point: Point, how: "right" | "control" = "right"): Promise<boolean> {
+  await page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { diagLog: string[] }).diagLog = log;
+    const menu = document.querySelector("[data-testid=map-menu]") as HTMLElement;
+    for (const type of ["pointerdown", "mousedown", "contextmenu", "pointerup", "mouseup", "click", "auxclick", "pointermove", "pointercancel", "lostpointercapture", "gotpointercapture"]) {
+      window.addEventListener(type, (event) => {
+        const e = event as MouseEvent;
+        log.push(`${type} b=${e.button} bs=${e.buttons} d=${e.detail} ctrl=${e.ctrlKey} t=${(e.target as HTMLElement).dataset?.testid ?? (e.target as HTMLElement).tagName} prevented=${e.defaultPrevented} menuHidden=${menu.hidden}`);
+      }, true);
+    }
+  });
   await clickMap(page, point, how === "right" ? { button: "right" } : { modifiers: ["Control"] });
-  return page.getByTestId("map-menu").isVisible();
+  const visible = await page.getByTestId("map-menu").isVisible();
+  await page.waitForTimeout(300);
+  const later = await page.getByTestId("map-menu").isVisible();
+  const log = await page.evaluate(() => (window as unknown as { diagLog: string[] }).diagLog);
+  console.log(`DIAG openMenu ${JSON.stringify(point)} ${how} visible=${visible} later=${later} state=${JSON.stringify(await mapState(page))}\n${log.join("\n")}`);
+  return visible;
 }
 
 async function shownItems(page: Page): Promise<ShownItem[]> {

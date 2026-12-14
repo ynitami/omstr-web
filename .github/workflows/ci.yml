@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON(github.event_name == 'push' && '["webkit"]' || '["chromium"]') }}
+        browser: ${{ fromJSON('["webkit"]') }}
     env:
       OMSTR_TOOLS_DIR: ${{ github.workspace }}/tmp/tools
     steps:
