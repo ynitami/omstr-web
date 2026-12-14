@@ -190,11 +190,13 @@ export function screenOf(view: View, point: Point): Point {
   return { x: view.cssWidth / 2 + (point.x - view.centre.x) * view.pointsPerMm, y: view.cssHeight / 2 - (point.y - view.centre.y) * view.pointsPerMm };
 }
 
-export async function pageOf(page: Page, point: Point): Promise<Point> {
-  const view = await mapView(page);
-  const box = await canvasBox(page);
+export function pageOfIn(view: View, box: CanvasBox, point: Point): Point {
   const screen = screenOf(view, point);
   return { x: box.left + screen.x, y: box.top + screen.y };
+}
+
+export async function pageOf(page: Page, point: Point): Promise<Point> {
+  return pageOfIn(await mapView(page), await canvasBox(page), point);
 }
 
 export async function clickMap(page: Page, point: Point, options: { modifiers?: ("Shift" | "Alt" | "Control" | "Meta")[]; button?: "left" | "right"; clickCount?: number } = {}): Promise<void> {

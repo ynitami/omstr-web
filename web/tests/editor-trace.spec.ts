@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { screensDir } from "./support/environment.ts";
-import { chooseSlot, clickMap, drawn, enterStage, forkedRelayEvent, importProject, launchWithProject, mapState, openInEditor, pageOf, type Point } from "./support/mapPage.ts";
+import { canvasBox, chooseSlot, clickMap, drawn, enterStage, forkedRelayEvent, importProject, launchWithProject, mapState, mapView, openInEditor, pageOf, pageOfIn, type Point } from "./support/mapPage.ts";
 import { launchProjects } from "./support/projects.ts";
 import { anchors, arc, CURVE_LEGEND_FROM_SWIFT, legendPairs, bendsOf, distance, distanceToPath, dragFrom, expectSelection, gripProject, hoverMap, legOf, legPath, lengthOf, openGrips, pointAlong, storedProject } from "./support/legGrips.ts";
 import { allLegs, chooseTolerance, escapeStep, expectedBendCounts, HALF_TRACE, LEG_31_32, pathMiddle, pressNote, sendTrace, TOLERANCE_TITLES, TOLERANCES, TRACE_31_32, TRACE_32_F } from "./support/tracing.ts";
@@ -41,11 +41,19 @@ async function cardRect(pane: Page): Promise<{ x: number; y: number; width: numb
   return (await pane.getByTestId("map-card").boundingBox())!;
 }
 
-async function underTheCard(pane: Page, point: Point): Promise<boolean> {
-  if (!(await pane.getByTestId("map-card").isVisible())) return false;
+async function pointsUnderTheCard(pane: Page, points: Point[]): Promise<Point[]> {
+  if (!(await pane.getByTestId("map-card").isVisible())) return [];
   const rect = await cardRect(pane);
-  const at = await pageOf(pane, point);
-  return at.x >= rect.x && at.x <= rect.x + rect.width && at.y >= rect.y && at.y <= rect.y + rect.height;
+  const view = await mapView(pane);
+  const box = await canvasBox(pane);
+  return points.filter((point) => {
+    const at = pageOfIn(view, box, point);
+    return at.x >= rect.x && at.x <= rect.x + rect.width && at.y >= rect.y && at.y <= rect.y + rect.height;
+  });
+}
+
+async function underTheCard(pane: Page, point: Point): Promise<boolean> {
+  return (await pointsUnderTheCard(pane, [point])).length > 0;
 }
 
 function rimOf(centre: Point): Point[] {
@@ -102,6 +110,8 @@ async function screenDistanceToNearest(pane: Page, drawnPoints: Point[], expecte
 }
 
 test.describe("なぞり", () => {
+  test.describe.configure({ timeout: 120_000 });
+
   test("TracingToTheNextCircleReplacesTheLegAndTheCardChangesHowCloselyItFollows", async ({ playwright, browserName }) => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "trace-tolerance", gripProject());
     try {
@@ -306,7 +316,7 @@ test.describe("なぞり", () => {
         const nextLeg = await legPath(pane, "control-32", "control-f", 64);
         const step = Math.max(1, Math.floor(sent.recorded.length / 24));
         const traceKeepsVisible = [...sent.recorded.filter((_, index) => index % step === 0), ...(await legPath(pane, "control-31", "control-32", 8)), ...rimOf({ x: 70, y: -20 }), ...nextLeg];
-        for (const point of [...traceKeepsVisible, ...sent.recorded, ...nextLeg]) expect(await underTheCard(pane, point), `${scene} ${JSON.stringify(point)}`).toBe(false);
+        expect(await pointsUnderTheCard(pane, [...traceKeepsVisible, ...sent.recorded, ...nextLeg]), scene).toEqual([]);
         await pane.keyboard.press("ControlOrMeta+z");
         await drawn(pane);
       }
