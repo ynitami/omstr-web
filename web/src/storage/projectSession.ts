@@ -13,6 +13,8 @@ export type SessionEvents = {
   onModeChange(mode: SessionMode): void;
 };
 
+const unheardEvents: SessionEvents = { onAutosave: () => undefined, onModeChange: () => undefined };
+
 export class ProjectSession {
   private autosaver: Autosaver | null = null;
   private lock: HeldProjectLock | null = null;
@@ -27,7 +29,13 @@ export class ProjectSession {
     private file: ProjectFile,
     private currentMeta: ProjectMeta,
     private readonly events: SessionEvents,
+    readonly openedToRead = false,
   ) {}
+
+  static async openToRead(store: ProjectStore, id: ProjectId): Promise<ProjectSession> {
+    const stored = await store.read(id);
+    return new ProjectSession(store, id, ProjectFile.from_project_json(stored.projectJson), stored.meta, unheardEvents, true);
+  }
 
   static async open(store: ProjectStore, id: ProjectId, events: SessionEvents): Promise<ProjectSession> {
     const claim = await claimProjectLock(id);
@@ -83,6 +91,7 @@ export class ProjectSession {
 
   changeEventName(name: string): void {
     this.refuseWhenSourced("changeEventName");
+    this.refuseWhenOpenedToRead("changeEventName");
     this.file.change_event_name(name);
     this.changes += 1;
     this.autosaver?.changed();
@@ -90,6 +99,7 @@ export class ProjectSession {
 
   relinkUnderlay(underlayId: string, fileName: string): void {
     this.refuseWhenSourced("relinkUnderlay");
+    this.refuseWhenOpenedToRead("relinkUnderlay");
     this.file.relink_underlay(underlayId, fileName);
     this.changes += 1;
     this.autosaver?.changed();
@@ -105,6 +115,7 @@ export class ProjectSession {
   }
 
   takeDocumentFrom(source: DocumentSource | null): void {
+    this.refuseWhenOpenedToRead("takeDocumentFrom");
     this.documentSource = source;
   }
 
@@ -120,11 +131,13 @@ export class ProjectSession {
   }
 
   async updateMeta(change: MetaChange): Promise<ProjectMeta> {
+    this.refuseWhenOpenedToRead("updateMeta");
     this.currentMeta = await this.store.updateMeta(this.id, change);
     return this.currentMeta;
   }
 
   async putMap(underlayId: string, bytes: Uint8Array): Promise<ProjectMeta> {
+    this.refuseWhenOpenedToRead("putMap");
     this.changes += 1;
     this.currentMeta = await this.store.putMap(this.id, underlayId, bytes, { changedSinceExport: true });
     return this.currentMeta;
@@ -154,6 +167,10 @@ export class ProjectSession {
     this.lock?.release();
     this.lock = null;
     this.file.free();
+  }
+
+  private refuseWhenOpenedToRead(name: string): void {
+    if (this.openedToRead) throw new Error(`読むだけに開いたプロジェクトなので、${name} は使えない`);
   }
 
   private refuseWhenSourced(name: string): void {

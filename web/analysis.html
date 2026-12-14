@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>omstr 走りを振り返る</title>
+    <meta name="theme-color" content="#a626ff" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --text: #1d1d1f;
+        --muted: #5f5f66;
+        --line: #d9d9de;
+        --background: #ffffff;
+        --panel: #f5f5f7;
+        --accent: #8a1fd6;
+        --warn: #c62828;
+        --notice: #c2410c;
+        --selected: #6c17a8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: #f2f2f5;
+          --muted: #a8a8b0;
+          --line: #3a3a40;
+          --background: #18181b;
+          --panel: #232327;
+          --accent: #c98bff;
+          --warn: #ff6b6b;
+        }
+      }
+      html, body { margin: 0; height: 100%; background: var(--background); color: var(--text); overflow: hidden; }
+      body { font: 13px/1.5 -apple-system, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif; }
+      [hidden] { display: none !important; }
+      a { color: var(--accent); }
+      button { font: inherit; }
+      .analysis { display: grid; grid-template-rows: auto 1fr; height: 100vh; min-width: 820px; }
+      .top-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+      .top-bar .name { font-weight: bold; }
+      .top-bar .spacer { flex: 1; }
+      .body { display: grid; grid-template-columns: 380px 1fr; min-height: 0; }
+      .sidebar { box-sizing: border-box; border-right: 1px solid var(--line); overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+      .sidebar h2 { margin: 0 0 6px; font-size: 14px; }
+      .sidebar section { display: flex; flex-direction: column; gap: 6px; }
+      .notices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+      .notices li { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); font-size: 12px; }
+      .notices li[data-kind="warning"] { border-color: #f2b8b8; color: var(--warn); }
+      .problem { margin: 0; color: var(--warn); font-size: 12px; }
+      .note { margin: 0; color: var(--muted); font-size: 12px; }
+      .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+      .rows li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 5px; }
+      .rows li[data-kept="false"] { color: var(--muted); text-decoration: line-through; }
+      .rows li .code { font-weight: bold; min-width: 3em; }
+      .rows li .how { color: var(--muted); font-size: 12px; flex: 1; }
+      .leg-row { display: flex; gap: 6px; width: 100%; border: 0; background: none; color: inherit; padding: 3px 6px; text-align: left; cursor: pointer; border-radius: 5px; }
+      .leg-row[aria-current="true"] { background: var(--selected); color: #fff; }
+      .leg-row .key { font-weight: bold; min-width: 5.5em; }
+      .leg-row .state { margin-left: auto; font-size: 12px; }
+      .candidate { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+      .candidate .swatch { display: inline-block; width: 18px; height: 4px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+      .candidate .names { display: flex; flex-wrap: wrap; gap: 4px; }
+      table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+      th, td { border-bottom: 1px solid var(--line); padding: 3px 4px; text-align: left; }
+      td.number { text-align: right; }
+      .map-area { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+      .map-area canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+      .map-area canvas.map { touch-action: none; outline: none; }
+      .map-area canvas.overlay { pointer-events: none; }
+      .status { position: absolute; left: 12px; top: 10px; max-width: 60%; margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+      .missing { max-width: 640px; margin: 64px auto; padding: 0 24px; }
+    </style>
+  </head>
+  <body>
+    <section class="missing" data-testid="analysis-missing" hidden>
+      <h1>プロジェクトを開けません</h1>
+      <p data-testid="analysis-missing-reason"></p>
+      <p><a data-testid="analysis-missing-back" href="">プロジェクトの一覧へ戻る</a></p>
+    </section>
+
+    <div class="analysis" data-testid="analysis" data-busy="false" data-phase="noRun" hidden>
+      <header class="top-bar">
+        <a data-testid="back-to-editor" href="">編集へ戻る</a>
+        <a data-testid="back-to-list" href="">一覧へ戻る</a>
+        <span class="name" data-testid="project-name"></span>
+        <span class="spacer"></span>
+        <span>走りを振り返る</span>
+      </header>
+      <div class="body">
+        <aside class="sidebar" data-testid="analysis-sidebar" aria-label="走り">
+          <ul class="notices" data-testid="analysis-notices"></ul>
+
+          <section data-testid="runs">
+            <h2>走り</h2>
+            <label data-testid="run-picker-label">走り <select data-testid="run-picker"></select></label>
+            <p class="note" data-testid="runs-note"></p>
+            <div data-testid="add-run">
+              <label>走ったコース <select data-testid="run-course"></select></label>
+              <label>GPX を足す <input type="file" accept=".gpx,application/gpx+xml" data-testid="run-gpx" /></label>
+            </div>
+            <p class="problem" data-testid="run-problem" aria-live="polite"></p>
+          </section>
+
+          <section data-testid="sequence-review" hidden>
+            <h2>回った並びを確かめる</h2>
+            <p class="note">外す点のチェックを外してから「この並びで決める」を押してください。</p>
+            <ul class="rows" data-testid="sequence-list"></ul>
+            <button type="button" data-testid="confirm-sequence">この並びで決める</button>
+          </section>
+
+          <section data-testid="legs" hidden>
+            <h2>区間</h2>
+            <div data-testid="leg-list"></div>
+            <div data-testid="leg-detail"></div>
+          </section>
+
+          <section data-testid="results" hidden>
+            <h2>区間の表</h2>
+            <p class="note" data-testid="total-time"></p>
+            <table data-testid="leg-table">
+              <thead><tr><th>区間</th><th>選んだ線</th><th>区間タイム</th><th>プランの見込み</th><th>遅れ</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <h2>ミス</h2>
+            <table data-testid="mistake-table">
+              <thead><tr><th>区間</th><th>種類</th><th>中身</th><th>区間の中の秒</th><th>推定の損</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <ul class="notices" data-testid="plan-warnings"></ul>
+          </section>
+
+          <section data-testid="pending" hidden>
+            <h2>プラン待ち</h2>
+            <p class="note">遅れの大きい順です。押すと候補を出します。</p>
+            <div data-testid="pending-list"></div>
+          </section>
+        </aside>
+        <div class="map-area" data-testid="map-area">
+          <canvas class="map" data-testid="map-canvas" tabindex="0" aria-label="地図"></canvas>
+          <canvas class="overlay" data-testid="map-overlay"></canvas>
+          <p class="status" data-testid="analysis-status" aria-live="polite" hidden></p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/analysis/main.ts"></script>
+  </body>
+</html>

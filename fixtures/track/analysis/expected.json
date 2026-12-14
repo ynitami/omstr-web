@@ -1,0 +1,326 @@
+{
+  "candidates": [
+    {
+      "kinds": [
+        {
+          "kind": "easiest",
+          "sameAs": [
+            "paths",
+            "lowClimb",
+            "straight"
+          ]
+        }
+      ],
+      "legKey": "S2-61"
+    },
+    {
+      "kinds": [
+        {
+          "kind": "straight",
+          "sameAs": [
+            "easiest",
+            "paths",
+            "lowClimb"
+          ]
+        }
+      ],
+      "legKey": "61-62"
+    },
+    {
+      "kinds": [
+        {
+          "kind": "easiest",
+          "sameAs": [
+            "lowClimb",
+            "straight"
+          ]
+        }
+      ],
+      "legKey": "62-63"
+    },
+    {
+      "kinds": [
+        {
+          "kind": "lowClimb",
+          "sameAs": [
+            "easiest",
+            "paths"
+          ]
+        },
+        {
+          "kind": "straight",
+          "sameAs": []
+        }
+      ],
+      "legKey": "63-64"
+    },
+    {
+      "kinds": [
+        {
+          "kind": "easiest",
+          "sameAs": [
+            "paths",
+            "lowClimb",
+            "straight"
+          ]
+        }
+      ],
+      "legKey": "64-65"
+    },
+    {
+      "kinds": [
+        {
+          "kind": "easiest",
+          "sameAs": [
+            "paths",
+            "lowClimb",
+            "straight"
+          ]
+        }
+      ],
+      "legKey": "65-F2"
+    }
+  ],
+  "contourIntervalM": 5.0,
+  "courseId": "mapped",
+  "everyLeg": {
+    "candidate": "easiest",
+    "result": {
+      "legs": [
+        {
+          "candidate": "easiest",
+          "delayS": 64.1,
+          "expectedS": 90.7,
+          "legKey": "S2-61",
+          "planned": true,
+          "timeS": 154.8
+        },
+        {
+          "candidate": "easiest",
+          "delayS": -0.8,
+          "expectedS": 125.9,
+          "legKey": "61-62",
+          "planned": true,
+          "timeS": 125.1
+        },
+        {
+          "candidate": "easiest",
+          "delayS": -1.9,
+          "expectedS": 89.7,
+          "legKey": "62-63",
+          "planned": true,
+          "timeS": 87.8
+        },
+        {
+          "candidate": "easiest",
+          "delayS": -17.0,
+          "expectedS": 134.9,
+          "legKey": "63-64",
+          "planned": true,
+          "timeS": 117.9
+        },
+        {
+          "candidate": "easiest",
+          "delayS": 22.7,
+          "expectedS": 90.7,
+          "legKey": "64-65",
+          "planned": true,
+          "timeS": 113.4
+        },
+        {
+          "candidate": "easiest",
+          "delayS": -3.7,
+          "expectedS": 45.3,
+          "legKey": "65-F2",
+          "planned": true,
+          "timeS": 41.6
+        }
+      ],
+      "mistakes": [
+        {
+          "detail": "wrong_direction",
+          "estimatedLossS": 1.1,
+          "fromS": 4.1,
+          "kind": "exit",
+          "legKey": "S2-61",
+          "toS": 16.1
+        },
+        {
+          "detail": "drift",
+          "estimatedLossS": 48.5,
+          "fromS": 16.1,
+          "kind": "en_route",
+          "legKey": "S2-61",
+          "toS": 61.3
+        },
+        {
+          "detail": "drift",
+          "estimatedLossS": 0.0,
+          "fromS": 15.3,
+          "kind": "en_route",
+          "legKey": "63-64",
+          "toS": 61.0
+        }
+      ],
+      "pending": []
+    }
+  },
+  "gpx": "run.gpx",
+  "map": {
+    "fixture": "../mapped/synthetic.ocd",
+    "underlay": "map"
+  },
+  "oneLeg": {
+    "candidate": "easiest",
+    "from": "S2",
+    "result": {
+      "legs": [
+        {
+          "candidate": "easiest",
+          "delayS": 65.7,
+          "expectedS": 89.1,
+          "legKey": "S2-61",
+          "planned": true,
+          "timeS": 154.8
+        },
+        {
+          "candidate": null,
+          "delayS": -4.3,
+          "expectedS": 129.4,
+          "legKey": "61-62",
+          "planned": false,
+          "timeS": 125.1
+        },
+        {
+          "candidate": null,
+          "delayS": -0.3,
+          "expectedS": 88.1,
+          "legKey": "62-63",
+          "planned": false,
+          "timeS": 87.8
+        },
+        {
+          "candidate": null,
+          "delayS": -15.4,
+          "expectedS": 133.3,
+          "legKey": "63-64",
+          "planned": false,
+          "timeS": 117.9
+        },
+        {
+          "candidate": null,
+          "delayS": 24.3,
+          "expectedS": 89.1,
+          "legKey": "64-65",
+          "planned": false,
+          "timeS": 113.4
+        },
+        {
+          "candidate": null,
+          "delayS": -2.9,
+          "expectedS": 44.5,
+          "legKey": "65-F2",
+          "planned": false,
+          "timeS": 41.6
+        }
+      ],
+      "mistakes": [
+        {
+          "detail": "wrong_direction",
+          "estimatedLossS": 1.3,
+          "fromS": 4.1,
+          "kind": "exit",
+          "legKey": "S2-61",
+          "toS": 16.1
+        },
+        {
+          "detail": "drift",
+          "estimatedLossS": 49.8,
+          "fromS": 16.1,
+          "kind": "en_route",
+          "legKey": "S2-61",
+          "toS": 61.3
+        }
+      ],
+      "pending": [
+        {
+          "delayS": 24.3,
+          "expectedS": 89.1,
+          "legKey": "64-65",
+          "timeS": 113.4
+        },
+        {
+          "delayS": -0.3,
+          "expectedS": 88.1,
+          "legKey": "62-63",
+          "timeS": 87.8
+        },
+        {
+          "delayS": -2.9,
+          "expectedS": 44.5,
+          "legKey": "65-F2",
+          "timeS": 41.6
+        },
+        {
+          "delayS": -4.3,
+          "expectedS": 129.4,
+          "legKey": "61-62",
+          "timeS": 125.1
+        },
+        {
+          "delayS": -15.4,
+          "expectedS": 133.3,
+          "legKey": "63-64",
+          "timeS": 117.9
+        }
+      ]
+    },
+    "to": "61"
+  },
+  "project": "project.json",
+  "proposal": [
+    {
+      "code": "S2",
+      "how": "known"
+    },
+    {
+      "code": "61",
+      "how": "known"
+    },
+    {
+      "code": "62",
+      "how": "known"
+    },
+    {
+      "code": "63",
+      "how": "known"
+    },
+    {
+      "code": "64",
+      "how": "known"
+    },
+    {
+      "code": "u1",
+      "how": "stop"
+    },
+    {
+      "code": "65",
+      "how": "known"
+    },
+    {
+      "code": "F2",
+      "how": "known"
+    }
+  ],
+  "removed": "u1",
+  "runName": "run",
+  "sequence": [
+    "S2",
+    "61",
+    "62",
+    "63",
+    "64",
+    "65",
+    "F2"
+  ]
+}

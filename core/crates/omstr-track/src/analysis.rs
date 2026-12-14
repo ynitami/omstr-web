@@ -358,6 +358,31 @@ pub fn analyze_on_map(
     runs: &[RunInput],
     settings: &AnalysisSettings,
 ) -> Result<Analysis, AnalysisError> {
+    analyze_with(course, map, runs, settings, MapUse::RoutesAndKnownControls)
+}
+
+pub fn analyze_sequence(
+    course: &PublishedCourse,
+    map: Option<&MapFeatures>,
+    runs: &[RunInput],
+    settings: &AnalysisSettings,
+) -> Result<Analysis, AnalysisError> {
+    analyze_with(course, map, runs, settings, MapUse::KnownControlsOnly)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MapUse {
+    RoutesAndKnownControls,
+    KnownControlsOnly,
+}
+
+fn analyze_with(
+    course: &PublishedCourse,
+    map: Option<&MapFeatures>,
+    runs: &[RunInput],
+    settings: &AnalysisSettings,
+    map_use: MapUse,
+) -> Result<Analysis, AnalysisError> {
     if let Some(map) = map {
         settings.map.check().map_err(AnalysisError::MapSettings)?;
         map.check().map_err(AnalysisError::ContourInterval)?;
@@ -399,6 +424,7 @@ pub fn analyze_on_map(
         })
         .collect();
     let map = map
+        .filter(|_| map_use == MapUse::RoutesAndKnownControls)
         .map(|features| map_analysis(course, &positions, &Terrain::with_height_traces(features, &frame, &height_traces(&mut analyzed)), &settings.map))
         .transpose()?;
     let runs: Vec<_> = analyzed

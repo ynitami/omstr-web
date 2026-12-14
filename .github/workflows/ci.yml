@@ -50,6 +50,8 @@ jobs:
           cargo clippy --manifest-path core/Cargo.toml -p omstr-track --features ocad --all-targets --locked -- -D warnings
           cargo nextest run --manifest-path core/Cargo.toml -p omstr-track --features ocad --locked --no-fail-fast
           cargo build --manifest-path core/Cargo.toml -p omstr-track --features ocad --lib --locked --target wasm32-unknown-unknown
+      - name: 地図を読む機能なしの omstr-track（テスト）
+        run: cargo nextest run --manifest-path core/Cargo.toml -p omstr-track --locked --no-fail-fast
 
   web:
     runs-on: ubuntu-latest

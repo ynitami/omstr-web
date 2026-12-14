@@ -38,11 +38,12 @@ test.describe("目次", () => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "outline-rows");
     try {
       const rows = await outlineRows(pane);
-      const expected = SWIFT_OUTLINE.flatMap(({ stage, pages }) => [`stage-row-${stage}`, ...pages.map(() => "page")]).concat(["hr", "outline-findings"]);
+      const expected = SWIFT_OUTLINE.flatMap(({ stage, pages }) => [`stage-row-${stage}`, ...pages.map(() => "page")]).concat(["hr", "outline-findings", "outline-analysis"]);
       expect(rows.map((row) => (row.testid.startsWith("outline-page-") ? "page" : row.testid))).toEqual(expected);
       const pageTitles = rows.filter((row) => row.testid.startsWith("outline-page-")).map((row) => row.text.replace("全", ""));
       expect(pageTitles).toEqual(SWIFT_OUTLINE.flatMap(({ pages }) => pages));
-      expect(rows.at(-1)!.text).toContain("検査");
+      expect(rows.at(-2)!.text).toContain("検査");
+      expect(rows.at(-1)!.text).toBe("走りを振り返る");
       const allCourses = await pane.locator(".page-row:has(.all-courses)").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.testid));
       expect(allCourses).toEqual(["outline-page-custom", "outline-page-sheets", "outline-page-classes"]);
       await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-outline-rows.png`) });
@@ -60,7 +61,7 @@ test.describe("目次", () => {
       expect([...views].sort()).toEqual([...rustPages].sort());
       expect(new Set(views).size).toBe(views.length);
       const menu = await pane.getByTestId("page-menu").locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-      expect(menu).toEqual([...table.stages.flatMap((stage) => stage.pages), ...table.outside]);
+      expect(menu).toEqual([...table.stages.flatMap((stage) => stage.pages), ...table.outside, "openAnalysis"]);
     } finally {
       await projects.close();
     }
@@ -192,7 +193,7 @@ test.describe("目次", () => {
       const groups = await pane.getByTestId("page-menu").locator(":scope > *").evaluateAll((items) =>
         items.map((item) => (item.tagName === "OPTGROUP" ? { label: (item as HTMLOptGroupElement).label, pages: [...item.children].map((option) => option.textContent) } : { label: null, pages: [item.textContent] })),
       );
-      expect(groups.map((group) => group.pages)).toEqual([...SWIFT_OUTLINE.map(({ pages }) => pages), ["検査"]]);
+      expect(groups.map((group) => group.pages)).toEqual([...SWIFT_OUTLINE.map(({ pages }) => pages), ["検査"], ["走りを振り返る"]]);
       expect(groups.slice(0, 4).every((group) => group.label !== null)).toBe(true);
       await pane.getByTestId("page-menu").selectOption("sheets");
       await drawn(pane);

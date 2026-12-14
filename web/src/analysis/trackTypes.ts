@@ -1,0 +1,57 @@
+export type MapPointJson = { x: number, y: number, };
+
+export type TrackCourseJson = { id: string, name: string, };
+
+export type TrackUnderlayJson = { id: string, fileName: string, missingNotice: string, };
+
+export type TrackOverviewJson = { courses: Array<TrackCourseJson>, canAddRuns: boolean, georeferenceNotice: string | null, courseNotice: string | null, mapUnderlay: TrackUnderlayJson | null, mapNotice: string | null, contourNotice: string, };
+
+export type TrackMapStateName = "ready" | "noOcad" | "notLoaded" | "missing" | "unreadable";
+
+export type TrackMapJson = { state: TrackMapStateName, notice: string | null, };
+
+export type TrackProblemKind = "badRequest" | "noGeoreference" | "unknownCourse" | "unusableCourse" | "unreadableGpx" | "tooFewControls" | "badSequence" | "unreadablePlan" | "unknownCandidate" | "failed";
+
+export type TrackProblemJson = { kind: TrackProblemKind, text: string, };
+
+export type PlacedHowName = "stop" | "placed";
+
+export type PlanControlJson = { code: string, map: MapPointJson | null, how: PlacedHowName | null, };
+
+export type ProposedHowName = "course" | "mapSymbol" | "otherCourse" | "stop" | "turn";
+
+export type ProposedControlJson = { code: string, how: ProposedHowName, howLabel: string, maybe: boolean, at: MapPointJson, elapsedS: number, planControl: PlanControlJson, };
+
+export type TrackProposalAnswerJson = { "kind": "proposed", map: TrackMapJson, controls: Array<ProposedControlJson>, } | { "kind": "problem", problem: TrackProblemJson, };
+
+export type CandidateKindName = "easiest" | "paths" | "lowClimb" | "straight";
+
+export type CandidateJson = { kind: CandidateKindName, label: string, sameAs: Array<CandidateKindName>, sameAsLabels: Array<string>, distanceM: number, equivalentM: number, points: Array<MapPointJson>, };
+
+export type CandidateLegJson = { legKey: string, from: string, to: string, fromAt: MapPointJson, toAt: MapPointJson, candidates: Array<CandidateJson>, };
+
+export type TrackCandidatesAnswerJson = { "kind": "candidates", map: TrackMapJson, legs: Array<CandidateLegJson>, } | { "kind": "problem", problem: TrackProblemJson, };
+
+export type MistakeKindName = "exit" | "en_route" | "attack" | "at_control";
+
+export type MistakeDetailName = "wrong_direction" | "hesitant_start" | "drift" | "meander" | "lost" | "overshoot" | "veered" | "searching" | "overcautious";
+
+export type PendingReasonName = "noPlan" | "sequenceUnconfirmed" | "planRejected";
+
+export type JudgedLegJson = { legKey: string, from: string, to: string, fromAt: MapPointJson, toAt: MapPointJson, timeS: number | null, planned: boolean, candidate: CandidateKindName | null, candidateLabel: string | null, trackHidden: boolean | null, expectedS: number | null, delayS: number | null, planLine: Array<MapPointJson>, track: Array<MapPointJson>, };
+
+export type MistakeJson = { legKey: string, kind: MistakeKindName, kindLabel: string, detail: MistakeDetailName | null, detailLabel: string | null, fromS: number, toS: number, estimatedLossS: number, at: MapPointJson, };
+
+export type PendingLegJson = { legKey: string, from: string, to: string, reason: PendingReasonName, reasonLabel: string, timeS: number, expectedS: number | null, delayS: number | null, };
+
+export type TrackJudgmentAnswerJson = { "kind": "judged", map: TrackMapJson, totalS: number | null, legs: Array<JudgedLegJson>, mistakes: Array<MistakeJson>, pending: Array<PendingLegJson>, warnings: Array<string>, } | { "kind": "problem", problem: TrackProblemJson, };
+
+export type TrackPlanAnswerJson = { "kind": "chosen", planJson: string, } | { "kind": "problem", problem: TrackProblemJson, };
+
+export type TrackProposalRequestJson = { courseId: string, runName: string, };
+
+export type TrackCandidatesRequestJson = { courseId: string, sequence: Array<PlanControlJson>, };
+
+export type TrackJudgeRequestJson = { courseId: string, runName: string, sequence: Array<PlanControlJson> | null, };
+
+export type TrackChoiceRequestJson = { from: string, to: string, candidate: CandidateKindName, points: Array<MapPointJson>, trackSeen: boolean, };

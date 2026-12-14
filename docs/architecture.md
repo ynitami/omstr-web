@@ -53,6 +53,7 @@ flowchart TD
   omstr_track --> omstr_rules
   omstr_underlay --> omstr_model
   omstr_wasm --> omstr_export
+  omstr_wasm --> omstr_track
 ```
 
 | 部品 | 役目 |
@@ -76,6 +77,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   subgraph pages["画面"]
+    analysis["analysis"]
     app["app"]
     bench["bench"]
     canvasCheck["canvasCheck"]
@@ -93,14 +95,22 @@ flowchart TD
     workers["workers"]
   end
   pkg[["pkg（omstr-wasm）"]]
+  analysis --> canvas
+  analysis --> fonts
+  analysis --> heavy
+  analysis --> pkg
+  analysis --> routes
+  analysis --> storage
   app --> heavy
   app --> pkg
   bench --> fonts
   bench --> heavy
   bench --> pkg
   canvas --> bench
+  canvas --> fonts
   canvas --> heavy
   canvas --> pkg
+  canvas --> storage
   canvasCheck --> canvas
   canvasCheck --> fonts
   canvasCheck --> heavy
@@ -131,6 +141,7 @@ flowchart TD
 
 | 部品 | 役目 |
 | --- | --- |
+| analysis | GPX の走りを振り返る画面 |
 | app | 入口の画面と、Service Worker の登録 |
 | bench | 描画の速さを測る画面。地図を描く部品の一部もまだここにある |
 | canvas | 地図をキャンバスに描く部品 |
