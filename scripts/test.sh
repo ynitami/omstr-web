@@ -79,13 +79,24 @@ step "自動更新の確かめに使う二つのビルド"
 (cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_A" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-a")
 (cd "$root/web" && CF_PAGES_COMMIT_SHA="$OMSTR_UPDATE_MARK_B" "$vite" build --logLevel warn --emptyOutDir --outDir "$OMSTR_TEST_OUT/update-b")
 
+specs=${OMSTR_SPECS:-}
+if [ -n "$specs" ]; then
+  only_specs="（$specs だけ）"
+else
+  only_specs=""
+fi
+
 for project in ${OMSTR_BROWSERS:-webkit chromium}; do
-  step "Playwright $project（並列 $jobs）"
-  (cd "$root/web" && ./node_modules/.bin/playwright test --project="$project" --workers="$jobs")
+  step "Playwright $project（並列 $jobs）$only_specs"
+  (cd "$root/web" && ./node_modules/.bin/playwright test --project="$project" --workers="$jobs" --pass-with-no-tests $specs)
   if [ "$project" = chromium ]; then
-    step "Playwright chromium-timing（時間を測るテストを、ほかと重ねずに並列 1 で）"
-    (cd "$root/web" && ./node_modules/.bin/playwright test --project=chromium-timing --workers=1)
+    step "Playwright chromium-timing（時間を測るテストを、ほかと重ねずに並列 1 で）$only_specs"
+    (cd "$root/web" && ./node_modules/.bin/playwright test --project=chromium-timing --workers=1 --pass-with-no-tests $specs)
   fi
 done
 
-step "すべて通った"
+if [ -n "$specs" ]; then
+  step "すべて通った（Playwright は $specs だけ）"
+else
+  step "すべて通った"
+fi

@@ -14,6 +14,7 @@
 - 流したあと、`git status --short` がまだ空であること。生成物が残ったら、`.gitignore` に足すよう段のセッションに直しを頼む（知らない変更として扱わない）
 - 段のゴールプロンプトの完了条件のうち、コマンドで判定できるものを自分で流す。「わざと壊すと落ちる」の条件は、報告に壊し方と落ちたテストが書かれていることを確かめる（壊して試すのは確かめ役）
 - 落ちたテストは出力の要点を控える
+- 直しを頼んで戻ってきたあとは、絞らない全テストを流し直さない。直しのコミットが触った spec を `OMSTR_SPECS` に渡して `scripts/test.sh` を 1 回流し（Rust・lint・ビルドは絞らずに流れる）、残りは 7 の CI に任せる。PR の CI は Chromium だけなので、直しが WebKit の spec を触ったときも `OMSTR_SPECS` の実行が両方のブラウザを流す。直しが spec に触らず画面の部品を変えたときは、その部品を使う spec を `grep -l` で拾って渡す
 
 ## 3. 確かめ役
 
@@ -73,15 +74,10 @@ du -sh tmp/deploy/web/dist && find tmp/deploy/web/dist -type f | wc -l && find t
 1. 段の名前を小文字にしたブランチ（例: `w1`）に push し、PR が無ければ作る。ブランチごとに Cloudflare がプレビューの URL（`<段の小文字>.o-mastery.pages.dev` の形）を作るので、持ち主はその段の時点の版を開ける。PR の本文は `.github/pull_request_template.md` の形で `tmp/stages/<段>-pr.md` に書き、「画面で確かめること」には 6 で `docs/owner-checks.md` に足したこの段の行を写す
 
 ```bash
-git push origin HEAD:refs/heads/<段の小文字>
-gh pr view <段の小文字> --json number >/dev/null 2>&1 || gh pr create --base main --head <段の小文字> --title "<段>" --body-file tmp/stages/<段>-pr.md
+.claude/skills/port-conductor/scripts/push-and-watch-ci.sh <段の小文字> "<段>" tmp/stages/<段>-pr.md
 ```
 
-2. CI の結果を待つ。Bash の `run_in_background` で流し、終わりの知らせを待つ
-
-```bash
-sleep 30; gh pr checks <段の小文字> --watch --fail-fast
-```
+2. CI の結果を待つ。1 の push と PR の作成と CI の見張りは、`.claude/skills/port-conductor/scripts/push-and-watch-ci.sh <段の小文字> "<段>" tmp/stages/<段>-pr.md` の 1 本にまとめてあり、Bash の `run_in_background` で流す。CI が終わるとこのタスクが終わり、その知らせで司令塔が起きる。見張りのタスクが動いていない状態で「CI 待ち」と言ってターンを終えない。誰にも起こされず、CI が落ちても止まったままになる（W4b-2 では 1 時間半止まった）。直しのあとに同じブランチへ push するときも、同じスクリプトを使う
 
 3. すべて通ったら、main を早送りで進める。HEAD は PR の先頭と同じコミットなので、GitHub は PR をマージ済みにする。main で CI がもう一度流れ、通ると `deploy` が本番のビルドを頼む
 
