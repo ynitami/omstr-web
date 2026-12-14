@@ -182,6 +182,12 @@ pub fn is_georeferenced(state: &DocumentState) -> bool {
 }
 
 impl CanvasSession {
+    fn open_the_custom_page_to_make_a_symbol(&mut self, slot: DockSlot, failure: Option<&str>) {
+        if failure.is_some() && slot == DockSlot::Custom {
+            self.show_entry(omstr_edit::document_state::pages::PageEntry::Outline(omstr_edit::document_state::pages::SidebarPage::Custom));
+        }
+    }
+
     fn sourced_hits(&self, point: MapPoint, tolerance: f64) -> Result<CanvasHits, JsError> {
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
@@ -238,6 +244,7 @@ impl CanvasSession {
             controls: self.controls_page_view(),
             course_settings: self.course_settings_view(),
             georeference: self.georeference_page_view(),
+            custom: self.custom_page_view(),
             legend: canvas_legend(state).into_iter().map(|(gesture, effect)| LegendItemView { gesture, effect }).collect(),
             tracing: state.tracing().is_some(),
         }
@@ -285,9 +292,13 @@ impl CanvasSession {
 
     pub fn release(&mut self) -> String {
         let pressed_at = self.state.pending_press().map(|press| press.point);
+        let pressed_custom = self.state.pending_press().and_then(|press| press.custom_object.clone());
         let outcome = self.state.press_up();
         if let (Some(LaterCall { work: LaterWork::RegistrationClick, .. }), Some(point)) = (outcome.later(), pressed_at) {
             self.state.registration_click(point);
+        }
+        if pressed_custom.is_some() && self.state.selected_custom_object() == pressed_custom.as_ref() {
+            self.show_entry(omstr_edit::document_state::pages::PageEntry::Canvas(omstr_edit::document_state::pages::CanvasPick::CustomObject));
         }
         self.after_change();
         to_json(&outcome_view(&outcome))
@@ -335,9 +346,7 @@ impl CanvasSession {
     pub fn choose_slot(&mut self, name: &str) -> Result<Option<String>, JsError> {
         let slot = DockSlot::named(name).ok_or_else(|| JsError::new(&format!("台の道具 {name} は無い")))?;
         let failure = self.choosing_tool(|session| dock::choose(slot, &mut session.state, &session.dock_choices));
-        if failure.is_some() && slot == DockSlot::Custom {
-            self.show_entry(omstr_edit::document_state::pages::PageEntry::Outline(omstr_edit::document_state::pages::SidebarPage::Custom));
-        }
+        self.open_the_custom_page_to_make_a_symbol(slot, failure);
         self.after_change();
         Ok(failure.map(str::to_string))
     }
@@ -345,6 +354,7 @@ impl CanvasSession {
     pub fn pin_slot(&mut self, name: &str) -> Result<Option<String>, JsError> {
         let slot = DockSlot::named(name).ok_or_else(|| JsError::new(&format!("台の道具 {name} は無い")))?;
         let failure = self.choosing_tool(|session| dock::pin(slot, &mut session.state, &session.dock_choices));
+        self.open_the_custom_page_to_make_a_symbol(slot, failure);
         self.after_change();
         Ok(failure.map(str::to_string))
     }
@@ -352,7 +362,11 @@ impl CanvasSession {
     pub fn letter_key(&mut self, key: &str) -> String {
         let mut characters = key.chars();
         let (Some(character), None) = (characters.next(), characters.next()) else { return to_json(&LetterKeyView { taken: false, failure: None }) };
+        let pressed = character.to_uppercase().next().and_then(|key| DockSlot::shown(&self.state).iter().copied().find(|slot| slot.key() == key));
         let result = self.choosing_tool(|session| dock::press_key(character, &mut session.state, &session.dock_choices));
+        if let (Some(slot), Some(failure)) = (pressed, result) {
+            self.open_the_custom_page_to_make_a_symbol(slot, failure);
+        }
         self.after_change();
         to_json(&match result {
             Some(failure) => LetterKeyView { taken: true, failure: failure.map(str::to_owned) },

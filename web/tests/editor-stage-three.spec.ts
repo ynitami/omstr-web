@@ -1,4 +1,6 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { screensDir } from "./support/environment.ts";
 import { clickMap, drawn, enterStage, launchWithProject, mapState, pageOf, syntheticEvent, type Point } from "./support/mapPage.ts";
 import { anchors, apartFromTheLastClick, distanceToPath, dragFrom, expectSelection, legendPairs, legOf, legPath, lengthOf, pointAlong, STAGE_THREE_SELECT_LEGEND_FROM_SWIFT, storedProject } from "./support/legGrips.ts";
 
@@ -72,6 +74,7 @@ test.describe("段階 3 の取っ手", () => {
       expect(await anchors(pane, "bend")).toEqual(await bends(pane));
       expect(await anchors(pane, "plus")).toHaveLength(2);
       expect(await legendPairs(pane)).toEqual(STAGE_THREE_SELECT_LEGEND_FROM_SWIFT);
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-stage-three-handles.png`) });
     } finally {
       await projects.close();
     }

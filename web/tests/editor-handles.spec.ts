@@ -1,4 +1,6 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { screensDir } from "./support/environment.ts";
 import { chooseSlot, clickMap, drawn, launchWithProject, mapState, type Point } from "./support/mapPage.ts";
 import { anchors, apartFromTheLastClick, BEND_AT, bendsOf, distance, distanceToPath, dragFrom, expectSelection, gripProject, handlesOf, hoverMap, LEG_MIDDLE, legPath, lengthOf, openGrips, storedProject, type Handle } from "./support/legGrips.ts";
 
@@ -50,6 +52,7 @@ test.describe("取っ手", () => {
       const drawnHandles = await anchors(pane, "handle");
       expect(drawnHandles).toHaveLength(2);
       for (const each of handles) expect(drawnHandles.some((at) => distance(at, each.position) < 1e-6), JSON.stringify(each)).toBe(true);
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-leg-handles-and-pluses.png`) });
       expect(await anchors(pane, "handle-line")).toHaveLength(0);
       expect((await pane.evaluate(() => window.omstrEditorTesting!.overlayKinds())).filter((kind) => kind === "handle-line")).toHaveLength(2);
 

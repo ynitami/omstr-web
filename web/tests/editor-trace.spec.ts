@@ -1,4 +1,6 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { screensDir } from "./support/environment.ts";
 import { chooseSlot, clickMap, drawn, enterStage, forkedRelayEvent, importProject, launchWithProject, mapState, openInEditor, pageOf, type Point } from "./support/mapPage.ts";
 import { launchProjects } from "./support/projects.ts";
 import { anchors, arc, CURVE_LEGEND_FROM_SWIFT, legendPairs, bendsOf, distance, distanceToPath, dragFrom, expectSelection, gripProject, hoverMap, legOf, legPath, lengthOf, openGrips, pointAlong, storedProject } from "./support/legGrips.ts";
@@ -110,6 +112,7 @@ test.describe("なぞり", () => {
       test.info().annotations.push({ type: "trace-bend-counts", description: JSON.stringify({ devicePixelRatio: await pane.evaluate(() => window.devicePixelRatio), expected }) });
       await expectSelection(pane, { kind: "leg", ...LEG_31_32 });
       expect((await card(pane))?.kind).toBe("trace");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-trace-card.png`) });
       expect(await undoName(pane)).toBe("レッグをなぞる");
       expect(await bendsOf(pane)).toHaveLength(expected.normal);
       expect((await pathMiddle(pane)).y).toBeLessThan(-26);
@@ -245,6 +248,7 @@ test.describe("なぞり", () => {
       await sendTrace(pane, TRACE_31_32, { release: false });
       expect((await mapState(pane)).tracing).toBe(true);
       expect(await pane.evaluate(() => window.omstrEditorTesting!.overlayKinds())).toContain("trace-target");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-trace-in-progress-with-legend-and-status.png`) });
       await pane.keyboard.press("Escape");
       await drawn(pane);
       expect((await mapState(pane)).tracing).toBe(false);

@@ -28,6 +28,7 @@ import { rememberPlace } from "./placeMemory";
 import { PointerInput } from "./pointerInput";
 import { cardPointsOf, descriptionGridOf, goToFinding, ocadUnderlayFacts } from "./sessionAnswers";
 import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
+import { customPageView } from "./customPage";
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson, GridReferenceJson } from "./wasmTypes";
 
@@ -111,6 +112,30 @@ export class Editor {
           return refusal ?? null;
         },
         removePoint: (id) => this.change((session) => session.remove_georeference_point(id)),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
+      custom: customPageView({
+        addColor: () => this.change((session) => session.add_custom_color()),
+        renameColor: (id, name) => this.change((session) => session.rename_custom_color(id, name)),
+        setColorRgb: (id, rgb) => this.change((session) => session.set_custom_color_rgb(id, rgb)),
+        setColorTier: (id, tier) => this.change((session) => session.set_custom_color_tier(id, tier)),
+        shiftColor: (id, upward) => this.change((session) => session.shift_custom_color(id, upward)),
+        removeColor: (id) => this.change((session) => session.remove_custom_color(id)),
+        addSymbol: (shape) => this.change((session) => session.add_custom_symbol(shape)),
+        removeSymbol: (id) => this.change((session) => session.remove_custom_symbol(id)),
+        renameSymbol: (id, name) => this.change((session) => session.rename_custom_symbol(id, name)),
+        placeSymbol: (id) => this.look((session) => session.place_custom_symbol(id)),
+        setSymbolColor: (id, part, color) => this.change((session) => session.set_custom_symbol_color(id, part, color)),
+        setSymbolNumber: (id, part, value) => this.change((session) => session.set_custom_symbol_number(id, part, value)),
+        setSymbolToggle: (id, part, on) => this.change((session) => session.set_custom_symbol_toggle(id, part, on)),
+        setSymbolFont: (id, fontName) => this.change((session) => session.set_custom_symbol_font(id, fontName)),
+        setTextDraft: (text) => this.document.look((session) => session.set_custom_text_draft(text)),
+        setObjectText: (text) => this.change((session) => session.set_custom_object_text(text)),
+        setObjectAlignment: (alignment) => this.change((session) => session.set_custom_object_alignment(alignment)),
+        setObjectRotation: (degrees) => this.change((session) => session.set_custom_object_rotation(degrees)),
+        setObjectOnEveryCourse: (every) => this.change((session) => session.set_custom_object_on_every_course(every)),
+        setObjectOnCourse: (course, shown) => this.change((session) => session.set_custom_object_on_course(course, shown)),
+        removeObject: () => this.change((session) => session.remove_selected_custom_object()),
         toggleInfo: (topic) => this.toggleInfo(topic),
       }),
       findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)),

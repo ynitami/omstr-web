@@ -138,6 +138,10 @@
       .segmented button:first-child { border-radius: 4px 0 0 4px; }
       .segmented button:last-child { border-radius: 0 4px 4px 0; }
       .segmented button[aria-pressed="true"] { background: var(--accent); color: white; }
+      .custom-color-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 4px 0; }
+      .custom-color-row input[type="color"] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; }
+      .custom-symbol-line { display: flex; gap: 6px; align-items: center; padding: 4px 0; }
+      .custom-symbol-line > button:first-child { flex: 1 1 auto; min-width: 0; text-align: left; background: none; border: none; padding: 0; }
       .georeference-row { display: grid; grid-template-columns: 1.5em 1fr auto auto; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
       .symbol-tile[data-highlighted="true"] { border-color: var(--accent); }
       .symbol-number { font-weight: 600; font-variant-numeric: tabular-nums; }

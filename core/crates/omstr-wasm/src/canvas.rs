@@ -46,6 +46,7 @@ use crate::dock::DockChoices;
 
 pub mod card;
 pub mod course_pages;
+pub mod custom_page;
 pub mod descriptions;
 pub mod editor;
 pub mod georeference_page;

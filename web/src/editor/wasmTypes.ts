@@ -52,6 +52,26 @@ export type ControlsPageJson = { rows: Array<ControlRowJson>, summary: string | 
 
 export type GeoreferencePageJson = { manual: boolean, status: string, rows: Array<GeoreferenceRowJson>, placing: boolean, pending: [number, number] | null, };
 
+export type CustomPageJson = { tiers: Array<CustomTierJson>, colors: Array<CustomColorRowJson>, belowUnderlayNotice: string | null, shapes: Array<CustomShapeJson>, symbols: Array<CustomSymbolRowJson>, selected: CustomObjectEditorJson | null, substitutedFonts: Array<string>, };
+
+export type CustomTierJson = { name: string, label: string, shortLabel: string, };
+
+export type CustomColorRowJson = { id: string, name: string, rgb: string, tier: string, canRaise: boolean, canLower: boolean, };
+
+export type CustomShapeJson = { name: string, label: string, };
+
+export type CustomColorChoiceJson = { title: string, part: string, chosen: string | null, optional: boolean, };
+
+export type CustomNumberJson = { title: string, part: string, value: number, unit: string, };
+
+export type CustomToggleJson = { title: string, part: string, on: boolean, };
+
+export type CustomSymbolRowJson = { id: string, name: string, shape: string, shapeLabel: string, placing: boolean, colors: Array<CustomColorChoiceJson>, numbers: Array<CustomNumberJson>, toggles: Array<CustomToggleJson>, fontName: string | null, textDraft: string | null, };
+
+export type CustomObjectEditorJson = { id: string, caption: string, text: string | null, alignment: string | null, alignments: Array<CustomShapeJson>, rotationDegrees: number, allCourses: boolean, courses: Array<CustomCourseChoiceJson>, };
+
+export type CustomCourseChoiceJson = { id: string, name: string, shown: boolean, };
+
 export type GeoreferenceRowJson = { id: string, map: [number, number], coordinate: string, residual: string | null, };
 
 export type CourseSettingsJson = { name: string, printScale: number, printScales: number[], climb: number | null, lengthMetres: number | null, finishInstruction: DescriptionCellJson | null, finishLength: number | null, };
@@ -72,7 +92,7 @@ export type LegCardJson = { title: string, metres: number | null, alongPath: boo
 
 export type CardPointsJson = { anchor: [number, number] | null, keepsVisible: Array<[number, number]>, keepsVisibleFirst: Array<[number, number]>, };
 
-export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, legend: Array<LegendItemJson>, tracing: boolean, };
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 

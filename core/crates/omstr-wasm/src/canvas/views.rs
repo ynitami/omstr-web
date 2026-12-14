@@ -163,6 +163,7 @@ pub struct EditorStateView {
     pub controls: ControlsPageView,
     pub course_settings: Option<CourseSettingsView>,
     pub georeference: GeoreferencePageView,
+    pub custom: Option<CustomPageView>,
     pub legend: Vec<LegendItemView>,
     pub tracing: bool,
 }
@@ -173,6 +174,116 @@ pub struct EditorStateView {
 pub struct LegendItemView {
     pub gesture: &'static str,
     pub effect: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomPageView {
+    pub tiers: Vec<CustomTierView>,
+    pub colors: Vec<CustomColorRowView>,
+    pub below_underlay_notice: Option<String>,
+    pub shapes: Vec<CustomShapeView>,
+    pub symbols: Vec<CustomSymbolRowView>,
+    pub selected: Option<CustomObjectEditorView>,
+    pub substituted_fonts: Vec<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomTierJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomTierView {
+    pub name: &'static str,
+    pub label: &'static str,
+    pub short_label: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomColorRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomColorRowView {
+    pub id: String,
+    pub name: String,
+    pub rgb: String,
+    pub tier: &'static str,
+    pub can_raise: bool,
+    pub can_lower: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomShapeJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomShapeView {
+    pub name: &'static str,
+    pub label: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomColorChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomColorChoiceView {
+    pub title: &'static str,
+    pub part: &'static str,
+    pub chosen: Option<String>,
+    pub optional: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomNumberJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomNumberView {
+    pub title: &'static str,
+    pub part: &'static str,
+    pub value: f64,
+    pub unit: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomToggleJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomToggleView {
+    pub title: &'static str,
+    pub part: &'static str,
+    pub on: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomSymbolRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomSymbolRowView {
+    pub id: String,
+    pub name: String,
+    pub shape: &'static str,
+    pub shape_label: &'static str,
+    pub placing: bool,
+    pub colors: Vec<CustomColorChoiceView>,
+    pub numbers: Vec<CustomNumberView>,
+    pub toggles: Vec<CustomToggleView>,
+    pub font_name: Option<String>,
+    pub text_draft: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomObjectEditorJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomObjectEditorView {
+    pub id: String,
+    pub caption: String,
+    pub text: Option<String>,
+    pub alignment: Option<&'static str>,
+    pub alignments: Vec<CustomShapeView>,
+    pub rotation_degrees: f64,
+    pub all_courses: bool,
+    pub courses: Vec<CustomCourseChoiceView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CustomCourseChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CustomCourseChoiceView {
+    pub id: String,
+    pub name: String,
+    pub shown: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -679,6 +790,16 @@ mod generated_typescript {
             ControlRowView::decl(&config),
             ControlsPageView::decl(&config),
             GeoreferencePageView::decl(&config),
+            CustomPageView::decl(&config),
+            CustomTierView::decl(&config),
+            CustomColorRowView::decl(&config),
+            CustomShapeView::decl(&config),
+            CustomColorChoiceView::decl(&config),
+            CustomNumberView::decl(&config),
+            CustomToggleView::decl(&config),
+            CustomSymbolRowView::decl(&config),
+            CustomObjectEditorView::decl(&config),
+            CustomCourseChoiceView::decl(&config),
             GeoreferenceRowView::decl(&config),
             CourseSettingsView::decl(&config),
             CardKindView::decl(&config),
