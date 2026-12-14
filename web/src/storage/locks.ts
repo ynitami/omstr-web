@@ -7,6 +7,12 @@ export const projectLockName = (id: ProjectId) => `omstr-project:${id}`;
 
 export const runsLockName = (id: ProjectId) => `omstr-runs:${id}`;
 
+const projectFilesLockName = (id: ProjectId) => `omstr-project-files:${id}`;
+
+export function withProjectFiles<T>(id: ProjectId, mode: LockMode, work: () => Promise<T>): Promise<T> {
+  return navigator.locks.request(projectFilesLockName(id), { mode }, work);
+}
+
 export function withLayoutShared<T>(work: () => Promise<T>): Promise<T> {
   return navigator.locks.request(LAYOUT_LOCK, { mode: "shared" }, work);
 }

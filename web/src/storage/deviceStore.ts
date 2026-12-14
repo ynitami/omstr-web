@@ -1,4 +1,4 @@
-import { withLayoutExclusive, withLayoutShared } from "./locks";
+import { withLayoutExclusive, withLayoutShared, withProjectFiles } from "./locks";
 import {
   newMeta,
   sortedListings,
@@ -157,8 +157,12 @@ export class DeviceProjectStore implements ProjectStore {
     return { folder, meta };
   }
 
+  private inProject<T>(id: ProjectId, mode: LockMode, work: (found: { folder: FileSystemDirectoryHandle; meta: ProjectMeta }) => Promise<T>): Promise<T> {
+    return this.underLayout((projects) => withProjectFiles(id, mode, async () => work(await this.projectFolder(projects, id))));
+  }
+
   inProjectFolder<T>(id: ProjectId, work: (folder: FileSystemDirectoryHandle) => Promise<T>): Promise<T> {
-    return this.underLayout(async (projects) => work((await this.projectFolder(projects, id)).folder));
+    return this.inProject(id, "shared", ({ folder }) => work(folder));
   }
 
   list(): Promise<ProjectListing[]> {
@@ -200,15 +204,11 @@ export class DeviceProjectStore implements ProjectStore {
   }
 
   read(id: ProjectId): Promise<StoredProject> {
-    return this.underLayout(async (projects) => {
-      const { folder, meta } = await this.projectFolder(projects, id);
-      return { meta, projectJson: await readBytes(folder, meta.projectFile) };
-    });
+    return this.inProject(id, "shared", async ({ folder, meta }) => ({ meta, projectJson: await readBytes(folder, meta.projectFile) }));
   }
 
   readMap(id: ProjectId, underlayId: string): Promise<Uint8Array | null> {
-    return this.underLayout(async (projects) => {
-      const { folder, meta } = await this.projectFolder(projects, id);
+    return this.inProject(id, "shared", async ({ folder, meta }) => {
       const name = meta.maps[underlayId];
       if (!name) return null;
       return readBytes(await folder.getDirectoryHandle(MAPS_FOLDER), name);
@@ -216,8 +216,7 @@ export class DeviceProjectStore implements ProjectStore {
   }
 
   saveProject(id: ProjectId, projectJson: Uint8Array, change: MetaChange): Promise<ProjectMeta> {
-    return this.underLayout(async (projects) => {
-      const { folder, meta } = await this.projectFolder(projects, id);
+    return this.inProject(id, "exclusive", async ({ folder, meta }) => {
       const projectFile = projectFileName(generationOf(meta.projectFile) + 1);
       await writeFile(folder, projectFile, projectJson);
       await this.faults.afterProjectFile?.();
@@ -231,8 +230,7 @@ export class DeviceProjectStore implements ProjectStore {
   }
 
   updateMeta(id: ProjectId, change: MetaChange): Promise<ProjectMeta> {
-    return this.underLayout(async (projects) => {
-      const { folder, meta } = await this.projectFolder(projects, id);
+    return this.inProject(id, "exclusive", async ({ folder, meta }) => {
       const updated: ProjectMeta = { ...meta, ...change };
       await writeFile(folder, META_FILE, JSON.stringify(updated, null, 2));
       return updated;
@@ -240,8 +238,7 @@ export class DeviceProjectStore implements ProjectStore {
   }
 
   putMap(id: ProjectId, underlayId: string, bytes: Uint8Array, change: MetaChange): Promise<ProjectMeta> {
-    return this.underLayout(async (projects) => {
-      const { folder, meta } = await this.projectFolder(projects, id);
+    return this.inProject(id, "exclusive", async ({ folder, meta }) => {
       const mapsFolder = await folder.getDirectoryHandle(MAPS_FOLDER, { create: true });
       await writeFile(mapsFolder, mapFileName(underlayId), bytes);
       const updated: ProjectMeta = { ...meta, ...change, maps: { ...meta.maps, [underlayId]: mapFileName(underlayId) } };
@@ -251,10 +248,12 @@ export class DeviceProjectStore implements ProjectStore {
   }
 
   remove(id: ProjectId): Promise<void> {
-    return this.underLayout(async (projects) => {
-      const folder = await projects.getDirectoryHandle(id);
-      await folder.removeEntry(META_FILE);
-      await projects.removeEntry(id, { recursive: true });
-    });
+    return this.underLayout((projects) =>
+      withProjectFiles(id, "exclusive", async () => {
+        const folder = await projects.getDirectoryHandle(id);
+        await folder.removeEntry(META_FILE);
+        await projects.removeEntry(id, { recursive: true });
+      }),
+    );
   }
 }
