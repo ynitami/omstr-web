@@ -23,6 +23,7 @@ import {
   swiftFolder,
   syntheticMap,
   testing,
+  waitReady,
   writeOpfsFiles,
 } from "./support/projects.ts";
 
@@ -280,8 +281,10 @@ for (const opened of ["projects", "editor"] as const) {
         dialogs.push(dialog.message());
         void dialog.dismiss();
       });
-      if (opened === "projects") await window.page.reload();
-      else await openInEditor(window.page, 0);
+      if (opened === "projects") {
+        await window.page.reload();
+        await waitReady(window.page);
+      } else await openInEditor(window.page, 0);
       await expect.poll(async () => Object.keys(await opfsSnapshot(window.page)).filter((path) => path.startsWith("v-prototype/"))).toEqual([]);
       if (opened === "projects") await expect(listItems(window.page)).toHaveCount(1);
       expect(dialogs).toEqual([]);
