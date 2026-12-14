@@ -25,7 +25,7 @@
 
 ## 5. 配信の前の確かめ（W0a が完了してから）
 
-配信は Cloudflare Pages が行う。司令塔は GitHub の非公開リポジトリ `ynitami/omstr-web` に段のブランチを push して PR を作り、CI が通ったら main を進めるだけで、Cloudflare にはログインしない。`wrangler` も API トークンも使わない。push する前に、Cloudflare が作るのと同じ中身を手元でビルドし、地図が入らないことを確かめる。
+配信は Cloudflare Pages が行う。司令塔は GitHub の公開リポジトリ `ynitami/omstr-web` に段のブランチを push して PR を作り、CI が通ったら main を進めるだけで、Cloudflare にはログインしない。`wrangler` も API トークンも使わない。push する前に、Cloudflare が作るのと同じ中身を手元でビルドし、地図が入らないことを確かめる。
 
 コマンドが 0 以外で終わったら、そこで止めて push しない。記録のコミットの本文に止まった所と出力の要点を書く。段の完了は妨げない。
 

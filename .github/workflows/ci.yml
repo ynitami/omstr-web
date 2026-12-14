@@ -14,6 +14,8 @@ on:
       - ".claude/**"
       - "CLAUDE.md"
       - "README.md"
+  schedule:
+    - cron: "0 18 * * 0"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -28,6 +30,7 @@ env:
 
 jobs:
   rust:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -59,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON(github.event_name == 'push' && '["chromium", "webkit"]' || '["chromium"]') }}
+        browser: ${{ fromJSON(github.event_name == 'push' && '["webkit"]' || '["chromium"]') }}
     env:
       OMSTR_TOOLS_DIR: ${{ github.workspace }}/tmp/tools
     steps:
@@ -92,10 +95,18 @@ jobs:
 
   test:
     needs: [rust, web]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: echo "Rust と画面のテストが通った"
+      - name: Rust と画面のテストが通った（main への push では Rust を PR で通った結果に任せる）
+        if: ${{ needs.web.result == 'success' && (needs.rust.result == 'success' || (github.event_name == 'push' && needs.rust.result == 'skipped')) }}
+        run: echo "Rust と画面のテストが通った"
+      - name: Rust か画面のテストが通っていない
+        if: ${{ !(needs.web.result == 'success' && (needs.rust.result == 'success' || (github.event_name == 'push' && needs.rust.result == 'skipped'))) }}
+        run: |
+          echo "::error::rust=${{ needs.rust.result }} web=${{ needs.web.result }}"
+          exit 1
 
   deploy:
     needs: test
