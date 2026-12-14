@@ -6,7 +6,7 @@ import type { FrameCosts } from "./frameCosts";
 import { elements } from "./editorElements";
 import { naturalLabelWidth } from "./pageForm";
 import type { CheckHold } from "./everyCourseCheck";
-import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt } from "./sessionAnswers";
+import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt, traceBendCounts } from "./sessionAnswers";
 
 export function editorTesting(editor: Editor) {
   return {
@@ -34,7 +34,18 @@ export function editorTesting(editor: Editor) {
     report: () => editor.report,
     saveNow: () => editor.saveNow(),
     hoverAt: () => editor.hoverAt,
-    overlayKinds: () => editor.overlayKinds,
+    overlayKinds: () => editor.overlayItems.map((item) => item.kind),
+    overlayAnchors: (kind: string) =>
+      editor.overlayItems
+        .filter((item) => item.kind === kind)
+        .flatMap((item) => item.parts.flatMap((part) => (part.anchor ? [{ x: part.anchor[0], y: part.anchor[1] }] : []))),
+    overlayMarks: (kind: string) =>
+      editor.overlayItems
+        .filter((item) => item.kind === kind)
+        .flatMap((item) => item.parts.flatMap((part) => {
+          const ends = part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [{ x: command[1], y: command[2] }] : []));
+          return part.anchor && ends.length >= 2 ? [{ anchor: { x: part.anchor[0], y: part.anchor[1] }, from: ends[0], to: ends.at(-1)! }] : [];
+        })),
     show: (course: string | null, overview: boolean) => {
       editor.document.look((session) => session.show(course ?? undefined, overview));
       editor.refresh();
@@ -63,6 +74,7 @@ export function editorProbe(project: ProjectSession, editor: Editor, costs: Fram
     },
     layersAgainstRebuilt: () => layersAgainstRebuilt(editor.session),
     plusesAgainstRebuilt: () => plusesAgainstRebuilt(editor.session, pickTolerance(editor.view.canvasView)),
+    traceBendCounts: (from: string, to: string, points: MapPoint[], mapPerPoint: number) => traceBendCounts(editor.session, from, to, points, mapPerPoint),
     refusedWhileSourced: (): string[] => {
       const calls: [string, () => unknown][] = [
         ["projectJson", () => project.projectJson()],

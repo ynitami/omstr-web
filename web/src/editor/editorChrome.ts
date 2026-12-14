@@ -130,6 +130,7 @@ export class EditorChrome {
     elements.pageMenu.value = state.page.name;
     elements.findingsButton.setAttribute("aria-pressed", String(state.page.name === "findings"));
     this.renderDock(state);
+    this.renderLegend(state);
     this.renderStatus(state);
     this.renderRegistrationBand();
     hint.textContent = editor.failure ?? state.message?.text ?? state.pressNote ?? state.tool.modeTitle;
@@ -189,6 +190,23 @@ export class EditorChrome {
         button.addEventListener("click", () => this.chooseSlot(slot.name));
         button.addEventListener("dblclick", () => this.pinSlot(slot.name));
         return button;
+      }),
+    );
+  }
+
+  private renderLegend(state: EditorStateJson): void {
+    const shown = JSON.stringify(state.legend);
+    const legend = elements.dockLegend;
+    if (legend.dataset.shown === shown) return;
+    legend.dataset.shown = shown;
+    legend.hidden = state.legend.length === 0;
+    legend.replaceChildren(
+      ...state.legend.map(({ gesture, effect }) => {
+        const item = document.createElement("span");
+        item.className = "legend-item";
+        item.dataset.testid = "legend-item";
+        item.append(Object.assign(document.createElement("span"), { className: "legend-gesture", textContent: gesture }), Object.assign(document.createElement("span"), { className: "legend-effect", textContent: effect }));
+        return item;
       }),
     );
   }

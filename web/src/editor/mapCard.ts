@@ -3,7 +3,7 @@ import { cardFrame, revealShift, sampled, type CardSurroundings, type Offset, ty
 import { descriptionCell } from "./coursePages";
 import { descriptionGrid } from "./descriptionGrid";
 import { button } from "./pageForm";
-import type { CardDescriptionJson, CardJson, CardPointsJson, DescriptionCellJson, DescriptionGridJson, LegCardJson } from "./wasmTypes";
+import type { CardDescriptionJson, CardJson, CardPointsJson, DescriptionCellJson, DescriptionGridJson, LegCardJson, TraceCardJson } from "./wasmTypes";
 
 export const CARD_WIDTH = 300;
 export const MAP_INSET = 12;
@@ -22,6 +22,7 @@ export type CardActions = {
   straighten(): void;
   clearGaps(): void;
   setOnlyCurrentCourse(only: boolean): void;
+  chooseTraceTolerance(name: string): void;
   setCode(text: string): string | null;
   selectField(column: string): void;
   chooseSymbol(column: string, id: string): void;
@@ -245,7 +246,27 @@ function legEditor(leg: LegCardJson, which: "subject" | "previous", actions: Car
   return box;
 }
 
+function traceBody(trace: TraceCardJson, actions: CardActions): HTMLElement[] {
+  const tolerances = row(
+    ...trace.tolerances.map((tolerance) => {
+      const choose = button(tolerance.title, `trace-tolerance-${tolerance.name}`, () => actions.chooseTraceTolerance(tolerance.name));
+      choose.setAttribute("aria-pressed", String(tolerance.chosen));
+      if (tolerance.chosen) choose.className = "prominent";
+      return choose;
+    }),
+  );
+  const parts = [line("なぞった形への沿い方", "card-caption"), tolerances, line(trace.summary, "card-line", "trace-summary")];
+  if (trace.notice !== null) {
+    const notice = line(trace.notice, "card-note", "trace-notices");
+    notice.title = trace.noticeDetail ?? "";
+    parts.push(notice);
+  }
+  parts.push(line("次の操作までは、なぞった跡から作り直せます。取り消し（⌘Z）1 回でなぞる前に戻ります", "card-note"));
+  return parts;
+}
+
 function cardBody(card: CardJson, actions: CardActions): HTMLElement[] {
+  if (card.kind === "trace") return card.trace ? traceBody(card.trace, actions) : [];
   if (card.kind === "otherStage") {
     const go = button(`段階 ${card.ownerStage} で直す →`, "card-go-to-stage", () => actions.goToStage());
     go.className = "prominent";

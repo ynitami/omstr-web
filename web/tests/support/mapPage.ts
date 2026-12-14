@@ -251,6 +251,8 @@ declare global {
       loadedUnderlays(): string[];
       hoverAt(): Point | null;
       overlayKinds(): string[];
+      overlayAnchors(kind: string): Point[];
+      overlayMarks(kind: string): { anchor: Point; from: Point; to: Point }[];
       show(course: string | null, overview: boolean): void;
     };
     omstrEditorProbe?: {
@@ -262,6 +264,7 @@ declare global {
       drawnAgainstRebuilt(): { drawn: unknown[]; rebuilt: unknown[] } | null;
       layersAgainstRebuilt(): { drawn: string[]; differing: string[] };
       plusesAgainstRebuilt(): { kept: number[][]; rebuilt: number[][] };
+      traceBendCounts(from: string, to: string, points: Point[], mapPerPoint: number): number[];
     };
   }
 }

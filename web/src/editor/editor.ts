@@ -4,7 +4,7 @@ import { liveWorkerCount } from "../heavy/runInWorker";
 import { backingSize, mapPoint, type CanvasView, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
 import { underlaysOf, type MapRenderer } from "../canvas/mapRenderer";
 import { contentHash, openUnderlay } from "../heavy/underlays";
-import { paintOverlay } from "../canvas/overlayPainter";
+import { paintOverlay, type OverlayItem } from "../canvas/overlayPainter";
 import type { ProjectSession } from "../storage/projectSession";
 import { projectsUrl } from "../routes";
 import { EditorChrome } from "./editorChrome";
@@ -44,7 +44,7 @@ export class Editor {
   hoverAt: MapPoint | null = null;
   spaceHeld = false;
   report: EveryCourseReport | null = null;
-  overlayKinds: string[] = [];
+  overlayItems: OverlayItem[] = [];
   relayering: Promise<void> = Promise.resolve();
   private frameRequested = false;
   private missingCharacters = 0;
@@ -144,6 +144,7 @@ export class Editor {
         straighten: () => this.change((session) => session.card_straighten_leg()),
         clearGaps: () => this.change((session) => session.card_clear_leg_gaps()),
         setOnlyCurrentCourse: (only) => this.change((session) => session.set_card_special_only_current(only)),
+        chooseTraceTolerance: (name) => this.change((session) => session.choose_trace_tolerance(name)),
         setCode: (text) => {
           const refusal = this.document.edit((session) => session.set_card_code(text)) ?? null;
           this.refresh();
@@ -315,14 +316,14 @@ export class Editor {
     });
   }
 
-  private cardVisible(view: CanvasView): Rect {
+  unobstructed(view: CanvasView = this.view.canvasView): Rect {
     const obstructions = this.obstructions();
     return { x: MAP_INSET, y: obstructions.top, width: view.cssWidth - 2 * MAP_INSET, height: view.cssHeight - obstructions.top - obstructions.bottom };
   }
 
   private placeCard(): CanvasView {
     const before = this.view.canvasView;
-    const visible = this.cardVisible(before);
+    const visible = this.unobstructed(before);
     const shift = this.card.revealShift(before, visible);
     if (shift) this.view.setViewport(mapPoint(before, { x: before.cssWidth / 2 - shift.x, y: before.cssHeight / 2 - shift.y }), before.pointsPerMm);
     const view = this.view.canvasView;
@@ -348,7 +349,7 @@ export class Editor {
       overlayCanvas.height = backing.height;
     }
     this.costs.measure("paint", () => paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items));
-    this.overlayKinds = items.map((item) => item.kind);
+    this.overlayItems = items;
     this.costs.drawn({ view, hoverAt, items });
     document.body.dataset.frames = String(Number(document.body.dataset.frames ?? "0") + 1);
   }

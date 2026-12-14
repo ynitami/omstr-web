@@ -2,7 +2,8 @@ use omstr_edit::course_layouts::CourseLayouts;
 use omstr_edit::map_press::PressInput;
 use omstr_edit::mask_editing::add_mask_edit;
 use omstr_model::course_mask::{MaskEdit, MaskEditID, MaskEditOperation, MaskShape};
-use omstr_model::event::CourseID;
+use omstr_edit::leg_trace::{LegTrace, TraceTolerance};
+use omstr_model::event::{CourseControlID, CourseID};
 use omstr_model::north_lines::NorthLineSymbols;
 use omstr_model::primitives::{MapPoint, MapRect};
 use omstr_export::canvas_scene::{CanvasCache, TileLayer};
@@ -40,6 +41,14 @@ impl CanvasProbe {
         let outcome = session.state.press_up();
         session.cache.refresh(&session.state);
         Ok(format!("hits {hits}\noutcome {outcome:?}\nselection {:?}", session.state.selection()))
+    }
+
+    pub fn trace_bend_counts(session: &CanvasSession, from: &str, to: &str, points: Vec<f64>, map_per_point: f64) -> Vec<u32> {
+        let view = session.state.view();
+        let (Some(start), Some(end)) = (view.trace_circle(&CourseControlID::new(from)), view.trace_circle(&CourseControlID::new(to))) else { return Vec::new() };
+        let points = points.as_chunks::<2>().0.iter().map(|&[x, y]| MapPoint::new(x, y)).collect();
+        let Some(fits) = LegTrace::new(points, map_per_point, start, end).fitted() else { return Vec::new() };
+        TraceTolerance::ALL_CASES.iter().map(|&tolerance| u32::try_from(fits[tolerance].bends.len()).unwrap_or(u32::MAX)).collect()
     }
 
     pub fn press_up(session: &mut CanvasSession) -> String {

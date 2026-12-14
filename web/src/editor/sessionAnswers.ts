@@ -77,3 +77,7 @@ export function plusesAgainstRebuilt(session: CanvasSession, tolerance: number):
 export function layersAgainstRebuilt(session: CanvasSession): { drawn: string[]; differing: string[] } {
   return JSON.parse(CanvasProbe.layers_against_rebuilt(session));
 }
+
+export function traceBendCounts(session: CanvasSession, from: string, to: string, points: MapPoint[], mapPerPoint: number): number[] {
+  return Array.from(CanvasProbe.trace_bend_counts(session, from, to, new Float64Array(points.flatMap((point) => [point.x, point.y])), mapPerPoint));
+}

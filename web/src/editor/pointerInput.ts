@@ -1,5 +1,6 @@
-import { pickTolerance, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
+import { mapPoint, pickTolerance, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
 import { ClickCounter } from "./clickCount";
+import { EDGE_INTERVAL_MS, edgeStep, isStill } from "./edgeScroll";
 import type { Editor } from "./editor";
 import { elements } from "./editorElements";
 
@@ -17,6 +18,8 @@ export class PointerInput {
   private controlClickOpenedMenu = false;
   private gestureScale = 1;
   private readonly clicks = new ClickCounter();
+  private edgeTimer: number | null = null;
+  private edgePoint: ScreenPoint | null = null;
 
   constructor(private readonly editor: Editor) {}
 
@@ -90,6 +93,7 @@ export class PointerInput {
       editor.costs.measure("white_triangles", () => editor.renderer.refreshWhite(editor.session));
       if (!press.panning) {
         editor.refresh();
+        this.followTraceToEdge(screen);
         return;
       }
     }
@@ -145,7 +149,34 @@ export class PointerInput {
     this.editor.requestFrame();
   }
 
+  private followTraceToEdge(screen: ScreenPoint): void {
+    if (!this.editor.state.tracing || isStill(edgeStep(screen, this.editor.unobstructed()))) return this.stopEdgeScroll();
+    this.edgePoint = screen;
+    if (this.edgeTimer !== null) return;
+    this.edgeTimer = window.setInterval(() => this.editor.costs.handling(() => this.scrollTraceAlongEdge()), EDGE_INTERVAL_MS);
+  }
+
+  private scrollTraceAlongEdge(): void {
+    const { editor } = this;
+    const point = this.edgePoint;
+    if (!point || !this.press || !editor.state.tracing) return this.stopEdgeScroll();
+    const step = edgeStep(point, editor.unobstructed());
+    if (isStill(step)) return this.stopEdgeScroll();
+    const { centre, pointsPerMm } = editor.view;
+    editor.view.setViewport({ x: centre.x + step.x / pointsPerMm, y: centre.y - step.y / pointsPerMm }, pointsPerMm);
+    const map = mapPoint(editor.view.canvasView, point);
+    editor.document.edit((session) => session.drag_to(map.x, map.y));
+    editor.refresh();
+  }
+
+  private stopEdgeScroll(): void {
+    if (this.edgeTimer !== null) window.clearInterval(this.edgeTimer);
+    this.edgeTimer = null;
+    this.edgePoint = null;
+  }
+
   private finishPress(): void {
+    this.stopEdgeScroll();
     const press = this.press;
     if (!press) return;
     this.press = null;

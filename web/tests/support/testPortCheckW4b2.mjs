@@ -113,8 +113,8 @@ const placed = [
 const expected = [...previousRows.map((row) => row.key), ...inputTwo, ...UX4_METHODS];
 for (const [key, times] of count(placed)) if (times > 1) fail(`"${key}" appears ${times} times`);
 for (const [key, times] of count(expected)) if (times > 1) fail(`source key "${key}" comes from ${times} sources`);
-const placedSorted = [...new Set(placed)].sort();
-const expectedSorted = [...new Set(expected)].sort();
+const placedSorted = [...new Set(placed)].sort((a, b) => a.localeCompare(b));
+const expectedSorted = [...new Set(expected)].sort((a, b) => a.localeCompare(b));
 for (const key of expectedSorted) if (!placedSorted.includes(key)) fail(`"${key}" is not placed`);
 for (const key of placedSorted) if (!expectedSorted.includes(key)) fail(`"${key}" is not a source key`);
 
