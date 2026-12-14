@@ -163,5 +163,7 @@ description: 「移行を通しで進めて」「移行の続きを」「続け�
 - push と PR は `references/verify.md` の 7 の手順でだけ行う。段の名前のブランチに push して PR を作り、main は CI が通ってから早送りで進める。force push しない。Cloudflare にログインしない（`wrangler login` や API トークンを使わない）。本番の配信は main の CI の `deploy` が頼む
 - `references/constraints.md` の「制約: いつも」を司令塔も守る
 - テストは一度に一組だけ流し、並列はコア数の半分までに抑える
+- 絞らない全テストは、段ごとに確かめの 2 で 1 回だけ流す。直しのあとは `OMSTR_SPECS` で絞り、残りは CI に任せる
+- PR に push したターンは、CI の見張り（`references/verify.md` の 7 の 2）を `run_in_background` で走らせたまま終える
 - 司令塔は画像を読まない（スクリーンショットを撮らず、png を Read で開かない）。見た目は確かめ役に見てもらう。ファイルを丸ごと表示せず、要る行だけを `grep -n` や `sed -n` で出す
 - 報告・コミット・ゴールプロンプトに人名を書かない
