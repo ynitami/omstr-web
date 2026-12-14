@@ -2,7 +2,9 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { screensDir } from "./support/environment.ts";
 import { chooseSlot, clickMap, drawn, launchWithProject, mapState, type Point } from "./support/mapPage.ts";
-import { anchors, apartFromTheLastClick, BEND_AT, bendsOf, distance, distanceToPath, dragFrom, expectSelection, gripProject, handlesOf, hoverMap, LEG_MIDDLE, legPath, lengthOf, openGrips, storedProject, type Handle } from "./support/legGrips.ts";
+import { anchors, apartFromTheLastClick, BEND_AT, GRIP_VIEW, bendsOf, distance, distanceToPath, dragFrom, expectSelection, gripProject, handlesOf, hoverMap, LEG_MIDDLE, legPath, lengthOf, openGrips, storedProject, type Handle } from "./support/legGrips.ts";
+
+const ONE_SCREEN_POINT_AT_GRIP_VIEW = 1 / GRIP_VIEW.pointsPerMm;
 
 const FAR_BEND = { x: 150, y: -60 };
 const FAR_CONTROLS = [
@@ -285,7 +287,7 @@ test.describe("曲線の道具", () => {
       await dragFrom(pane, { x: 62.5, y: -25 }, { x: 66, y: -32 });
       const bends = await bendsOf(pane);
       expect(bends).toHaveLength(2);
-      expect(bends.some((bend) => distance(bend, { x: 66, y: -32 }) < 0.05)).toBe(true);
+      expect(bends.some((bend) => distance(bend, { x: 66, y: -32 }) < ONE_SCREEN_POINT_AT_GRIP_VIEW)).toBe(true);
       expect(bends.some((bend) => distance(bend, BEND_AT) < 0.05)).toBe(true);
       expect(await undoName(pane)).toBe("レッグを曲げる");
     } finally {
