@@ -61,7 +61,7 @@ fn a_very_long_fork_chain_builds_its_catalog_on_a_small_stack() {
 
 #[test]
 fn a_project_whose_forks_nest_too_deeply_is_refused_in_the_current_and_the_version_eight_format() {
-    for folder in ["format-v9", "format-v8"] {
+    for folder in ["format-v10", "format-v8"] {
         let data = sample_with_fork_chain(folder, LONG_CHAIN);
         assert_eq!(
             on_a_small_stack(move || ProjectFormat::decode(&data)),
@@ -82,7 +82,7 @@ fn a_project_whose_forks_nest_too_deeply_is_refused_in_the_current_and_the_versi
 
 #[test]
 fn forks_nested_as_deeply_as_allowed_open_on_a_small_stack_in_both_formats() {
-    for folder in ["format-v9", "format-v8"] {
+    for folder in ["format-v10", "format-v8"] {
         let data = sample_with_fork_chain(folder, ProjectFormat::DEEPEST_FORK_NESTING);
         let event = on_a_small_stack(move || ProjectFormat::decode(&data)).unwrap_or_else(|error| panic!("{folder}: {error:?}"));
         assert_eq!(event.forks().len(), ProjectFormat::DEEPEST_FORK_NESTING, "{folder}");
@@ -228,7 +228,7 @@ fn every_swift_sample_survives_import_export_and_import_again() {
     let folders: Vec<String> = input_folders().into_iter().filter(|folder| folder != "format-v0").collect();
     assert_eq!(
         folders,
-        ["format-v1", "format-v2", "format-v3", "format-v4", "format-v4-m4a", "format-v5", "format-v6", "format-v7", "format-v8", "format-v9"]
+        ["format-v1", "format-v10", "format-v2", "format-v3", "format-v4", "format-v4-m4a", "format-v5", "format-v6", "format-v7", "format-v8", "format-v9"]
     );
     for folder in folders {
         let original = sample(&folder);
