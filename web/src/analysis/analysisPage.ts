@@ -611,10 +611,14 @@ export class AnalysisPage {
     const editing = this.editingShape;
     if (!editing) return;
     const { leg } = editing;
-    if (editing.start.kind !== "plan" || editing.changed) await this.writeDecided(editing);
-    if (this.editingShape !== editing) return;
-    this.editingShape = null;
-    this.choosing = false;
+    const writes = editing.start.kind !== "plan" || editing.changed;
+    if (writes) await this.writeDecided(editing);
+    const stillEditing = this.editingShape === editing;
+    if (!stillEditing && !writes) return;
+    if (stillEditing) {
+      this.editingShape = null;
+      this.choosing = false;
+    }
     await this.reloadPlan();
     if (this.selectedLeg === leg.legKey) this.fitLeg(leg.legKey);
   }
