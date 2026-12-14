@@ -12,10 +12,15 @@ export function analysisTesting(page: AnalysisPage) {
     screenPointOf: (point: MapPoint) => page.screenPointOf(point),
     overlayKinds: () => [...page.overlayKinds],
     trackLegs: () => [...page.trackLegs],
+    labels: () => [...page.labels],
     candidates: () => page.candidates?.map((leg) => ({ legKey: leg.legKey, kinds: leg.candidates.map((candidate) => ({ kind: candidate.kind, sameAs: [...candidate.sameAs] })) })) ?? null,
     candidatePointCount: (legKey: string, kind: string) => page.candidates?.find((leg) => leg.legKey === legKey)?.candidates.find((candidate) => candidate.kind === kind)?.points.length ?? null,
     candidatePoints: (legKey: string, kind: string) =>
       page.candidates?.find((leg) => leg.legKey === legKey)?.candidates.find((candidate) => candidate.kind === kind)?.points.map(({ x, y }) => ({ x, y })) ?? null,
+    judgedLegs: () =>
+      page.judged?.legs.map(({ legKey, planned, candidate, how, when, lineLabel, timeS, expectedS, delayS }) => ({ legKey, planned, candidate, how, when, lineLabel, timeS, expectedS, delayS })) ?? null,
+    judgedMistakes: () => page.judged?.mistakes.map(({ legKey, kind, detail, fromS, toS, estimatedLossS }) => ({ legKey, kind, detail, fromS, toS, estimatedLossS })) ?? null,
+    pendingLegs: () => page.judged?.pending.map(({ legKey, timeS, expectedS, delayS }) => ({ legKey, timeS, expectedS, delayS })) ?? null,
     judgedTrackPoints: () => page.judged?.legs.map((leg) => ({ legKey: leg.legKey, planned: leg.planned, track: leg.track.length, planLine: leg.planLine.length })) ?? null,
     editingShape: () => {
       const editing = page.editing;

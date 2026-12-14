@@ -14,8 +14,8 @@ import {
   expectResult,
   expected,
   importAnalysisProject,
-  legTable,
   mapCentre,
+  plannedLegs,
   openAnalysis,
   overlayKinds,
   runGpx,
@@ -75,7 +75,7 @@ async function decide(page: Page): Promise<void> {
 }
 
 test.describe("プランを直す・描く", () => {
-  test("自分で描いた線が how: drawn でプランに入り、区間の表の見込みが描いた線の値になって最も走りやすい線の値から変わる", async ({ playwright, browserName }) => {
+  test("自分で描いた線が how: drawn でプランに入り、判定の見込みが描いた線の値になって最も走りやすい線の値から変わる", async ({ playwright, browserName }) => {
     const { window, page, id } = await openConfirmedRun(playwright, browserName, "analysis-plan-drawn");
     try {
       const problems = collectPageProblems(page);
@@ -102,12 +102,9 @@ test.describe("プランを直す・描く", () => {
       expect(points[0]).toEqual(controlAt(from));
       expect(points.at(-1)).toEqual(controlAt(to));
 
-      const row = page.locator(`[data-testid=leg-table-row][data-leg-key="${legKey}"]`);
-      await expect(row).toHaveAttribute("data-line-label", "自分で描いた線");
-      await expect(row).toHaveAttribute("data-how", "drawn");
-      await expect(row).toHaveAttribute("data-when", "after");
-      await expect(row.locator("td").nth(1)).toHaveText("自分で描いた線");
-      const drawnRow = (await legTable(page)).find((candidate) => candidate.legKey === legKey)!;
+      await expect(page.getByTestId("leg-detail")).toContainText("決めた線: 自分で描いた線（走った後に決めた）");
+      const drawnRow = (await plannedLegs(page)).find((candidate) => candidate.legKey === legKey)!;
+      expect([drawnRow.lineLabel, drawnRow.how, drawnRow.when]).toEqual(["自分で描いた線", "drawn", "after"]);
       const wanted = result.legs.find((candidate) => candidate.legKey === legKey)!;
       const easiest = expected.oneLeg.result.legs.find((candidate) => candidate.legKey === legKey)!;
       expect(drawnRow.candidate).toBeNull();
@@ -119,7 +116,7 @@ test.describe("プランを直す・描く", () => {
     }
   });
 
-  test("描く間は押すと点が増え、ドラッグでは点が増えずに地図が動き、1 つ戻すで最後の点が消え、別の区間に移ると描きかけを捨てる", async ({ playwright, browserName }) => {
+  test("描く間は押すと点が増え、ドラッグでは点が増えずに地図が動き、1 つ戻すで最後の点が消え、全体へ戻って別の区間に移ると描きかけを捨てる", async ({ playwright, browserName }) => {
     const { window, page, id } = await openConfirmedRun(playwright, browserName, "analysis-plan-drawing");
     try {
       const legKey = `${expected.drawnLeg.from}-${expected.drawnLeg.to}`;
@@ -266,9 +263,10 @@ test.describe("プランを直す・描く", () => {
       const shape = edited.shape as { segments: { end: MapPoint }[] };
       expect(shape.segments.length).toBe(bendsOf(after).length + 1);
       expectNear(shape.segments[0].end, moved, DRAG_TOLERANCE_MM, "plan.json の曲げ点");
-      const row = page.locator('[data-testid=leg-table-row][data-leg-key="63-64"]');
-      await expect(row).toHaveAttribute("data-how", "edited");
-      await expect(row.locator("td").nth(1)).toHaveText(/を直した線$/);
+      const editedLeg = (await plannedLegs(page)).find((candidate) => candidate.legKey === "63-64")!;
+      expect(editedLeg.how).toBe("edited");
+      expect(editedLeg.lineLabel).toMatch(/を直した線$/);
+      await expect(page.getByTestId("leg-detail")).toContainText(/決めた線: .*を直した線（走った後に決めた）/);
     } finally {
       await window.close();
     }

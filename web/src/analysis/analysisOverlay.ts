@@ -1,4 +1,5 @@
-import type { OverlayCommand, OverlayItem, OverlayPart, OverlayRgba } from "../canvas/overlayPainter";
+import type { CanvasView } from "../canvas/coordinates";
+import { overlayPoint, type OverlayCommand, type OverlayItem, type OverlayPart, type OverlayRgba } from "../canvas/overlayPainter";
 import type { ShapedAnswer } from "./planShapeEditing";
 import type { CandidateLegJson, JudgedLegJson, MapPointJson, MistakeJson, PlanShapeJson, ProposedControlJson } from "./trackTypes";
 
@@ -16,6 +17,8 @@ export type AnalysisScene =
 
 export type AnalysisOverlay = { items: OverlayItem[]; trackLegs: string[] };
 
+export type MapLabel = { text: string; at: MapPointJson };
+
 export const CANDIDATE_COLORS: OverlayRgba[] = [
   [0.12, 0.42, 0.86, 0.9],
   [0.0, 0.58, 0.33, 0.9],
@@ -31,6 +34,11 @@ const SHAPE_COLOR: OverlayRgba = [0.12, 0.42, 0.86, 0.95];
 const HANDLE_COLOR: OverlayRgba = [0.35, 0.35, 0.4, 0.9];
 const SELECTED_BEND_COLOR: OverlayRgba = [0.95, 0.5, 0.0, 0.95];
 const CIRCLE_BEZIER = 0.5523;
+const LABEL_COLOR: OverlayRgba = [0.55, 0.05, 0.75, 1];
+const LABEL_HALO: OverlayRgba = [1, 1, 1, 0.9];
+const LABEL_FONT = 'bold 14px -apple-system, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif';
+const LABEL_OFFSET_PX = 10;
+const LABEL_HALO_WIDTH_PX = 3.5;
 
 export function cssColorOf([red, green, blue, alpha]: OverlayRgba): string {
   return `rgba(${Math.round(red * 255)}, ${Math.round(green * 255)}, ${Math.round(blue * 255)}, ${alpha})`;
@@ -141,4 +149,22 @@ export function analysisOverlay(scene: AnalysisScene): AnalysisOverlay {
     case "shape":
       return { items: shapeItems(scene.fromAt, scene.toAt, scene.shaped, scene.selectedBend), trackLegs: [] };
   }
+}
+
+export function paintLabels(context: CanvasRenderingContext2D, view: CanvasView, devicePixelRatio: number, labels: MapLabel[]): void {
+  context.save();
+  context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  context.font = LABEL_FONT;
+  context.textAlign = "left";
+  context.textBaseline = "bottom";
+  context.lineJoin = "round";
+  context.lineWidth = LABEL_HALO_WIDTH_PX;
+  context.strokeStyle = cssColorOf(LABEL_HALO);
+  context.fillStyle = cssColorOf(LABEL_COLOR);
+  for (const label of labels) {
+    const at = overlayPoint(view, label.at, { x: LABEL_OFFSET_PX, y: LABEL_OFFSET_PX });
+    context.strokeText(label.text, at.x, at.y);
+    context.fillText(label.text, at.x, at.y);
+  }
+  context.restore();
 }

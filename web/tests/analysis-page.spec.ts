@@ -14,8 +14,10 @@ import {
   judgedTrackPoints,
   openAnalysis,
   overlayKinds,
-  pendingRows,
+  pendingLegs,
+  plannedLegs,
   runGpx,
+  selectLeg,
   sequenceCodes,
   shownCandidates,
   storedPlan,
@@ -40,7 +42,7 @@ function sourceFilesUnder(directory: string): string[] {
 }
 
 test.describe("走りを振り返る", () => {
-  test("合成の企画に GPX を足して並びを確かめ、候補を選ぶと区間の表とミスの行が出て、選ぶまで軌跡が描かれず、開き直しても戻る", async ({ playwright, browserName }) => {
+  test("合成の企画に GPX を足して並びを確かめ、候補を選ぶと判定とミスの行が出て、選ぶまで軌跡が描かれず、開き直しても戻る", async ({ playwright, browserName }) => {
     const window = await launchProjects(playwright, browserName, "analysis-flow");
     try {
       await skipWithoutOpfs(window.page, browserName);
@@ -82,20 +84,19 @@ test.describe("走りを振り返る", () => {
       expect(beforeChoosing?.map((leg) => leg.legKey)).toEqual(legsOf(expected.sequence));
       expect(beforeChoosing?.every((leg) => !leg.planned && leg.track === 0 && leg.planLine === 0)).toBe(true);
       expect(await overlayKinds(page)).not.toContain("track");
-      expect(await page.getByTestId("leg-table-row").count()).toBe(0);
-      expect((await pendingRows(page)).map((row) => row.legKey).sort()).toEqual([...legsOf(expected.sequence)].sort());
+      expect(await plannedLegs(page)).toEqual([]);
+      expect((await pendingLegs(page)).map((row) => row.legKey).sort()).toEqual([...legsOf(expected.sequence)].sort());
 
       const { from, to, candidate } = expected.oneLeg;
       const legKey = `${from}-${to}`;
-      await page.locator(`[data-testid=leg-row][data-leg-key="${legKey}"]`).click();
-      await analysisDrawn(page);
+      await selectLeg(page, legKey);
       const shownKinds = await page.getByTestId("candidate").evaluateAll((boxes) => boxes.map((box) => (box as HTMLElement).dataset.kind));
       expect(shownKinds).toEqual(expected.candidates.find((leg) => leg.legKey === legKey)!.kinds.map((kind) => kind.kind));
       expect(await overlayKinds(page)).toContain("analysis-candidate");
       expect(await overlayKinds(page)).not.toContain("track");
 
       await page.locator(`[data-testid=candidate-choose][data-kind="${candidate}"]`).click();
-      await expect(page.getByTestId("leg-table-row")).toHaveCount(1);
+      await expect(page.getByTestId("mistake-group")).toHaveCount(4);
       await analysisDrawn(page);
       const plan = (await storedPlan(page, id))!;
       expect(plan.schema).toBe("omstr-plan/1");
@@ -112,7 +113,7 @@ test.describe("走りを振り返る", () => {
       }
 
       const otherLeg = legsOf(expected.sequence).find((key) => key !== legKey)!;
-      await page.locator(`[data-testid=leg-row][data-leg-key="${otherLeg}"]`).click();
+      await selectLeg(page, otherLeg);
       expect(await overlayKinds(page)).toContain("analysis-candidate");
       expect(await overlayKinds(page)).not.toContain("track");
 
@@ -129,7 +130,7 @@ test.describe("走りを振り返る", () => {
     }
   });
 
-  test("全区間で最も走りやすい線を選ぶと、区間の表とミスの行が CLI の道と同じになり、プラン待ちが無くなる", async ({ playwright, browserName }) => {
+  test("全区間で最も走りやすい線を選ぶと、判定とミスが CLI の道と同じになり、線の無い区間が無くなる", async ({ playwright, browserName }) => {
     const window = await launchProjects(playwright, browserName, "analysis-every-leg");
     try {
       await skipWithoutOpfs(window.page, browserName);
