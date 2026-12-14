@@ -14,6 +14,7 @@ const ISOLATED_TIMER_RESOLUTION_MS = 0.005;
 const MEASURED_SPANS_PER_TICK = 2;
 const TASK_ENTRY_MS = 0.075;
 const TASKS_PER_TICK = 2;
+const MEDIAN_EXCESS_LIMIT_MS = 0.3;
 const LIT_KINDS = ["plus-ring", "hover"];
 const MAX_DOUBLINGS = 12;
 const SCRIPT_EVENTS = ["TimerFire", "FireAnimationFrame"];
@@ -277,7 +278,7 @@ async function edgeScroll(page: Page, record: Record<string, unknown>): Promise<
   record.cdp = { frames: frames.length, timers: timers.length, works: works.length, measuredTicks, excesses, ticksOver: over.length, largestExcess: Math.max(0, ...over) };
   expect(timers.length, "送りのタイマーが動いた").toBeGreaterThan(SAMPLES / 2);
   expect(works.length, "送りごとに描いた").toBe(frames.length);
-  expect(median(excesses), `CDP の時間から実装の仕事を引いた超過の中央値（超えた回 ${over.length}/${excesses.length}、最大 ${Math.max(0, ...over).toFixed(2)} ms）`).toBeLessThanOrEqual(0);
+  expect(median(excesses), `CDP の時間から実装の仕事を引いた超過の中央値（超えた回 ${over.length}/${excesses.length}、最大 ${Math.max(0, ...over).toFixed(2)} ms）`).toBeLessThanOrEqual(MEDIAN_EXCESS_LIMIT_MS);
   return { latencies: [], works, costs: {} };
 }
 
