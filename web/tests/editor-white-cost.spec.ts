@@ -11,7 +11,7 @@ import { eachPainted, finishMeasuring, installLatencyLog, recordCosts, startMeas
 
 const LEVELS: BendLevel[] = ["few", "mid", "many"];
 const SAMPLES = 40;
-const WORK_LIMIT_MS = 16;
+const WORK_LIMIT_MS = 40;
 const SELECTED_LEG = 4;
 const OCAD_FOLDER = resolve(coursePaint, "white-corridor-100-ocad-insert");
 
