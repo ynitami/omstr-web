@@ -165,6 +165,10 @@ impl DocumentState {
         self.selected_mask_edit.as_ref()
     }
 
+    pub fn dismiss_mask_note(&mut self) {
+        self.mask_note = None;
+    }
+
     pub fn select_mask_edit(&mut self, edit: Option<MaskEditID>) {
         self.selected_mask_edit = edit;
     }

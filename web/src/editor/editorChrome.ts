@@ -15,6 +15,9 @@ export class EditorChrome {
   bind(): void {
     const { editor } = this;
     const { coursePicker, addCourseButton, undoButton, redoButton, showMapButton, showPaperButton, backButton, mapCanvas, saveNowButton, revertButton } = elements;
+    elements.hiddenSymbolsBadge.addEventListener("click", () => {
+      this.editor.look((session) => session.toggle_draws_hidden_symbols());
+    });
     saveNowButton.addEventListener("click", () => {
       elements.saveMenu.open = false;
       void editor.saveNow();
@@ -139,9 +142,11 @@ export class EditorChrome {
     elements.pageMenu.value = state.page.name;
     elements.findingsButton.setAttribute("aria-pressed", String(state.page.name === "findings"));
     this.renderDock(state);
+    this.renderDockWhite(state);
     this.renderLegend(state);
     this.renderStatus(state);
     this.renderRegistrationBand();
+    this.renderHiddenSymbolsBadge(state);
     hint.textContent = editor.failure ?? state.message?.text ?? state.pressNote ?? state.tool.modeTitle;
     editorRoot.dataset.stage = String(state.stage);
     editorRoot.dataset.paper = String(state.paper);
@@ -204,6 +209,62 @@ export class EditorChrome {
     );
   }
 
+  private renderHiddenSymbolsBadge(state: EditorStateJson): void {
+    const badge = state.hiddenSymbolsBadge;
+    const button = elements.hiddenSymbolsBadge;
+    button.hidden = badge === null;
+    if (badge === null) return;
+    button.textContent = badge.text;
+    button.title = badge.help;
+    button.dataset.redrawing = String(badge.redrawing);
+    this.placeHiddenSymbolsBadge();
+  }
+
+  placeHiddenSymbolsBadge(): void {
+    const button = elements.hiddenSymbolsBadge;
+    if (button.hidden) return;
+    button.style.bottom = `${badgeBottomInset(button.offsetWidth, elements.dock, elements.dockLegend, elements.mapArea)}px`;
+  }
+
+  private renderDockWhite(state: EditorStateJson): void {
+    const white = state.dockWhite;
+    const box = elements.dockWhite;
+    const shown = JSON.stringify(white);
+    if (box.dataset.shown === shown) return;
+    box.dataset.shown = shown;
+    box.hidden = white === null;
+    if (white === null) {
+      box.replaceChildren();
+      return;
+    }
+    box.setAttribute("aria-label", white.title);
+    const choice = (testid: string, title: string, on: boolean, choose: () => void) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.testid = testid;
+      button.textContent = title;
+      button.setAttribute("aria-pressed", String(on));
+      button.addEventListener("click", choose);
+      return button;
+    };
+    const group = (...buttons: HTMLButtonElement[]) => {
+      const holder = document.createElement("span");
+      holder.className = "dock-white-group";
+      holder.append(...buttons);
+      return holder;
+    };
+    const title = Object.assign(document.createElement("span"), { textContent: white.title });
+    const shapes = white.shapes.map((shape) => choice(`dock-white-shape-${shape.value}`, shape.title, shape.on, () => this.chooseWhite(white.adding, shape.value, undefined)));
+    const targets = white.targets.map((target) => choice(`dock-white-target-${target.value}`, target.title, target.on, () => this.chooseWhite(white.adding, undefined, target.value === "range")));
+    box.replaceChildren(title, group(...shapes), group(...targets));
+  }
+
+  private chooseWhite(adding: boolean, shape: string | undefined, range: boolean | undefined): void {
+    this.editor.document.look((session) => session.choose_white(adding, shape, range));
+    this.editor.refresh();
+    elements.mapCanvas.focus();
+  }
+
   private renderLegend(state: EditorStateJson): void {
     const shown = JSON.stringify(state.legend);
     const legend = elements.dockLegend;
@@ -232,4 +293,14 @@ export class EditorChrome {
     this.editor.refresh();
     elements.mapCanvas.focus();
   }
+}
+
+const BADGE_INSET = 12;
+
+export function badgeBottomInset(badgeWidth: number, dock: HTMLElement, legend: HTMLElement, area: HTMLElement): number {
+  const frame = area.getBoundingClientRect();
+  const dockBox = dock.getBoundingClientRect();
+  if (BADGE_INSET + badgeWidth + 8 <= dockBox.left - frame.left) return BADGE_INSET;
+  const tops = [dockBox, ...(legend.hidden ? [] : [legend.getBoundingClientRect()])].map((box) => frame.bottom - box.top);
+  return Math.max(...tops) + 6;
 }

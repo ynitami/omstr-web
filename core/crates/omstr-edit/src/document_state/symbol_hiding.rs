@@ -118,6 +118,12 @@ impl DocumentState {
         self.perform_any("隠すのをすべてやめる", describe_symbol_hiding_error, |event, _| symbol_hiding_editing::clear_symbol_hiding(event, &course, underlay));
     }
 
+    pub fn set_draws_whole_map_in_circles(&mut self, draws: bool) {
+        let Some(course) = self.course_id.clone() else { return };
+        let name = if draws { "円の中は隠す前の地図を描く" } else { "円の中も隠す" };
+        self.perform_any(name, describe_symbol_hiding_error, |event, _| symbol_hiding_editing::set_draws_whole_map_in_circles(event, draws, &course));
+    }
+
     pub fn set_white_content(&mut self, content: WhiteContent) {
         let Some(course) = self.course_id.clone() else { return };
         self.perform_any("白の部分を変える", describe_symbol_hiding_error, |event, _| symbol_hiding_editing::set_white_content(event, content, &course));

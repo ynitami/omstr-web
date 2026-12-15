@@ -28,9 +28,11 @@ import { Outline } from "./outline";
 import { rememberOutlineShown } from "./outlinePreference";
 import { rememberPlace } from "./placeMemory";
 import { PointerInput } from "./pointerInput";
-import { cardPointsOf, classesPageOf, descriptionGridOf, goToFinding, ocadUnderlayFacts, treeChipMenuOf } from "./sessionAnswers";
+import { cardPointsOf, classesPageOf, descriptionGridOf, goToFinding, mapSymbolsPageOf, maskRowMenuOf, ocadUnderlayFacts, symbolTreeKeyOf, treeChipMenuOf } from "./sessionAnswers";
 import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
 import { customPageView } from "./customPage";
+import { whitePageView } from "./whitePage";
+import { mapSymbolsPageView, type MapSymbolsPageControl } from "./mapSymbolsPage";
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson, GridReferenceJson } from "./wasmTypes";
 
@@ -82,6 +84,7 @@ export class Editor {
   });
   readonly sidebar: Sidebar;
   readonly card: MapCardView;
+  readonly mapSymbols: MapSymbolsPageControl;
   private savedVersion: Uint8Array;
   readonly underlayWork = { loads: 0, relinks: 0 };
 
@@ -110,7 +113,26 @@ export class Editor {
       chooseFinishInstruction: (id) => this.change((session) => session.choose_description_symbol("finish", id)),
       clearFinishInstruction: () => this.change((session) => session.clear_description_field("finish")),
     };
+    this.mapSymbols = mapSymbolsPageView({
+      page: (query) => mapSymbolsPageOf(this.session, query),
+      chooseUnderlay: (id) => this.look((session) => session.choose_hiding_underlay(id)),
+      setHidden: (code, column, query) => this.change((session) => session.set_symbol_hidden(code, column, query.search, query.showsUnused, JSON.stringify(query.opened))),
+      toggleGroup: (key, column, query) => this.change((session) => session.toggle_symbol_group(key, column, query.search, query.showsUnused)),
+      keepOnly: (key, column) => this.change((session) => session.keep_only_symbol_group(key, column)),
+      key: (key, cursor, query) => {
+        const outcome = this.document.edit((session) => symbolTreeKeyOf(session, key, cursor, query));
+        this.refresh();
+        return outcome;
+      },
+      copy: (targets) => this.change((session) => session.copy_symbol_hiding(JSON.stringify(targets))),
+      clear: () => this.change((session) => session.clear_symbol_hiding()),
+      setCircles: (on) => this.change((session) => session.set_draws_whole_map_in_circles(on)),
+      stopDrawingHidden: () => this.look((session) => session.toggle_draws_hidden_symbols()),
+      openWhite: () => this.showPage("white"),
+      toggleInfo: (topic) => this.toggleInfo(topic),
+    });
     const ownViews: Partial<Record<PageName, PageView>> = {
+      mapSymbols: this.mapSymbols.view,
       controls: controlsPageView(coursePages),
       courseSettings: courseSettingsPageView(coursePages),
       georeference: georeferencePageView({
@@ -146,6 +168,36 @@ export class Editor {
         setObjectOnEveryCourse: (every) => this.change((session) => session.set_custom_object_on_every_course(every)),
         setObjectOnCourse: (course, shown) => this.change((session) => session.set_custom_object_on_course(course, shown)),
         removeObject: () => this.change((session) => session.remove_selected_custom_object()),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
+      white: whitePageView({
+        clickRow: (element, upper, shift) => this.change((session) => session.click_mask_row(element, upper, shift)),
+        selectSection: (id) => this.look((session) => session.select_mask_section_of_row(id)),
+        moveRows: (up, extending) => this.look((session) => session.move_mask_rows(up, extending)),
+        returnInList: () => this.look((session) => session.return_in_mask_list()),
+        deleteSection: () => this.change((session) => session.delete_selected_mask_section()),
+        escape: () => this.look((session) => session.escape("card")),
+        rowMenu: (element) => maskRowMenuOf(this.session, element),
+        runRowAction: (element, index) => this.change((session) => session.run_mask_row_action(element, index)),
+        showRows: (style) => this.change((session) => session.show_mask_rows(style)),
+        reselectRows: () => this.change((session) => session.reselect_mask_rows()),
+        dismissNote: () => this.look((session) => session.dismiss_mask_note()),
+        removeSection: (id) => this.change((session) => session.remove_selected_section(id)),
+        moveSectionEnd: (id, end, row) => this.change((session) => session.move_mask_section_end(id, end, row)),
+        setSectionStyle: (id, style) => this.change((session) => session.set_mask_section_style(id, style)),
+        setSectionSize: (id, value) => this.change((session) => session.set_mask_section_size(id, value)),
+        setSectionUnit: (id, unit) => this.change((session) => session.set_mask_section_unit(id, unit)),
+        setOpacity: (percent) => this.change((session) => session.change_white_opacity(percent)),
+        setWhiteContent: (content) => this.change((session) => session.change_white_content(content)),
+        openMapSymbols: () => this.showPage("mapSymbols"),
+        setKeepClearValue: (value) => this.change((session) => session.set_keep_clear_value(value)),
+        setKeepClearUnit: (unit) => this.change((session) => session.set_keep_clear_unit(unit)),
+        chooseEditTool: (operation, shape) => this.look((session) => session.choose_mask_edit_tool(operation, shape)),
+        selectEdit: (id) => this.look((session) => session.select_mask_edit(id)),
+        setEditEnabled: (id, enabled) => this.change((session) => session.set_mask_edit_enabled(id, enabled)),
+        moveEdit: (id, upward) => this.change((session) => session.move_mask_edit(id, upward)),
+        removeEdit: (id) => this.change((session) => session.remove_mask_edit(id)),
+        stopDrawingHidden: () => this.look((session) => session.toggle_draws_hidden_symbols()),
         toggleInfo: (topic) => this.toggleInfo(topic),
       }),
       findings: findingsPageView({
@@ -212,6 +264,7 @@ export class Editor {
         deleteGroup: () => this.change((session) => session.card_delete_group()),
         deleteSubject: () => this.change((session) => session.card_delete()),
         goToStage: () => this.look((session) => session.card_go_to_stage()),
+        applySection: () => this.change((session) => session.card_apply_section()),
         setAlongPath: (which, along) => this.change((session) => session.set_card_leg_along_path(which, along)),
         setMarked: (which, marked) => this.change((session) => session.set_card_leg_marked(which, marked)),
         straighten: () => this.change((session) => session.card_straighten_leg()),
@@ -250,6 +303,7 @@ export class Editor {
         this.refresh();
       },
       runPageAction: (name) => this.change((session) => session.run_page_action(name)),
+      toggleInfo: (topic) => this.toggleInfo(topic),
     });
   }
 
@@ -348,6 +402,7 @@ export class Editor {
     const box = elements.mapArea.getBoundingClientRect();
     if (box.width === this.view.cssWidth && box.height === this.view.cssHeight) return;
     this.view.resize(box.width, box.height);
+    this.chrome.placeHiddenSymbolsBadge();
     this.requestFrame();
   }
 

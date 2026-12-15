@@ -3,7 +3,7 @@ import { cardFrame, revealShift, sampled, type CardSurroundings, type Offset, ty
 import { descriptionCell } from "./coursePages";
 import { descriptionGrid } from "./descriptionGrid";
 import { button } from "./pageForm";
-import type { CardDescriptionJson, CardJson, CardPointsJson, DescriptionCellJson, DescriptionGridJson, LegCardJson, TraceCardJson } from "./wasmTypes";
+import type { CardDescriptionJson, CardJson, CardPointsJson, DescriptionCellJson, DescriptionGridJson, LegCardJson, SectionCardJson, TraceCardJson } from "./wasmTypes";
 
 export const CARD_WIDTH = 300;
 export const MAP_INSET = 12;
@@ -17,6 +17,7 @@ export type CardActions = {
   deleteGroup(): void;
   deleteSubject(): void;
   goToStage(): void;
+  applySection(): void;
   setAlongPath(which: "subject" | "previous", along: boolean): void;
   setMarked(which: "subject" | "previous", marked: boolean): void;
   straighten(): void;
@@ -265,6 +266,15 @@ function traceBody(trace: TraceCardJson, actions: CardActions): HTMLElement[] {
   return parts;
 }
 
+function sectionBody(section: SectionCardJson, actions: CardActions): HTMLElement[] {
+  const apply = button(section.button, "card-section", () => actions.applySection());
+  apply.disabled = !section.enabled;
+  const parts = [line(section.bendNote, "card-note", "card-section-bend-note"), row(apply)];
+  if (section.refusal !== null) parts.push(line(section.refusal, "card-note", "card-section-refusal"));
+  parts.push(row(button("マーク・なぞり直しは段階 2 で →", "card-go-to-stage", () => actions.goToStage())));
+  return parts;
+}
+
 function cardBody(card: CardJson, actions: CardActions): HTMLElement[] {
   if (card.kind === "trace") return card.trace ? traceBody(card.trace, actions) : [];
   if (card.kind === "otherStage") {
@@ -273,6 +283,7 @@ function cardBody(card: CardJson, actions: CardActions): HTMLElement[] {
     return [...card.lines.map((text) => line(text, "card-note", "card-line")), row(go, button("閉じる", "card-dismiss", () => actions.close()))];
   }
   if (card.kind === "group") return [row(button("削除", "card-delete-group", () => actions.deleteGroup()))];
+  if (card.kind === "section") return card.section ? sectionBody(card.section, actions) : [];
   if (card.kind !== "selection") return [];
   switch (card.subject) {
     case "control": {

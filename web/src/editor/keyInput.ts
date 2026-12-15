@@ -105,6 +105,8 @@ export class KeyInput {
       case "save":
         void editor.saveNow();
         return true;
+      case "find":
+        return editor.document.look((session) => session.can_search_symbols()) === true && editor.mapSymbols.focusSearch();
       case "zoom":
         editor.view.zoomBy(action.factor, { x: editor.view.cssWidth / 2, y: editor.view.cssHeight / 2 });
         editor.requestFrame();

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use omstr_edit::document_state::pages::{PageArrival, PageContext, PageEntry, PageReach, SidebarPage};
+use omstr_edit::document_state::pages::{PageArrival, PageContext, PageEntry, PageReach, PageRequest, SidebarPage};
 use omstr_edit::press_rules::Stage;
 use omstr_edit::tool::Tool;
 use serde_json::{json, Value};
@@ -43,7 +43,7 @@ const INFO_TOPICS: [(&str, &str); 20] = [
     ("omit-north-lines", "の地図・PDF・OCAD にも磁北線を描きません。シートの見出しの角度も書きません。⌘Z で戻せます。"),
     ("assignments", "選んだクラスの人数かチーム数だけ、コースの組み合わせを割り当てます。作り直すと前の割り当ては消えます。行の ••• で別のクラスへ移せます。"),
     ("window-position", "位置は紙の左上から窓の中心まで、向きは時計回りです。"),
-    ("mask-sections", "マスク区間のところだけを白で囲みます。＋ は選んだレッグかコントロールに足し、何も選んでいなければ最初の空いたレッグに足します。地図でレッグを押すと出るカードからも足せます。コントロールだけのマスク区間は、始めと終わりに同じ番号を選んで作ります。"),
+    ("mask-sections", "マスク区間のところだけ地図を見せ、ほかを白にします。並びで行を選び、⇧ クリックで間も選んでから、ウィンドウかコリドーで見せます。区間を選んで行を ⇧ クリックすると、近い方の端が動きます。地図でレッグを押すと出るカードからも足せます"),
     ("mask-edits", "地図に描いて、白の範囲を足したり除いたりします。上の行から順に適用します。チェックを外すと効かなくなります。"),
     ("keep-clear", "マスク区間の外のレッグを、この距離まで白から守ります。"),
     ("mask-radius", "コントロールの周りの白の半径です。"),
@@ -53,8 +53,15 @@ const INFO_TOPICS: [(&str, &str); 20] = [
 
 const RULE_SET_TOPIC: &str = "rule-set";
 
+fn header_info(page: SidebarPage) -> Option<&'static str> {
+    match page {
+        SidebarPage::MapSymbols => Some("symbol-hiding"),
+        _ => None,
+    }
+}
+
 fn info_topic(id: &str) -> Option<&'static str> {
-    INFO_TOPICS.iter().find(|(topic, _)| *topic == id).map(|(_, text)| *text)
+    INFO_TOPICS.iter().find(|(topic, _)| *topic == id).map(|(_, text)| *text).or_else(|| super::white_page::white_info_text(id))
 }
 
 pub fn page_table_json() -> Value {
@@ -79,6 +86,12 @@ impl CanvasSession {
     pub(crate) fn show_entry(&mut self, entry: PageEntry) {
         if let Some(target) = SidebarPage::destination(&entry, &self.page_context()) {
             self.open_page(target);
+        }
+    }
+
+    pub(crate) fn follow_request(&mut self, request: Option<PageRequest>) {
+        if let Some(PageRequest::Open(page)) = request {
+            self.open_page(page);
         }
     }
 
@@ -160,6 +173,7 @@ impl CanvasSession {
             name: page.name(),
             title: page.title(),
             reach: self.reach_title(),
+            info: header_info(page),
             panels: state.sidebar_panels(page).into_iter().map(|panel| panel.name()).collect(),
             empty_course: state.shows_empty_course_page(page),
             has_courses: !state.event().courses.is_empty(),

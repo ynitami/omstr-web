@@ -268,6 +268,16 @@ pub fn choose(slot: DockSlot, state: &mut DocumentState, choices: &DockChoices) 
     }
 }
 
+pub fn choose_white(adding: bool, shape: Option<MaskShapeKind>, range: Option<bool>, state: &mut DocumentState, choices: &mut DockChoices) {
+    if let Some(shape) = shape {
+        choices.white_shape = shape;
+    }
+    if let Some(range) = range {
+        choices.white_range = range;
+    }
+    state.set_tool(Tool::MaskEdit(choices.operation(adding), choices.white_shape));
+}
+
 pub fn pin(slot: DockSlot, state: &mut DocumentState, choices: &DockChoices) -> Option<&'static str> {
     let failure = choose(slot, state, choices);
     let tool = state.tool().clone();

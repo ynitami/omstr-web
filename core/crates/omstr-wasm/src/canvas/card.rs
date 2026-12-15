@@ -1,14 +1,16 @@
 use omstr_edit::document_state::pages::PageEntry;
+use omstr_edit::later_stage::Outcome;
 use omstr_edit::leg_trace::TraceTolerance;
 use omstr_edit::leg_editing::{clear_gaps, set_length_measure, set_marked_route, straighten_leg};
 use omstr_edit::map_press::{CardSubject, MapCard};
 use omstr_edit::picking::Selection;
+use omstr_edit::press_rules::{SectionCardAction, Stage};
 use omstr_model::event::{CourseControlID, LengthMeasure, MarkedSpan};
 use omstr_model::primitives::MapPoint;
 use wasm_bindgen::prelude::*;
 
 use super::editor::{stage_number, to_json};
-use super::views::{CardKindView, CardPointsView, CardSubjectView, CardView, LegCardView, TraceCardView, TraceToleranceView};
+use super::views::{CardKindView, CardPointsView, CardSubjectView, CardView, LegCardView, SectionCardView, TraceCardView, TraceToleranceView};
 use super::CanvasSession;
 
 fn card_kind(card: &MapCard) -> CardKindView {
@@ -123,6 +125,18 @@ impl CanvasSession {
             },
             description: if selection_card { self.card_description_view() } else { None },
             trace: (*card == MapCard::Trace).then(|| self.trace_card_view()).flatten(),
+            section: match card {
+                MapCard::Section { from, to, button } => Some(SectionCardView {
+                    bend_note: state.section_card_bend_note(from, to),
+                    button: match button.action() {
+                        SectionCardAction::Extend => "マスク区間をこのレッグまで伸ばす",
+                        SectionCardAction::Add => "このレッグにマスク区間を足す",
+                    },
+                    enabled: button.refusal().is_none(),
+                    refusal: state.section_card_refusal(from, to, *button),
+                }),
+                MapCard::Selection | MapCard::Group | MapCard::OtherStage(..) | MapCard::Trace => None,
+            },
         })
     }
 
@@ -200,8 +214,19 @@ impl CanvasSession {
         self.after_change();
     }
 
+    pub fn card_apply_section(&mut self) {
+        if let Outcome::Opened(request) = self.state.apply_section_card() {
+            self.follow_request(Some(request));
+        }
+        self.after_change();
+    }
+
     pub fn card_go_to_stage(&mut self) {
-        let Some(MapCard::OtherStage(owner, subject)) = self.state.card().cloned() else { return };
+        let (owner, subject) = match (self.state.card().cloned(), self.state.card_subject()) {
+            (Some(MapCard::OtherStage(owner, subject)), _) => (owner, subject),
+            (Some(MapCard::Section { .. }), Some(subject)) => (Stage::Course, subject),
+            _ => return,
+        };
         self.show_entry(PageEntry::Card(subject.page_kind(owner)));
         self.state.open_card_subject(subject);
         self.after_change();

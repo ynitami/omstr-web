@@ -79,9 +79,7 @@ async function openEditor(): Promise<void> {
   editor.showOutline(outlineShown());
   editor.start();
   window.omstrEditorTesting = editorTesting(editor);
-  await renderer.relayer(opened.session);
-  editor.showUnderlayText();
-  editor.requestFrame();
+  await editor.relayering;
   editor.requestCheck();
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) window.location.reload();

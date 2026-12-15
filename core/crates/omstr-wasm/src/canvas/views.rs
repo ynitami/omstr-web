@@ -67,6 +67,25 @@ pub struct DockSlotView {
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DockChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DockChoiceView {
+    pub value: String,
+    pub title: &'static str,
+    pub on: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DockWhiteJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DockWhiteView {
+    pub adding: bool,
+    pub title: &'static str,
+    pub shapes: Vec<DockChoiceView>,
+    pub targets: Vec<DockChoiceView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StageRowJson"))]
 #[serde(rename_all = "camelCase")]
 pub struct StageRowView {
@@ -153,6 +172,7 @@ pub struct EditorStateView {
     pub press_note: Option<String>,
     pub message: Option<PageMessageView>,
     pub dock: Vec<DockSlotView>,
+    pub dock_white: Option<DockWhiteView>,
     pub georeferenced: bool,
     pub menu_open: bool,
     pub status: CanvasStatusView,
@@ -168,6 +188,285 @@ pub struct EditorStateView {
     pub tracing: bool,
     pub findings: FindingsView,
     pub forks: Option<ForksPageView>,
+    pub white: Option<WhitePageView>,
+    pub hidden_symbols_badge: Option<HiddenSymbolsBadgeView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ChoiceView {
+    pub value: String,
+    pub title: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LengthJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct LengthView {
+    pub title: &'static str,
+    pub value: f64,
+    pub text: String,
+    pub unit: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WhiteNoticeJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct WhiteNoticeView {
+    pub text: String,
+    pub edit: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaskRowSectionJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MaskRowSectionView {
+    pub id: String,
+    pub selected: bool,
+    pub starts: bool,
+    pub style: &'static str,
+    pub help: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaskRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MaskRowView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub element: usize,
+    pub order: String,
+    pub code: String,
+    pub visits_again: bool,
+    pub control: Option<String>,
+    pub chosen: bool,
+    pub sections: Vec<MaskRowSectionView>,
+    pub value: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaskSectionFormJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MaskSectionFormView {
+    pub id: String,
+    pub name: String,
+    pub first: String,
+    pub last: String,
+    pub ends: Vec<ChoiceView>,
+    pub style: &'static str,
+    pub size: LengthView,
+    pub size_info: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaskPanelJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum MaskPanelView {
+    #[serde(rename_all = "camelCase")]
+    Rows { name: String, clash: Option<String> },
+    Section { form: MaskSectionFormView },
+    Guide { text: String },
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaskNoteJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MaskNoteView {
+    pub text: String,
+    pub reselect: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaskListJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MaskListView {
+    pub troubles: Vec<String>,
+    pub rows: Vec<MaskRowView>,
+    pub panel: MaskPanelView,
+    pub note: Option<MaskNoteView>,
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub reveal: Option<usize>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WhiteSettingsJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct WhiteSettingsView {
+    pub opacity: f64,
+    pub opacity_info: &'static str,
+    pub content: String,
+    pub contents: Vec<ChoiceView>,
+    pub list_empty_notice: Option<&'static str>,
+    pub keep_clear: LengthView,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaskEditRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MaskEditRowView {
+    pub id: String,
+    pub operation: &'static str,
+    pub shape: &'static str,
+    pub enabled: bool,
+    pub selected: bool,
+    pub first: bool,
+    pub last: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaskEditToolJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MaskEditToolView {
+    pub title: String,
+    pub operation: String,
+    pub shape: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HidingCheckJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct HidingCheckView {
+    pub column: &'static str,
+    pub look: &'static str,
+    pub enabled: bool,
+    pub faded: bool,
+    pub label: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SymbolRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SymbolRowView {
+    pub code: String,
+    pub name: String,
+    pub safety: bool,
+    pub muted: bool,
+    pub shape: &'static str,
+    pub color: Option<String>,
+    pub checks: Vec<HidingCheckView>,
+    pub omitted_north_line: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SymbolGroupJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SymbolGroupView {
+    pub key: String,
+    pub title: String,
+    pub count: usize,
+    pub open: bool,
+    pub checks: Vec<HidingCheckView>,
+    pub rows: Vec<SymbolRowView>,
+    pub keeps_only: Vec<ChoiceView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SymbolTreeCursorJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SymbolTreeCursorView {
+    pub item: Option<String>,
+    pub column: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SymbolTreeOutcomeJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SymbolTreeOutcomeView {
+    pub cursor: SymbolTreeCursorView,
+    pub opened: Vec<String>,
+    pub handled: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SymbolHidingTreeJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SymbolHidingTreeView {
+    pub columns: Vec<ChoiceView>,
+    pub white_has_effect: bool,
+    pub white_column_note: bool,
+    pub groups: Vec<SymbolGroupView>,
+    pub copy_target: String,
+    pub footer: String,
+    pub menu: Vec<HidingActionView>,
+    pub copy_explanation: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HidingActionJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct HidingActionView {
+    pub action: &'static str,
+    pub title: &'static str,
+    pub destructive: bool,
+    pub enabled: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PageNoticeJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PageNoticeView {
+    pub text: String,
+    pub warning: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CopyTargetJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CopyTargetView {
+    pub id: String,
+    pub name: String,
+    pub now: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WholeMapCirclesJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct WholeMapCirclesView {
+    pub on: bool,
+    pub explanation: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MapSymbolsPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MapSymbolsPageView {
+    pub drawing_hidden_notice: Option<&'static str>,
+    pub notices: Vec<PageNoticeView>,
+    pub not_in_ocad: bool,
+    pub underlays: Vec<ChoiceView>,
+    pub underlay: Option<String>,
+    pub ocad_only: Option<&'static str>,
+    pub white: Option<&'static str>,
+    pub tree: Option<SymbolHidingTreeView>,
+    pub circles: Option<WholeMapCirclesView>,
+    pub underlay_missing: bool,
+    pub copy_targets: Vec<CopyTargetView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HiddenSymbolsBadgeJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct HiddenSymbolsBadgeView {
+    pub text: String,
+    pub help: String,
+    pub redrawing: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WhitePageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct WhitePageView {
+    pub drawing_hidden_notice: Option<&'static str>,
+    pub overview_notice: Option<&'static str>,
+    pub notices: Vec<WhiteNoticeView>,
+    pub ocad_notice: Option<&'static str>,
+    pub list: Option<MaskListView>,
+    pub white: Option<WhiteSettingsView>,
+    pub edits: Vec<MaskEditRowView>,
+    pub no_edits: Option<&'static str>,
+    pub edit_tools: Vec<MaskEditToolView>,
+    pub units: Vec<ChoiceView>,
+    pub styles: Vec<ChoiceView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -393,6 +692,17 @@ pub struct CardView {
     pub only_current_course: Option<bool>,
     pub description: Option<CardDescriptionView>,
     pub trace: Option<TraceCardView>,
+    pub section: Option<SectionCardView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SectionCardJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SectionCardView {
+    pub bend_note: &'static str,
+    pub button: &'static str,
+    pub enabled: bool,
+    pub refusal: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -628,6 +938,7 @@ pub struct PageView {
     pub name: &'static str,
     pub title: &'static str,
     pub reach: Option<String>,
+    pub info: Option<&'static str>,
     pub panels: Vec<&'static str>,
     pub empty_course: bool,
     pub has_courses: bool,
@@ -976,6 +1287,8 @@ mod generated_typescript {
             SelectionView::decl(&config),
             HandleEndView::decl(&config),
             DockSlotView::decl(&config),
+            DockChoiceView::decl(&config),
+            DockWhiteView::decl(&config),
             StageRowView::decl(&config),
             PageMessageView::decl(&config),
             ToolView::decl(&config),
@@ -1015,6 +1328,7 @@ mod generated_typescript {
             CardKindView::decl(&config),
             CardView::decl(&config),
             TraceCardView::decl(&config),
+            SectionCardView::decl(&config),
             TraceToleranceView::decl(&config),
             LegendItemView::decl(&config),
             CardSubjectView::decl(&config),
@@ -1057,6 +1371,31 @@ mod generated_typescript {
             AssignmentEntryView::decl(&config),
             AssignmentView::decl(&config),
             ClassesPageView::decl(&config),
+            ChoiceView::decl(&config),
+            LengthView::decl(&config),
+            WhiteNoticeView::decl(&config),
+            MaskRowSectionView::decl(&config),
+            MaskRowView::decl(&config),
+            MaskSectionFormView::decl(&config),
+            MaskPanelView::decl(&config),
+            MaskNoteView::decl(&config),
+            MaskListView::decl(&config),
+            WhiteSettingsView::decl(&config),
+            MaskEditRowView::decl(&config),
+            MaskEditToolView::decl(&config),
+            WhitePageView::decl(&config),
+            HidingCheckView::decl(&config),
+            SymbolRowView::decl(&config),
+            SymbolGroupView::decl(&config),
+            SymbolTreeCursorView::decl(&config),
+            SymbolTreeOutcomeView::decl(&config),
+            SymbolHidingTreeView::decl(&config),
+            HidingActionView::decl(&config),
+            PageNoticeView::decl(&config),
+            CopyTargetView::decl(&config),
+            WholeMapCirclesView::decl(&config),
+            MapSymbolsPageView::decl(&config),
+            HiddenSymbolsBadgeView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

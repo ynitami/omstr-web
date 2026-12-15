@@ -1,4 +1,4 @@
-import { rowMenu } from "./pageForm";
+import { infoButton, rowMenu } from "./pageForm";
 import type { EditorStateJson } from "./wasmTypes";
 
 export const PAGE_VIEW_NAMES = [
@@ -27,6 +27,7 @@ export type SidebarActions = {
   addCourse(): void;
   chooseCourse(id: string): void;
   runPageAction(name: string): void;
+  toggleInfo(topic: string): void;
 };
 
 export function emptyPageView(): PageView {
@@ -41,6 +42,8 @@ export class Sidebar {
   private readonly title: HTMLElement;
   private readonly reach: HTMLElement;
   private readonly actionsSlot: HTMLElement;
+  private readonly infoSlot: HTMLElement;
+  private shownInfo = "";
   private shownActions = "";
   private readonly message: HTMLElement;
   private readonly messageText: HTMLElement;
@@ -63,7 +66,8 @@ export class Sidebar {
     this.reach.dataset.testid = "sidebar-reach";
     this.actionsSlot = document.createElement("span");
     this.actionsSlot.className = "page-actions";
-    header.append(this.title, this.reach, this.actionsSlot);
+    this.infoSlot = document.createElement("span");
+    header.append(this.title, this.reach, this.infoSlot, this.actionsSlot);
     this.message = document.createElement("div");
     this.message.className = "message";
     this.message.dataset.testid = "page-message";
@@ -97,6 +101,7 @@ export class Sidebar {
     this.reach.hidden = page.reach === null;
     this.reach.textContent = page.reach ?? "";
     this.renderActions(state);
+    this.renderInfo(state);
     this.message.hidden = state.message === null;
     this.message.dataset.kind = state.message?.kind ?? "";
     this.messageText.textContent = state.message?.text ?? "";
@@ -108,6 +113,14 @@ export class Sidebar {
     }
     this.body.hidden = page.emptyCourse;
     if (!page.emptyCourse) this.views[page.name](this.body, state);
+  }
+
+  private renderInfo(state: EditorStateJson): void {
+    const { info, openInfo, infoText } = state.page;
+    const key = JSON.stringify([info, openInfo, infoText]);
+    if (key === this.shownInfo) return;
+    this.shownInfo = key;
+    this.infoSlot.replaceChildren(...(info === null ? [] : [infoButton(info, { openInfo, infoText }, (topic) => this.actions.toggleInfo(topic))]));
   }
 
   private renderActions(state: EditorStateJson): void {

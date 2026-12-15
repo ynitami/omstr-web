@@ -8,6 +8,7 @@ export type KeyAction =
   | { kind: "undo" }
   | { kind: "redo" }
   | { kind: "save" }
+  | { kind: "find" }
   | { kind: "zoom"; factor: number }
   | { kind: "actualSize" }
   | { kind: "stage"; stage: number }
@@ -29,6 +30,7 @@ function commandAction(event: KeyboardEvent): KeyAction | null {
   const key = event.key.toLowerCase();
   if (key === "z") return event.shiftKey ? { kind: "redo" } : { kind: "undo" };
   if (key === "s" && !event.shiftKey) return { kind: "save" };
+  if (key === "f" && !event.shiftKey) return { kind: "find" };
   if (key === "+" || key === "=" || key === ";") return { kind: "zoom", factor: 2 };
   if (key === "-") return { kind: "zoom", factor: 0.5 };
   if (key === "0") return { kind: "actualSize" };

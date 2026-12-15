@@ -1,8 +1,10 @@
 import { CanvasProbe, CanvasSession, MapDocument } from "../pkg/omstr_wasm.js";
 import type { CanvasView, MapPoint } from "../canvas/coordinates";
-import { viewportOf } from "../canvas/mapRenderer";
+import { viewportOf, type WhiteJson } from "../canvas/mapRenderer";
 import type { OverlayItem } from "../canvas/overlayPainter";
 import type {
+  MapSymbolsPageJson,
+  SymbolTreeOutcomeJson,
   CardPointsJson,
   ClassesPageJson,
   DescriptionGridJson,
@@ -42,6 +44,18 @@ export function pressLetterKey(session: CanvasSession, key: string): LetterKeyJs
   return JSON.parse(session.letter_key(key));
 }
 
+export function mapSymbolsPageOf(session: CanvasSession, query: { search: string; showsUnused: boolean; opened: string[] }): MapSymbolsPageJson | null {
+  return JSON.parse(session.map_symbols_page(query.search, query.showsUnused, JSON.stringify(query.opened))) as MapSymbolsPageJson | null;
+}
+
+export function symbolTreeKeyOf(session: CanvasSession, key: string, cursor: { item: string | null; column: string }, query: { search: string; showsUnused: boolean; opened: string[] }): SymbolTreeOutcomeJson {
+  return JSON.parse(session.symbol_tree_key(key, cursor.item ?? undefined, cursor.column, query.search, query.showsUnused, JSON.stringify(query.opened))) as SymbolTreeOutcomeJson;
+}
+
+export function whiteOf(session: CanvasSession): { white: WhiteJson; triangles: number[] } {
+  return { white: JSON.parse(session.white()) as WhiteJson, triangles: Array.from(session.white_triangles()) };
+}
+
 export function dockTableOf(stage: number, paper: boolean): DockSlotJson[] {
   return JSON.parse(CanvasSession.dock_table(stage, paper));
 }
@@ -60,6 +74,10 @@ export function classesPageOf(session: CanvasSession, assignmentClass: string | 
 
 export function treeChipMenuOf(session: CanvasSession, chip: number): MapMenuItemJson[] {
   return JSON.parse(session.tree_chip_menu(chip));
+}
+
+export function maskRowMenuOf(session: CanvasSession, element: number): MapMenuItemJson[] {
+  return JSON.parse(session.mask_row_menu(element));
 }
 
 export function registrationBandOf(session: CanvasSession): RegistrationBandJson | null {

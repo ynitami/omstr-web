@@ -25,6 +25,14 @@ impl MaskShapeKind {
         }
     }
 
+    pub fn of(shape: &MaskShape) -> MaskShapeKind {
+        match shape {
+            MaskShape::Polygon(_) => MaskShapeKind::Polygon,
+            MaskShape::Circle { .. } => MaskShapeKind::Circle,
+            MaskShape::Rectangle(_) => MaskShapeKind::Rectangle,
+        }
+    }
+
     pub fn hint(self) -> &'static str {
         match self {
             MaskShapeKind::Polygon => "頂点をクリックし、ダブルクリックか Return で閉じます。Esc で描きかけを捨てます",

@@ -55,6 +55,8 @@ pub mod fork_page;
 pub mod georeference_page;
 pub mod pages;
 pub mod underlay_page;
+pub mod white_page;
+pub mod map_symbols_page;
 mod overlay_json;
 mod probe;
 pub mod status;
@@ -248,6 +250,7 @@ pub struct CanvasSession {
     missing_descriptions: std::collections::HashSet<omstr_model::event::ControlID>,
     underlay_files: HashMap<UnderlayID, omstr_underlay::UnderlayFileState>,
     every_course: Option<omstr_edit::document_state::finding_rows::EveryCourseFindings>,
+    hiding_underlay: Option<UnderlayID>,
 }
 
 impl CanvasSession {
@@ -273,6 +276,7 @@ impl CanvasSession {
             missing_descriptions: std::collections::HashSet::new(),
             underlay_files: HashMap::new(),
             every_course: None,
+            hiding_underlay: None,
         }
     }
 

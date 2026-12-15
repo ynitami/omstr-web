@@ -6,7 +6,7 @@ import type { FrameCosts } from "./frameCosts";
 import { elements } from "./editorElements";
 import { naturalLabelWidth } from "./pageForm";
 import type { CheckHold } from "./everyCourseCheck";
-import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt, traceBendCounts } from "./sessionAnswers";
+import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt, traceBendCounts, whiteOf, mapSymbolsPageOf } from "./sessionAnswers";
 
 export function editorTesting(editor: Editor) {
   return {
@@ -24,6 +24,9 @@ export function editorTesting(editor: Editor) {
     underlayWork: () => ({ ...editor.underlayWork }),
     geographicPosition: (code: string) => [...editor.session.geographic_position(code)],
     dockTable: dockTableOf,
+    white: () => whiteOf(editor.session),
+    layers: () => editor.renderer.layers.map((layer) => ({ id: layer.id, generation: layer.generation, whitening: layer.whitening, scene: layer.content.kind === "underlay" ? layer.content.scene.name : null })),
+    mapSymbols: (search = "", showsUnused = false, opened: string[] = []) => mapSymbolsPageOf(editor.session, { search, showsUnused, opened }),
     setViewport: (centre: MapPoint, pointsPerMm: number) => {
       editor.view.setViewport(centre, pointsPerMm);
       editor.requestFrame();

@@ -21,6 +21,8 @@ export const elements = {
   dock: element<HTMLDivElement>("dock"),
   dockArea: element<HTMLDivElement>("dock-area"),
   dockLegend: element<HTMLDivElement>("dock-legend"),
+  dockWhite: element<HTMLDivElement>("dock-white"),
+  hiddenSymbolsBadge: element<HTMLButtonElement>("hidden-symbols-badge"),
   canvasStatus: element<HTMLUListElement>("canvas-status"),
   outline: element<HTMLElement>("outline"),
   sidebar: element<HTMLElement>("sidebar"),

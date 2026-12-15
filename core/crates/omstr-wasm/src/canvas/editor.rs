@@ -234,6 +234,8 @@ impl CanvasSession {
             press_note: state.press_note().map(str::to_string),
             message: message_view(state.message()),
             dock: dock_view(DockSlot::shown(state)),
+            dock_white: self.dock_white_view(),
+            hidden_symbols_badge: self.hidden_symbols_badge_view(),
             georeferenced: is_georeferenced(state),
             menu_open: self.menu.is_some(),
             status: self.status_view(),
@@ -249,6 +251,7 @@ impl CanvasSession {
             tracing: state.tracing().is_some(),
             findings: self.findings_view(),
             forks: self.forks_page_view(),
+            white: self.white_page_view(),
         }
     }
 }
@@ -417,13 +420,13 @@ impl CanvasSession {
     }
 
     pub fn undo(&mut self) -> bool {
-        let undone = self.state.undo();
+        let undone = self.state.undo_on(self.pages.page).is_some();
         self.after_change();
         undone
     }
 
     pub fn redo(&mut self) -> bool {
-        let redone = self.state.redo();
+        let redone = self.state.redo_on(self.pages.page).is_some();
         self.after_change();
         redone
     }
@@ -435,7 +438,7 @@ impl CanvasSession {
     }
 
     pub fn delete_key(&mut self) -> String {
-        let outcome = if self.state.delete_selected_window() { Outcome::Done } else { self.state.delete_key_pressed() };
+        let outcome = if self.state.delete_selected_window() { Outcome::Done } else { self.state.delete_key_pressed_on(Some(self.pages.page)) };
         self.after_change();
         to_json(&outcome_view(&outcome))
     }
