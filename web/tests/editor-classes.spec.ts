@@ -120,6 +120,7 @@ test.describe("クラスと割り当て", () => {
       expect(box.height).toBeLessThan(20);
       expect(box.y).toBeGreaterThanOrEqual(button.y + button.height);
       expect(await reasons.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-classes-refusal.png`) });
       await pane.getByTestId("relay-leg-3").selectOption("");
       await drawn(pane);
       await expect(reasons).toHaveText("作れません: 第 3 走のコースが決まっていません");

@@ -514,6 +514,7 @@ test.describe("分岐と周回", () => {
       expect((await mapState(pane)).overview).toBe(true);
       await expect(pane.getByTestId("course-display-overview")).toHaveAttribute("aria-pressed", "true");
       await expect(pane.getByTestId("variation-overview")).toHaveAttribute("aria-pressed", "true");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-forks-overview.png`) });
       await pane.getByTestId("info-course-display").click();
       await expect(pane.getByTestId("info-note")).toContainText("全体図は PDF と同じ見え方です");
       await pane.getByTestId("course-display-variation").click();
