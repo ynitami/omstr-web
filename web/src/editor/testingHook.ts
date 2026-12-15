@@ -9,6 +9,15 @@ import { naturalLabelWidth } from "./pageForm";
 import type { CheckHold } from "./everyCourseCheck";
 import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt, traceBendCounts, whiteOf, mapSymbolsPageOf } from "./sessionAnswers";
 
+function mapStrip(editor: Editor, centre: MapPoint, width: number, height: number): number[][] {
+  const target = new OffscreenTarget(editor.renderer.gl, width, height);
+  editor.renderer.draw(editor.session, { centre, pixelsPerMm: editor.view.canvasView.pointsPerMm * window.devicePixelRatio, width, height }, target.framebuffer);
+  const pixels = target.readTopDown();
+  target.dispose();
+  editor.requestFrame();
+  return Array.from({ length: width * height }, (_, index) => [pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2]]);
+}
+
 export function editorTesting(editor: Editor) {
   return {
     state: () => editor.document.state(),
@@ -34,15 +43,10 @@ export function editorTesting(editor: Editor) {
     },
     buildingHiddenSymbols: () => editor.session.is_building_hidden_symbols() || editor.session.hidden_scene_requests() > 0,
     mapPixel: (point: MapPoint) => {
-      const side = 5;
-      const target = new OffscreenTarget(editor.renderer.gl, side, side);
-      editor.renderer.draw(editor.session, { centre: point, pixelsPerMm: editor.view.canvasView.pointsPerMm * window.devicePixelRatio, width: side, height: side }, target.framebuffer);
-      const pixels = target.readTopDown();
-      target.dispose();
-      editor.requestFrame();
-      const at = (Math.floor(side / 2) * side + Math.floor(side / 2)) * 4;
-      return [pixels[at], pixels[at + 1], pixels[at + 2]];
+      const [pixel] = mapStrip(editor, point, 1, 1);
+      return pixel;
     },
+    mapStrip: (centre: MapPoint, width: number, height: number) => mapStrip(editor, centre, width, height),
     labelWidth: (label: string) => naturalLabelWidth(label),
     fitRect: () => Array.from(editor.session.fit_rect()),
     frames: () => Number(document.body.dataset.frames ?? "0"),
@@ -81,6 +85,7 @@ export function editorProbe(project: ProjectSession, editor: Editor, costs: Fram
     frameCosts: () => costs.taken(),
     frameWorks: () => costs.works(),
     resetFrameCosts: () => costs.reset(),
+    paintedClips: () => costs.paintedClips(),
     cardWork: () => ({ ...editor.card.work }),
     drawnAgainstRebuilt: () => {
       const drawn = costs.lastDrawn;

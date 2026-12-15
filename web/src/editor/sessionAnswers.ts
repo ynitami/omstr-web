@@ -4,6 +4,8 @@ import { viewportOf, type WhiteJson } from "../canvas/mapRenderer";
 import type { OverlayItem } from "../canvas/overlayPainter";
 import type {
   MapSymbolsPageJson,
+  PaperMapChoiceJson,
+  PaperMapQuestionJson,
   SymbolTreeOutcomeJson,
   CardPointsJson,
   ClassesPageJson,
@@ -107,4 +109,12 @@ export function layersAgainstRebuilt(session: CanvasSession): { drawn: string[];
 
 export function traceBendCounts(session: CanvasSession, from: string, to: string, points: MapPoint[], mapPerPoint: number): number[] {
   return Array.from(CanvasProbe.trace_bend_counts(session, from, to, new Float64Array(points.flatMap((point) => [point.x, point.y])), mapPerPoint));
+}
+
+export function paperMapQuestionOf(session: CanvasSession, kind: string, fileName: string, pixelsPerMillimetre: number | null): PaperMapQuestionJson {
+  return JSON.parse(session.paper_map_question(kind, fileName, pixelsPerMillimetre ?? undefined)) as PaperMapQuestionJson;
+}
+
+export function paperMapChoiceOf(session: CanvasSession, kind: string, scale: string, dpi: string): PaperMapChoiceJson | null {
+  return JSON.parse(session.paper_map_choice(kind, scale, dpi)) as PaperMapChoiceJson | null;
 }

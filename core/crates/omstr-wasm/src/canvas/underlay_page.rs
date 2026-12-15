@@ -163,7 +163,7 @@ impl CanvasSession {
 
     pub fn remove_underlay(&mut self, id: &str) -> Result<(), JsError> {
         let underlay = self.underlay_id(id)?;
-        self.state.remove_underlay(&underlay);
+        self.remove_underlay_adopting_scale(&underlay);
         self.after_change();
         Ok(())
     }

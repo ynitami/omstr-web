@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { samplePhoto } from "./support/projects.ts";
-import { drawn, launchWithProject, mapState } from "./support/mapPage.ts";
+import { drawn, launchWithProject, mapState, placeUnderlayFile } from "./support/mapPage.ts";
 
 const PAGE_STYLE = { labelWidth: 84, columnSpacing: 8 };
 
@@ -14,7 +14,7 @@ type RowLayout = { label: Box; value: Box; text: string; labelOverflows: boolean
 type PageLayout = { sidebar: Box; outside: string[]; rows: RowLayout[]; bodyChildren: string[] };
 
 async function addPhoto(pane: Page): Promise<void> {
-  await pane.getByTestId("underlay-file").setInputFiles({ name: "image-b.jpg", mimeType: "image/jpeg", buffer: readFileSync(samplePhoto) });
+  await placeUnderlayFile(pane, { name: "image-b.jpg", mimeType: "image/jpeg", buffer: readFileSync(samplePhoto) });
   await expect.poll(async () => (await mapState(pane)).underlays.at(-1)?.status.kind).toBe("loaded");
   await drawn(pane);
 }

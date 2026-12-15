@@ -170,16 +170,19 @@ impl CanvasSession {
         let sections = state.mask_list_sections();
         let selected = state.selected_mask_section();
         let chosen = state.mask_rows().and_then(|rows| Some(course.top_level_index(&rows.first)?..=course.top_level_index(&rows.last)?));
-        let rows = state
-            .mask_list_rows()
-            .into_iter()
+        let listed = state.mask_list_rows();
+        let names: Vec<String> = sections.iter().map(|span| state.mask_section_name_in(&span.section, &listed)).collect();
+        let name_of = |span: &OrderedMaskSection| sections.iter().position(|known| known.section.id == span.section.id).map_or_else(String::new, |index| names[index].clone());
+        let rows = listed
+            .iter()
+            .cloned()
             .map(|row| {
                 let covering: Vec<&OrderedMaskSection> = sections.iter().filter(|span| span.range.contains(&row.element)).collect();
                 let control = row.control().map(|id| id.raw_value().to_owned());
                 let value = covering
                     .iter()
                     .map(|span| {
-                        let name = format!("{} {}（{}）", state.mask_section_name(&span.section), mask_style_label(span.section.style), section_measure(&span.section));
+                        let name = format!("{} {}（{}）", name_of(span), mask_style_label(span.section.style), section_measure(&span.section));
                         if *span.range.start() == row.element {
                             format!("{name}の始め")
                         } else {
@@ -198,7 +201,7 @@ impl CanvasSession {
                             selected: selected == Some(&span.section.id),
                             starts: *span.range.start() == row.element,
                             style: mask_style_label(span.section.style),
-                            help: format!("{} {}", state.mask_section_name(&span.section), section_measure(&span.section)),
+                            help: format!("{} {}", name_of(span), section_measure(&span.section)),
                         })
                         .collect(),
                     value,
@@ -232,16 +235,13 @@ impl CanvasSession {
 
     fn section_form(&self, section: &MaskSection) -> MaskSectionFormView {
         let state = &self.state;
+        let listed = state.mask_list_rows();
         MaskSectionFormView {
             id: section.id.raw_value().to_owned(),
-            name: state.mask_section_name(section),
+            name: state.mask_section_name_in(section, &listed),
             first: section.first.raw_value().to_owned(),
             last: section.last.raw_value().to_owned(),
-            ends: state
-                .mask_list_rows()
-                .iter()
-                .filter_map(|row| row.control().map(|id| ChoiceView { value: id.raw_value().to_owned(), title: state.mask_row_label(id) }))
-                .collect(),
+            ends: listed.iter().filter_map(|row| row.control().map(|id| ChoiceView { value: id.raw_value().to_owned(), title: state.mask_row_label_in(id, &listed) })).collect(),
             style: wire_style(section.style),
             size: length_view(section_size_title(section.style), section_size(section)),
             size_info: size_info(section.style),

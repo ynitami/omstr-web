@@ -57,6 +57,7 @@ pub mod pages;
 pub mod underlay_page;
 pub mod white_page;
 pub mod map_symbols_page;
+pub mod map_scale;
 pub mod north_lines_page;
 mod overlay_json;
 mod probe;
@@ -254,6 +255,7 @@ pub struct CanvasSession {
     underlay_files: HashMap<UnderlayID, omstr_underlay::UnderlayFileState>,
     every_course: Option<omstr_edit::document_state::finding_rows::EveryCourseFindings>,
     hiding_underlay: Option<UnderlayID>,
+    map_scale_announced: bool,
 }
 
 impl CanvasSession {
@@ -280,6 +282,7 @@ impl CanvasSession {
             underlay_files: HashMap::new(),
             every_course: None,
             hiding_underlay: None,
+            map_scale_announced: false,
         }
     }
 
@@ -415,8 +418,10 @@ impl CanvasSession {
         let file = OcadFile::parse(bytes).map_err(|error| JsError::new(&format!("OCAD を読めない: {error:?}")))?;
         let [min_x, min_y, max_x, max_y] = <[f64; 4]>::try_from(native_bounds).map_err(|_| JsError::new("範囲は 4 つの数"))?;
         self.files.insert(underlay_id.clone(), file);
-        self.native_bounds.insert(underlay_id, MapRect { min_x, min_y, max_x, max_y });
-        self.load(id)
+        self.native_bounds.insert(underlay_id.clone(), MapRect { min_x, min_y, max_x, max_y });
+        self.load(id)?;
+        self.announce_map_scale_once(&underlay_id);
+        Ok(())
     }
 
     pub fn reload_underlay(&mut self, id: &str) -> Result<(), JsError> {

@@ -561,24 +561,34 @@ impl DocumentState {
     }
 
     pub fn mask_row_label(&self, id: &CourseControlID) -> String {
-        let rows = self.mask_list_rows();
+        self.mask_row_label_in(id, &self.mask_list_rows())
+    }
+
+    pub fn mask_row_label_in(&self, id: &CourseControlID, rows: &[MaskListRow]) -> String {
         match rows.iter().find(|row| row.control() == Some(id)) {
             Some(row) => format!("{}（{}）", row.order, row.code),
-            None => self.mask_row_name_in(id, &rows),
+            None => self.mask_row_name_in(id, rows),
         }
     }
 
     pub fn mask_range_name(&self, first: &CourseControlID, last: &CourseControlID) -> String {
-        let rows = self.mask_list_rows();
+        self.mask_range_name_in(first, last, &self.mask_list_rows())
+    }
+
+    pub fn mask_range_name_in(&self, first: &CourseControlID, last: &CourseControlID, rows: &[MaskListRow]) -> String {
         if first == last {
-            self.mask_row_name_in(first, &rows)
+            self.mask_row_name_in(first, rows)
         } else {
-            format!("{}→{}", self.mask_row_name_in(first, &rows), self.mask_row_name_in(last, &rows))
+            format!("{}→{}", self.mask_row_name_in(first, rows), self.mask_row_name_in(last, rows))
         }
     }
 
     pub fn mask_section_name(&self, section: &MaskSection) -> String {
-        self.mask_range_name(&section.first, &section.last)
+        self.mask_section_name_in(section, &self.mask_list_rows())
+    }
+
+    pub fn mask_section_name_in(&self, section: &MaskSection, rows: &[MaskListRow]) -> String {
+        self.mask_range_name_in(&section.first, &section.last, rows)
     }
 
     pub fn mask_section_name_of(&self, id: &MaskSectionID) -> String {

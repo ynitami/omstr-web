@@ -324,6 +324,36 @@ test.describe("カスタム", () => {
     }
   });
 
+  test("TheCustomColorMenuMovesWithinItsTierAndRemoves", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "custom-color-menu", customProject());
+    try {
+      await openCustomPage(pane);
+      for (let index = 0; index < 2; index++) {
+        await pane.getByTestId("custom-add-color").click();
+        await drawn(pane);
+      }
+      await expect(pane.locator('[data-testid^="custom-color-menu-"]')).toHaveCount(2);
+      const [first, second] = (await custom(pane)).colors.map((color) => color.id);
+      await pane.getByTestId("custom-color-menu-色 1").click();
+      const items = pane.getByTestId("custom-color-menu-色 1").locator("..").getByRole("menuitem");
+      await expect(items).toHaveText(["上へ（後に描く）", "下へ（先に描く）", "色を消す"]);
+      expect(await items.evaluateAll((buttons) => buttons.map((button) => !(button as HTMLButtonElement).disabled))).toEqual([true, false, true]);
+
+      await pane.getByTestId("custom-color-raise-色 1").click();
+      await drawn(pane);
+      const raised = (await custom(pane)).colors;
+      expect([...raised].sort((a, b) => a.layer.position - b.layer.position).map((color) => color.id)).toEqual([second, first]);
+      expect(new Set(raised.map((color) => color.layer.tier)).size).toBe(1);
+
+      await pane.getByTestId("custom-color-menu-色 1").click();
+      await pane.getByTestId("custom-color-remove-色 1").click();
+      await drawn(pane);
+      expect((await custom(pane)).colors.map((color) => color.id)).toEqual([second]);
+    } finally {
+      await projects.close();
+    }
+  });
+
   test("TheCustomPageAddsSymbolsAndEditsTheirSettings", async ({ playwright, browserName }) => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "custom-symbols", customProject());
     try {

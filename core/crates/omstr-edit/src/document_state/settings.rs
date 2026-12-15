@@ -4,7 +4,8 @@ use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_rules::{FindingSubject, RuleFinding};
 
 use super::DocumentState;
-use crate::event_editing::{delete_course, set_climb, set_print_area, set_print_scale, update_course, update_underlay};
+use crate::event_editing::{delete_course, set_climb, set_print_area, set_print_scale, set_symbol_size_percent, update_course, update_underlay};
+use crate::map_press::PageMessage;
 
 impl DocumentState {
     pub fn supported_print_scales(&self) -> Vec<i64> {
@@ -79,6 +80,15 @@ impl DocumentState {
     pub fn set_current_print_scale(&mut self, scale: i64) {
         let Some(id) = self.course_id.clone() else { return };
         self.perform("印刷縮尺を変える", move |event, _| set_print_scale(event, scale, &id));
+    }
+
+    pub fn set_current_symbol_size_percent(&mut self, text: &str) {
+        let Some(id) = self.course_id.clone() else { return };
+        let Ok(percent) = text.trim().parse::<i64>() else {
+            self.message = Some(PageMessage::Failure("記号の大きさは整数の % で入れてください".to_string()));
+            return;
+        };
+        self.perform("記号の大きさを変える", move |event, _| set_symbol_size_percent(event, percent, &id));
     }
 
     pub fn set_current_climb(&mut self, metres: Option<f64>) {

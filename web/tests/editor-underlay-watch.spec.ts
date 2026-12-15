@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { repositoryRoot } from "./support/environment.ts";
-import { committedProject, drawn, launchWithProject, mapState, openInEditor, waitSaved } from "./support/mapPage.ts";
+import { committedProject, drawn, launchWithProject, mapState, openInEditor, placeUnderlayFile, waitSaved } from "./support/mapPage.ts";
 
 const IMAGE_A = readFileSync(resolve(repositoryRoot, "fixtures/underlay/image-a.png"));
 const IMAGE_A_EDITED = Buffer.concat([IMAGE_A, Buffer.from("edited after the end of the image")]);
@@ -78,7 +78,7 @@ test.describe("下絵のファイルの見張り", () => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "underlay-watch");
     try {
       await pane.getByTestId("page-menu").selectOption("underlays");
-      await pane.getByTestId("underlay-file").setInputFiles({ name: "image-a.png", mimeType: "image/png", buffer: IMAGE_A });
+      await placeUnderlayFile(pane, { name: "image-a.png", mimeType: "image/png", buffer: IMAGE_A });
       await expect.poll(async () => (await mapState(pane)).underlays[0]?.status.kind).toBe("loaded");
       await drawn(pane);
       const added = await storedHash(pane);
@@ -119,7 +119,7 @@ test.describe("下絵のファイルの見張り", () => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "underlay-race");
     try {
       await pane.getByTestId("page-menu").selectOption("underlays");
-      await pane.getByTestId("underlay-file").setInputFiles({ name: "image-a.png", mimeType: "image/png", buffer: IMAGE_A });
+      await placeUnderlayFile(pane, { name: "image-a.png", mimeType: "image/png", buffer: IMAGE_A });
       await expect.poll(async () => (await mapState(pane)).underlays[0]?.status.kind).toBe("loaded");
       const failures: string[] = [];
       for (let round = 0; round < RACE_ROUNDS; round += 1) {

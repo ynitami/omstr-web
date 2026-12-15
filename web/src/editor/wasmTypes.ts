@@ -78,7 +78,7 @@ export type CustomCourseChoiceJson = { id: string, name: string, shown: boolean,
 
 export type GeoreferenceRowJson = { id: string, map: [number, number], coordinate: string, residual: string | null, };
 
-export type CourseSettingsJson = { name: string, printScale: number, printScales: number[], climb: number | null, lengthMetres: number | null, finishInstruction: DescriptionCellJson | null, finishLength: number | null, };
+export type CourseSettingsJson = { name: string, printScale: number, printScales: number[], climb: number | null, lengthMetres: number | null, finishInstruction: DescriptionCellJson | null, finishLength: number | null, symbolSizePercent: number, };
 
 export type CardKindJson = "selection" | "group" | "otherStage" | "section" | "trace";
 
@@ -98,7 +98,7 @@ export type LegCardJson = { title: string, metres: number | null, alongPath: boo
 
 export type CardPointsJson = { anchor: [number, number] | null, keepsVisible: Array<[number, number]>, keepsVisibleFirst: Array<[number, number]>, };
 
-export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, dockWhite: DockWhiteJson | null, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, white: WhitePageJson | null, hiddenSymbolsBadge: HiddenSymbolsBadgeJson | null, northLines: NorthLinesPageJson | null, };
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, dockWhite: DockWhiteJson | null, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, mapScale: MapScaleJson, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, white: WhitePageJson | null, hiddenSymbolsBadge: HiddenSymbolsBadgeJson | null, northLines: NorthLinesPageJson | null, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 
@@ -231,3 +231,11 @@ export type NorthLineUnderlayJson = { id: string, name: string, mode: string, mo
 export type DrawnNorthLinesJson = { extent: string, extents: Array<ChoiceJson>, omitted: string | null, drawn: boolean, spacing: LengthJson, lineWidth: LengthJson, units: Array<ChoiceJson>, angle: string, reference: string, references: Array<ChoiceJson>, purpleSide: string, purpleSides: Array<ChoiceJson>, color: string, };
 
 export type NorthLinesPageJson = { drawingHiddenNotice: string | null, notOcad: string | null, undetermined: string | null, course: CourseNorthLinesJson | null, underlays: Array<NorthLineUnderlayJson>, drawn: DrawnNorthLinesJson, };
+
+export type MapScaleDisagreementJson = { text: string, adopt: string, };
+
+export type MapScaleJson = { scale: number, disagreement: MapScaleDisagreementJson | null, };
+
+export type PaperMapQuestionJson = { title: string, explanation: string, refusal: string, scale: string, dotsPerInch: string | null, };
+
+export type PaperMapChoiceJson = { mapScale: number, pixelsPerMillimetre: number | null, };

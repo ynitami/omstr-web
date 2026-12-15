@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { repositoryRoot, screensDir } from "./support/environment.ts";
 import { collectPageProblems } from "./support/pageProblems.ts";
 import { A1_POINTS, largeLinePdf } from "./support/largePdf.ts";
-import { committedProject, drawn, launchWithProject, mapState, mapView } from "./support/mapPage.ts";
+import { committedProject, drawn, launchWithProject, mapState, mapView, placeUnderlayFile } from "./support/mapPage.ts";
 
 const folder = resolve(repositoryRoot, "fixtures/underlay");
 const map = resolve(repositoryRoot, "fixtures/ocad/synthetic-without-text.ocd");
@@ -24,7 +24,7 @@ async function addReferenceMap(page: Page) {
 
 async function openUnderlay(page: Page, file: { name: string; buffer: Buffer }, timeout = 15_000) {
   const before = (await mapState(page)).underlays.length;
-  await page.getByTestId("underlay-file").setInputFiles({ ...file, mimeType: "application/octet-stream" });
+  await placeUnderlayFile(page, { ...file, mimeType: "application/octet-stream" });
   await expect(page.getByTestId("underlay-row").nth(before)).toContainText(file.name, { timeout });
   await expect.poll(async () => (await mapState(page)).underlays[before]?.status.kind, { timeout }).toBe("loaded");
   await drawn(page);
@@ -103,7 +103,7 @@ test("PDF・PNG・JPEG・TIFF・OCAD でないファイルを下絵に選ぶと�
   try {
     const problems = collectPageProblems(pane);
     await addReferenceMap(pane);
-    await pane.getByTestId("underlay-file").setInputFiles({ name: "course.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+    await placeUnderlayFile(pane, { name: "course.json", mimeType: "application/json", buffer: Buffer.from("{}") });
     await expect(pane.getByTestId("page-message")).toContainText("下絵を読めませんでした: course.json");
     expect(problems).toEqual([]);
   } finally {

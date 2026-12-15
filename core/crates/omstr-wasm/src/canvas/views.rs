@@ -178,6 +178,7 @@ pub struct EditorStateView {
     pub status: CanvasStatusView,
     pub page: PageView,
     pub underlays: Vec<UnderlayRowView>,
+    pub map_scale: MapScaleView,
     pub selected_window: Option<String>,
     pub card: Option<CardView>,
     pub controls: ControlsPageView,
@@ -494,6 +495,43 @@ pub struct DrawnNorthLinesView {
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MapScaleDisagreementJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MapScaleDisagreementView {
+    pub text: String,
+    pub adopt: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MapScaleJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct MapScaleView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub scale: i64,
+    pub disagreement: Option<MapScaleDisagreementView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PaperMapQuestionJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PaperMapQuestionView {
+    pub title: String,
+    pub explanation: &'static str,
+    pub refusal: &'static str,
+    pub scale: String,
+    pub dots_per_inch: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PaperMapChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PaperMapChoiceView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub map_scale: i64,
+    pub pixels_per_millimetre: Option<f64>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NorthLinesPageJson"))]
 #[serde(rename_all = "camelCase")]
 pub struct NorthLinesPageView {
@@ -725,6 +763,8 @@ pub struct CourseSettingsView {
     pub length_metres: Option<f64>,
     pub finish_instruction: Option<DescriptionCellView>,
     pub finish_length: Option<f64>,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub symbol_size_percent: i64,
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq)]
@@ -1463,6 +1503,10 @@ mod generated_typescript {
             NorthLineUnderlayView::decl(&config),
             DrawnNorthLinesView::decl(&config),
             NorthLinesPageView::decl(&config),
+            MapScaleDisagreementView::decl(&config),
+            MapScaleView::decl(&config),
+            PaperMapQuestionView::decl(&config),
+            PaperMapChoiceView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

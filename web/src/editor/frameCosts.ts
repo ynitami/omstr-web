@@ -1,4 +1,5 @@
 import type { CanvasView, MapPoint } from "../canvas/coordinates";
+import type { FrameStats } from "../canvas/compositor";
 import type { OverlayItem } from "../canvas/overlayPainter";
 
 export type DrawnOverlay = { view: CanvasView; hoverAt: MapPoint | null; items: OverlayItem[] };
@@ -10,6 +11,7 @@ export interface FrameWatch {
   relayering<T>(run: () => Promise<T>): Promise<T>;
   drawing(run: () => Promise<void>): Promise<void>;
   drawn(overlay: DrawnOverlay): void;
+  rendered(stats: FrameStats): void;
 }
 
 export const UNWATCHED_FRAMES: FrameWatch = {
@@ -19,6 +21,7 @@ export const UNWATCHED_FRAMES: FrameWatch = {
   relayering: (run) => run(),
   drawing: (run) => run(),
   drawn: () => undefined,
+  rendered: () => undefined,
 };
 
 export const COST_NAMES = ["hover_moved", "drag_to", "white_triangles", "state", "chrome.render", "relayer", "card", "overlay", "paint", "webgl"] as const;
@@ -34,6 +37,7 @@ export class FrameCosts implements FrameWatch {
   lastDrawn: DrawnOverlay | null = null;
   private workSinceFrame = 0;
   private frameWorks: number[] = [];
+  private clipsPainted = 0;
 
   handling<T>(run: () => T): T {
     const start = performance.now();
@@ -82,6 +86,14 @@ export class FrameCosts implements FrameWatch {
     this.lastDrawn = overlay;
   }
 
+  rendered(stats: FrameStats): void {
+    this.clipsPainted += stats.clipsPainted;
+  }
+
+  paintedClips(): number {
+    return this.clipsPainted;
+  }
+
   taken(): CostTotals {
     return { ...this.totals };
   }
@@ -94,5 +106,6 @@ export class FrameCosts implements FrameWatch {
     this.totals = emptyTotals();
     this.workSinceFrame = 0;
     this.frameWorks = [];
+    this.clipsPainted = 0;
   }
 }

@@ -44,4 +44,5 @@ export const elements = {
   editorStatus: element<HTMLParagraphElement>("editor-status"),
   backButton: element<HTMLButtonElement>("back-to-list"),
   confirmDialog: element<HTMLDialogElement>("confirm-dialog"),
+  paperMapDialog: element<HTMLDialogElement>("paper-map-dialog"),
 };

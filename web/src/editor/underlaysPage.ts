@@ -1,5 +1,5 @@
-import type { EditorStateJson, UnderlayRowJson } from "./wasmTypes";
-import { addButton, button, filePicker, formRow, pageBox, rowMenu, sectionCaption } from "./pageForm";
+import type { EditorStateJson, MapScaleJson, UnderlayRowJson } from "./wasmTypes";
+import { addButton, button, filePicker, formRow, noticeLine, pageBox, rowMenu, sectionCaption } from "./pageForm";
 import type { PageView } from "./sidebar";
 
 export type UnderlayActions = {
@@ -12,7 +12,30 @@ export type UnderlayActions = {
   setPurpleBlend(id: string, multiply: boolean): void;
   setLowerPurplePosition(id: string, position: number): void;
   reducedTo(id: string): [width: number, height: number] | undefined;
+  setMapScale(text: string): void;
+  adoptMapScale(): void;
 };
+
+function mapScaleBox(mapScale: MapScaleJson, actions: UnderlayActions): HTMLElement {
+  const field = document.createElement("input");
+  field.type = "text";
+  field.inputMode = "numeric";
+  field.className = "number-field";
+  field.dataset.testid = "map-scale";
+  field.setAttribute("aria-label", "地図の縮尺");
+  field.value = String(mapScale.scale);
+  field.addEventListener("change", () => {
+    actions.setMapScale(field.value);
+    field.value = String(mapScale.scale);
+  });
+  const rows = [formRow("地図の縮尺", Object.assign(document.createElement("span"), { className: "muted", textContent: "1:" }), field)];
+  if (mapScale.disagreement) {
+    const notice = noticeLine(mapScale.disagreement.text, "warning", "map-scale-disagreement");
+    notice.append(" ", button(mapScale.disagreement.adopt, "map-scale-adopt", () => actions.adoptMapScale()));
+    rows.push(notice);
+  }
+  return pageBox({ testid: "map-scale-box" }, ...rows);
+}
 
 const ACCEPTED = ".ocd,.pdf,.png,.jpg,.jpeg,.tif,.tiff,image/png,image/jpeg,image/tiff,application/pdf";
 
@@ -118,11 +141,11 @@ function underlayRow(row: UnderlayRowJson, actions: UnderlayActions): HTMLElemen
 export function underlaysPageView(actions: UnderlayActions): PageView {
   let shown = "";
   return (body, state: EditorStateJson) => {
-    const key = JSON.stringify([state.underlays, state.underlays.map((row) => actions.reducedTo(row.id) ?? null)]);
+    const key = JSON.stringify([state.underlays, state.mapScale, state.underlays.map((row) => actions.reducedTo(row.id) ?? null)]);
     if (key === shown && body.childElementCount > 0) return;
     shown = key;
     const picker = filePicker("underlay-file", ACCEPTED, (file) => actions.addFile(file));
     const caption = sectionCaption("下絵", addButton("下絵を足す…", "underlay-add", () => picker.click()), picker);
-    body.replaceChildren(caption, ...state.underlays.map((row) => underlayRow(row, actions)));
+    body.replaceChildren(caption, mapScaleBox(state.mapScale, actions), ...state.underlays.map((row) => underlayRow(row, actions)));
   };
 }

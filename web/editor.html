@@ -81,6 +81,12 @@
       .form-checkbox { font-size: 13px; overflow-wrap: anywhere; }
       .number-with-unit { display: inline-flex; align-items: baseline; gap: 6px; }
       .number-field { box-sizing: border-box; width: 64px; }
+      .paper-map-dialog { width: min(360px, 90vw); }
+      .paper-map-dialog form { display: grid; gap: 8px; }
+      .paper-map-dialog p { margin: 0; }
+      .paper-map-dialog .paper-map-title { font-weight: 700; }
+      .paper-map-dialog input { width: 96px; }
+      .paper-map-dialog .button-row { display: flex; justify-content: flex-end; gap: 8px; }
       .info { position: relative; display: inline-flex; }
       .info-button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 12px; }
       .info-note { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: 260px; max-width: calc(100vw - 16px); padding: 12px; background: var(--background); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); font-size: 13px; color: var(--text); }
@@ -381,6 +387,18 @@
       <form method="dialog">
         <button value="yes" data-testid="confirm-yes" class="failure">消す</button>
         <button value="no" data-testid="confirm-no" autofocus>やめる</button>
+      </form>
+    </dialog>
+    <dialog data-testid="paper-map-dialog" class="paper-map-dialog">
+      <form method="dialog">
+        <p class="paper-map-title" data-testid="paper-map-title"></p>
+        <p data-testid="paper-map-explanation"></p>
+        <label>縮尺 1:<input data-testid="paper-map-scale" inputmode="numeric" autofocus /></label>
+        <label data-testid="paper-map-dpi-row">解像度 <input data-testid="paper-map-dpi" inputmode="decimal" /> dpi</label>
+        <div class="button-row">
+          <button value="place" data-testid="paper-map-place">置く</button>
+          <button value="cancel" data-testid="paper-map-cancel" formnovalidate>キャンセル</button>
+        </div>
       </form>
     </dialog>
     <p data-testid="editor-status" hidden></p>

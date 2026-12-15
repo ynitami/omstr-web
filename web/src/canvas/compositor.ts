@@ -23,13 +23,13 @@ export type MeshBand = { buffer: WebGLBuffer; layers: { rgb: [number, number, nu
 export type MarkBatch = { buffer: WebGLBuffer; ranges: Uint32Array; colors: Float32Array; multiplies: Uint8Array };
 
 export type WhiteRedraw = "none" | "full" | "partial";
-export type FrameStats = { layersDrawn: number; layersSkipped: number; drawn: string[]; whiteRedraw: WhiteRedraw; whitePixels: number };
+export type FrameStats = { layersDrawn: number; layersSkipped: number; drawn: string[]; whiteRedraw: WhiteRedraw; whitePixels: number; clipsPainted: number };
 
 export type WhiteSource = {
   opacity: number;
   generation: number;
   change: { since: number; bounds: [number, number, number, number] | null } | null;
-  triangles: Float32Array;
+  triangles(): Float32Array;
 };
 
 export const WHITE_BLEED_PIXELS = 2;
@@ -318,9 +318,9 @@ export class CanvasCompositor {
   private noWhite: WebGLTexture;
   private noClip: WebGLTexture;
   private clips = new Map<string, DrawnClip>();
-  private white: { source: WhiteSource; buffer: WebGLBuffer } | null = null;
+  private white: { source: WhiteSource; buffer: WebGLBuffer; vertexCount: number } | null = null;
   private drawnWhite: DrawnWhite | null = null;
-  lastFrame: FrameStats = { layersDrawn: 0, layersSkipped: 0, drawn: [], whiteRedraw: "none", whitePixels: 0 };
+  lastFrame: FrameStats = { layersDrawn: 0, layersSkipped: 0, drawn: [], whiteRedraw: "none", whitePixels: 0, clipsPainted: 0 };
 
   constructor(readonly gl: WebGL2RenderingContext) {
     this.painter = new LayerPainter(gl, link(gl, shapeVertexShader, shapeFragmentShader));
@@ -339,7 +339,7 @@ export class CanvasCompositor {
     gl.bindTexture(gl.TEXTURE_2D, null);
   }
 
-  private clipTexture(id: string, clip: LayerClip | undefined, view: FrameView): WebGLTexture {
+  private clipTexture(id: string, clip: LayerClip | undefined, view: FrameView, stats: FrameStats): WebGLTexture {
     if (!clip) return this.noClip;
     const drawn = this.clips.get(id);
     if (drawn && drawn.key === clip.key && sameView(drawn.view, view)) return drawn.surface.texture;
@@ -358,6 +358,7 @@ export class CanvasCompositor {
     }
     this.painter.view = view;
     surface.paint(this.painter, buffer!, vertexCount, { x: 0, y: 0, width: view.width, height: view.height });
+    stats.clipsPainted++;
     this.clips.set(id, { key: clip.key, view: { ...view, centre: { ...view.centre } }, surface, buffer: buffer!, vertexCount });
     return surface.texture;
   }
@@ -391,7 +392,10 @@ export class CanvasCompositor {
   setWhite(source: WhiteSource | null) {
     if (this.white && source && this.white.source.generation === source.generation && this.white.source.opacity === source.opacity) return;
     if (this.white) this.gl.deleteBuffer(this.white.buffer);
-    this.white = source ? { source, buffer: this.uploadVertices(source.triangles) } : null;
+    if (source) {
+      const triangles = source.triangles();
+      this.white = { source, buffer: this.uploadVertices(triangles), vertexCount: triangles.length / 2 };
+    } else this.white = null;
     if (!source) this.drawnWhite = null;
   }
 
@@ -413,7 +417,7 @@ export class CanvasCompositor {
       surface = new WhiteSurface(this.gl, view.width, view.height);
     }
     this.painter.view = view;
-    if (box) surface.paint(this.painter, white.buffer, source.triangles.length / 2, box);
+    if (box) surface.paint(this.painter, white.buffer, white.vertexCount, box);
     stats.whiteRedraw = box === whole ? "full" : "partial";
     stats.whitePixels = box ? box.width * box.height : 0;
     this.drawnWhite = { surface, view: { ...view, centre: { ...view.centre } }, generation: source.generation, opacity: source.opacity };
@@ -422,7 +426,7 @@ export class CanvasCompositor {
 
   render(view: FrameView, layers: readonly CompositeLayer[], destination: WebGLFramebuffer | null) {
     const gl = this.gl;
-    const stats: FrameStats = { layersDrawn: 0, layersSkipped: 0, drawn: [], whiteRedraw: "none", whitePixels: 0 };
+    const stats: FrameStats = { layersDrawn: 0, layersSkipped: 0, drawn: [], whiteRedraw: "none", whitePixels: 0, clipsPainted: 0 };
     const whiteOpacity = this.white?.source.opacity ?? 0;
     const white = layers.some((layer) => layer.opacity > 0 && layer.whitening !== "none") ? this.whiteTexture(view, stats) : this.noWhite;
     gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
@@ -438,7 +442,7 @@ export class CanvasCompositor {
         stats.layersSkipped++;
         continue;
       }
-      const clip = this.clipTexture(layer.id, layer.clip, view);
+      const clip = this.clipTexture(layer.id, layer.clip, view, stats);
       this.paintLayer(surface, view, layer);
       gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
       gl.viewport(0, 0, view.width, view.height);

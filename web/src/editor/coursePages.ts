@@ -9,6 +9,7 @@ export type CoursePageActions = {
   renameCourse(name: string): void;
   setPrintScale(scale: number): void;
   setClimb(text: string): void;
+  setSymbolSize(text: string): void;
   setFinishInstructionLength(text: string): void;
   toggleInfo(topic: string): void;
   finishGrid(query: string): DescriptionGridJson;
@@ -127,6 +128,15 @@ function scalePicker(state: NonNullable<EditorStateJson["courseSettings"]>, acti
   return picker;
 }
 
+function symbolSizeField(percent: number, actions: CoursePageActions): HTMLElement {
+  const wrap = numberField("course-symbol-size", String(percent), "%", (text) => {
+    actions.setSymbolSize(text);
+    if (field.isConnected) field.value = String(percent);
+  });
+  const field = wrap.querySelector("input")!;
+  return wrap;
+}
+
 export function courseSettingsPageView(actions: CoursePageActions): PageView {
   let shown = "";
   let choosing = false;
@@ -150,6 +160,7 @@ export function courseSettingsPageView(actions: CoursePageActions): PageView {
     const rows = [
       formRow("名前", textField("course-name", settings.name, "コース名", (name) => actions.renameCourse(name))),
       formRow("印刷縮尺", scalePicker(settings, actions)),
+      formRow("記号の大きさ", symbolSizeField(settings.symbolSizePercent, actions)),
       formRow("登距離", numberField("course-climb", settings.climb === null ? "" : settings.climb.toFixed(0), "m", (text) => actions.setClimb(text))),
     ];
     if (settings.lengthMetres !== null) {

@@ -1,4 +1,4 @@
-import { underlay_kind_of, type CanvasSession } from "../pkg/omstr_wasm.js";
+import { underlay_image_pixels_per_millimetre, underlay_kind_of, type CanvasSession } from "../pkg/omstr_wasm.js";
 import type { EveryCourseReport } from "../heavy/protocol";
 import { liveWorkerCount } from "../heavy/runInWorker";
 import { backingSize, mapPoint, type CanvasView, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
@@ -13,6 +13,7 @@ import { EditorChrome } from "./editorChrome";
 import type { EditorDocument } from "./editorDocument";
 import { elements } from "./editorElements";
 import { askToConfirm } from "./confirmDialog";
+import type { PaperMapChoiceJson } from "./wasmTypes";
 import { EditorMenu } from "./editorMenu";
 import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts } from "./everyCourseCheck";
@@ -28,7 +29,8 @@ import { Outline } from "./outline";
 import { rememberOutlineShown } from "./outlinePreference";
 import { rememberPlace } from "./placeMemory";
 import { PointerInput } from "./pointerInput";
-import { cardPointsOf, classesPageOf, descriptionGridOf, goToFinding, mapSymbolsPageOf, maskRowMenuOf, ocadUnderlayFacts, symbolTreeKeyOf, treeChipMenuOf } from "./sessionAnswers";
+import { cardPointsOf, classesPageOf, descriptionGridOf, goToFinding, mapSymbolsPageOf, maskRowMenuOf, ocadUnderlayFacts, paperMapChoiceOf, paperMapQuestionOf, symbolTreeKeyOf, treeChipMenuOf } from "./sessionAnswers";
+import { askPaperMap } from "./paperMapDialog";
 import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
 import { customPageView } from "./customPage";
 import { whitePageView } from "./whitePage";
@@ -107,6 +109,7 @@ export class Editor {
       renameCourse: (name) => this.change((session) => session.rename_course(name)),
       setPrintScale: (scale) => this.change((session) => session.set_print_scale(scale)),
       setClimb: (text) => this.change((session) => session.set_climb(text)),
+      setSymbolSize: (text) => this.change((session) => session.set_symbol_size_percent(text)),
       setFinishInstructionLength: (text) => this.change((session) => session.set_finish_instruction_length(text)),
       toggleInfo: (topic) => this.toggleInfo(topic),
       finishGrid: (query) => descriptionGridOf(this.session, "finish", query),
@@ -265,6 +268,8 @@ export class Editor {
         setDisplay: (id, dimPercent, grayscale) => this.changeUnderlays((session) => session.set_display(id, dimPercent, grayscale)),
         setPurpleBlend: (id, multiply) => this.changeUnderlays((session) => session.set_purple_blend(id, multiply)),
         setLowerPurplePosition: (id, position) => this.changeUnderlays((session) => session.set_lower_purple_position(id, position === 0 ? undefined : position)),
+        setMapScale: (text) => this.change((session) => session.set_map_scale(text)),
+        adoptMapScale: () => this.change((session) => session.adopt_reference_map_scale()),
       }),
       ...pageViews,
     };
@@ -488,6 +493,7 @@ export class Editor {
       mapCanvas.height = backing.height;
     }
     this.costs.measure("webgl", () => this.renderer.draw(this.session, { centre: view.centre, pixelsPerMm: backing.pixelsPerMm, width: backing.width, height: backing.height }, null));
+    this.costs.rendered(this.renderer.compositor.lastFrame);
     const hoverAt = this.hoverAt;
     const items = await this.costs.measureAsync("overlay", () => this.renderer.overlayItems(this.session, view, hoverAt)).catch(() => []);
     if (overlayCanvas.width !== backing.width || overlayCanvas.height !== backing.height) {
@@ -534,12 +540,18 @@ export class Editor {
     if (!kind) return this.failUnderlay(`下絵を読めませんでした: ${file.name}`);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const id = crypto.randomUUID().toUpperCase();
+    let paperMap: PaperMapChoiceJson | null = null;
+    if (this.session.needs_paper_map_scale(kind)) {
+      const question = paperMapQuestionOf(this.session, kind, file.name, kind === "image" ? (underlay_image_pixels_per_millimetre(bytes) ?? null) : null);
+      paperMap = await askPaperMap(elements.paperMapDialog, question, (scale, dpi) => paperMapChoiceOf(this.session, kind, scale, dpi));
+      if (!paperMap) return;
+    }
     let facts: { nativeBounds: number[]; pixelsPerMillimetre: number | null; mapScale: number | null; lowerPurplePosition: number | null; gridReference: GridReferenceJson | null };
     try {
       if (kind === "ocad") facts = { ...ocadUnderlayFacts(bytes), pixelsPerMillimetre: null };
       else {
-        const opened = await openUnderlay({ bytes: bytes.slice().buffer, fileName: file.name, pdfPage: 0, pixelsPerMillimetre: null, toReference: [1, 0, 0, 1, 0, 0], placing: { near: null }, tileLimit: this.renderer.tileLimit });
-        facts = { nativeBounds: [...opened.nativeBounds], pixelsPerMillimetre: kind === "image" ? opened.pixelsPerMillimetre : null, mapScale: null, lowerPurplePosition: null, gridReference: null };
+        const opened = await openUnderlay({ bytes: bytes.slice().buffer, fileName: file.name, pdfPage: 0, pixelsPerMillimetre: paperMap?.pixelsPerMillimetre ?? null, toReference: [1, 0, 0, 1, 0, 0], placing: { near: null }, tileLimit: this.renderer.tileLimit });
+        facts = { nativeBounds: [...opened.nativeBounds], pixelsPerMillimetre: kind === "image" ? opened.pixelsPerMillimetre : null, mapScale: paperMap?.mapScale ?? null, lowerPurplePosition: null, gridReference: null };
       }
     } catch (error) {
       return this.failUnderlay(`下絵を読めませんでした: ${error instanceof Error ? error.message : String(error)}`);

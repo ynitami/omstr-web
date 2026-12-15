@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { repositoryRoot, screensDir } from "./support/environment.ts";
 import { samplePhoto, syntheticMap } from "./support/projects.ts";
-import { canvasBox, committedProject, COURSE_CONTROLS, drawn, launchWithProject, mapState, mapView, openInEditor, photoUnderlay, syntheticEvent, TWO_COURSES, waitSaved, type Point } from "./support/mapPage.ts";
+import { canvasBox, committedProject, COURSE_CONTROLS, drawn, launchWithProject, mapState, mapView, openInEditor, photoUnderlay, placeUnderlayFile, type Point, syntheticEvent, TWO_COURSES, waitSaved } from "./support/mapPage.ts";
 
 const samplePdf = resolve(repositoryRoot, "fixtures/underlay/pages.pdf");
 
@@ -17,7 +17,7 @@ function underlaysIn(projectJson: string): { reference: string | null; underlays
 
 async function addFile(pane: Page, path: string, name = path.split("/").pop()!): Promise<void> {
   const before = (await mapState(pane)).underlays.length;
-  await pane.getByTestId("underlay-file").setInputFiles({ name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "application/octet-stream", buffer: readFileSync(path) });
+  await placeUnderlayFile(pane, { name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "application/octet-stream", buffer: readFileSync(path) });
   await expect.poll(async () => (await mapState(pane)).underlays.length).toBe(before + 1);
   await expect.poll(async () => (await mapState(pane)).underlays.at(-1)!.status.kind).not.toBe("loading");
   await drawn(pane);
@@ -265,7 +265,7 @@ test.describe("地図の段階のページ", () => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "underlays-unreadable");
     try {
       for (const file of [{ name: "notes.txt", buffer: Buffer.from("text") }, { name: "broken.jpg", buffer: Buffer.from("not a jpeg") }]) {
-        await pane.getByTestId("underlay-file").setInputFiles({ ...file, mimeType: "application/octet-stream" });
+        await placeUnderlayFile(pane, { ...file, mimeType: "application/octet-stream" });
         await expect(pane.getByTestId("page-message")).toContainText("下絵を読めませんでした");
         expect((await mapState(pane)).underlays).toEqual([]);
         expect((await mapState(pane)).undo.count).toBe(0);

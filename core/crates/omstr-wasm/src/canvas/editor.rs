@@ -242,6 +242,7 @@ impl CanvasSession {
             status: self.status_view(),
             page: self.page_view(),
             underlays: self.underlay_rows(),
+            map_scale: self.map_scale_view(),
             selected_window: state.selected_window().map(|id| id.raw_value().to_owned()),
             card: self.card_view(),
             controls: self.controls_page_view(),

@@ -95,7 +95,7 @@ async function render(request: RenderRequest) {
 function handMadeWhite(white: HandMadeWhite): WhiteSource {
   const points = white.rings.flat();
   const lengths = white.rings.map((ring) => ring.length / 2);
-  return { opacity: white.opacity, generation: white.generation, change: white.change, triangles: area_triangles_of_rings(Float64Array.from(points), Uint32Array.from(lengths)) };
+  return { opacity: white.opacity, generation: white.generation, change: white.change, triangles: () => area_triangles_of_rings(Float64Array.from(points), Uint32Array.from(lengths)) };
 }
 
 async function renderHandMade(request: HandMadeRequest) {

@@ -148,7 +148,7 @@ export class MapRenderer {
 
   whiteOf(session: CanvasSession): WhiteSource | null {
     const white = JSON.parse(session.white()) as WhiteJson;
-    return white ? { opacity: white.opacity, generation: white.generation, change: white.change, triangles: session.white_triangles() } : null;
+    return white ? { opacity: white.opacity, generation: white.generation, change: white.change, triangles: () => session.white_triangles() } : null;
   }
 
   async relayer(session: CanvasSession) {

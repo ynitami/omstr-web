@@ -12,6 +12,7 @@ pub mod classes;
 pub mod finding_rows;
 pub mod forks;
 pub mod georeference;
+pub mod map_scale;
 pub mod map_windows;
 pub mod mask_list;
 pub mod pages;

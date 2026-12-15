@@ -220,6 +220,15 @@ export async function dragMap(page: Page, from: Point, to: Point, steps = 8): Pr
   await drawn(page);
 }
 
+export async function placeUnderlayFile(page: Page, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  const asks = (await mapState(page)).underlays.every((row: { reference: boolean }) => !row.reference) && /\.(pdf|png|jpe?g|tiff?)$/i.test(file.name);
+  await page.getByTestId("underlay-file").setInputFiles(file);
+  if (!asks) return;
+  await expect(page.getByTestId("paper-map-dialog")).toBeVisible();
+  await page.getByTestId("paper-map-place").click();
+  await expect(page.getByTestId("paper-map-dialog")).toBeHidden();
+}
+
 export async function enterStage(page: Page, stage: number): Promise<void> {
   await page.getByTestId(`stage-row-${stage}`).click();
   await drawn(page);
@@ -246,6 +255,7 @@ declare global {
       white(): { white: import("../../src/canvas/mapRenderer.ts").WhiteJson; triangles: number[] };
       layers(): { id: string; generation: number; whitening: string; scene: string | null; positions: [number, number] | null; clips: boolean }[];
       mapPixel(point: Point): number[];
+      mapStrip(centre: Point, width: number, height: number): number[][];
       buildingHiddenSymbols(): boolean;
       mapSymbols(search?: string, showsUnused?: boolean, opened?: string[]): import("../../src/editor/wasmTypes.ts").MapSymbolsPageJson | null;
       setViewport(centre: Point, pointsPerMm: number): void;
@@ -266,6 +276,7 @@ declare global {
     };
     omstrEditorProbe?: {
       refusedWhileSourced(): string[];
+      paintedClips(): number;
       frameCosts(): Record<string, number>;
       frameWorks(): number[];
       resetFrameCosts(): void;

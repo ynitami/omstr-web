@@ -108,7 +108,7 @@ async function openImage(request: UnderlayRasterRequest, started: number): Promi
         });
   if (tiles[0].bitmap !== bitmap) bitmap.close();
   const filePixelsPerMillimetre = underlay_image_pixels_per_millimetre(new Uint8Array(request.bytes)) ?? null;
-  const pixelsPerMillimetre = request.placing ? (filePixelsPerMillimetre ?? DEFAULT_IMAGE_PIXELS_PER_MILLIMETRE) : request.pixelsPerMillimetre;
+  const pixelsPerMillimetre = request.placing ? (request.pixelsPerMillimetre ?? filePixelsPerMillimetre ?? DEFAULT_IMAGE_PIXELS_PER_MILLIMETRE) : request.pixelsPerMillimetre;
   const nativeBounds = rect(underlay_image_native_bounds(width, height, pixelsPerMillimetre ?? undefined));
   return {
     kind: "image",

@@ -103,6 +103,7 @@ impl CanvasSession {
             length_metres: self.course_length_metres(),
             finish_instruction: state.finish_instruction_cell().as_ref().map(cell_view),
             finish_length: course.finish_instruction.as_ref().and_then(|instruction| instruction.length),
+            symbol_size_percent: course.symbol_size_percent,
         })
     }
 }
@@ -138,6 +139,11 @@ impl CanvasSession {
 
     pub fn set_print_scale(&mut self, scale: f64) {
         self.state.set_current_print_scale(scale as i64);
+        self.after_change();
+    }
+
+    pub fn set_symbol_size_percent(&mut self, text: &str) {
+        self.state.set_current_symbol_size_percent(text);
         self.after_change();
     }
 

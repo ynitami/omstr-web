@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { launchProjects, listItems, sampleProjectPath, samplePhoto } from "./support/projects.ts";
 import { resolve } from "node:path";
 import { repositoryRoot } from "./support/environment.ts";
-import { canvasBox, chooseSlot, clickMap, committedProject, COURSE_CONTROLS, drawn, enterStage, importProject, launchWithProject, mapState, mapView, openInEditor, screenOf, syntheticEvent, TWO_COURSES, type CheckFinding, type CheckReport, type Point } from "./support/mapPage.ts";
+import { canvasBox, type CheckFinding, type CheckReport, chooseSlot, clickMap, committedProject, COURSE_CONTROLS, drawn, enterStage, importProject, launchWithProject, mapState, mapView, openInEditor, placeUnderlayFile, type Point, screenOf, syntheticEvent, TWO_COURSES } from "./support/mapPage.ts";
 
 const SAMPLE = JSON.parse(readFileSync(sampleProjectPath("format-v9"), "utf8")) as { event: { underlays: { id: string }[]; georeferencing: unknown } };
 const PHOTO = SAMPLE.event.underlays.find((underlay) => underlay.id === "underlay-photo")!;
@@ -29,7 +29,7 @@ function matchesSwift(found: CheckFinding[] | null): boolean {
 
 async function addUnderlay(page: Page, path: string): Promise<void> {
   const before = (await mapState(page)).underlays.length;
-  await page.getByTestId("underlay-file").setInputFiles({ name: path.split("/").pop()!, mimeType: "application/octet-stream", buffer: readFileSync(path) });
+  await placeUnderlayFile(page, { name: path.split("/").pop()!, mimeType: "application/octet-stream", buffer: readFileSync(path) });
   await expect.poll(async () => (await mapState(page)).underlays.length).toBe(before + 1);
   await expect.poll(async () => (await mapState(page)).underlays.at(-1)!.status.kind).toBe("loaded");
   await drawn(page);

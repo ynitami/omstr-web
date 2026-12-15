@@ -79,13 +79,17 @@ impl DocumentState {
         self.removed_references.push(RemovedReference { content_hash, to_reference });
     }
 
-    pub fn remove_underlay(&mut self, id: &UnderlayID) {
+    pub fn remove_underlay(&mut self, id: &UnderlayID, own_map_scale: impl Fn(&UnderlayID) -> Option<i64>) {
         self.remember_removed_reference(id);
         if self.registration().is_some_and(|session| &session.underlay == id) {
             self.cancel_registration();
         }
+        let promotes_another = self.event.reference_underlay_id.as_ref() == Some(id);
         self.perform("下絵を外す", |event, _| {
             event.remove_underlay(id);
+            if let Some(scale) = event.reference_underlay_id.as_ref().filter(|_| promotes_another).and_then(own_map_scale) {
+                event.map_scale = scale;
+            }
             Ok(())
         });
     }
