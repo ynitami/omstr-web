@@ -34,7 +34,7 @@ fn the_version_nine_to_ten_migration_keeps_an_empty_course_list_where_the_event_
 
 #[test]
 fn the_version_ten_sample_opens_with_course_a_drawing_the_whole_map_in_its_circles() {
-    let opened = current_sample();
+    let opened = sample("format-v10");
     assert_eq!(opened, swift_decoded("format-v10"));
     let draws = |id: &str| opened.course(&CourseID::new(id)).map(|course| course.draws_whole_map_in_circles);
     assert_eq!(draws("course-a"), Some(true));

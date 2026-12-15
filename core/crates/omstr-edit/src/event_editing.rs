@@ -37,6 +37,7 @@ pub enum EditError {
     RefusedCode(CodeRefusal),
     Custom(CustomEditError),
     Assignment(Vec<String>),
+    SymbolSizePercentOutOfRange(i64),
 }
 
 impl From<CustomEditError> for EditError {
@@ -209,6 +210,16 @@ pub fn set_print_scale(event: &mut Event, scale: i64, course: &CourseID) -> Resu
     })
 }
 
+pub fn set_symbol_size_percent(event: &mut Event, percent: i64, course: &CourseID) -> Result<(), EditError> {
+    if !Course::SYMBOL_SIZE_PERCENT_RANGE.contains(&percent) {
+        return Err(EditError::SymbolSizePercentOutOfRange(percent));
+    }
+    update_course(event, course, |course| {
+        course.symbol_size_percent = percent;
+        Ok(())
+    })
+}
+
 pub fn set_print_area(event: &mut Event, area: Option<MapRect>, course: &CourseID) -> Result<(), EditError> {
     update_course(event, course, |course| {
         course.print_area = area;
@@ -290,6 +301,11 @@ impl EditError {
             EditError::RefusedCode(refusal) => refusal.reason(),
             EditError::Custom(error) => error.error_description().to_string(),
             EditError::Assignment(reasons) => reasons.join("\n"),
+            EditError::SymbolSizePercentOutOfRange(percent) => format!(
+                "記号の大きさ {percent} % は {}〜{} % の範囲にしてください",
+                Course::SYMBOL_SIZE_PERCENT_RANGE.start(),
+                Course::SYMBOL_SIZE_PERCENT_RANGE.end()
+            ),
         }
     }
 }

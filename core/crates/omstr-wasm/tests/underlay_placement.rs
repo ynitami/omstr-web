@@ -189,7 +189,7 @@ fn importing_a_project_whose_map_scale_differs_from_its_reference_ocad_takes_the
     let event = ProjectFormat::decode(&read.project_json().unwrap()).unwrap();
     assert_eq!(event.map_scale, 10000);
     let course = event.courses.iter().find(|course| course.print_scale == 10000).unwrap();
-    assert_eq!(CourseSymbolCatalog::isom2017_2().sizing(event.map_scale, course.print_scale).unwrap().map_to_print, 1.0);
+    assert_eq!(CourseSymbolCatalog::isom2017_2().sizing(event.map_scale, course.print_scale, 100).unwrap().map_to_print, 1.0);
 }
 
 #[test]

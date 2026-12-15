@@ -228,7 +228,7 @@ fn every_swift_sample_survives_import_export_and_import_again() {
     let folders: Vec<String> = input_folders().into_iter().filter(|folder| folder != "format-v0").collect();
     assert_eq!(
         folders,
-        ["format-v1", "format-v10", "format-v2", "format-v3", "format-v4", "format-v4-m4a", "format-v5", "format-v6", "format-v7", "format-v8", "format-v9"]
+        ["format-v1", "format-v10", "format-v11", "format-v2", "format-v3", "format-v4", "format-v4-m4a", "format-v5", "format-v6", "format-v7", "format-v8", "format-v9"]
     );
     for folder in folders {
         let original = sample(&folder);

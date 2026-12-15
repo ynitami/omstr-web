@@ -59,6 +59,7 @@ pub struct SymbolHidingPlan {
     pub redrawn_north_lines: HashSet<String>,
     pub underlay_has_north_lines: bool,
     pub hidden_only_as_omitted_north_lines: HashSet<String>,
+    pub inside_circles: Option<HashSet<String>>,
 }
 
 impl SymbolHidingPlan {
@@ -70,6 +71,7 @@ impl SymbolHidingPlan {
             redrawn_north_lines: north_line_codes.clone(),
             underlay_has_north_lines: !north_line_codes.is_empty(),
             hidden_only_as_omitted_north_lines: HashSet::new(),
+            inside_circles: None,
         }
     }
 
@@ -99,7 +101,16 @@ impl SymbolHidingPlan {
             redrawn_north_lines: HashSet::new(),
             underlay_has_north_lines: self.underlay_has_north_lines,
             hidden_only_as_omitted_north_lines: codes.difference(&counted).cloned().collect(),
+            inside_circles: self.inside_circles.clone(),
         }
+    }
+
+    fn drawing_whole_map_in_circles(self, shown: HashSet<String>) -> SymbolHidingPlan {
+        if shown.is_empty() {
+            return self;
+        }
+        let inside_circles = Some(self.outside_white.difference(&shown).cloned().collect());
+        SymbolHidingPlan { inside_circles, ..self }
     }
 }
 
@@ -133,6 +144,7 @@ impl SymbolHidingRules {
         } else {
             HashSet::new()
         };
+        let everywhere_chosen = everywhere.clone();
         let chosen = SymbolHidingPlan {
             outside_white: everywhere,
             inside_white: inside,
@@ -140,11 +152,33 @@ impl SymbolHidingRules {
             redrawn_north_lines: redrawn,
             underlay_has_north_lines: !input.north_line_codes.is_empty(),
             hidden_only_as_omitted_north_lines: HashSet::new(),
+            inside_circles: None,
         };
-        if input.course.omits_north_lines {
-            chosen.omitting_north_lines(input.north_line_codes)
-        } else {
-            chosen
+        let planned = if input.course.omits_north_lines { chosen.omitting_north_lines(input.north_line_codes) } else { chosen };
+        if !input.course.draws_whole_map_in_circles {
+            return planned;
         }
+        let omitted = if input.course.omits_north_lines { input.north_line_codes.clone() } else { HashSet::new() };
+        planned.drawing_whole_map_in_circles(everywhere_chosen.difference(&omitted).cloned().collect())
+    }
+}
+
+pub struct WholeMapInCirclesText;
+
+impl WholeMapInCirclesText {
+    pub const OCAD_NOTICE: &'static str = "円の内側で切った線は破線の模様が元の地図とずれることがあります。点記号と文字は基準点が円の内側なら丸ごと残すので、円からはみ出すことがあります";
+
+    pub fn explanation(course: &Course) -> String {
+        if !course.draws_whole_map_in_circles {
+            return "コントロール円・スタートの三角・フィニッシュの円・地図の交換の円の内側でも、隠した記号は描きません".to_string();
+        }
+        format!(
+            "コントロール円・スタートの三角・フィニッシュの円・地図の交換の円の内側は、隠した記号も描きます。白の中は白のままです。OCAD の書き出しでは、{}",
+            WholeMapInCirclesText::OCAD_NOTICE
+        )
+    }
+
+    pub fn export_notice(course_name: &str) -> String {
+        format!("{course_name}: 円の中に隠す前の地図を描きました。{}", WholeMapInCirclesText::OCAD_NOTICE)
     }
 }

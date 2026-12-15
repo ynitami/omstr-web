@@ -371,6 +371,7 @@ pub struct Course {
     pub name: String,
     pub kind: CourseKind,
     pub print_scale: i64,
+    pub symbol_size_percent: i64,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub print_area: Option<MapRect>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -389,12 +390,16 @@ pub struct Course {
 }
 
 impl Course {
+    pub const FULL_SYMBOL_SIZE_PERCENT: i64 = 100;
+    pub const SYMBOL_SIZE_PERCENT_RANGE: std::ops::RangeInclusive<i64> = 50..=200;
+
     pub fn new(id: CourseID, name: impl Into<String>, print_scale: i64) -> Self {
         Course {
             id,
             name: name.into(),
             kind: CourseKind::Individual,
             print_scale,
+            symbol_size_percent: Course::FULL_SYMBOL_SIZE_PERCENT,
             print_area: None,
             climb: None,
             elements: Vec::new(),

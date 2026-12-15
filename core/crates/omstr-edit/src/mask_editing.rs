@@ -106,7 +106,7 @@ pub fn update_mask(
     let mut failure = None;
     let result = update_course(event, course, |found| {
         let mut updated = found.clone();
-        let mut mask = updated.mask.clone().unwrap_or_default();
+        let mut mask = updated.mask.clone().unwrap_or_else(|| CourseMask { keep_clear: CourseMask::default_keep_clear(found.print_scale), ..CourseMask::default() });
         if let Err(error) = body(&mut mask) {
             failure = Some(error);
             return Err(EditError::NoSuchCourse);

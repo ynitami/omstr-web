@@ -597,7 +597,7 @@ impl DocumentState {
             let mut created = None;
             state.perform("コースを足す", |event, random_bytes| {
                 let name = format!("コース {}", event.courses.len() + 1);
-                created = Some(crate::event_editing::add_course(event, &name, 15000, random_bytes));
+                created = Some(crate::event_editing::add_course(event, &name, 10000, random_bytes));
                 Ok(())
             });
             state.set_course_id(created);

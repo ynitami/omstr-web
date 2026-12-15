@@ -218,7 +218,8 @@
         "printScale" : 10000,
         "symbolHiding" : [
 
-        ]
+        ],
+        "symbolSizePercent" : 100
       },
       {
         "drawsWholeMapInCircles" : false,
@@ -283,7 +284,8 @@
         "printScale" : 15000,
         "symbolHiding" : [
 
-        ]
+        ],
+        "symbolSizePercent" : 100
       }
     ],
     "custom" : {
@@ -480,5 +482,5 @@
       }
     ]
   },
-  "formatVersion" : 10
+  "formatVersion" : 11
 }

@@ -15,6 +15,7 @@ use mask_oracle::{MaskOracle, SplitMix64};
 use omstr_model::course_mask::{CourseMask, LengthUnit, MapLength, MaskEdit, MaskEditID, MaskEditOperation, MaskSection, MaskSectionID, MaskShape, MaskStyle};
 use omstr_model::event::{Control, ControlID, ControlKind, Course, CourseControl, CourseControlID, CourseElement, CourseID, Event};
 use omstr_model::forking::{Branch, BranchID, Fork, ForkID, Loop, LoopID};
+use omstr_model::mask_generation::MaskDefaults;
 use omstr_model::primitives::{MapPoint, MapRect};
 use omstr_model::symbology::{CourseSymbolCatalog, CourseSymbolID};
 use omstr_path::{Fill, Point, Rect};
@@ -75,16 +76,16 @@ fn white(event: &Event, course: &Course, x: f64, y: f64) -> bool {
 fn printed_radius_and_width_at_one_to_ten_and_fifteen_thousand() {
     let catalog = CourseSymbolCatalog::isom2017_2();
     let (radius, width) = (MaskSection::DEFAULT_RADIUS, MaskSection::DEFAULT_WIDTH);
-    assert!(close(radius.map_millimetres(10000, 10000, catalog), 7.5, 1e-9));
-    assert!(close(radius.map_millimetres(10000, 15000, catalog), 7.5, 1e-9));
-    assert!(close(radius.print_millimetres(10000, 10000), 7.5, 1e-9));
-    assert!(close(radius.print_millimetres(10000, 15000), 5.0, 1e-9));
-    assert!(close(width.print_millimetres(10000, 10000), 10.0, 1e-9));
-    assert!(close(width.print_millimetres(10000, 15000), 20.0 / 3.0, 1e-9));
-    assert!(close(CourseMask::DEFAULT_KEEP_CLEAR.print_millimetres(10000, 15000), 5.0, 1e-9));
-    assert!(close(MapLength::new(5.0, LengthUnit::PrintMillimetres).map_millimetres(10000, 15000, catalog), 7.5, 1e-9));
-    assert!(close(MapLength::new(5.0, LengthUnit::PrintMillimetresScaledLikeCourseSymbols).print_millimetres(10000, 10000), 7.5, 1e-9));
-    assert!(close(MapLength::new(5.0, LengthUnit::PrintMillimetresScaledLikeCourseSymbols).print_millimetres(10000, 15000), 5.0, 1e-9));
+    assert!(close(radius.map_millimetres(10000, 10000, 100, catalog), 7.5, 1e-9));
+    assert!(close(radius.map_millimetres(10000, 15000, 100, catalog), 7.5, 1e-9));
+    assert!(close(radius.print_millimetres(10000, 10000, 100), 7.5, 1e-9));
+    assert!(close(radius.print_millimetres(10000, 15000, 100), 5.0, 1e-9));
+    assert!(close(width.print_millimetres(10000, 10000, 100), 10.0, 1e-9));
+    assert!(close(width.print_millimetres(10000, 15000, 100), 20.0 / 3.0, 1e-9));
+    assert!(close(CourseMask::DEFAULT_KEEP_CLEAR.print_millimetres(10000, 15000, 100), 5.0, 1e-9));
+    assert!(close(MapLength::new(5.0, LengthUnit::PrintMillimetres).map_millimetres(10000, 15000, 100, catalog), 7.5, 1e-9));
+    assert!(close(MapLength::new(5.0, LengthUnit::PrintMillimetresScaledLikeCourseSymbols).print_millimetres(10000, 10000, 100), 7.5, 1e-9));
+    assert!(close(MapLength::new(5.0, LengthUnit::PrintMillimetresScaledLikeCourseSymbols).print_millimetres(10000, 15000, 100), 5.0, 1e-9));
 }
 
 #[test]
@@ -198,7 +199,7 @@ fn a_section_control_next_to_a_normal_leg_shows_the_sections_radius_not_the_kept
 }
 
 fn control_circle_radius() -> f64 {
-    let sizing = CourseSymbolCatalog::isom2017_2().sizing(10000, 10000).expect("a supported print scale");
+    let sizing = CourseSymbolCatalog::isom2017_2().sizing(10000, 10000, 100).expect("a supported print scale");
     sizing.canonical_size(CourseSymbolID::Control, "circleDiameter").expect("a circle diameter") / 2.0
 }
 
@@ -451,4 +452,40 @@ fn a_leg_is_in_a_corridor_only_when_a_corridor_section_holds_both_of_its_control
     assert!(course.corridor(&cc(0), &cc(1)).is_none());
     assert_eq!(course.corridor(&cc(1), &cc(2)).map(|found| found.width), Some(MapLength::metres(40.0)));
     assert!(course.corridor(&cc(2), &cc(3)).is_none());
+}
+
+#[test]
+fn new_sections_and_keep_clear_start_at_the_control_footprint_of_the_course_scale() {
+    assert_eq!(CourseMask::default_keep_clear(2500), MapLength::metres(15.0));
+    assert_eq!(MaskDefaults::white_range_margin(10000), MapLength::metres(150.0));
+}
+
+#[test]
+fn lengths_scaled_like_course_symbols_follow_the_course_symbol_size_percent() {
+    let event = Event::new("E", 10000);
+    let mut course = Course::new(CourseID::new("m"), "M", 4000);
+    course.symbol_size_percent = 50;
+    let scaled = MapLength { value: 5.0, unit: LengthUnit::PrintMillimetresScaledLikeCourseSymbols };
+    assert!(close(event.print_millimetres(&scaled, &course), 3.0, 1e-9));
+    assert!(close(event.print_millimetres(&MapLength::metres(24.0), &course), 6.0, 1e-9));
+}
+
+#[test]
+fn an_eighty_percent_course_shrinks_the_section_and_symbol_radii_scaled_like_course_symbols() {
+    let measured = |percent: i64| {
+        let (mut event, mut course) = line(&[(20.0, -20.0), (60.0, -20.0), (100.0, -20.0)], &[0, 1, 2], &[], CourseMask::DEFAULT_KEEP_CLEAR);
+        course.symbol_size_percent = percent;
+        course.mask.as_mut().expect("a mask").sections[0].radius = MapLength::new(5.0, LengthUnit::PrintMillimetresScaledLikeCourseSymbols);
+        event.courses = vec![course.clone()];
+        let layout = event.mask_layout(&course, None).expect("a mask layout");
+        let section = &layout.sections[0];
+        (section.radius, section.symbol_radii.clone())
+    };
+    let (full_radius, full_symbols) = measured(100);
+    let (smaller_radius, smaller_symbols) = measured(80);
+    assert!(close(smaller_radius / full_radius, 0.8, 1e-9));
+    assert!(full_symbols.iter().all(|radius| *radius > 0.0));
+    for (smaller, full) in smaller_symbols.iter().zip(&full_symbols) {
+        assert!(close(smaller / full, 0.8, 1e-9), "{smaller} / {full}");
+    }
 }

@@ -2,7 +2,6 @@ use std::collections::{HashMap, HashSet};
 
 use crate::event::{Course, CourseID, Event, Underlay, UnderlayID, UnderlayKind};
 use crate::north_lines::{DrawnNorthLineExtent, NorthAngleReference, NorthLineSymbols};
-use crate::symbology::CourseSymbolCatalog;
 
 pub struct DrawnNorthLineRules;
 
@@ -21,7 +20,7 @@ impl DrawnNorthLineRules {
         if !extent_allows {
             return false;
         }
-        if !(settings.spacing.map_millimetres(event.map_scale, course.print_scale, CourseSymbolCatalog::isom2017_2()) > 0.0) {
+        if !(event.map_millimetres(&settings.spacing, course) > 0.0) {
             return false;
         }
         !(settings.angle_reference == NorthAngleReference::TrueNorth && event.georeferencer().is_err())

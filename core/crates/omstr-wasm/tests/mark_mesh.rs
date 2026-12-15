@@ -28,7 +28,7 @@ fn triangle_area(vertices: &[f32]) -> f64 {
 fn a_number_with_overlapping_outlines_is_triangulated_by_the_winding_rule() {
     let mut doubled = square(0.0, 0.0, 4.0);
     doubled.add_path(&square(2.0, 2.0, 4.0));
-    let item = LayoutItem { symbol: CourseSymbolID::ControlNumber, layer: PurpleLayer::Upper, shape: LayoutShape::Fill(doubled), owner: LayoutOwner::Number(CourseControlID::new("c")) };
+    let item = LayoutItem { symbol: CourseSymbolID::ControlNumber, layer: PurpleLayer::Upper, shape: LayoutShape::Fill(doubled), owner: LayoutOwner::Number(CourseControlID::new("c")), interior: None };
     let marks = course_marks([&item], purple(), Blend::Normal);
     let mesh = mark_mesh(&marks, FontLibrary::shared_latin());
     assert!(!mesh.triangle_vertices().is_empty());
@@ -41,7 +41,7 @@ fn every_number_glyph_is_triangulated_to_its_winding_area() {
     let fonts = FontLibrary::shared_latin();
     for text in ["0", "4", "8", "36", "100"] {
         let outline = fonts.line_outline(&fonts.layout_line(text, BundledFace::LatinRegular, 4.0), Point::new(0.0, 0.0));
-        let item = LayoutItem { symbol: CourseSymbolID::ControlNumber, layer: PurpleLayer::Upper, shape: LayoutShape::Fill(outline), owner: LayoutOwner::Number(CourseControlID::new("c")) };
+        let item = LayoutItem { symbol: CourseSymbolID::ControlNumber, layer: PurpleLayer::Upper, shape: LayoutShape::Fill(outline), owner: LayoutOwner::Number(CourseControlID::new("c")), interior: None };
         let marks = course_marks([&item], purple(), Blend::Normal);
         let ink = marks[0].ink(fonts);
         let mesh = mark_mesh(&marks, fonts);

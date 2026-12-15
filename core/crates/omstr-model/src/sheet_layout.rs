@@ -187,6 +187,18 @@ impl SheetWindowLayout<'_> {
         self.rotated_layout.iter().flat_map(|layout| layout.items.iter()).filter(|item| !item.is_special()).collect()
     }
 
+    pub fn whole_map_area(&self, white: Option<&Path>) -> Option<Path> {
+        if !self.draws_course {
+            return None;
+        }
+        let area = self.rotated_layout.as_ref()?.whole_map_area(None)?;
+        let map_from_rotated_map = self.paper_from_rotated_map.concatenating(&self.paper_from_map.inverted()?);
+        let placed = area.transformed(&map_from_rotated_map);
+        let Some(white) = white.filter(|white| !white.is_empty()) else { return Some(placed) };
+        let shown = placed.subtracting(white, omstr_path::Fill::WINDING);
+        (!shown.is_empty()).then_some(shown)
+    }
+
     pub fn special_items(&self) -> Vec<&LayoutItem> {
         self.rotated_layout.iter().flat_map(|layout| layout.items.iter()).filter(|item| item.is_special()).collect()
     }
@@ -271,7 +283,7 @@ impl LayoutItem {
                 LayoutShape::Stroke(stroke)
             }
         };
-        LayoutItem { shape, ..self.clone() }
+        LayoutItem { shape, interior: self.interior.as_ref().map(|interior| interior.transformed(transform)), ..self.clone() }
     }
 }
 

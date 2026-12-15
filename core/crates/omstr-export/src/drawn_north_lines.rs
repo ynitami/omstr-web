@@ -28,12 +28,12 @@ impl DrawnNorthLinePainting {
         }
         let clip = if settings.extent == DrawnNorthLineExtent::WholeMap { None } else { mask.map(|mask| mask.white.clone()) };
         let catalog = CourseSymbolCatalog::isom2017_2();
-        let spacing = settings.spacing.map_millimetres(event.map_scale, course.print_scale, catalog);
+        let spacing = settings.spacing.map_millimetres(event.map_scale, course.print_scale, course.symbol_size_percent, catalog);
         if !(spacing > 0.0) {
             return None;
         }
         let direction = north_direction(event, frame)?;
-        let width = settings.line_width.map_millimetres(event.map_scale, course.print_scale, catalog);
+        let width = settings.line_width.map_millimetres(event.map_scale, course.print_scale, course.symbol_size_percent, catalog);
         Some(DrawnNorthLinePainting {
             lines: parallel_lines(direction, spacing, frame),
             clip,

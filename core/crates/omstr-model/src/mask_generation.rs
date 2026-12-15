@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use omstr_path::{region, Fill, Path, PathElement, Point, Rect, SegmentedPath};
 
-use crate::course_mask::{MapLength, MaskEdit, MaskSection, MaskSectionID, MaskShape, MaskStyle};
+use crate::course_mask::{CourseMask, MapLength, MaskEdit, MaskSection, MaskSectionID, MaskShape, MaskStyle};
 use crate::event::{Course, Event};
 use crate::split_ranges::SplitRangeDrawing;
 use crate::symbology::CourseSymbolCatalog;
@@ -136,7 +136,9 @@ pub struct MaskGeometry {
 pub struct MaskDefaults;
 
 impl MaskDefaults {
-    pub const WHITE_RANGE_MARGIN: MapLength = MapLength::metres(150.0);
+    pub fn white_range_margin(print_scale: i64) -> MapLength {
+        MapLength::metres(2.0 * CourseMask::default_keep_clear(print_scale).value)
+    }
 }
 
 impl MaskShape {
@@ -157,10 +159,6 @@ impl MaskShape {
 }
 
 impl Event {
-    pub fn map_millimetres_on(&self, length: &MapLength, course: &Course) -> f64 {
-        length.map_millimetres(self.map_scale, course.print_scale, CourseSymbolCatalog::isom2017_2())
-    }
-
     pub fn mask_layout(&self, course: &Course, drawing: Option<&SplitRangeDrawing>) -> Option<MaskLayout> {
         let mask = course.mask.as_ref()?;
         if mask.sections.is_empty() || course.has_forking_elements() || !course.mask_section_problems().is_empty() {
@@ -177,7 +175,7 @@ impl Event {
                     .unwrap_or_else(|| SegmentedPath::straight(Point::ZERO, Point::ZERO))
             })
             .collect();
-        let sizing = CourseSymbolCatalog::isom2017_2().sizing(self.map_scale, course.print_scale).ok();
+        let sizing = self.symbol_sizing(course, CourseSymbolCatalog::isom2017_2()).ok();
         let symbol_radii: Vec<f64> = controls
             .iter()
             .map(|placed| {
@@ -198,8 +196,8 @@ impl Event {
                 controls: range.clone().map(|index| points[index]).collect(),
                 symbol_radii: range.clone().map(|index| symbol_radii[index]).collect(),
                 legs: (*range.start()..*range.end()).map(|index| legs[index].clone()).collect(),
-                radius: self.map_millimetres_on(&section.radius, course),
-                half_width: self.map_millimetres_on(&section.width, course) / 2.0,
+                radius: self.map_millimetres(&section.radius, course),
+                half_width: self.map_millimetres(&section.width, course) / 2.0,
             });
             ranges.push(range);
         }
@@ -216,14 +214,14 @@ impl Event {
             sections: resolved,
             normal_controls: (0..controls.len()).filter(|index| !section_controls.contains(index)).map(|index| points[index]).collect(),
             normal_legs,
-            keep_clear: self.map_millimetres_on(&mask.keep_clear, course),
+            keep_clear: self.map_millimetres(&mask.keep_clear, course),
             covers_whole_course: section_controls.len() == controls.len(),
         })
     }
 
     pub fn default_white_range(&self, section: &ResolvedMaskSection, print_scale: i64) -> Path {
         let offset = section.reach()
-            + MaskDefaults::WHITE_RANGE_MARGIN.map_millimetres(self.map_scale, print_scale, CourseSymbolCatalog::isom2017_2());
+            + MaskDefaults::white_range_margin(print_scale).map_millimetres(self.map_scale, print_scale, Course::FULL_SYMBOL_SIZE_PERCENT, CourseSymbolCatalog::isom2017_2());
         let corners = convex_hull::points(&section.outline());
         let edges = corners.iter().zip(corners.iter().skip(1).chain(corners.first())).filter(|(a, b)| a != b);
         let shapes: Vec<Path> = std::iter::once(convex_hull::path_of(&corners))

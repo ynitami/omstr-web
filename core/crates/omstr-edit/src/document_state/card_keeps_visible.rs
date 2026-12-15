@@ -86,7 +86,7 @@ impl DocumentState {
         }
         let Some(course) = self.course() else { return 0.0 };
         let Some(section) = course.corridor(from, to) else { return 0.0 };
-        self.event.map_millimetres_on(&section.width, course) / 2.0
+        self.event.map_millimetres(&section.width, course) / 2.0
     }
 
     pub fn end_circle_rim(&self, to: &CourseControlID) -> Vec<MapPoint> {

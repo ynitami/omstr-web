@@ -219,6 +219,7 @@ impl RelaySpecification {
             );
             course.kind = definition.kind;
             course.print_area = template.and_then(|found| found.print_area);
+            course.symbol_size_percent = template.map_or(course.symbol_size_percent, |found| found.symbol_size_percent);
             course.elements = builder.elements(&definition.tokens, definition.line, &definition.name, 0)?;
             builder.event.courses.push(course);
         }

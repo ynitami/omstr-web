@@ -43,7 +43,7 @@ pub fn sample(folder: &str) -> Event {
 }
 
 pub fn current_sample() -> Event {
-    sample("format-v10")
+    sample("format-v11")
 }
 
 pub fn swift_decoded(folder: &str) -> Event {

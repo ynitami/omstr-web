@@ -6,6 +6,7 @@ use omstr_model::event::{
     MarkedSpan, SpecialSymbol, SpecialSymbolID,
 };
 use omstr_model::primitives::MapPoint;
+use omstr_model::split_ranges::SplitRangeDrawing;
 use omstr_model::symbology::{CourseSymbolID, PurpleLayer};
 use omstr_path::{Point, SegmentedPath};
 
@@ -194,6 +195,30 @@ fn print_scale_changes_canonical_symbol_size() {
     f.commit();
     let circle = first_with(&f.layout(), CourseSymbolID::Control);
     assert!(close(stroke_box_of(&circle).width, 7.5, 1e-6));
+}
+
+#[test]
+fn the_course_symbol_size_percent_shrinks_the_drawn_circle() {
+    let mut f = Fixture::new();
+    f.add("31", ControlKind::Control, 0.0, 0.0);
+    f.course.print_scale = 4000;
+    f.course.symbol_size_percent = 80;
+    f.commit();
+    let circle = first_with(&f.layout(), CourseSymbolID::Control);
+    assert!(close(stroke_box_of(&circle).width, 6.0 * 0.8 / 2.5, 1e-6));
+}
+
+#[test]
+fn an_eighty_percent_course_drawn_for_a_split_range_shrinks_the_circle_too() {
+    let diameter = |percent: i64| {
+        let mut f = Fixture::new();
+        f.add("31", ControlKind::Control, 0.0, 0.0);
+        f.course.symbol_size_percent = percent;
+        f.commit();
+        let layout = f.event.layout_with_drawing(&f.course, &SplitRangeDrawing::default()).expect("a layout");
+        stroke_box_of(&first_with(&layout, CourseSymbolID::Control)).width
+    };
+    assert!(close(diameter(80) / diameter(100), 0.8, 1e-9));
 }
 
 #[test]

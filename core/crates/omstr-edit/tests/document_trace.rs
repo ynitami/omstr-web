@@ -718,7 +718,7 @@ fn the_trace_card_texts_match_the_swift_wording() {
         TraceTolerance::ALL_CASES.map(|tolerance| app.model.trace_tolerance_title(tolerance)),
         ["おおまか・2 点", "ふつう・3 点", "ぴったり・4 点"].map(String::from)
     );
-    assert_eq!(app.model.trace_summary(), "曲げ点 3・ずれ 最大 0.5 mm（印刷で）");
+    assert_eq!(app.model.trace_summary(), "曲げ点 3・ずれ 最大 0.8 mm（印刷で）");
     let notices = app.model.trace_notices().unwrap();
     assert_eq!(notices.line, "切れ目 1 つを移しました・ほかに 1 コースで使用");
     assert_eq!(notices.detail, "切れ目 1 つを新しい道に移しました。位置を確かめてください\nほかに 1 コースでも使っているレッグです");

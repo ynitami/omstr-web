@@ -124,12 +124,21 @@ impl CourseSymbolCatalog {
             .ok_or(UnsupportedPrintScale { print_scale })
     }
 
-    pub fn sizing(&self, map_scale: i64, print_scale: i64) -> Result<SymbolSizing<'_>, UnsupportedPrintScale> {
+    pub fn factor_with_symbol_size(&self, print_scale: i64, symbol_size_percent: i64) -> Result<f64, UnsupportedPrintScale> {
+        Ok(self.factor(print_scale)? * symbol_size_percent as f64 / 100.0)
+    }
+
+    pub fn sizing(&self, map_scale: i64, print_scale: i64, symbol_size_percent: i64) -> Result<SymbolSizing<'_>, UnsupportedPrintScale> {
         Ok(SymbolSizing {
             catalog: self,
-            print_factor: self.factor(print_scale)?,
+            print_factor: self.factor_with_symbol_size(print_scale, symbol_size_percent)?,
             map_to_print: map_scale as f64 / print_scale as f64,
         })
+    }
+
+    pub fn control_footprint_metres(&self, print_scale: i64) -> Result<f64, UnsupportedPrintScale> {
+        let diameter = self.spec(CourseSymbolID::Control).and_then(|spec| spec.dimension("circleDiameter")).unwrap_or(0.0);
+        Ok(diameter * self.factor(print_scale)? * print_scale as f64 / 1000.0)
     }
 }
 

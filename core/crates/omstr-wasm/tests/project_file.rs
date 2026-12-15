@@ -51,7 +51,7 @@ fn an_archive_reads_back_into_the_same_project_json_and_map_bytes() {
 
 #[test]
 fn a_swift_project_json_of_every_version_reads_and_writes_the_current_format() {
-    for folder in ["format-v1", "format-v2", "format-v3", "format-v4", "format-v4-m4a", "format-v5", "format-v6", "format-v7", "format-v8", "format-v9", "format-v10"] {
+    for folder in ["format-v1", "format-v2", "format-v3", "format-v4", "format-v4-m4a", "format-v5", "format-v6", "format-v7", "format-v8", "format-v9", "format-v10", "format-v11"] {
         let file = ProjectFile::from_project_json(&sample_project(folder)).unwrap_or_else(|error| panic!("{folder}: {error:?}"));
         let written = file.project_json().unwrap();
         let reread: Value = serde_json::from_slice(&written).unwrap();
@@ -94,12 +94,12 @@ fn errors_name_their_kind_and_the_versions_involved() {
     assert_eq!(kind_of(ProjectFile::from_project_json(b"{ not json")), "project.unreadableJson");
     let refused_v0 = ProjectFile::from_project_json(&sample_project("format-v0")).err().unwrap();
     assert_eq!((refused_v0.kind_name(), refused_v0.found()), ("project.missingMigration", Some(0.0)));
-    let mut v11: Value = serde_json::from_slice(&sample_project("format-v10")).unwrap();
-    v11["formatVersion"] = json!(11);
-    let refused_v11 = ProjectFile::from_project_json(&serde_json::to_vec(&v11).unwrap()).err().unwrap();
+    let mut v12: Value = serde_json::from_slice(&sample_project("format-v11")).unwrap();
+    v12["formatVersion"] = json!(12);
+    let refused_v12 = ProjectFile::from_project_json(&serde_json::to_vec(&v12).unwrap()).err().unwrap();
     assert_eq!(
-        (refused_v11.kind_name(), refused_v11.found(), refused_v11.supported()),
-        ("project.newerVersion", Some(11.0), Some(10.0))
+        (refused_v12.kind_name(), refused_v12.found(), refused_v12.supported()),
+        ("project.newerVersion", Some(12.0), Some(11.0))
     );
     let missing_map = archive_of(&sample_project("format-v9"), &[("underlay-map", map_bytes())]);
     let renamed = replace_all(&missing_map, b"maps/underlay-map.ocd", b"maps/underlay-map.xyz", 0);

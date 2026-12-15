@@ -148,7 +148,7 @@ pub fn drawn_north_line_painting(event: &Event, course: &Course, frame: Option<R
         return None;
     }
     let catalog = CourseSymbolCatalog::isom2017_2();
-    let spacing = settings.spacing.map_millimetres(event.map_scale, course.print_scale, catalog);
+    let spacing = settings.spacing.map_millimetres(event.map_scale, course.print_scale, course.symbol_size_percent, catalog);
     if !(spacing > 0.0) {
         return None;
     }
@@ -156,7 +156,7 @@ pub fn drawn_north_line_painting(event: &Event, course: &Course, frame: Option<R
     Some(DrawnNorthLinePainting {
         lines: Path::new(),
         clip: if settings.extent == DrawnNorthLineExtent::WholeMap { None } else { mask.map(|mask| mask.white.clone()) },
-        width: settings.line_width.map_millimetres(event.map_scale, course.print_scale, catalog),
+        width: settings.line_width.map_millimetres(event.map_scale, course.print_scale, course.symbol_size_percent, catalog),
         color: PaintColor::opaque(settings.color.red, settings.color.green, settings.color.blue),
         purple_side: settings.purple_side,
     })
@@ -518,7 +518,10 @@ impl<S> CanvasCache<S> {
         let painting = drawn_north_line_painting(event, &course, frame, self.mask.as_ref(), underlays_have_north_lines)?;
         let in_white_only = painting.clip.is_some();
         let unclipped = painting.unclipped();
-        let content = format!("{:?} {} {} {:?} {}", event.drawn_north_lines, event.map_scale, course.print_scale, frame, course.omits_north_lines);
+        let content = format!(
+            "{:?} {} {} {} {:?} {}",
+            event.drawn_north_lines, event.map_scale, course.print_scale, course.symbol_size_percent, frame, course.omits_north_lines
+        );
         let generation = self.layer_generation("drawn-north-lines", content);
         let layer = TileLayer {
             id: "drawn-north-lines".to_owned(),

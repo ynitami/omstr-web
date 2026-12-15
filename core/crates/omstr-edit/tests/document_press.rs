@@ -196,6 +196,7 @@ fn click_select_selects_without_a_card() {
 #[test]
 fn click_edit_leg_cuts_a_one_millimetre_gap_at_print_scale() {
     let mut app = built();
+    app.model.set_current_print_scale(15000);
     app.model.set_tool(Tool::Gap);
     let picked = Selection::Leg { from: placed(&app, 1), to: placed(&app, 2) };
     app.model.perform_click(PressAction::EditLeg, &pending(point(55.0, -17.5), PressTarget::Leg, Some(picked.clone())));

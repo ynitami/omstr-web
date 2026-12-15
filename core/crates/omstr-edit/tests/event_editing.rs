@@ -2,7 +2,7 @@ mod support;
 
 use omstr_edit::event_editing::{
     add_control, add_course, add_special_symbol, delete_control, delete_course, insert_into, move_control, move_special_symbol, next_code,
-    register, set_climb, set_print_area, set_print_scale, EditError,
+    register, set_climb, set_print_area, set_print_scale, set_symbol_size_percent, EditError,
 };
 use omstr_edit::leg_editing::add_gap;
 use omstr_model::event::{ControlKind, Correspondence, Course, CourseID, Event, Underlay, UnderlayID, UnderlayKind};
@@ -87,6 +87,19 @@ fn only_supported_print_scales_are_accepted() {
     set_print_scale(&mut s.event, 15000, &s.course_id).unwrap();
     assert_eq!(s.course().print_scale, 15000);
     assert_eq!(set_print_scale(&mut s.event, 5000, &s.course_id), Err(EditError::UnsupportedPrintScale(5000)));
+}
+
+#[test]
+fn the_symbol_size_percent_is_refused_outside_fifty_to_two_hundred() {
+    let mut s = Subject::new();
+    set_symbol_size_percent(&mut s.event, 150, &s.course_id).unwrap();
+    assert_eq!(s.course().symbol_size_percent, 150);
+    for refused in [49, 201] {
+        let error = set_symbol_size_percent(&mut s.event, refused, &s.course_id).unwrap_err();
+        assert_eq!(error, EditError::SymbolSizePercentOutOfRange(refused));
+        assert_eq!(error.description(), format!("記号の大きさ {refused} % は 50〜200 % の範囲にしてください"));
+    }
+    assert_eq!(s.course().symbol_size_percent, 150);
 }
 
 #[test]

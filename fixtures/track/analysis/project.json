@@ -277,7 +277,8 @@
         "name": "straight",
         "omitsNorthLines": false,
         "printScale": 10000,
-        "symbolHiding": []
+        "symbolHiding": [],
+        "symbolSizePercent": 100
       },
       {
         "drawsWholeMapInCircles": false,
@@ -320,7 +321,8 @@
         "name": "forked",
         "omitsNorthLines": false,
         "printScale": 10000,
-        "symbolHiding": []
+        "symbolHiding": [],
+        "symbolSizePercent": 100
       },
       {
         "drawsWholeMapInCircles": false,
@@ -389,7 +391,8 @@
         "name": "butterfly",
         "omitsNorthLines": false,
         "printScale": 10000,
-        "symbolHiding": []
+        "symbolHiding": [],
+        "symbolSizePercent": 100
       },
       {
         "drawsWholeMapInCircles": false,
@@ -450,7 +453,8 @@
         "name": "mapped",
         "omitsNorthLines": false,
         "printScale": 10000,
-        "symbolHiding": []
+        "symbolHiding": [],
+        "symbolSizePercent": 100
       }
     ],
     "custom": {
@@ -556,5 +560,5 @@
       }
     ]
   },
-  "formatVersion": 10
+  "formatVersion": 11
 }

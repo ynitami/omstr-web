@@ -84,6 +84,7 @@ fn edit_error_names_every_case_of_swifts_list_and_the_ones_that_wrap_other_error
         EditError::NoSuchCompetitor => "noSuchCompetitor",
         EditError::InvalidCellSize(_) => "invalidCellSize",
         EditError::RefusedCode(_) => "refusedCode",
+        EditError::SymbolSizePercentOutOfRange(_) => "symbolSizePercentOutOfRange",
         EditError::Fork(_) => "web:fork",
         EditError::Split(_) => "web:split",
         EditError::Forking(_) => "web:forking",
@@ -105,6 +106,7 @@ fn edit_error_names_every_case_of_swifts_list_and_the_ones_that_wrap_other_error
         EditError::NoSuchCompetitor,
         EditError::InvalidCellSize(0.0),
         EditError::RefusedCode(CodeRefusal::Empty),
+        EditError::SymbolSizePercentOutOfRange(0),
         EditError::Fork(ForkEditError::NoSuchFork),
         EditError::Split(SplitRefusal::FirstElement),
         EditError::Forking(ForkingError::UnknownFork(fork())),
@@ -128,6 +130,7 @@ fn edit_error_names_every_case_of_swifts_list_and_the_ones_that_wrap_other_error
             "noSuchTeam",
             "noSuchCompetitor",
             "refusedCode",
+            "symbolSizePercentOutOfRange",
         ],
         &["fork", "split", "forking", "custom", "assignment"],
     );

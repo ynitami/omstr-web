@@ -48,7 +48,7 @@ fn mutated_sample(change: impl FnOnce(&mut Vec<Value>)) -> Vec<u8> {
 #[test]
 fn current_output_is_the_committed_sample_as_normalized_json() {
     let written: Value = serde_json::from_slice(&ProjectFormat::encode(&current_sample()).unwrap()).unwrap();
-    let committed: Value = serde_json::from_slice(&sample_bytes("format-v10")).unwrap();
+    let committed: Value = serde_json::from_slice(&sample_bytes("format-v11")).unwrap();
     assert_eq!(first_difference(&written, &committed, ""), None);
 }
 
@@ -326,7 +326,7 @@ fn version_is_at_the_top_level_and_keys_are_sorted() {
     let written = ProjectFormat::encode(&current_sample()).unwrap();
     let TopLevelKeys(keys) = serde_json::from_slice(&written).unwrap();
     assert_eq!(keys.iter().map(|(key, _)| key.as_str()).collect::<Vec<_>>(), ["event", "formatVersion"]);
-    assert_eq!(keys[1].1, json!(10));
+    assert_eq!(keys[1].1, json!(11));
 }
 
 #[test]
@@ -382,7 +382,7 @@ fn rename_event_title(object: &mut ProjectObject) -> Result<(), ProjectFormatErr
 fn older_versions_are_upgraded_step_by_step() {
     let mut migrations = vec![Migration { from: 0, upgrade: rename_event_title }];
     migrations.extend(ProjectFormat::migration_chain().migrations);
-    let chain = MigrationChain { current_version: 9, migrations };
+    let chain = MigrationChain { current_version: 11, migrations };
     let event = ProjectFormat::decode_with_chain(&sample_bytes("format-v0"), &chain).unwrap();
     assert_eq!(event.name, "Legacy event");
     assert_eq!(event.controls.len(), 1);
@@ -392,8 +392,8 @@ fn older_versions_are_upgraded_step_by_step() {
 fn missing_migration_and_newer_versions_are_refused() {
     assert_eq!(ProjectFormat::decode(&sample_bytes("format-v0")), Err(ProjectFormatError::MissingMigration { from: 0 }));
     assert_eq!(
-        ProjectFormat::decode(br#"{"formatVersion": 11, "event": {}}"#),
-        Err(ProjectFormatError::NewerVersion { found: 11, supported: 10 })
+        ProjectFormat::decode(br#"{"formatVersion": 12, "event": {}}"#),
+        Err(ProjectFormatError::NewerVersion { found: 12, supported: 11 })
     );
 }
 

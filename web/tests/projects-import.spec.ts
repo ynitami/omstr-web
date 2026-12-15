@@ -28,7 +28,7 @@ import {
 } from "./support/projects.ts";
 import { manifestOf, storedZip, zipEntries } from "./support/zipFiles.ts";
 
-const SWIFT_SAMPLES = ["format-v1", "format-v2", "format-v3", "format-v4", "format-v4-m4a", "format-v5", "format-v6", "format-v7", "format-v8", "format-v9", "format-v10"];
+const SWIFT_SAMPLES = ["format-v1", "format-v2", "format-v3", "format-v4", "format-v4-m4a", "format-v5", "format-v6", "format-v7", "format-v8", "format-v9", "format-v10", "format-v11"];
 
 function underlayItem(page: Page, id: string) {
   return page.getByTestId("opened-underlays").locator(`li[data-underlay-id="${id}"]`);
@@ -208,8 +208,8 @@ test.describe("Swift 版のフォルダの取り込み", () => {
 });
 
 test.describe("書き出しと取り込みの往復", () => {
-  test("Swift 版の版 1〜10 の見本を取り込み、書き出し、取り込み直しても文書が等しい（一つは地図ごと）", async ({ playwright, browserName }) => {
-    expect(SWIFT_SAMPLES).toHaveLength(11);
+  test("Swift 版の版 1〜11 の見本を取り込み、書き出し、取り込み直しても文書が等しい（一つは地図ごと）", async ({ playwright, browserName }) => {
+    expect(SWIFT_SAMPLES).toHaveLength(12);
     const window = await launchProjects(playwright, browserName, "round-trip");
     try {
       await skipWithoutOpfs(window.page, browserName);
@@ -237,7 +237,7 @@ test.describe("書き出しと取り込みの往復", () => {
           }
         }
       }
-      await expect(listItems(window.page)).toHaveCount(22);
+      await expect(listItems(window.page)).toHaveCount(24);
     } finally {
       await window.close();
     }
@@ -325,12 +325,12 @@ const ERROR_CASES: { name: string; kind: string; text: string; bytes: () => Buff
     bytes: () => storedZip([["project.json", readFileSync(sampleProjectPath("format-v0"))], ["manifest.json", manifestOf({})]]),
   },
   {
-    name: "version-eleven.omstrz",
+    name: "version-twelve.omstrz",
     kind: "project.newerVersion",
-    text: "版 11",
+    text: "版 12",
     bytes: () => {
-      const project = JSON.parse(readFileSync(sampleProjectPath("format-v10"), "utf8"));
-      project.formatVersion = 11;
+      const project = JSON.parse(readFileSync(sampleProjectPath("format-v11"), "utf8"));
+      project.formatVersion = 12;
       return storedZip([["project.json", JSON.stringify(project)], ["manifest.json", manifestOf({})]]);
     },
   },

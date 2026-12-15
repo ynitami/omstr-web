@@ -72,7 +72,7 @@ struct ProjectEnvelopeIn {
 pub struct ProjectFormat;
 
 impl ProjectFormat {
-    pub const CURRENT_VERSION: i64 = 10;
+    pub const CURRENT_VERSION: i64 = 11;
     pub const FILE_NAME: &'static str = "project.json";
     pub const VERSION_KEY: &'static str = "formatVersion";
     pub const DEEPEST_FORK_NESTING: usize = 100;
@@ -90,6 +90,7 @@ impl ProjectFormat {
                 migrations::version_seven::MIGRATION,
                 migrations::version_eight::MIGRATION,
                 migrations::version_nine::MIGRATION,
+                migrations::version_ten::MIGRATION,
             ],
         }
     }

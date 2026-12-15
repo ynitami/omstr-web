@@ -75,7 +75,7 @@ fn edits_legs_by_dragging_bending_curving_cutting_and_marking() {
     app.click(55.0, -17.5);
     let gaps = app.model.event().leg(&d, &app.controls()[2].id, &course).unwrap().gaps.clone();
     assert_eq!(gaps.len(), 1);
-    assert!((gaps[0].length - 1.0 * 15000.0 / 10000.0).abs() < 0.001);
+    assert!((gaps[0].length - 1.0 * 10000.0 / 10000.0).abs() < 0.001);
 
     let straight = app.model.event().length(&app.course()).metres;
     app.model.set_tool(Tool::MarkedRoute);

@@ -78,7 +78,7 @@ impl<'a> MaskOracle<'a> {
             .zip(controls.iter().skip(1))
             .map(|(a, b)| event.leg_path(&a.control_id, &b.control_id, &course.id).expect("a leg path"))
             .collect();
-        let sizing = CourseSymbolCatalog::isom2017_2().sizing(event.map_scale, course.print_scale).expect("a supported print scale");
+        let sizing = CourseSymbolCatalog::isom2017_2().sizing(event.map_scale, course.print_scale, 100).expect("a supported print scale");
         let symbol_radii: Vec<f64> = controls
             .iter()
             .map(|c| {
@@ -96,8 +96,8 @@ impl<'a> MaskOracle<'a> {
             in_section.extend(first..=last);
             section_legs.extend(first..last);
             let reach = match section.style {
-                MaskStyle::Window => event.map_millimetres_on(&section.radius, course),
-                MaskStyle::Corridor => event.map_millimetres_on(&section.width, course) / 2.0,
+                MaskStyle::Window => event.map_millimetres(&section.radius, course),
+                MaskStyle::Corridor => event.map_millimetres(&section.width, course) / 2.0,
             };
             let control_reach =
                 (first..=last).map(|i| if section.style == MaskStyle::Window { reach } else { reach.max(symbol_radii[i]) }).collect();
@@ -129,7 +129,7 @@ impl<'a> MaskOracle<'a> {
             sections,
             normal_controls,
             normal_legs,
-            keep: event.map_millimetres_on(&mask.keep_clear, course),
+            keep: event.map_millimetres(&mask.keep_clear, course),
             whole_course: in_section.len() == controls.len(),
         }
     }
@@ -192,7 +192,7 @@ impl<'a> MaskOracle<'a> {
     }
 
     pub fn extra(&self) -> f64 {
-        MaskDefaults::WHITE_RANGE_MARGIN.map_millimetres(self.event.map_scale, self.course.print_scale, CourseSymbolCatalog::isom2017_2())
+        MaskDefaults::white_range_margin(self.course.print_scale).map_millimetres(self.event.map_scale, self.course.print_scale, 100, CourseSymbolCatalog::isom2017_2())
     }
 
     pub fn frame_margin(p: Point, rect: Rect) -> f64 {

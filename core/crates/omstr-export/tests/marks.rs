@@ -45,11 +45,12 @@ fn stroke_item(path: Path, width: f64, dash: Vec<f64>, clip: Option<Path>) -> La
         layer: PurpleLayer::Lower,
         shape: LayoutShape::Stroke(LayoutStroke { path, width, dash, clip }),
         owner: LayoutOwner::Control(CourseControlID::new("c")),
+        interior: None,
     }
 }
 
 fn fill_item(path: Path) -> LayoutItem {
-    LayoutItem { symbol: CourseSymbolID::ControlNumber, layer: PurpleLayer::Upper, shape: LayoutShape::Fill(path), owner: LayoutOwner::Number(CourseControlID::new("c")) }
+    LayoutItem { symbol: CourseSymbolID::ControlNumber, layer: PurpleLayer::Upper, shape: LayoutShape::Fill(path), owner: LayoutOwner::Number(CourseControlID::new("c")), interior: None }
 }
 
 fn ink_of(item: LayoutItem) -> Path {

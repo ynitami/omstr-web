@@ -5,7 +5,9 @@
   "baseScale" : 15000,
   "scaleFactors" : [
     { "printScale" : 15000, "factor" : 1.0, "verification" : "verified", "source" : "ISOM 2017-2 section 3.7, as recorded in the MVP design section 9" },
-    { "printScale" : 10000, "factor" : 1.5, "verification" : "verified", "source" : "ISOM 2017-2 section 3.7, as recorded in the MVP design section 9" }
+    { "printScale" : 10000, "factor" : 1.5, "verification" : "verified", "source" : "ISOM 2017-2 section 3.7, as recorded in the MVP design section 9" },
+    { "printScale" : 4000, "factor" : 1.2, "verification" : "interpreted", "source" : "https://omapwiki.orienteering.sport/symbols/703-control-point-2/", "note" : "ISSprOM 2019-2 gives the control circle a 24 m footprint at 1:4000, so 6 mm on paper. One factor scales every symbol, so the start, finish, numbers and lines grow by the same 1.2 rather than taking their own ISSprOM sizes." },
+    { "printScale" : 2500, "factor" : 1.2, "verification" : "interpreted", "source" : "https://omapwiki.orienteering.sport/symbols/703-control-point-2/", "note" : "No standard covers 1:2500. Kept at the 1:4000 paper size, as ISSprOM keeps one set of dimensions for 1:4000 and 1:3000." }
   ],
   "symbols" : [
     {

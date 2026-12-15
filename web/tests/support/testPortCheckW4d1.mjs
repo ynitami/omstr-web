@@ -397,7 +397,7 @@ function skipsAt(commit) {
       for (const test of inside.length > 0 ? inside : tests) found.push(`${file} ${test.title}`);
     });
   }
-  return [...new Set(found)].sort();
+  return [...new Set(found)].sort((a, b) => a.localeCompare(b));
 }
 const startOfStage = startCommit();
 if (startOfStage === "") fail(`${STAGE} has no start commit in ${fixed.progress}`);

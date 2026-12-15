@@ -88,7 +88,7 @@ impl SplitSubject {
     }
 
     fn sizing(&self) -> SymbolSizing<'static> {
-        CourseSymbolCatalog::isom2017_2().sizing(10000, 10000).expect("a sizing")
+        CourseSymbolCatalog::isom2017_2().sizing(10000, 10000, 100).expect("a sizing")
     }
 
     fn line() -> SplitSubject {

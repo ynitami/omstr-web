@@ -792,8 +792,9 @@ impl DocumentState {
     pub fn converted(&self, length: MapLength, unit: LengthUnit, catalog: &CourseSymbolCatalog) -> MapLength {
         let map_scale = self.event.map_scale;
         let print_scale = self.course().map(|course| course.print_scale).unwrap_or(map_scale);
-        let millimetres = length.map_millimetres(map_scale, print_scale, catalog);
-        let unit_millimetres = MapLength::new(1.0, unit).map_millimetres(map_scale, print_scale, catalog);
+        let percent = self.course().map(|course| course.symbol_size_percent).unwrap_or(Course::FULL_SYMBOL_SIZE_PERCENT);
+        let millimetres = length.map_millimetres(map_scale, print_scale, percent, catalog);
+        let unit_millimetres = MapLength::new(1.0, unit).map_millimetres(map_scale, print_scale, percent, catalog);
         MapLength::new((millimetres / unit_millimetres * 100.0).round() / 100.0, unit)
     }
 

@@ -69,6 +69,25 @@ pub struct LayoutItem {
     pub layer: PurpleLayer,
     pub shape: LayoutShape,
     pub owner: LayoutOwner,
+    pub interior: Option<Path>,
+}
+
+impl CourseLayout<'_> {
+    pub fn circle_interiors(&self) -> Option<Path> {
+        let interiors: Vec<&Path> = self.items.iter().filter_map(|item| item.interior.as_ref()).collect();
+        let (first, rest) = interiors.split_first()?;
+        Some(rest.iter().fold(first.normalized(Fill::WINDING), |area, next| area.union(next, Fill::WINDING)))
+    }
+
+    pub fn whole_map_area(&self, white: Option<&Path>) -> Option<Path> {
+        if !self.course.draws_whole_map_in_circles {
+            return None;
+        }
+        let interiors = self.circle_interiors()?;
+        let Some(white) = white.filter(|white| !white.is_empty()) else { return Some(interiors) };
+        let area = interiors.subtracting(white, Fill::WINDING);
+        (!area.is_empty()).then_some(area)
+    }
 }
 
 impl LayoutItem {
@@ -168,22 +187,23 @@ pub enum CourseLayoutError {
 }
 
 impl Event {
+    pub fn symbol_sizing<'a>(&self, course: &Course, catalog: &'a CourseSymbolCatalog) -> Result<SymbolSizing<'a>, CourseLayoutError> {
+        catalog
+            .sizing(self.map_scale, course.print_scale, course.symbol_size_percent)
+            .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))
+    }
+
     pub fn layout(&self, course: &Course) -> Result<CourseLayout<'static>, CourseLayoutError> {
         self.layout_with(course, CourseSymbolCatalog::isom2017_2())
     }
 
     pub fn layout_with<'a>(&self, course: &Course, catalog: &'a CourseSymbolCatalog) -> Result<CourseLayout<'a>, CourseLayoutError> {
-        let sizing = catalog
-            .sizing(self.map_scale, course.print_scale)
-            .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))?;
+        let sizing = self.symbol_sizing(course, catalog)?;
         Ok(CourseLayoutBuilder { event: self, course: self.shown_course(course), sizing, drawing: None, reuse: None }.build())
     }
 
     pub fn layout_reusing(&self, course: &Course, reuse: &LayoutReuse) -> Result<CourseLayout<'static>, CourseLayoutError> {
-        let catalog = CourseSymbolCatalog::isom2017_2();
-        let sizing = catalog
-            .sizing(self.map_scale, course.print_scale)
-            .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))?;
+        let sizing = self.symbol_sizing(course, CourseSymbolCatalog::isom2017_2())?;
         Ok(CourseLayoutBuilder { event: self, course: self.shown_course(course), sizing, drawing: None, reuse: Some(reuse) }.build())
     }
 
@@ -197,9 +217,7 @@ impl Event {
         drawing: Option<&SplitRangeDrawing>,
         catalog: &'a CourseSymbolCatalog,
     ) -> Result<CourseLayout<'a>, CourseLayoutError> {
-        let sizing = catalog
-            .sizing(self.map_scale, course.print_scale)
-            .map_err(|_| CourseLayoutError::UnsupportedPrintScale(course.print_scale))?;
+        let sizing = self.symbol_sizing(course, catalog)?;
         Ok(CourseLayoutBuilder { event: self, course: course.clone(), sizing, drawing, reuse: None }.build())
     }
 }
@@ -359,6 +377,7 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
                 layer: self.sizing.layer_of(CourseSymbolID::ControlNumber),
                 shape: LayoutShape::Fill(number_path(text, digit_height, center)),
                 owner: LayoutOwner::Number(point.course_control.id.clone()),
+                interior: None,
             });
         }
         CourseLayout { course: self.course.clone(), sizing: self.sizing, items, numbers, pick_only_items }
@@ -409,6 +428,7 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
             layer: self.sizing.layer_of(symbol),
             shape: LayoutShape::Stroke(LayoutStroke { path, width, dash, clip }),
             owner,
+            interior: None,
         }
     }
 
@@ -421,8 +441,10 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
         let owner = LayoutOwner::Control(point.course_control.id.clone());
         match point.drawn_kind {
             ControlKind::Start => {
-                let path = triangle(center, point.apparent_radius, self.direction(point, next));
-                vec![self.plain_stroke(path, CourseSymbolID::Start, self.size(CourseSymbolID::Start, "lineWidth"), owner)]
+                let (angle, width) = (self.direction(point, next), self.size(CourseSymbolID::Start, "lineWidth"));
+                let path = triangle(center, point.apparent_radius, angle);
+                let item = self.plain_stroke(path, CourseSymbolID::Start, width, owner);
+                vec![LayoutItem { interior: Some(triangle(center, point.apparent_radius - width, angle)), ..item }]
             }
             ControlKind::Control => {
                 let mut gaps: Vec<RangeInclusive<f64>> = point
@@ -443,21 +465,28 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
                 }
                 let arcs = circle_arcs::visible_arcs(&gaps);
                 let path = circle_arcs::path(center, point.apparent_radius, &arcs);
-                vec![self.plain_stroke(path, CourseSymbolID::Control, self.size(CourseSymbolID::Control, "lineWidth"), owner)]
+                let width = self.size(CourseSymbolID::Control, "lineWidth");
+                let item = self.plain_stroke(path, CourseSymbolID::Control, width, owner);
+                vec![LayoutItem { interior: Some(disc(center, point.apparent_radius - width / 2.0)), ..item }]
             }
             ControlKind::Finish => {
                 let mut path = Path::new();
                 for r in [self.size(CourseSymbolID::Finish, "innerDiameter") / 2.0, self.size(CourseSymbolID::Finish, "outerDiameter") / 2.0] {
                     path.add_ellipse(Rect::new(center.x - r, center.y - r, 2.0 * r, 2.0 * r));
                 }
-                vec![self.plain_stroke(path, CourseSymbolID::Finish, self.size(CourseSymbolID::Finish, "lineWidth"), owner)]
+                let width = self.size(CourseSymbolID::Finish, "lineWidth");
+                let item = self.plain_stroke(path, CourseSymbolID::Finish, width, owner);
+                let interior = disc(center, self.size(CourseSymbolID::Finish, "outerDiameter") / 2.0 - width / 2.0);
+                vec![LayoutItem { interior: Some(interior), ..item }]
             }
             ControlKind::MapExchange => {
                 let r = point.apparent_radius;
                 let mut path = Path::new();
                 path.add_ellipse(Rect::new(center.x - r, center.y - r, 2.0 * r, 2.0 * r));
                 path.add_path(&triangle(center, r, self.direction(point, next)));
-                vec![self.plain_stroke(path, CourseSymbolID::MapExchange, self.size(CourseSymbolID::MapExchange, "lineWidth"), owner)]
+                let width = self.size(CourseSymbolID::MapExchange, "lineWidth");
+                let item = self.plain_stroke(path, CourseSymbolID::MapExchange, width, owner);
+                vec![LayoutItem { interior: Some(disc(center, r - width / 2.0)), ..item }]
             }
             ControlKind::MapIssue => {
                 let angle = self.direction(point, next) + PI / 2.0;
@@ -583,6 +612,7 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
                         layer: self.sizing.layer_of(CourseSymbolID::TemporaryConstruction),
                         shape: LayoutShape::Fill(area.clone()),
                         owner: owner.clone(),
+                        interior: None,
                     },
                     self.plain_stroke(
                         area,
@@ -634,6 +664,7 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
                     layer: self.sizing.layer_of(CourseSymbolID::FirstAidPost),
                     shape: LayoutShape::Fill(path.normalized(Fill::WINDING)),
                     owner,
+                    interior: None,
                 }]
             }
             CourseSymbolID::RefreshmentPoint => {
@@ -663,6 +694,12 @@ impl<'e, 'a> CourseLayoutBuilder<'e, 'a> {
 
 const MAXIMUM_ROUTE_CROSSES: i64 = 100_000;
 const MAXIMUM_HATCH_LINES: usize = 100_000;
+
+fn disc(center: Point, radius: f64) -> Path {
+    let mut path = Path::new();
+    path.add_ellipse(Rect::new(center.x - radius, center.y - radius, 2.0 * radius, 2.0 * radius));
+    path
+}
 
 fn triangle(center: Point, circumradius: f64, angle: f64) -> Path {
     let mut path = Path::new();
