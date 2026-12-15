@@ -43,18 +43,16 @@ function addMenu(page: ForksPageJson, actions: ForksActions): HTMLElement {
   return menu;
 }
 
-function closeChipMenus(root: ParentNode): void {
-  for (const open of root.querySelectorAll(".tree-chip-menu")) open.remove();
-}
+type ChipMenuState = { chip: number | null };
 
-function chipMenu(wrap: HTMLElement, chip: number, actions: ForksActions): void {
-  closeChipMenus(wrap.closest(".fork-tree") ?? document);
+function chipMenu(wrap: HTMLElement, chip: number, actions: ForksActions, opened: ChipMenuState): HTMLElement {
   const menu = document.createElement("div");
   menu.className = "row-menu-items tree-chip-menu";
   menu.role = "menu";
   menu.dataset.testid = "tree-chip-menu";
   for (const item of actions.treeChipMenu(chip)) {
     const entry = button(item.title, `tree-chip-item-${item.title}`, () => {
+      opened.chip = null;
       menu.remove();
       actions.runTreeChipMenu(chip, item.index);
     });
@@ -64,10 +62,20 @@ function chipMenu(wrap: HTMLElement, chip: number, actions: ForksActions): void 
     if (item.destructive) entry.dataset.destructive = "true";
     menu.append(entry);
   }
+  const close = (event: Event) => {
+    if (event instanceof KeyboardEvent ? event.key !== "Escape" : menu.contains(event.target as Node)) return;
+    opened.chip = null;
+    menu.remove();
+    document.removeEventListener("pointerdown", close, true);
+    document.removeEventListener("keydown", close, true);
+  };
+  document.addEventListener("pointerdown", close, true);
+  document.addEventListener("keydown", close, true);
   wrap.append(menu);
+  return menu;
 }
 
-function controlsLine(node: Extract<ForkTreeNodeJson, { kind: "controls" }>, actions: ForksActions): HTMLElement {
+function controlsLine(node: Extract<ForkTreeNodeJson, { kind: "controls" }>, actions: ForksActions, opened: ChipMenuState): HTMLElement {
   const line = document.createElement("div");
   line.className = "tree-controls";
   node.chips.forEach((chip, position) => {
@@ -78,15 +86,18 @@ function controlsLine(node: Extract<ForkTreeNodeJson, { kind: "controls" }>, act
     press.className = "tree-chip";
     press.addEventListener("contextmenu", (event) => {
       event.preventDefault();
-      chipMenu(wrap, chip.index, actions);
+      for (const shown of document.querySelectorAll(".tree-chip-menu")) shown.remove();
+      opened.chip = chip.index;
+      chipMenu(wrap, chip.index, actions, opened);
     });
     wrap.append(press);
+    if (opened.chip === chip.index) chipMenu(wrap, chip.index, actions, opened);
     line.append(wrap);
   });
   return line;
 }
 
-function branchRow(branch: ForkTreeBranchJson, actions: ForksActions): HTMLElement {
+function branchRow(branch: ForkTreeBranchJson, actions: ForksActions, opened: ChipMenuState): HTMLElement {
   const row = document.createElement("div");
   row.className = "tree-branch";
   row.dataset.shown = String(branch.shown);
@@ -104,11 +115,11 @@ function branchRow(branch: ForkTreeBranchJson, actions: ForksActions): HTMLEleme
     head.append(mark);
   }
   if (branch.menu.length > 0) head.append(rowMenu(`tree-branch-menu-${branch.letter}`, `枝 ${branch.letter} の操作`, branch.menu.map((item) => treeItemAction(item, actions))));
-  row.append(head, ...treeNodes(branch.nodes, actions));
+  row.append(head, ...treeNodes(branch.nodes, actions, opened));
   return row;
 }
 
-function forkBox(node: Extract<ForkTreeNodeJson, { kind: "box" }>, actions: ForksActions): HTMLElement {
+function forkBox(node: Extract<ForkTreeNodeJson, { kind: "box" }>, actions: ForksActions, opened: ChipMenuState): HTMLElement {
   const box = document.createElement("div");
   box.className = "tree-box";
   box.dataset.testid = node.focused ? `tree-focused-${node.title}` : `tree-box-${node.title}`;
@@ -125,15 +136,15 @@ function forkBox(node: Extract<ForkTreeNodeJson, { kind: "box" }>, actions: Fork
     head.append(press);
   }
   if (node.menu.length > 0) head.append(rowMenu(`tree-menu-${node.title}`, `${node.title} の操作`, node.menu.map((item) => treeItemAction(item, actions))));
-  box.append(head, ...node.branches.map((branch) => branchRow(branch, actions)));
+  box.append(head, ...node.branches.map((branch) => branchRow(branch, actions, opened)));
   return box;
 }
 
-function treeNodes(nodes: ForkTreeNodeJson[], actions: ForksActions): HTMLElement[] {
-  return nodes.map((node) => (node.kind === "controls" ? controlsLine(node, actions) : forkBox(node, actions)));
+function treeNodes(nodes: ForkTreeNodeJson[], actions: ForksActions, opened: ChipMenuState): HTMLElement[] {
+  return nodes.map((node) => (node.kind === "controls" ? controlsLine(node, actions, opened) : forkBox(node, actions, opened)));
 }
 
-function structurePanel(state: EditorStateJson, page: ForksPageJson, actions: ForksActions): HTMLElement {
+function structurePanel(state: EditorStateJson, page: ForksPageJson, actions: ForksActions, opened: ChipMenuState): HTMLElement {
   const caption = sectionCaption("分岐と周回", infoButton("fork-tree", state.page, (topic) => actions.toggleInfo(topic)), addMenu(page, actions));
   const notices = page.branchLengthNotices.map((text) => noticeLine(`注意 ${text}`, "notice", "structure-branch-length"));
   const placement = document.createElement("div");
@@ -146,7 +157,7 @@ function structurePanel(state: EditorStateJson, page: ForksPageJson, actions: Fo
   const tree = document.createElement("div");
   tree.className = "fork-tree";
   tree.dataset.testid = "fork-tree";
-  tree.append(...treeNodes(page.tree, actions));
+  tree.append(...treeNodes(page.tree, actions, opened));
   return pageBox({ testid: "structure-panel" }, caption, ...notices, placement, tree);
 }
 
@@ -183,20 +194,29 @@ function variationsPanel(page: ForksPageJson, actions: ForksActions): HTMLElemen
 
 export function forksPageView(actions: ForksActions): PageView {
   let shown = "";
+  const opened: ChipMenuState = { chip: null };
+  let shownTree = "";
   return (body, state) => {
     const page = state.forks;
     const key = JSON.stringify([page, state.page.panels, state.page.openInfo, state.page.infoText]);
     if (key === shown && body.childElementCount > 0) return;
+    const tree = JSON.stringify(page?.tree ?? null);
+    if (tree !== shownTree) opened.chip = null;
+    shownTree = tree;
     shown = key;
     if (page === null) {
       body.replaceChildren();
       return;
     }
     const panels = state.page.panels;
+    const openMenus = new Set([...body.querySelectorAll<HTMLDetailsElement>("details.row-menu[open] > summary")].map((summary) => summary.dataset.testid));
     body.replaceChildren(
-      ...(panels.includes("structure") ? [structurePanel(state, page, actions)] : []),
+      ...(panels.includes("structure") ? [structurePanel(state, page, actions, opened)] : []),
       ...(panels.includes("courseDisplay") ? [courseDisplayPanel(state, page, actions)] : []),
       ...(panels.includes("variations") ? [variationsPanel(page, actions)] : []),
     );
+    for (const summary of body.querySelectorAll<HTMLElement>("details.row-menu > summary")) {
+      if (openMenus.has(summary.dataset.testid)) (summary.parentElement as HTMLDetailsElement).open = true;
+    }
   };
 }
