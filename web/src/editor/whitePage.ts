@@ -260,6 +260,7 @@ function editsBox(page: WhitePageJson, info: InfoState, actions: WhiteActions): 
 export function whitePageView(actions: WhiteActions): PageView {
   let shown = "";
   let revealed: number | null = null;
+  let revealedEdit: string | null = null;
   let menuFor: number | null = null;
   let listFocused = false;
   const render = (body: HTMLElement, state: EditorStateJson, force: boolean) => {
@@ -370,6 +371,11 @@ export function whitePageView(actions: WhiteActions): PageView {
     if (reveal !== revealed) {
       revealed = reveal;
       scrollTarget?.scrollIntoView({ block: "nearest" });
+    }
+    const selectedEdit = page.edits.find((edit) => edit.selected)?.id ?? null;
+    if (selectedEdit !== revealedEdit) {
+      revealedEdit = selectedEdit;
+      body.querySelector<HTMLElement>(".mask-edit-row.selected")?.scrollIntoView({ block: "nearest" });
     }
   };
   return (body, state) => render(body, state, false);

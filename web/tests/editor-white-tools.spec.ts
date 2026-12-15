@@ -1,7 +1,9 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { chooseCourse, checkedState, openFindingsPage, reopenEditor } from "./support/findingsScenes.ts";
 import { chooseSlot, clickMap, dragMap, drawn, enterStage, launchWithProject, mapState } from "./support/mapPage.ts";
 import { cc, clickRow, lineEvent, maskJson, openWhitePage, pressKey, savedMask, whitePage, type SavedEdit } from "./support/whitePage.ts";
+import { screensDir } from "./support/environment.ts";
 
 type Point = { x: number; y: number };
 
@@ -49,6 +51,7 @@ test.describe("白の道具", () => {
       await drawTool(pane, "addWhite", "polygon");
       await clickMap(pane, { x: 40, y: -55 });
       await clickMap(pane, { x: 60, y: -55 });
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-white-drawing.png`) });
       await clickMap(pane, { x: 50, y: -42 }, { clickCount: 2 });
       await drawTool(pane, "removeWhite", "circle");
       await dragMap(pane, { x: 80, y: -5 }, { x: 80, y: -8 });

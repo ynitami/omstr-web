@@ -1,6 +1,8 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { committedProject, COURSE_CONTROLS, drawn, enterStage, launchWithProject, mapState, syntheticEvent, TWO_COURSES } from "./support/mapPage.ts";
 import { clickRow } from "./support/whitePage.ts";
+import { screensDir } from "./support/environment.ts";
 
 const SCALE = 20;
 const STRIP = 240;
@@ -75,6 +77,7 @@ test.describe("記号の大きさ", () => {
       expect(await circleDiameterCss(pane, CONTROL_31)).toBeCloseTo((6.0 / 2.5) * SCALE, -0.3);
 
       await setSymbolSize(pane, "80");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-course-symbol-size.png`) });
       expect((await courses(pane)).map((course) => [course.name, course.symbolSizePercent])).toEqual([
         ["A", 80],
         ["B", 100],

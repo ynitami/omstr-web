@@ -1,9 +1,11 @@
+import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { committedProject, drawn, enterStage, importProject, mapState, openInEditor } from "./support/mapPage.ts";
 import { launchProjects, samplePhoto, sampleProjectPath } from "./support/projects.ts";
 import { lineEvent } from "./support/whitePage.ts";
 import { launchOcad, OCAD_UNDERLAY, ocadProject, openPage, savedCourses } from "./support/mapSymbolsPage.ts";
+import { screensDir } from "./support/environment.ts";
 
 async function omits(pane: Page): Promise<boolean | undefined> {
   return (await savedCourses(pane)).find((course) => course.name === "A")?.omitsNorthLines;
@@ -106,6 +108,7 @@ test.describe("磁北線のページ", () => {
       await omit(pane, true);
       await expect(pane.getByTestId("omitted-north-lines")).toBeVisible();
       await expect(pane.getByTestId("drawing-hidden-notice")).toHaveCount(0);
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-north-lines-page.png`) });
       await pane.getByTestId("hidden-symbols-badge").click();
       await drawn(pane);
       await expect(pane.getByTestId("drawing-hidden-notice")).toContainText("隠した記号も描いているので、磁北線も画面に出ています（書き出しには出ません）");

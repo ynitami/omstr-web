@@ -1,6 +1,8 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { committedProject, controlPosition, drawn, dragMap, enterStage, mapState } from "./support/mapPage.ts";
 import { launchOcad, OCAD_UNDERLAY, ocadProject, openPage, savedCourses, type OcadEvent } from "./support/mapSymbolsPage.ts";
+import { screensDir } from "./support/environment.ts";
 
 const CONTROL_31 = { x: 41.5, y: -20 };
 const CONTROL_36 = { x: 80, y: -71.5 };
@@ -61,6 +63,7 @@ test.describe("円の中の地図", () => {
     try {
       expect(await layerIds(pane)).not.toContain(CIRCLES[0]);
       expect(await isYellow(pane, CONTROL_31)).toBe(false);
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-circles-off.png`) });
 
       await setCircles(pane, true);
       const shown = await layers(pane);
@@ -69,6 +72,7 @@ test.describe("円の中の地図", () => {
       expect(await isYellow(pane, CONTROL_31)).toBe(true);
       expect(await isYellow(pane, CONTROL_36)).toBe(true);
       expect(await isYellow(pane, BETWEEN)).toBe(false);
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-circles-on.png`) });
 
       await setCircles(pane, false);
       expect(await layerIds(pane)).not.toContain(CIRCLES[0]);
@@ -85,6 +89,7 @@ test.describe("円の中の地図", () => {
       await expect(pane.getByTestId("whole-map-in-circles-note")).toBeVisible();
       await pane.getByTestId("whole-map-in-circles").check();
       await drawn(pane);
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-map-symbols-circles.png`) });
       expect((await savedCourses(pane)).find((course) => course.name === "A")?.drawsWholeMapInCircles).toBe(true);
       await pane.getByTestId("undo").click();
       await drawn(pane);
@@ -116,7 +121,9 @@ test.describe("円の中の地図", () => {
   });
 
   test("TheCirclesLayerFollowsTheCourseAndTheStage", async ({ playwright, browserName }) => {
-    const { window, pane } = await launchCircles(playwright, browserName, "circles-stages");
+    const { window, pane } = await launchCircles(playwright, browserName, "circles-stages", (event) => {
+      event.courses.find((course) => course.name === "RB")!.symbolHiding = [{ underlay: OCAD_UNDERLAY, hiddenEverywhere: ["403.0"], hiddenInWhite: [] }];
+    });
     try {
       await setCircles(pane, true);
       for (const stage of [2, 4]) {
@@ -135,7 +142,11 @@ test.describe("円の中の地図", () => {
       await pane.getByTestId("course-picker").selectOption({ label: "RB" });
       await drawn(pane);
       expect((await mapState(pane)).course).toBe("RB");
-      expect(await layerIds(pane)).not.toContain(CIRCLES[0]);
+      expect((await layerIds(pane)).filter((id) => id.endsWith("-circles"))).toEqual([]);
+
+      await pane.getByTestId("course-picker").selectOption({ label: "A" });
+      await drawn(pane);
+      expect(await layerIds(pane)).toEqual(expect.arrayContaining(CIRCLES));
     } finally {
       await window.close();
     }

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { crc32 } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { coursePaint } from "./support/canvasScenes.ts";
-import { repositoryRoot } from "./support/environment.ts";
+import { screensDir, repositoryRoot } from "./support/environment.ts";
 import { committedProject, drawn, importProject, launchWithProject, mapState, openInEditor, placeUnderlayFile, waitSaved } from "./support/mapPage.ts";
 import { launchProjects, otherPhoto, syntheticMap } from "./support/projects.ts";
 import { OCAD_UNDERLAY, ocadProject, type OcadEvent } from "./support/mapSymbolsPage.ts";
@@ -98,6 +98,7 @@ test.describe("地図の縮尺", () => {
       await expect(pane.getByTestId("map-scale")).toHaveValue("15000");
       await expect(pane.getByTestId("map-scale-disagreement")).toContainText(DISAGREEMENT);
       await expect(pane.getByTestId("map-scale-adopt")).toHaveText("1:10000 に合わせる");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-map-scale-disagreement.png`) });
       const before = await committedProject(pane);
 
       await pane.getByTestId("map-scale-adopt").click();
@@ -197,6 +198,7 @@ test.describe("地図の縮尺", () => {
       await expect(pane.getByTestId("paper-map-dialog")).toBeVisible();
       await expect(pane.getByTestId("paper-map-explanation")).toHaveText("PDF には縮尺が入っていません。PDF を 100 % で印刷したときの縮尺を選んでください。距離とコース記号の大きさがこれで決まります");
       await expect(pane.getByTestId("paper-map-dpi-row")).toBeHidden();
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-paper-map-window.png`) });
       await pane.getByTestId("paper-map-scale").fill("0");
       await pane.getByTestId("paper-map-place").click();
       await expect(pane.getByTestId("paper-map-dialog")).toBeVisible();

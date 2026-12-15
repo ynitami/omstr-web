@@ -1,9 +1,11 @@
+import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { committedProject, drawn, enterStage, importProject, mapState, openInEditor } from "./support/mapPage.ts";
 import { launchProjects, samplePhoto, sampleProjectPath } from "./support/projects.ts";
 import { lineEvent } from "./support/whitePage.ts";
 import { chooseCourse, hiddenEverywhere, hiddenInWhite, launchOcad, OCAD_UNDERLAY, ocadProject, openPage, savedCourses, withoutMask, type OcadEvent } from "./support/mapSymbolsPage.ts";
+import { screensDir } from "./support/environment.ts";
 
 const VEGETATION = "植生 4xx";
 const BELOW = `underlay-${OCAD_UNDERLAY}-below`;
@@ -189,6 +191,7 @@ test.describe("地図の記号のページ", () => {
       await pane.getByTestId("symbol-hiding-copy").click();
       await expect(pane.getByTestId("copy-hiding-confirm")).toBeDisabled();
       await pane.getByTestId("copy-target-RB").check();
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-map-symbols-copy.png`) });
       await pane.getByTestId("copy-hiding-confirm").click();
       await drawn(pane);
       expect(await hiddenEverywhere(pane, "RB")).toEqual(["406.0"]);
@@ -268,8 +271,14 @@ test.describe("地図の記号のページ", () => {
       await pane.getByTestId(`open-group-${VEGETATION}`).click();
       await pane.getByTestId("hide-inWhite-403.0").click();
       await expect(badge).toHaveText("記号を 2 個隠しています");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-hidden-symbols-badge.png`) });
       await openPage(pane, "white");
       await pane.getByTestId("white-content-white").click();
+      await expect(badge).toHaveText("記号を 1 個隠しています");
+
+      await chooseCourse(pane, "RA");
+      await expect(badge).toBeHidden();
+      await chooseCourse(pane, "A");
       await expect(badge).toHaveText("記号を 1 個隠しています");
 
       await badge.click();
@@ -408,6 +417,7 @@ test.describe("地図の記号のページ", () => {
       await pane.keyboard.press(find);
       await expect(pane.getByTestId("symbol-search")).toBeFocused();
       await pane.keyboard.type("505");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-map-symbols-search.png`) });
       await expect(pane.getByTestId("symbol-row-505.0")).toBeVisible();
       await expect(pane.getByTestId("symbol-row-406.0")).toHaveCount(0);
       await expect(pane.getByTestId("symbol-search")).toBeFocused();

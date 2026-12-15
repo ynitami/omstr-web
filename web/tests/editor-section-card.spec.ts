@@ -1,7 +1,9 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { clickMap, drawn, launchWithProject, mapState } from "./support/mapPage.ts";
 import { pressOnMap } from "./support/findingsScenes.ts";
 import { cc, clickRow, forkedLineEvent, note, openWhitePage, pressKey, sectionBounds, selectedSection, undoName, type SectionSpec } from "./support/whitePage.ts";
+import { screensDir } from "./support/environment.ts";
 
 function point(index: number) {
   return { x: 10 + index * 15, y: -30 };
@@ -35,6 +37,7 @@ test.describe("区間のカード", () => {
       const adding = await clickLegBetween(pane, 1, 2);
       expect(adding.button).toBe(ADD);
       await expect(pane.getByTestId("card-section")).toHaveText(ADD);
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-section-card.png`) });
       await pane.getByTestId("card-section").click();
       await drawn(pane);
       expect(await sectionBounds(pane)).toEqual([[cc(1), cc(2)]]);

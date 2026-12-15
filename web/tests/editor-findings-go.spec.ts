@@ -157,6 +157,13 @@ test.describe("所見から行き先へ", () => {
       expect(state.stage).toBe(3);
       expect(state.course).toBe("course-m");
       expect(state.page.name).toBe("white");
+      const index = state.white!.edits.findIndex((edit) => edit.id === "edit-white");
+      expect(state.white!.edits.filter((edit) => edit.selected).map((edit) => edit.id)).toEqual(["edit-white"]);
+      await expect(pane.getByTestId(`mask-edit-${index + 1}`)).toHaveClass(/selected/);
+      await expect(pane.getByTestId(`mask-edit-${index + 1}`)).toBeInViewport();
+      const centre = (await mapView(pane)).centre;
+      expect(centre.x).toBeCloseTo(160, 0);
+      expect(centre.y).toBeCloseTo(-125, 0);
     } finally {
       await projects.close();
     }

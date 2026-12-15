@@ -87,6 +87,7 @@ test.describe("白のページ", () => {
       await clickRow(pane, 1, { shift: true });
       expect(await chosenRows(pane)).toEqual([1, 2, 3]);
       await expect(pane.getByTestId("mask-rows-chosen")).toHaveText("2→4 を選んでいます");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-white-rows-chosen.png`) });
       await clickRow(pane, 4, { shift: true });
       await expect(pane.getByTestId("mask-rows-chosen")).toHaveText("4→5 を選んでいます");
       await clickRow(pane, 1, { shift: true });

@@ -1,7 +1,9 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { chooseCourse } from "./support/findingsScenes.ts";
 import { clickMap, drawn, launchWithProject, mapState } from "./support/mapPage.ts";
 import { cc, chosenRows, clickRow, lineEvent, maskJson, maskList, note, openWhitePage, pressKey, sectionBounds, selectedSection, undoName, type SectionSpec } from "./support/whitePage.ts";
+import { screensDir } from "./support/environment.ts";
 
 const LONG_COURSE = "plain";
 const SPARE_COURSE = "spare";
@@ -88,6 +90,7 @@ test.describe("Shift-クリック", () => {
         [cc(1), cc(4)],
       ]);
       expect(await note(pane)).toBe("1→2 に当たるので 2 で止め、4→5 を 2→5 にしました。越えて移すときは「区間」の一覧で選び、つなぐときは片方を消してから広げます");
+      await pane.screenshot({ path: resolve(screensDir, `${browserName}-editor-white-note.png`) });
 
       await clickRow(pane, 0, { shift: true });
       expect(await sectionBounds(pane)).toEqual([
