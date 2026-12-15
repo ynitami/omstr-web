@@ -11,7 +11,7 @@ use crate::fork_editing::{elements_in, location_of};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cancelled;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum FindingObject {
     Control(ControlID),
     Leg { from: ControlID, to: ControlID, feature: FeatureOrigin },
@@ -20,7 +20,7 @@ pub enum FindingObject {
     Unresolved(CourseID, CourseControlID),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MergedFinding {
     pub findings: Vec<RuleFinding>,
     pub object: FindingObject,

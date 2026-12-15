@@ -59,7 +59,7 @@ impl CanvasProbe {
 
     pub fn overlay_without_kept_layouts(session: &mut CanvasSession, points_per_mm: f64, viewport: Vec<f64>, hover_at: Vec<f64>) -> Result<String, JsError> {
         let kept = session.state.replace_kept_layouts(CourseLayouts::default());
-        let fresh = session.overlay(points_per_mm, viewport, hover_at, Vec::new());
+        let fresh = session.overlay(points_per_mm, viewport, hover_at);
         session.state.replace_kept_layouts(kept);
         fresh
     }

@@ -166,6 +166,8 @@ pub struct EditorStateView {
     pub custom: Option<CustomPageView>,
     pub legend: Vec<LegendItemView>,
     pub tracing: bool,
+    pub findings: FindingsView,
+    pub forks: Option<ForksPageView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -659,8 +661,10 @@ pub struct PageMenuGroupView {
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FindingArrivalJson"))]
+#[serde(rename_all = "camelCase")]
 pub struct FindingArrivalView {
     pub focus: Option<[f64; 2]>,
+    pub assignment_class: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq)]
@@ -753,6 +757,212 @@ pub struct GridReferenceView {
     pub local_offset_northing: f64,
 }
 
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FindingRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct FindingRowView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub id: usize,
+    pub warning: bool,
+    pub notice: bool,
+    pub heading: String,
+    pub courses: String,
+    pub message: String,
+    pub label: String,
+    pub target: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RuleSetNoticeJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct RuleSetNoticeView {
+    pub kind: &'static str,
+    pub text: String,
+    pub dot_label: &'static str,
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub newer_version: Option<i64>,
+    pub can_be_dismissed: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FindingsJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct FindingsView {
+    pub checking: bool,
+    pub has_courses: bool,
+    pub rows: Vec<FindingRowView>,
+    pub button_title: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub notices: usize,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub warnings: usize,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub rule_set_version: i64,
+    pub rule_set_notice: Option<RuleSetNoticeView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ForkTreeItemJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ForkTreeItemView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub index: usize,
+    pub title: String,
+    pub enabled: bool,
+    pub destructive: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ForkTreeChipJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ForkTreeChipView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub index: usize,
+    pub id: String,
+    pub code: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ForkTreeBranchJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ForkTreeBranchView {
+    pub id: String,
+    pub letter: String,
+    pub title: String,
+    pub shown: bool,
+    pub placement: bool,
+    pub nodes: Vec<ForkTreeNodeView>,
+    pub length: Option<String>,
+    pub menu: Vec<ForkTreeItemView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ForkTreeNodeJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ForkTreeNodeView {
+    Controls { chips: Vec<ForkTreeChipView> },
+    #[serde(rename_all = "camelCase")]
+    Box { title: String, repeated: bool, focused: bool, add_branch: Option<ForkTreeItemView>, menu: Vec<ForkTreeItemView>, branches: Vec<ForkTreeBranchView> },
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ForkAddChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ForkAddChoiceView {
+    pub id: Option<String>,
+    pub title: String,
+    pub enabled: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VariationRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct VariationRowView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub index: usize,
+    pub name: String,
+    pub length: String,
+    pub shown: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ForksPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ForksPageView {
+    pub tree: Vec<ForkTreeNodeView>,
+    pub branch_length_notices: Vec<String>,
+    pub insertion_title: String,
+    pub inserting_at_end: bool,
+    pub add_help: String,
+    pub add_choices: Vec<ForkAddChoiceView>,
+    pub other_forks: Vec<ForkAddChoiceView>,
+    pub representative_title: String,
+    pub overview: bool,
+    pub variations: Vec<VariationRowView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MapMenuItemJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct TreeControlMenuItemView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub index: usize,
+    pub title: String,
+    pub enabled: bool,
+    pub destructive: bool,
+    pub help: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseChoiceJson"))]
+pub struct CourseChoiceView {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RelayLegJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct RelayLegView {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub leg: i64,
+    pub course: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ClassRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ClassRowView {
+    pub id: String,
+    pub name: String,
+    pub course: Option<String>,
+    pub relay_title: Option<String>,
+    pub relay_legs: Option<Vec<RelayLegView>>,
+    pub open: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AssignmentChoiceJson"))]
+pub struct AssignmentChoiceView {
+    pub class: String,
+    pub title: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AssignmentEntryJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct AssignmentEntryView {
+    pub entrant: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub number: i64,
+    pub variations: String,
+    pub moves: Vec<AssignmentChoiceView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AssignmentJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct AssignmentView {
+    pub class: String,
+    pub count_label: &'static str,
+    pub count_unit: &'static str,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub entrants: usize,
+    pub refusal: Option<String>,
+    pub refusal_help: Option<String>,
+    pub entries: Vec<AssignmentEntryView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ClassesPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct ClassesPageView {
+    pub courses: Vec<CourseChoiceView>,
+    pub classes: Vec<ClassRowView>,
+    pub add_help: &'static str,
+    pub assignment: Option<AssignmentView>,
+}
+
 #[cfg(test)]
 mod generated_typescript {
     use super::*;
@@ -829,6 +1039,24 @@ mod generated_typescript {
             RegistrationBandView::decl(&config),
             GridReferenceView::decl(&config),
             UnderlayFactsView::decl(&config),
+            FindingRowView::decl(&config),
+            RuleSetNoticeView::decl(&config),
+            FindingsView::decl(&config),
+            ForkTreeItemView::decl(&config),
+            ForkTreeChipView::decl(&config),
+            ForkTreeBranchView::decl(&config),
+            ForkTreeNodeView::decl(&config),
+            ForkAddChoiceView::decl(&config),
+            VariationRowView::decl(&config),
+            ForksPageView::decl(&config),
+            TreeControlMenuItemView::decl(&config),
+            CourseChoiceView::decl(&config),
+            RelayLegView::decl(&config),
+            ClassRowView::decl(&config),
+            AssignmentChoiceView::decl(&config),
+            AssignmentEntryView::decl(&config),
+            AssignmentView::decl(&config),
+            ClassesPageView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

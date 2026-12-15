@@ -156,7 +156,33 @@
       .underlay-status.missing p, .underlay-status.unreadable p { color: var(--warn); }
       .underlay-status.changedExtent p { color: var(--notice); }
       .finding-rows { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-      .finding-rows button { display: flex; gap: 6px; width: 100%; text-align: left; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: var(--text); }
+      .finding-rows button { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: var(--text); }
+      .finding-rows .courses, .finding-rows .destination { font-size: 11px; }
+      .finding-rows .message { font-size: 12px; overflow-wrap: anywhere; }
+      .finding-group { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+      .rule-set-newer, .rule-set-choices, .tree-placement-row, .tree-box-head, .tree-branch-head, .class-row-line, .assignment-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+      .rule-set-dot { display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: var(--notice); }
+      .rule-set-dot.warning { background: var(--warn); }
+      .fork-tree { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+      .tree-controls { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+      .tree-chip-wrap { position: relative; }
+      .tree-chip { padding: 0 4px; }
+      .tree-box { display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; }
+      .tree-box[data-focused="true"] { background: rgb(234 88 12 / 0.12); }
+      .tree-box-title { font-weight: 600; }
+      .tree-branch { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; }
+      .tree-branch-button[aria-pressed="true"] { font-weight: 600; }
+      .tree-placement { font-size: 10px; padding: 0 4px; border-radius: 4px; background: var(--accent); color: #fff; }
+      .segmented { display: flex; gap: 0; }
+      .segmented button[aria-pressed="true"], .variation-row[aria-pressed="true"] { background: var(--accent); color: #fff; }
+      .variation-rows { display: flex; flex-direction: column; gap: 2px; }
+      .variation-row { display: flex; justify-content: space-between; width: 100%; text-align: left; }
+      .class-rows, .assignment-table { display: flex; flex-direction: column; gap: 4px; }
+      .class-row-line input[type=text] { flex: 1; min-width: 0; }
+      .class-opener { padding: 0 4px; border: 0; background: none; color: inherit; }
+      .assignment-text { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+      .assignment-refusal { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 16px; padding-top: 1px; padding-bottom: 1px; }
+      .row-menu-caption { font-size: 11px; padding: 2px 4px; }
       .finding-rows .kind.warning { color: var(--warn); }
       .finding-rows .kind.notice { color: var(--notice); }
       .outline-divider { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 6px 0; }

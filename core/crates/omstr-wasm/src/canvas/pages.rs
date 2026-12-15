@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
 use super::editor::{stage_number, to_json};
-use super::views::{FindingArrivalView, OutlinePageView, OutlineStageView, PageActionView, PageMenuEntryView, PageMenuGroupView, PageView};
+use super::views::{OutlinePageView, OutlineStageView, PageActionView, PageMenuEntryView, PageMenuGroupView, PageView};
 use super::CanvasSession;
 
 pub struct PagePlace {
@@ -51,6 +51,8 @@ const INFO_TOPICS: [(&str, &str); 20] = [
     ("finish-instruction", "空なら最後のレッグから決めます。記号を右クリックすると欄を消せます。"),
 ];
 
+const RULE_SET_TOPIC: &str = "rule-set";
+
 fn info_topic(id: &str) -> Option<&'static str> {
     INFO_TOPICS.iter().find(|(topic, _)| *topic == id).map(|(_, text)| *text)
 }
@@ -80,7 +82,7 @@ impl CanvasSession {
         }
     }
 
-    fn open_page(&mut self, target: SidebarPage) {
+    pub(crate) fn open_page(&mut self, target: SidebarPage) {
         let destination = target.stage().unwrap_or(self.state.stage());
         if destination != self.state.stage() {
             self.state.change_stage(destination, self.pages.page, PageArrival::new(target));
@@ -190,6 +192,9 @@ impl CanvasSession {
     }
 
     fn info_text(&self, id: &str) -> Option<String> {
+        if id == RULE_SET_TOPIC {
+            return self.state.rule_set_notice().map(|notice| notice.text());
+        }
         let text = info_topic(id)?;
         let course = self.state.course();
         Some(match id {
@@ -242,21 +247,15 @@ impl CanvasSession {
         self.after_change();
     }
 
-    pub fn go_to_finding(&mut self, destination: &str) -> Result<String, JsError> {
-        let destination = crate::finding_json::destination_of(destination).map_err(|error| JsError::new(&error))?;
-        let arrival = self.state.go_to(&destination);
-        self.open_page(arrival.destination_page);
-        self.after_change();
-        Ok(to_json(&FindingArrivalView { focus: arrival.focus.map(|point| [point.x, point.y]) }))
-    }
-
     pub fn open_findings(&mut self) {
         self.show_entry(PageEntry::Outline(SidebarPage::Findings));
         self.after_change();
     }
 
     pub fn toggle_info(&mut self, id: &str) -> Result<(), JsError> {
-        info_topic(id).ok_or_else(|| JsError::new(&format!("説明 {id} は無い")))?;
+        if id != RULE_SET_TOPIC {
+            info_topic(id).ok_or_else(|| JsError::new(&format!("説明 {id} は無い")))?;
+        }
         self.open_info = if self.open_info.as_deref() == Some(id) { None } else { Some(id.to_string()) };
         Ok(())
     }

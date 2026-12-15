@@ -75,7 +75,7 @@ impl FeatureShape {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum FeatureOrigin {
     Underlay { isom: i64, symbol: String },
     Special { id: SpecialSymbolID, code: String },

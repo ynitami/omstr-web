@@ -40,6 +40,10 @@ fn two_courses(name: &str, extra: Value) -> Vec<u8> {
     serde_json::to_vec(&project).unwrap()
 }
 
+fn merged_findings(checked: &Value) -> &Vec<Value> {
+    checked["lists"]["every_course"].as_array().unwrap()
+}
+
 fn report(project: &[u8], japanese: bool) -> Value {
     let (regular, bold) = if japanese { (Some(repository("fonts/BIZUDGothic-Regular.ttf")), Some(repository("fonts/BIZUDGothic-Bold.ttf"))) } else { (None, None) };
     serde_json::from_str(&check_every_course(project, regular, bold).unwrap()).unwrap()
@@ -48,8 +52,8 @@ fn report(project: &[u8], japanese: bool) -> Value {
 #[test]
 fn a_control_shared_by_two_courses_is_counted_once() {
     let checked = report(&two_courses("Two", json!({})), false);
-    assert_eq!(checked["findings"], 2);
-    assert_eq!(checked["warnings"], 2);
+    assert_eq!(merged_findings(&checked).len(), 2);
+    assert_eq!(merged_findings(&checked).iter().filter(|merged| merged["findings"][0]["severity"] == "warning").count(), 2);
     assert_eq!(
         checked["stages"],
         json!([
@@ -78,9 +82,10 @@ fn a_japanese_title_runs_off_the_paper_only_when_measured_with_the_japanese_font
     let short = serde_json::to_vec(&project).unwrap();
     project["event"]["courses"][0]["name"] = json!("日本語のとても長いコースの名前は紙の右の端から外へはみ出す");
     let long = serde_json::to_vec(&project).unwrap();
-    assert_eq!(report(&short, true)["sheetNotices"], 0);
-    assert_eq!(report(&long, false)["sheetNotices"], 0);
-    assert_eq!(report(&long, true)["sheetNotices"], 1);
+    let sheet_notices = |checked: Value| checked["lists"]["sheet_notices"].as_array().unwrap().len();
+    assert_eq!(sheet_notices(report(&short, true)), 0);
+    assert_eq!(sheet_notices(report(&long, false)), 0);
+    assert_eq!(sheet_notices(report(&long, true)), 1);
 }
 
 #[test]

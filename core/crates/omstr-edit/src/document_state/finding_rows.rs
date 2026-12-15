@@ -4,7 +4,7 @@ use omstr_model::competition_class::CompetitionClassID;
 use omstr_model::course_mask::MaskEditID;
 use omstr_model::event::ControlID;
 use omstr_model::primitives::MapPoint;
-use omstr_rules::{RuleFinding, Severity};
+use omstr_rules::{FindingSubject, RuleFinding, Severity};
 
 use super::pages::{page_of_finding, PageRequest, SidebarPage};
 use super::DocumentState;
@@ -43,6 +43,27 @@ pub struct FindingLists<'a> {
     pub paper_notices: &'a [PaperNotice],
 }
 
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct EveryCourseFindings {
+    pub every_course: Vec<MergedFinding>,
+    pub mask_notices: Vec<MaskNotice>,
+    pub sheet_notices: Vec<SheetNotice>,
+    pub split_notices: Vec<SplitNotice>,
+    pub paper_notices: Vec<PaperNotice>,
+}
+
+impl EveryCourseFindings {
+    pub fn lists(&self) -> FindingLists<'_> {
+        FindingLists {
+            every_course: &self.every_course,
+            mask_notices: &self.mask_notices,
+            sheet_notices: &self.sheet_notices,
+            split_notices: &self.split_notices,
+            paper_notices: &self.paper_notices,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct FindingArrival {
     pub focus: Option<MapPoint>,
@@ -78,6 +99,15 @@ impl DocumentState {
         } else {
             format!("検査 警告 {warnings}・注意 {notices}")
         }
+    }
+
+    pub fn current_course_findings(&self, every_course: &[MergedFinding]) -> Vec<RuleFinding> {
+        let Some(current) = self.course_id.as_ref() else { return Vec::new() };
+        every_course.iter().flat_map(|merged| merged.findings.iter()).filter(|finding| &finding.course == current).cloned().collect()
+    }
+
+    pub fn finding_markers(&self, every_course: &[MergedFinding]) -> Vec<MapPoint> {
+        self.current_course_findings(every_course).iter().filter(|finding| matches!(finding.subject, FindingSubject::Leg { .. })).map(|finding| finding.location).collect()
     }
 
     pub fn title_of(&self, merged: &MergedFinding) -> String {

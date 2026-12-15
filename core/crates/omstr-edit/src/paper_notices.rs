@@ -1,6 +1,6 @@
 use omstr_model::event::{CourseID, Event};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum PaperNoticeKind {
     CourseDoesNotFitA3,
     PrintAreaDoesNotFitA3,
@@ -10,7 +10,7 @@ impl PaperNoticeKind {
     pub const ALL: [PaperNoticeKind; 2] = [PaperNoticeKind::CourseDoesNotFitA3, PaperNoticeKind::PrintAreaDoesNotFitA3];
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct PaperNotice {
     pub course: CourseID,
     pub course_name: String,

@@ -68,7 +68,7 @@ type CanvasCheckApi = {
   windowTags(pointsPerMm: number): { text: string; rect: [number, number, number, number]; selected: boolean }[];
 };
 
-export type OverlayOptions = { hover?: MapPoint; findings?: MapPoint[] };
+export type OverlayOptions = { hover?: MapPoint };
 export type OverlayCommandJson = [string, ...number[]];
 export type OverlayPartJson = { anchor: [number, number] | null; d: OverlayCommandJson[] };
 export type OverlayItemJson = {

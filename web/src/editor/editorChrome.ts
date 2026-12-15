@@ -1,7 +1,7 @@
 import { CanvasSession } from "../pkg/omstr_wasm.js";
 import type { Editor } from "./editor";
 import { elements } from "./editorElements";
-import { findingsButtonText } from "./findingsPage";
+import { ruleSetDot } from "./findingsPage";
 import { ANALYSIS_TITLE } from "./outline";
 import { pageMenu, registrationBandOf } from "./sessionAnswers";
 import type { EditorStateJson } from "./wasmTypes";
@@ -159,8 +159,9 @@ export class EditorChrome {
   }
 
   renderOutline(state: EditorStateJson): void {
-    this.editor.outline.render(state, this.editor.report);
-    elements.findingsButton.textContent = findingsButtonText(this.editor.report);
+    this.editor.outline.render(state, this.editor.report, this.editor.ruleSetNoticeDismissed);
+    const dot = ruleSetDot(state.findings, this.editor.ruleSetNoticeDismissed, "top-findings-dot");
+    elements.findingsButton.replaceChildren(state.findings.buttonTitle, ...(dot ? [dot] : []));
     elements.outline.dataset.pageTable = CanvasSession.page_table();
   }
 

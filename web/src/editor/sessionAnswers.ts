@@ -2,15 +2,16 @@ import { CanvasProbe, CanvasSession, MapDocument } from "../pkg/omstr_wasm.js";
 import type { CanvasView, MapPoint } from "../canvas/coordinates";
 import { viewportOf } from "../canvas/mapRenderer";
 import type { OverlayItem } from "../canvas/overlayPainter";
-import type { FindingDestinationJson } from "../heavy/protocol";
 import type {
   CardPointsJson,
+  ClassesPageJson,
   DescriptionGridJson,
   DockSlotJson,
   EditorStateJson,
   FindingArrivalJson,
   HitTestJson,
   LetterKeyJson,
+  MapMenuItemJson,
   MapMenuJson,
   PageMenuGroupJson,
   RegistrationBandJson,
@@ -49,8 +50,16 @@ export function pageMenu(): PageMenuGroupJson[] {
   return JSON.parse(CanvasSession.page_menu());
 }
 
-export function goToFinding(session: CanvasSession, destination: FindingDestinationJson): FindingArrivalJson {
-  return JSON.parse(session.go_to_finding(JSON.stringify(destination)));
+export function goToFinding(session: CanvasSession, id: number): FindingArrivalJson {
+  return JSON.parse(session.go_to_finding(id));
+}
+
+export function classesPageOf(session: CanvasSession, assignmentClass: string | null): ClassesPageJson {
+  return JSON.parse(session.classes_page(assignmentClass ?? undefined));
+}
+
+export function treeChipMenuOf(session: CanvasSession, chip: number): MapMenuItemJson[] {
+  return JSON.parse(session.tree_chip_menu(chip));
 }
 
 export function registrationBandOf(session: CanvasSession): RegistrationBandJson | null {

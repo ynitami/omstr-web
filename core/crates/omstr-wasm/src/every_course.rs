@@ -10,7 +10,14 @@ use omstr_rules::map_feature::{MapFeature, UnderlayFeatures};
 use omstr_rules::rule_set::RuleSet;
 use omstr_symbolize::omstr_path::Rect;
 use omstr_edit::every_course_notices::{notices_of_every_course, EveryCourseNotices};
-use omstr_edit::finding_stages::{progress_of, stage_warnings};
+use omstr_edit::document_state::finding_rows::EveryCourseFindings;
+use omstr_edit::document_state::sheets::shown_sheet_notices;
+use omstr_edit::finding_stages::progress_of;
+use omstr_edit::finding_summary::MergedFinding;
+use omstr_edit::mask_notices::MaskNotice;
+use omstr_edit::paper_notices::PaperNotice;
+use omstr_edit::sheet_notices::SheetNotice;
+use omstr_edit::split_notices::split_notices;
 use omstr_edit::press_rules::Stage;
 use omstr_edit::sheet_notices::SheetNoticeContext;
 use omstr_model::event::Event;
@@ -23,8 +30,6 @@ use wasm_bindgen::prelude::*;
 
 use crate::canvas::editor::stage_number;
 use crate::dock::event_is_georeferenced;
-use crate::finding_json::destination_json;
-use omstr_rules::Severity;
 
 #[wasm_bindgen]
 #[derive(Default)]
@@ -92,6 +97,17 @@ impl CheckUnderlays {
     }
 }
 
+fn every_course_lists(event: &Event, findings: Vec<MergedFinding>, mask_notices: Vec<MaskNotice>, sheet_notices: Vec<SheetNotice>, paper_notices: Vec<PaperNotice>) -> Value {
+    let lists = EveryCourseFindings {
+        sheet_notices: shown_sheet_notices(event, &sheet_notices),
+        split_notices: split_notices(event),
+        every_course: findings,
+        mask_notices,
+        paper_notices,
+    };
+    serde_json::to_value(lists).unwrap_or(Value::Null)
+}
+
 pub fn every_course_report(event: &Event, fonts: &FontLibrary) -> Value {
     every_course_report_with(event, fonts, &CheckUnderlays::default())
 }
@@ -111,14 +127,6 @@ pub fn every_course_report_with(event: &Event, fonts: &FontLibrary, underlays: &
             json!({ "number": stage_number(*stage), "warnings": progress.warnings, "complete": progress.is_complete })
         })
         .collect();
-    let row = |warning: bool, text: String, destination: Value| json!({ "warning": warning, "text": text, "destination": destination });
-    let rows: Vec<Value> = findings
-        .iter()
-        .map(|merged| row(merged.finding().severity == Severity::Warning, merged.finding().message.clone(), destination_json(&merged.destination(None))))
-        .chain(mask_notices.iter().map(|notice| row(false, notice.message(), destination_json(&notice.destination()))))
-        .chain(sheet_notices.iter().map(|notice| row(false, notice.message(), destination_json(&notice.destination()))))
-        .chain(paper_notices.iter().map(|notice| row(false, notice.message(), destination_json(&notice.destination()))))
-        .collect();
     let mut missing_description: Vec<String> = omstr_edit::document_state::DocumentState::new(event.clone(), crate::canvas::counting_ids())
         .controls_missing_description(&findings, &[])
         .into_iter()
@@ -126,13 +134,8 @@ pub fn every_course_report_with(event: &Event, fonts: &FontLibrary, underlays: &
         .collect();
     missing_description.sort();
     json!({
-        "rows": rows,
+        "lists": every_course_lists(event, findings, mask_notices, sheet_notices, paper_notices),
         "missingDescription": missing_description,
-        "findings": findings.len(),
-        "warnings": stage_warnings(&findings).values().sum::<usize>(),
-        "maskNotices": mask_notices.len(),
-        "sheetNotices": sheet_notices.len(),
-        "paperNotices": paper_notices.len(),
         "stages": stages,
     })
 }

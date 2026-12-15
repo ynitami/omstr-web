@@ -168,10 +168,9 @@ export class MapRenderer {
     this.compositor.render(view, this.sceneOf.layers(session, this.layerList), destination);
   }
 
-  async overlayItems(session: CanvasSession, view: CanvasView, hover: MapPoint | null, findings: MapPoint[] = []): Promise<OverlayItem[]> {
+  async overlayItems(session: CanvasSession, view: CanvasView, hover: MapPoint | null): Promise<OverlayItem[]> {
     const hoverAt = hover ? [hover.x, hover.y] : [];
-    const findingPoints = findings.flatMap((point) => [point.x, point.y]);
-    const read = () => JSON.parse(session.overlay(view.pointsPerMm, viewportOf(view), new Float64Array(hoverAt), new Float64Array(findingPoints))) as OverlayItem[];
+    const read = () => JSON.parse(session.overlay(view.pointsPerMm, viewportOf(view), new Float64Array(hoverAt))) as OverlayItem[];
     try {
       return read();
     } catch (error) {

@@ -33,9 +33,9 @@ test.describe("所見の入口", () => {
     try {
       await enterStage(pane, 2);
       await waitReport(pane);
-      const report = (await pane.evaluate(() => window.omstrEditorTesting!.report()))!;
+      const warnings = (await mapState(pane)).findings.warnings;
       await expect(pane.getByTestId("top-findings")).toContainText("検査");
-      if (report.warnings > 0) await expect(pane.getByTestId("top-findings")).toContainText(`警告 ${report.warnings}`);
+      if (warnings > 0) await expect(pane.getByTestId("top-findings")).toContainText(`警告 ${warnings}`);
       await pane.getByTestId("top-findings").click();
       await drawn(pane);
       const state = await mapState(pane);

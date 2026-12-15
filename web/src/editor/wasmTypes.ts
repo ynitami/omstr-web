@@ -92,7 +92,7 @@ export type LegCardJson = { title: string, metres: number | null, alongPath: boo
 
 export type CardPointsJson = { anchor: [number, number] | null, keepsVisible: Array<[number, number]>, keepsVisibleFirst: Array<[number, number]>, };
 
-export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, };
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 
@@ -120,7 +120,7 @@ export type PageMenuEntryJson = { name: string, title: string, };
 
 export type PageMenuGroupJson = { title: string | null, pages: Array<PageMenuEntryJson>, };
 
-export type FindingArrivalJson = { focus: [number, number] | null, };
+export type FindingArrivalJson = { focus: [number, number] | null, assignmentClass: string | null, };
 
 export type RegistrationPairJson = { underlay: [number, number], reference: [number, number], };
 
@@ -129,3 +129,39 @@ export type RegistrationBandJson = { text: string, canApply: boolean, pairs: Arr
 export type GridReferenceJson = { originEasting: number, originNorthing: number, rotationDegrees: number, mapScale: number, epsg: number | null, ocadGrid: number | null, localOffsetEasting: number, localOffsetNorthing: number, };
 
 export type UnderlayFactsJson = { nativeBounds: [number, number, number, number], mapScale: number | null, lowerPurplePosition: number, gridReference: GridReferenceJson | null, };
+
+export type FindingRowJson = { id: number, warning: boolean, notice: boolean, heading: string, courses: string, message: string, label: string, target: string, };
+
+export type RuleSetNoticeJson = { kind: string, text: string, dotLabel: string, newerVersion: number | null, canBeDismissed: boolean, };
+
+export type FindingsJson = { checking: boolean, hasCourses: boolean, rows: Array<FindingRowJson>, buttonTitle: string, notices: number, warnings: number, ruleSetVersion: number, ruleSetNotice: RuleSetNoticeJson | null, };
+
+export type ForkTreeItemJson = { index: number, title: string, enabled: boolean, destructive: boolean, };
+
+export type ForkTreeChipJson = { index: number, id: string, code: string, };
+
+export type ForkTreeBranchJson = { id: string, letter: string, title: string, shown: boolean, placement: boolean, nodes: Array<ForkTreeNodeJson>, length: string | null, menu: Array<ForkTreeItemJson>, };
+
+export type ForkTreeNodeJson = { "kind": "controls", chips: Array<ForkTreeChipJson>, } | { "kind": "box", title: string, repeated: boolean, focused: boolean, addBranch: ForkTreeItemJson | null, menu: Array<ForkTreeItemJson>, branches: Array<ForkTreeBranchJson>, };
+
+export type ForkAddChoiceJson = { id: string | null, title: string, enabled: boolean, };
+
+export type VariationRowJson = { index: number, name: string, length: string, shown: boolean, };
+
+export type ForksPageJson = { tree: Array<ForkTreeNodeJson>, branchLengthNotices: Array<string>, insertionTitle: string, insertingAtEnd: boolean, addHelp: string, addChoices: Array<ForkAddChoiceJson>, otherForks: Array<ForkAddChoiceJson>, representativeTitle: string, overview: boolean, variations: Array<VariationRowJson>, };
+
+export type MapMenuItemJson = { index: number, title: string, enabled: boolean, destructive: boolean, help: string | null, };
+
+export type CourseChoiceJson = { id: string, name: string, };
+
+export type RelayLegJson = { leg: number, course: string | null, };
+
+export type ClassRowJson = { id: string, name: string, course: string | null, relayTitle: string | null, relayLegs: Array<RelayLegJson> | null, open: boolean, };
+
+export type AssignmentChoiceJson = { class: string, title: string, };
+
+export type AssignmentEntryJson = { entrant: string, number: number, variations: string, moves: Array<AssignmentChoiceJson>, };
+
+export type AssignmentJson = { class: string, countLabel: string, countUnit: string, entrants: number, refusal: string | null, refusalHelp: string | null, entries: Array<AssignmentEntryJson>, };
+
+export type ClassesPageJson = { courses: Array<CourseChoiceJson>, classes: Array<ClassRowJson>, addHelp: string, assignment: AssignmentJson | null, };

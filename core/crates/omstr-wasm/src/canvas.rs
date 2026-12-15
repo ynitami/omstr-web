@@ -49,6 +49,9 @@ pub mod course_pages;
 pub mod custom_page;
 pub mod descriptions;
 pub mod editor;
+pub mod class_page;
+pub mod findings_page;
+pub mod fork_page;
 pub mod georeference_page;
 pub mod pages;
 pub mod underlay_page;
@@ -244,6 +247,7 @@ pub struct CanvasSession {
     open_info: Option<String>,
     missing_descriptions: std::collections::HashSet<omstr_model::event::ControlID>,
     underlay_files: HashMap<UnderlayID, omstr_underlay::UnderlayFileState>,
+    every_course: Option<omstr_edit::document_state::finding_rows::EveryCourseFindings>,
 }
 
 impl CanvasSession {
@@ -268,6 +272,7 @@ impl CanvasSession {
             open_info: None,
             missing_descriptions: std::collections::HashSet::new(),
             underlay_files: HashMap::new(),
+            every_course: None,
         }
     }
 
@@ -609,7 +614,7 @@ impl CanvasSession {
         Ok(Value::Array(tags.iter().map(|tag| json!({ "text": tag.text, "rect": rect_json(&tag.rect), "number": tag.number })).collect()).to_string())
     }
 
-    pub fn overlay(&mut self, points_per_mm: f64, viewport: Vec<f64>, hover_at: Vec<f64>, findings: Vec<f64>) -> Result<String, JsError> {
+    pub fn overlay(&mut self, points_per_mm: f64, viewport: Vec<f64>, hover_at: Vec<f64>) -> Result<String, JsError> {
         let glyphs = |missing| JsError::new(&format!("字形の無い字: {missing:?}"));
         let custom = custom_painting(&self.state, &self.fonts);
         let hover = match hover_at.as_slice() {
@@ -624,7 +629,7 @@ impl CanvasSession {
             }
         };
         let moved_gap_ends: Vec<MovedGapEnd> = self.state.moved_gap_ends().into_iter().map(|(point, angle)| MovedGapEnd { point, angle }).collect();
-        let finding_markers: Vec<MapPoint> = findings.chunks(2).filter(|pair| pair.len() == 2).map(|pair| MapPoint::new(pair[0], pair[1])).collect();
+        let finding_markers = self.finding_markers();
         let notices = self.sheet_notices();
         let [min_x, min_y, max_x, max_y] = viewport.as_slice() else { return Err(JsError::new("見える範囲は 4 つの数")) };
         let inputs = OverlayInputs {

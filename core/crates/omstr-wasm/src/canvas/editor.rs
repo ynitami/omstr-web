@@ -247,6 +247,8 @@ impl CanvasSession {
             custom: self.custom_page_view(),
             legend: canvas_legend(state).into_iter().map(|(gesture, effect)| LegendItemView { gesture, effect }).collect(),
             tracing: state.tracing().is_some(),
+            findings: self.findings_view(),
+            forks: self.forks_page_view(),
         }
     }
 }

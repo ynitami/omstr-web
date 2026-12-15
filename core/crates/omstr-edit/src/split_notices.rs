@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use omstr_model::course_splits::SplitRangeReference;
 use omstr_model::event::{CourseID, Event};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum SplitNoticeKind {
     NotOnAnySheet,
 }
@@ -12,7 +12,7 @@ impl SplitNoticeKind {
     pub const ALL: [SplitNoticeKind; 1] = [SplitNoticeKind::NotOnAnySheet];
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct SplitNotice {
     pub course: CourseID,
     pub course_name: String,

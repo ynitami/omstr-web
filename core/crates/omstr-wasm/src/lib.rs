@@ -2,7 +2,6 @@ mod canvas;
 mod canvas_scenes;
 pub mod dock;
 mod every_course;
-mod finding_json;
 mod project_file;
 pub mod track;
 mod underlay;

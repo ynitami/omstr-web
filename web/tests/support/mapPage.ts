@@ -6,7 +6,9 @@ import { manifestOf, storedZip } from "./zipFiles.ts";
 import { sampleProjectPath } from "./projects.ts";
 
 export type Point = { x: number; y: number };
-export type CheckReport = { findings: number; warnings: number; sheetNotices: number; stages: { number: number; warnings: number; complete: boolean | null }[] };
+export type CheckFinding = { rule_id: string; severity: string; course: string; location: Point; message: string };
+export type CheckLists = { every_course: { findings: CheckFinding[] }[]; mask_notices: unknown[]; sheet_notices: unknown[]; split_notices: unknown[]; paper_notices: unknown[] };
+export type CheckReport = { lists: CheckLists; stages: { number: number; warnings: number; complete: boolean | null }[] };
 export type View = { centre: Point; pointsPerMm: number; cssWidth: number; cssHeight: number };
 export type CanvasBox = { left: number; top: number; width: number; height: number; backingWidth: number; backingHeight: number };
 

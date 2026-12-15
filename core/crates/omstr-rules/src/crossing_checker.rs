@@ -8,7 +8,7 @@ use omstr_path::{Point, Rect, SegmentedPath};
 use crate::map_feature::{FeatureOrigin, FeaturePolyline, FeatureShape, MapFeature};
 use crate::rule_set::{ForbiddenCrossingRule, RuleSet, Severity};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum FindingKind {
     Crosses,
     Enters,
@@ -27,7 +27,7 @@ impl FindingKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum FindingSubject {
     Leg { from: CourseControlID, to: CourseControlID, feature: FeatureOrigin, kind: FindingKind },
     Control(CourseControlID),
@@ -35,7 +35,7 @@ pub enum FindingSubject {
     Fork(ForkID),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RuleFinding {
     pub rule_id: String,
     pub severity: Severity,

@@ -77,13 +77,13 @@ fn spot(text: &str, x: f64, y: f64) -> String {
 }
 
 fn messages(report: &Value) -> Vec<String> {
-    let mut found: Vec<String> = report["rows"]
+    let mut found: Vec<String> = report["lists"]["every_course"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|row| {
-            let location = &row["destination"]["location"];
-            spot(row["text"].as_str().unwrap(), location[0].as_f64().unwrap_or(f64::NAN), location[1].as_f64().unwrap_or(f64::NAN))
+        .map(|merged| {
+            let first = &merged["findings"][0];
+            spot(first["message"].as_str().unwrap(), first["location"]["x"].as_f64().unwrap_or(f64::NAN), first["location"]["y"].as_f64().unwrap_or(f64::NAN))
         })
         .collect();
     found.sort();
@@ -108,7 +108,7 @@ fn the_check_finds_what_swift_found_on_the_shifted_map() {
     let event = event_with_map(&shifted, transform(&shifted["features"][0]["toReference"]));
     let report = every_course_report_with(&event, &FontLibrary::latin_only(), &underlays_reading("crossing-map.ocd"));
     assert_eq!(messages(&report), swift_messages(&shifted));
-    assert_eq!(report["findings"], 2);
+    assert_eq!(report["lists"]["every_course"].as_array().map(Vec::len), Some(2));
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn registering_the_underlay_changes_what_the_check_finds() {
     let without = every_course_report_with(&event_with_map(&shifted, identity), &fonts, &CheckUnderlays::new());
     let unregistered = every_course_report_with(&event_with_map(&shifted, identity), &fonts, &underlays_reading("crossing-map.ocd"));
     let registered = every_course_report_with(&event_with_map(&shifted, transform(&shifted["features"][0]["toReference"])), &fonts, &underlays_reading("crossing-map.ocd"));
-    assert_eq!(without["findings"], 0);
+    assert_eq!(without["lists"]["every_course"].as_array().map(Vec::len), Some(0));
     assert_ne!(messages(&unregistered), messages(&registered));
     assert_eq!(messages(&registered), swift_messages(&shifted));
 }

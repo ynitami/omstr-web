@@ -3,31 +3,28 @@ import { expect, test, type Page } from "@playwright/test";
 import { launchProjects, listItems, sampleProjectPath, samplePhoto } from "./support/projects.ts";
 import { resolve } from "node:path";
 import { repositoryRoot } from "./support/environment.ts";
-import { canvasBox, chooseSlot, clickMap, committedProject, COURSE_CONTROLS, drawn, enterStage, importProject, launchWithProject, mapState, mapView, openInEditor, screenOf, syntheticEvent, TWO_COURSES, type CheckReport, type Point } from "./support/mapPage.ts";
+import { canvasBox, chooseSlot, clickMap, committedProject, COURSE_CONTROLS, drawn, enterStage, importProject, launchWithProject, mapState, mapView, openInEditor, screenOf, syntheticEvent, TWO_COURSES, type CheckFinding, type CheckReport, type Point } from "./support/mapPage.ts";
 
 const SAMPLE = JSON.parse(readFileSync(sampleProjectPath("format-v9"), "utf8")) as { event: { underlays: { id: string }[]; georeferencing: unknown } };
 const PHOTO = SAMPLE.event.underlays.find((underlay) => underlay.id === "underlay-photo")!;
 
 type SwiftFinding = { message: string; location: Point };
 type SwiftScene = { name: string; event: { event: Record<string, unknown>; formatVersion: number }; features: { toReference: { tx: number; ty: number } }[]; courses: { findings: SwiftFinding[] }[] };
-type ReportRow = { text: string; destination: { location: [number, number] | null } };
 type Transform = { a: number; b: number; c: number; d: number; tx: number; ty: number };
 
 const SHIFTED_MAP = (JSON.parse(readFileSync(resolve(repositoryRoot, "fixtures/rules/findings.json"), "utf8")) as { scenes: SwiftScene[] }).scenes.find((scene) => scene.name === "crossing/shifted-map")!;
 const CROSSING_MAP = resolve(repositoryRoot, "fixtures/rules/crossing-map.ocd");
 const LOCATION_TOLERANCE_MM = 0.2;
 
-async function rows(page: Page): Promise<ReportRow[] | null> {
-  return page.evaluate(() => (window.omstrEditorTesting!.report() as unknown as { rows: ReportRow[] } | null)?.rows ?? null);
+async function firstFindings(page: Page): Promise<CheckFinding[] | null> {
+  return page.evaluate(() => window.omstrEditorTesting!.report()?.lists.every_course.map((merged) => merged.findings[0]) ?? null);
 }
 
-function matchesSwift(found: ReportRow[] | null): boolean {
+function matchesSwift(found: CheckFinding[] | null): boolean {
   if (!found) return false;
   const swift = SHIFTED_MAP.courses.flatMap((course) => course.findings);
   if (found.length !== swift.length) return false;
-  return swift.every((finding) =>
-    found.some((row) => row.text === finding.message && row.destination.location !== null && Math.hypot(row.destination.location[0] - finding.location.x, row.destination.location[1] - finding.location.y) <= LOCATION_TOLERANCE_MM),
-  );
+  return swift.every((finding) => found.some((row) => row.message === finding.message && Math.hypot(row.location.x - finding.location.x, row.location.y - finding.location.y) <= LOCATION_TOLERANCE_MM));
 }
 
 async function addUnderlay(page: Page, path: string): Promise<void> {
@@ -83,7 +80,7 @@ test.describe("全コースの検査", () => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "map-check-counts");
     try {
       const shown = await checked(pane);
-      expect(shown.findings).toBe(2);
+      expect(shown.lists.every_course.length).toBe(2);
       expect(shown.stages.map((stage) => [stage.number, stage.warnings, stage.complete])).toEqual([
         [1, 0, false],
         [2, 2, false],
@@ -177,7 +174,7 @@ test.describe("全コースの検査", () => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "map-check-title", syntheticEvent("Title", COURSE_CONTROLS, courses, { sheets: [sheet] }));
     try {
       const shown = await checked(pane);
-      expect({ findings: shown.findings, sheetNotices: shown.sheetNotices }).toEqual({ findings: 2, sheetNotices: 1 });
+      expect({ findings: shown.lists.every_course.length, sheetNotices: shown.lists.sheet_notices.length }).toEqual({ findings: 2, sheetNotices: 1 });
     } finally {
       await projects.close();
     }
@@ -185,12 +182,12 @@ test.describe("全コースの検査", () => {
   test("TheCheckCountsUnderlayFeaturesAfterRegistration", async ({ playwright, browserName }) => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "map-check-features", { ...SHIFTED_MAP.event, event: { ...SHIFTED_MAP.event.event, name: "map-check-features" } });
     try {
-      expect((await checked(pane)).findings).toBe(0);
+      expect((await checked(pane)).lists.every_course.length).toBe(0);
       await addUnderlay(pane, samplePhoto);
       await addUnderlay(pane, CROSSING_MAP);
       const placed = (JSON.parse(await committedProject(pane)) as { event: { underlays: { toReference: Transform }[] } }).event.underlays[1].toReference;
-      await expect.poll(async () => (await report(pane))?.findings ?? -1).toBeGreaterThan(-1);
-      expect(matchesSwift(await rows(pane))).toBe(false);
+      await expect.poll(async () => (await report(pane))?.lists.every_course.length ?? -1).toBeGreaterThan(-1);
+      expect(matchesSwift(await firstFindings(pane))).toBe(false);
       const shift = SHIFTED_MAP.features[0].toReference;
       for (const at of [{ x: -20, y: 10 }, { x: 15, y: -12 }]) {
         await clickAt(pane, at);
@@ -198,7 +195,7 @@ test.describe("全コースの検査", () => {
         await clickAt(pane, { x: underlay.x + shift.tx, y: underlay.y + shift.ty });
       }
       await pane.getByTestId("registration-apply").click();
-      await expect.poll(async () => matchesSwift(await rows(pane)), { timeout: 15_000 }).toBe(true);
+      await expect.poll(async () => matchesSwift(await firstFindings(pane)), { timeout: 15_000 }).toBe(true);
     } finally {
       await projects.close();
     }

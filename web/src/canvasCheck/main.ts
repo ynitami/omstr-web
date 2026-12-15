@@ -151,10 +151,10 @@ function renderVisible(view: CanvasView) {
   return { ratio, width: backing.width, height: backing.height, pixels: toBase64(new Uint8Array(read.buffer)) };
 }
 
-type OverlayOptions = { hover?: MapPoint; findings?: MapPoint[] };
+type OverlayOptions = { hover?: MapPoint };
 
 function overlayItems(view: CanvasView, options: OverlayOptions = {}) {
-  return renderer.overlayItems(current().session, view, options.hover ?? null, options.findings ?? []);
+  return renderer.overlayItems(current().session, view, options.hover ?? null);
 }
 
 async function renderOverlay(view: CanvasView, options: OverlayOptions = {}) {

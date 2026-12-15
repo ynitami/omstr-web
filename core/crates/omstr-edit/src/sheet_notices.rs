@@ -7,7 +7,7 @@ use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_path::{Point, Rect};
 use omstr_text::FontLibrary;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum SheetNoticeKind {
     OutsideMap,
     PaperEdge,
@@ -39,19 +39,19 @@ impl SheetNoticeKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum SheetNoticeSubject {
     Window { id: SheetWindowID, number: usize },
     Title,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum SheetNoticeCounterpart {
     Window { number: usize },
     Title,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct SheetNotice {
     pub sheet: SheetID,
     pub sheet_name: String,

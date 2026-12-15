@@ -3,7 +3,7 @@ use omstr_model::event::{Course, CourseID, Event};
 use omstr_model::rects::map_rect;
 use omstr_path::{Fill, Path, Rect};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum MaskNoticeKind {
     WhitensSectionControl,
     WhitensSectionRoute,
@@ -19,7 +19,7 @@ impl MaskNoticeKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct MaskNotice {
     pub course: CourseID,
     pub course_name: String,

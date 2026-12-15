@@ -1,5 +1,5 @@
 import { underlay_kind_of, type CanvasSession } from "../pkg/omstr_wasm.js";
-import type { EveryCourseReport, FindingDestinationJson } from "../heavy/protocol";
+import type { EveryCourseReport } from "../heavy/protocol";
 import { liveWorkerCount } from "../heavy/runInWorker";
 import { backingSize, mapPoint, type CanvasView, type MapPoint, type ScreenPoint } from "../canvas/coordinates";
 import { underlaysOf, type MapRenderer } from "../canvas/mapRenderer";
@@ -19,6 +19,8 @@ import { checkSourcesOf, EveryCourseCheck, type CheckFonts } from "./everyCourse
 import { controlsPageView, courseSettingsPageView, type CoursePageActions } from "./coursePages";
 import { georeferencePageView } from "./georeferencePage";
 import { findingsPageView } from "./findingsPage";
+import { forksPageView } from "./forksPage";
+import { classesPageView } from "./classesPage";
 import { KeyInput } from "./keyInput";
 import type { Rect } from "./cardPlacement";
 import { MAP_INSET, MapCardView } from "./mapCard";
@@ -26,7 +28,7 @@ import { Outline } from "./outline";
 import { rememberOutlineShown } from "./outlinePreference";
 import { rememberPlace } from "./placeMemory";
 import { PointerInput } from "./pointerInput";
-import { cardPointsOf, descriptionGridOf, goToFinding, ocadUnderlayFacts } from "./sessionAnswers";
+import { cardPointsOf, classesPageOf, descriptionGridOf, goToFinding, ocadUnderlayFacts, treeChipMenuOf } from "./sessionAnswers";
 import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView } from "./sidebar";
 import { customPageView } from "./customPage";
 import { underlaysPageView } from "./underlaysPage";
@@ -45,6 +47,8 @@ export class Editor {
   hoverAt: MapPoint | null = null;
   spaceHeld = false;
   report: EveryCourseReport | null = null;
+  assignmentClass: string | null = null;
+  ruleSetNoticeDismissed = false;
   overlayItems: OverlayItem[] = [];
   relayering: Promise<void> = Promise.resolve();
   private frameRequested = false;
@@ -52,7 +56,11 @@ export class Editor {
   private missingCharacters = 0;
   readonly check = new EveryCourseCheck((report) => {
     this.report = report;
-    this.document.look((session) => session.set_missing_descriptions(report?.missingDescription ?? []));
+    this.document.look((session) => {
+      session.set_missing_descriptions(report?.missingDescription ?? []);
+      session.set_every_course_findings(report ? JSON.stringify(report.lists) : undefined);
+    });
+    this.requestFrame();
     this.state = this.document.state();
     this.chrome.renderOutline(this.state);
     this.sidebar.render(this.state);
@@ -140,7 +148,45 @@ export class Editor {
         removeObject: () => this.change((session) => session.remove_selected_custom_object()),
         toggleInfo: (topic) => this.toggleInfo(topic),
       }),
-      findings: findingsPageView(() => this.report, (destination) => this.goToFinding(destination)),
+      findings: findingsPageView({
+        goTo: (id) => this.goToFinding(id),
+        switchRuleSet: () => this.change((session) => session.switch_rule_set()),
+        dismissRuleSet: () => {
+          this.ruleSetNoticeDismissed = true;
+          this.refresh();
+        },
+        ruleSetDismissed: () => this.ruleSetNoticeDismissed,
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
+      forks: forksPageView({
+        runTreeItem: (index) => this.change((session) => session.run_tree_item(index)),
+        openTreeChip: (index) => this.look((session) => session.open_tree_chip(index)),
+        treeChipMenu: (index) => treeChipMenuOf(this.session, index),
+        runTreeChipMenu: (chip, item) => this.change((session) => session.run_tree_chip_menu(chip, item)),
+        placeIntoBranch: (id) => this.look((session) => session.place_into_branch(id)),
+        placeIntoCourse: () => this.look((session) => session.place_into_course()),
+        appendFork: () => this.change((session) => session.append_fork()),
+        insertOtherFork: (id) => this.change((session) => session.insert_other_fork(id)),
+        showVariation: (index) => this.look((session) => session.show_variation_row(index ?? undefined)),
+        setCourseDisplay: (overview) => this.look((session) => session.set_course_display(overview)),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
+      classes: classesPageView({
+        page: () => classesPageOf(this.session, this.assignmentClass),
+        openClass: (id) => {
+          this.assignmentClass = id;
+          this.refresh();
+        },
+        addClass: (name) => this.change((session) => session.add_class(name)),
+        renameClass: (id, name) => this.change((session) => session.rename_class(id, name)),
+        deleteClass: (id) => this.change((session) => session.delete_class(id)),
+        assignCourse: (id, course) => this.change((session) => session.assign_class_course(id, course ?? undefined)),
+        setRelay: (id, relay) => this.change((session) => session.set_class_relay(id, relay)),
+        setLegCount: (id, count) => this.change((session) => session.set_relay_leg_count(id, count)),
+        setLeg: (id, leg, course) => this.change((session) => session.set_relay_leg(id, leg, course ?? undefined)),
+        buildAssignments: (id, entrants) => this.change((session) => session.build_assignments(id, entrants)),
+        moveEntrant: (entrant, toClass) => this.change((session) => session.move_entrant(entrant, toClass)),
+      }),
       underlays: underlaysPageView({
         addFile: (file) => void this.addUnderlayFile(file).catch(unreadable),
         relinkFile: (id, file) => void this.relinkUnderlayFile(id, file).catch(unreadable),
@@ -457,8 +503,9 @@ export class Editor {
     this.underlayWork.relinks += 1;
   }
 
-  goToFinding(destination: FindingDestinationJson): void {
-    const arrival = this.document.look((session) => goToFinding(session, destination));
+  goToFinding(id: number): void {
+    const arrival = this.document.look((session) => goToFinding(session, id));
+    if (arrival.assignmentClass !== null) this.assignmentClass = arrival.assignmentClass;
     if (arrival.focus) this.view.setViewport({ x: arrival.focus[0], y: arrival.focus[1] }, this.view.pointsPerMm);
     this.refresh();
     elements.mapCanvas.focus();

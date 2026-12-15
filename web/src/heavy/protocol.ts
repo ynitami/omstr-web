@@ -69,20 +69,9 @@ export type BuiltUnderlayScene = { nativeBounds: RectFields; wholeName: string |
 
 export type StageProgressReport = { number: number; warnings: number; complete: boolean | null };
 
-export type FindingTargetJson = { kind: string } & Record<string, string | null>;
-
-export type FindingDestinationJson = { stage: number; course: string | null; target: FindingTargetJson; location: [number, number] | null };
-
-export type FindingRowJson = { warning: boolean; text: string; destination: FindingDestinationJson };
-
 export type EveryCourseReport = {
-  rows: FindingRowJson[];
+  lists: unknown;
   missingDescription: string[];
-  findings: number;
-  warnings: number;
-  maskNotices: number;
-  sheetNotices: number;
-  paperNotices: number;
   stages: StageProgressReport[];
 };
 
