@@ -150,9 +150,17 @@ test.describe("地図の縮尺", () => {
       await expect(pane.getByTestId("map-scale-disagreement")).toHaveCount(0);
       expect((await mapState(pane)).undo.name).toBe("下絵を外す");
 
+      const removed = JSON.parse(await committedProject(pane)).event;
+
       await pane.getByTestId("undo").click();
       await drawn(pane);
       expect(JSON.parse(await committedProject(pane)).event).toEqual(JSON.parse(before).event);
+      await pane.getByTestId("redo").click();
+      await drawn(pane);
+      expect(JSON.parse(await committedProject(pane)).event).toEqual(removed);
+
+      await reopen(pane, "scale-remove");
+      expect(JSON.parse(await committedProject(pane)).event).toEqual(removed);
     } finally {
       await window.close();
     }

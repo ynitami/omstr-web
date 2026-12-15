@@ -36,6 +36,7 @@ test.describe("保存形式の版 11", () => {
       await enterStage(pane, 2);
       await pane.getByTestId("page-menu").selectOption("courseSettings");
       await drawn(pane);
+      await expect(pane.getByTestId("course-symbol-size")).toHaveValue("100");
       await pane.getByTestId("course-symbol-size").fill("90");
       await pane.getByTestId("course-symbol-size").dispatchEvent("change");
       await drawn(pane);
