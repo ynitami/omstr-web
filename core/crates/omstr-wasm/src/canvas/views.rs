@@ -190,6 +190,7 @@ pub struct EditorStateView {
     pub forks: Option<ForksPageView>,
     pub white: Option<WhitePageView>,
     pub hidden_symbols_badge: Option<HiddenSymbolsBadgeView>,
+    pub north_lines: Option<NorthLinesPageView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -441,6 +442,67 @@ pub struct MapSymbolsPageView {
     pub circles: Option<WholeMapCirclesView>,
     pub underlay_missing: bool,
     pub copy_targets: Vec<CopyTargetView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseNorthLinesJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct CourseNorthLinesView {
+    pub omits: bool,
+    pub omitted_rows: Vec<String>,
+    pub hidden: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NorthLineOptionJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct NorthLineOptionView {
+    pub code: String,
+    pub title: String,
+    pub on: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NorthLineUnderlayJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct NorthLineUnderlayView {
+    pub id: String,
+    pub name: String,
+    pub mode: &'static str,
+    pub modes: Vec<ChoiceView>,
+    pub note: Option<String>,
+    pub options: Vec<NorthLineOptionView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DrawnNorthLinesJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DrawnNorthLinesView {
+    pub extent: String,
+    pub extents: Vec<ChoiceView>,
+    pub omitted: Option<String>,
+    pub drawn: bool,
+    pub spacing: LengthView,
+    pub line_width: LengthView,
+    pub units: Vec<ChoiceView>,
+    pub angle: String,
+    pub reference: String,
+    pub references: Vec<ChoiceView>,
+    pub purple_side: String,
+    pub purple_sides: Vec<ChoiceView>,
+    pub color: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NorthLinesPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct NorthLinesPageView {
+    pub drawing_hidden_notice: Option<&'static str>,
+    pub not_ocad: Option<String>,
+    pub undetermined: Option<String>,
+    pub course: Option<CourseNorthLinesView>,
+    pub underlays: Vec<NorthLineUnderlayView>,
+    pub drawn: DrawnNorthLinesView,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -1396,6 +1458,11 @@ mod generated_typescript {
             WholeMapCirclesView::decl(&config),
             MapSymbolsPageView::decl(&config),
             HiddenSymbolsBadgeView::decl(&config),
+            CourseNorthLinesView::decl(&config),
+            NorthLineOptionView::decl(&config),
+            NorthLineUnderlayView::decl(&config),
+            DrawnNorthLinesView::decl(&config),
+            NorthLinesPageView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

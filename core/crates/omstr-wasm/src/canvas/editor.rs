@@ -236,6 +236,7 @@ impl CanvasSession {
             dock: dock_view(DockSlot::shown(state)),
             dock_white: self.dock_white_view(),
             hidden_symbols_badge: self.hidden_symbols_badge_view(),
+            north_lines: self.north_lines_view(),
             georeferenced: is_georeferenced(state),
             menu_open: self.menu.is_some(),
             status: self.status_view(),

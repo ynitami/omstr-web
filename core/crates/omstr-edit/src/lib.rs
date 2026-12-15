@@ -53,6 +53,7 @@ pub mod split_windows;
 pub mod swift_text;
 pub mod symbol_hiding_editing;
 pub mod symbol_hiding_list;
+pub mod north_line_texts;
 pub mod symbol_tree;
 pub mod tool;
 pub mod trace_curve_fit;

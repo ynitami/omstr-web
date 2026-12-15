@@ -32,7 +32,7 @@ pub fn wire_name<T: Serialize>(value: &T) -> String {
     }
 }
 
-fn from_wire<T: DeserializeOwned>(name: &str, what: &str) -> Result<T, JsError> {
+pub(super) fn from_wire<T: DeserializeOwned>(name: &str, what: &str) -> Result<T, JsError> {
     serde_json::from_value(serde_json::Value::String(name.to_owned())).map_err(|_| JsError::new(&format!("{what} {name} は無い")))
 }
 
@@ -48,11 +48,11 @@ fn shape_named(name: &str) -> Result<MaskShapeKind, JsError> {
     MaskShapeKind::ALL.into_iter().find(|kind| shape_name(*kind) == name).ok_or_else(|| JsError::new(&format!("白の形 {name} は無い")))
 }
 
-fn length_view(title: &'static str, length: &MapLength) -> LengthView {
+pub(super) fn length_view(title: &'static str, length: &MapLength) -> LengthView {
     LengthView { title, value: length.value, text: swift_g(length.value), unit: wire_unit(length.unit) }
 }
 
-fn wire_unit(unit: LengthUnit) -> &'static str {
+pub(super) fn wire_unit(unit: LengthUnit) -> &'static str {
     match unit {
         LengthUnit::GroundMetres => "groundMetres",
         LengthUnit::MapMillimetres => "mapMillimetres",

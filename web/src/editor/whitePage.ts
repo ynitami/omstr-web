@@ -1,9 +1,7 @@
-import { button, formRow, infoButton, noticeLine, pageBox, rowMenu, sectionCaption, type InfoState, type RowAction } from "./pageForm";
+import { button, formRow, infoButton, lengthField, muted, noticeLine, pageBox, rowMenu, sectionCaption, segmented, select, type InfoState, type RowAction } from "./pageForm";
 import type { PageView } from "./sidebar";
 import type {
-  ChoiceJson,
   EditorStateJson,
-  LengthJson,
   MapMenuItemJson,
   MaskEditRowJson,
   MaskListJson,
@@ -47,55 +45,6 @@ export type WhiteActions = {
 
 const ROW_HEIGHT = 22;
 const VISIBLE_ROWS = 12;
-
-function select(testid: string, label: string, choices: ChoiceJson[], chosen: string, change: (value: string) => void): HTMLSelectElement {
-  const picker = document.createElement("select");
-  picker.dataset.testid = testid;
-  picker.setAttribute("aria-label", label);
-  picker.append(...choices.map((choice) => Object.assign(document.createElement("option"), { value: choice.value, textContent: choice.title })));
-  picker.value = chosen;
-  picker.addEventListener("change", () => change(picker.value));
-  return picker;
-}
-
-function segmented(testid: string, choices: ChoiceJson[], chosen: string, change: (value: string) => void): HTMLElement {
-  const group = document.createElement("div");
-  group.className = "segmented";
-  group.dataset.testid = testid;
-  group.append(
-    ...choices.map((choice) => {
-      const option = button(choice.title, `${testid}-${choice.value}`, () => {
-        if (choice.value !== chosen) change(choice.value);
-      });
-      option.setAttribute("aria-pressed", String(choice.value === chosen));
-      return option;
-    }),
-  );
-  return group;
-}
-
-function muted(text: string, testid: string): HTMLElement {
-  const note = Object.assign(document.createElement("p"), { className: "page-note", textContent: text });
-  note.dataset.testid = testid;
-  return note;
-}
-
-function lengthField(testid: string, length: LengthJson, units: ChoiceJson[], info: HTMLElement, setValue: (value: number) => void, setUnit: (unit: string) => void): HTMLElement {
-  const field = document.createElement("input");
-  field.type = "text";
-  field.inputMode = "decimal";
-  field.className = "number-field";
-  field.value = length.text;
-  field.dataset.testid = testid;
-  field.setAttribute("aria-label", length.title);
-  field.addEventListener("change", () => {
-    const value = Number(field.value);
-    if (field.value.trim() !== "" && value > 0) setValue(value);
-    else field.value = length.text;
-  });
-  const unit = select(`length-unit-${length.title}`, "単位", units, length.unit, setUnit);
-  return formRow(length.title, field, unit, info);
-}
 
 function rowLine(row: MaskRowJson, actions: WhiteActions, openMenu: (element: number, at: HTMLElement) => void, focusList: () => void): HTMLElement {
   const line = document.createElement("div");

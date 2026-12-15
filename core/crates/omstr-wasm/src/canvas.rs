@@ -57,6 +57,7 @@ pub mod pages;
 pub mod underlay_page;
 pub mod white_page;
 pub mod map_symbols_page;
+pub mod north_lines_page;
 mod overlay_json;
 mod probe;
 pub mod status;

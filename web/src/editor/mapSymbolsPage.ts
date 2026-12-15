@@ -1,4 +1,4 @@
-import { button, checkbox, formRow, infoButton, noticeLine, pageBox, rowMenu, sectionCaption, type RowAction } from "./pageForm";
+import { button, checkbox, formRow, infoButton, muted, noticeLine, pageBox, rowMenu, sectionCaption, type RowAction } from "./pageForm";
 import type { PageView } from "./sidebar";
 import type { EditorStateJson, HidingCheckJson, MapSymbolsPageJson, SymbolGroupJson, SymbolHidingTreeJson, SymbolRowJson, SymbolTreeOutcomeJson } from "./wasmTypes";
 
@@ -345,11 +345,6 @@ export function mapSymbolsPageView(actions: MapSymbolsActions): MapSymbolsPageCo
   };
 }
 
-function muted(text: string, testid: string): HTMLElement {
-  const note = Object.assign(document.createElement("p"), { className: "page-note", textContent: text });
-  note.dataset.testid = testid;
-  return note;
-}
 
 function checkLabel(title: string, checked: boolean, testid: string, change: (checked: boolean) => void): HTMLElement {
   const input = document.createElement("input");

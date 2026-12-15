@@ -98,7 +98,7 @@ export type LegCardJson = { title: string, metres: number | null, alongPath: boo
 
 export type CardPointsJson = { anchor: [number, number] | null, keepsVisible: Array<[number, number]>, keepsVisibleFirst: Array<[number, number]>, };
 
-export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, dockWhite: DockWhiteJson | null, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, white: WhitePageJson | null, hiddenSymbolsBadge: HiddenSymbolsBadgeJson | null, };
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, dockWhite: DockWhiteJson | null, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, white: WhitePageJson | null, hiddenSymbolsBadge: HiddenSymbolsBadgeJson | null, northLines: NorthLinesPageJson | null, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 
@@ -221,3 +221,13 @@ export type WholeMapCirclesJson = { on: boolean, explanation: string, };
 export type MapSymbolsPageJson = { drawingHiddenNotice: string | null, notices: Array<PageNoticeJson>, notInOcad: boolean, underlays: Array<ChoiceJson>, underlay: string | null, ocadOnly: string | null, white: string | null, tree: SymbolHidingTreeJson | null, circles: WholeMapCirclesJson | null, underlayMissing: boolean, copyTargets: Array<CopyTargetJson>, };
 
 export type HiddenSymbolsBadgeJson = { text: string, help: string, redrawing: boolean, };
+
+export type CourseNorthLinesJson = { omits: boolean, omittedRows: Array<string>, hidden: string | null, };
+
+export type NorthLineOptionJson = { code: string, title: string, on: boolean, };
+
+export type NorthLineUnderlayJson = { id: string, name: string, mode: string, modes: Array<ChoiceJson>, note: string | null, options: Array<NorthLineOptionJson>, };
+
+export type DrawnNorthLinesJson = { extent: string, extents: Array<ChoiceJson>, omitted: string | null, drawn: boolean, spacing: LengthJson, lineWidth: LengthJson, units: Array<ChoiceJson>, angle: string, reference: string, references: Array<ChoiceJson>, purpleSide: string, purpleSides: Array<ChoiceJson>, color: string, };
+
+export type NorthLinesPageJson = { drawingHiddenNotice: string | null, notOcad: string | null, undetermined: string | null, course: CourseNorthLinesJson | null, underlays: Array<NorthLineUnderlayJson>, drawn: DrawnNorthLinesJson, };

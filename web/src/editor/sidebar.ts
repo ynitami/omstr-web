@@ -44,6 +44,8 @@ export class Sidebar {
   private readonly actionsSlot: HTMLElement;
   private readonly infoSlot: HTMLElement;
   private shownInfo = "";
+  private pointerHeld = false;
+  private heldState: EditorStateJson | null = null;
   private shownActions = "";
   private readonly message: HTMLElement;
   private readonly messageText: HTMLElement;
@@ -90,6 +92,18 @@ export class Sidebar {
     scroller.dataset.testid = "page-scroll";
     scroller.append(this.message, this.emptyCourse, this.body);
     root.replaceChildren(header, scroller);
+    root.addEventListener("pointerdown", () => {
+      this.pointerHeld = true;
+    }, true);
+    const release = () => {
+      if (!this.pointerHeld) return;
+      this.pointerHeld = false;
+      setTimeout(() => {
+        if (this.heldState) this.render(this.heldState);
+      }, 0);
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
   }
 
   render(state: EditorStateJson): void {
@@ -112,7 +126,8 @@ export class Sidebar {
       this.root.querySelector(".page-scroll")!.scrollTop = 0;
     }
     this.body.hidden = page.emptyCourse;
-    if (!page.emptyCourse) this.views[page.name](this.body, state);
+    this.heldState = this.pointerHeld ? state : null;
+    if (!page.emptyCourse && !this.pointerHeld) this.views[page.name](this.body, state);
   }
 
   private renderInfo(state: EditorStateJson): void {

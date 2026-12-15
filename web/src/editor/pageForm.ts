@@ -1,3 +1,5 @@
+import type { ChoiceJson, LengthJson } from "./wasmTypes";
+
 export const PAGE_STYLE = {
   labelWidth: 84,
   numberWidth: 64,
@@ -184,4 +186,53 @@ export function noticeLine(text: string, tone: "warning" | "notice", testid: str
   line.dataset.testid = testid;
   line.textContent = text;
   return line;
+}
+
+export function select(testid: string, label: string, choices: ChoiceJson[], chosen: string, change: (value: string) => void): HTMLSelectElement {
+  const picker = document.createElement("select");
+  picker.dataset.testid = testid;
+  picker.setAttribute("aria-label", label);
+  picker.append(...choices.map((choice) => Object.assign(document.createElement("option"), { value: choice.value, textContent: choice.title })));
+  picker.value = chosen;
+  picker.addEventListener("change", () => change(picker.value));
+  return picker;
+}
+
+export function segmented(testid: string, choices: ChoiceJson[], chosen: string, change: (value: string) => void): HTMLElement {
+  const group = document.createElement("div");
+  group.className = "segmented";
+  group.dataset.testid = testid;
+  group.append(
+    ...choices.map((choice) => {
+      const option = button(choice.title, `${testid}-${choice.value}`, () => {
+        if (choice.value !== chosen) change(choice.value);
+      });
+      option.setAttribute("aria-pressed", String(choice.value === chosen));
+      return option;
+    }),
+  );
+  return group;
+}
+
+export function muted(text: string, testid: string): HTMLElement {
+  const note = Object.assign(document.createElement("p"), { className: "page-note", textContent: text });
+  note.dataset.testid = testid;
+  return note;
+}
+
+export function lengthField(testid: string, length: LengthJson, units: ChoiceJson[], info: HTMLElement, setValue: (value: number) => void, setUnit: (unit: string) => void): HTMLElement {
+  const field = document.createElement("input");
+  field.type = "text";
+  field.inputMode = "decimal";
+  field.className = "number-field";
+  field.value = length.text;
+  field.dataset.testid = testid;
+  field.setAttribute("aria-label", length.title);
+  field.addEventListener("change", () => {
+    const value = Number(field.value);
+    if (field.value.trim() !== "" && value > 0) setValue(value);
+    else field.value = length.text;
+  });
+  const unit = select(`length-unit-${length.title}`, "単位", units, length.unit, setUnit);
+  return formRow(length.title, field, unit, info);
 }

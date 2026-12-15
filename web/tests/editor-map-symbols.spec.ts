@@ -160,10 +160,19 @@ test.describe("地図の記号のページ", () => {
       await expect(notices).toHaveCount(1);
       await expect(notices.first()).toHaveClass(/warning/);
       await expect(notices.first()).toContainText("520.0");
-      await expect(pane.getByTestId("omitted-north-line-601.0")).toHaveCount(0);
+      await pane.getByTestId("open-group-技術記号 6xx").click();
+      await expect(pane.getByTestId("symbol-row-601.0")).toBeVisible();
+      await expect(pane.locator('[data-testid^="omitted-north-line-"]')).toHaveCount(0);
 
       await openPage(pane, "white");
       await expect(pane.getByTestId("white-ocad")).toBeVisible();
+
+      await openPage(pane, "northLines");
+      await pane.getByTestId("course-north-lines-omit").click();
+      await openPage(pane, "mapSymbols");
+      await pane.getByTestId("open-group-技術記号 6xx").click();
+      const omitted = await pane.locator('[data-testid^="omitted-north-line-"]').evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.testid));
+      expect(omitted).toEqual(["omitted-north-line-601.0", "omitted-north-line-601.1"]);
     } finally {
       await window.close();
     }

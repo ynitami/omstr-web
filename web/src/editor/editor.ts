@@ -33,6 +33,7 @@ import { emptyPageView, PAGE_VIEW_NAMES, Sidebar, type PageName, type PageView }
 import { customPageView } from "./customPage";
 import { whitePageView } from "./whitePage";
 import { mapSymbolsPageView, type MapSymbolsPageControl } from "./mapSymbolsPage";
+import { northLinesPageView } from "./northLinesPage";
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson, GridReferenceJson } from "./wasmTypes";
 
@@ -133,6 +134,21 @@ export class Editor {
     });
     const ownViews: Partial<Record<PageName, PageView>> = {
       mapSymbols: this.mapSymbols.view,
+      northLines: northLinesPageView({
+        setOmits: (omits) => this.change((session) => session.set_omits_north_lines(omits)),
+        openMapSymbols: () => this.showPage("mapSymbols"),
+        setMode: (underlay, mode) => this.change((session) => session.set_north_line_mode(underlay, mode)),
+        setCode: (underlay, code, on) => this.change((session) => session.set_north_line_code(underlay, code, on)),
+        setExtent: (extent) => this.change((session) => session.set_drawn_extent(extent)),
+        setLength: (which, value) => this.change((session) => session.set_drawn_length(which, value)),
+        setUnit: (which, unit) => this.change((session) => session.set_drawn_unit(which, unit)),
+        setAngle: (degrees) => this.change((session) => session.set_drawn_angle(degrees)),
+        setReference: (reference) => this.change((session) => session.set_drawn_reference(reference)),
+        setPurpleSide: (side) => this.change((session) => session.set_drawn_purple_side(side)),
+        setColor: (color) => this.change((session) => session.set_drawn_color(color)),
+        stopDrawingHidden: () => this.look((session) => session.toggle_draws_hidden_symbols()),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
       controls: controlsPageView(coursePages),
       courseSettings: courseSettingsPageView(coursePages),
       georeference: georeferencePageView({
