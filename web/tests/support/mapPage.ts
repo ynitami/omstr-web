@@ -244,7 +244,9 @@ declare global {
       underlayWork(): { loads: number; relinks: number };
       dockTable(stage: number, paper: boolean): import("../../src/editor/wasmTypes.ts").DockSlotJson[];
       white(): { white: import("../../src/canvas/mapRenderer.ts").WhiteJson; triangles: number[] };
-      layers(): { id: string; generation: number; whitening: string; scene: string | null }[];
+      layers(): { id: string; generation: number; whitening: string; scene: string | null; positions: [number, number] | null; clips: boolean }[];
+      mapPixel(point: Point): number[];
+      buildingHiddenSymbols(): boolean;
       mapSymbols(search?: string, showsUnused?: boolean, opened?: string[]): import("../../src/editor/wasmTypes.ts").MapSymbolsPageJson | null;
       setViewport(centre: Point, pointsPerMm: number): void;
       labelWidth(label: string): number;

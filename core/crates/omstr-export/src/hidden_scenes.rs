@@ -15,6 +15,7 @@ pub enum HiddenSceneKind {
     Outside,
     Reduced,
     NorthLines,
+    InsideCircles,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -116,8 +117,8 @@ pub fn build_hidden_scene(file: &OcadFile, underlay: &LoadedUnderlay, key: &Hidd
     let numbers: HashSet<i64> = underlay.symbol_numbers(&codes).into_iter().collect();
     match key.kind {
         HiddenSceneKind::NorthLines => (!codes.is_empty()).then(|| Symbolizer::scene_only_symbols(file, &numbers)),
-        HiddenSceneKind::Outside | HiddenSceneKind::Reduced if codes.is_empty() => Some(Symbolizer::scene(file)),
-        HiddenSceneKind::Outside | HiddenSceneKind::Reduced => Some(Symbolizer::new(file).build_including(|object| !numbers.contains(&object.symbol))),
+        HiddenSceneKind::Outside | HiddenSceneKind::Reduced | HiddenSceneKind::InsideCircles if codes.is_empty() => Some(Symbolizer::scene(file)),
+        HiddenSceneKind::Outside | HiddenSceneKind::Reduced | HiddenSceneKind::InsideCircles => Some(Symbolizer::new(file).build_including(|object| !numbers.contains(&object.symbol))),
     }
 }
 

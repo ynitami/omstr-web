@@ -1,4 +1,5 @@
 import { liveWorkerCount } from "../heavy/runInWorker";
+import { OffscreenTarget } from "../canvas/compositor";
 import { pickTolerance, screenPoint, type MapPoint } from "../canvas/coordinates";
 import type { ProjectSession } from "../storage/projectSession";
 import type { Editor } from "./editor";
@@ -25,11 +26,22 @@ export function editorTesting(editor: Editor) {
     geographicPosition: (code: string) => [...editor.session.geographic_position(code)],
     dockTable: dockTableOf,
     white: () => whiteOf(editor.session),
-    layers: () => editor.renderer.layers.map((layer) => ({ id: layer.id, generation: layer.generation, whitening: layer.whitening, scene: layer.content.kind === "underlay" ? layer.content.scene.name : null })),
+    layers: () => editor.renderer.layers.map((layer) => ({ id: layer.id, generation: layer.generation, whitening: layer.whitening, scene: layer.content.kind === "underlay" ? layer.content.scene.name : null, positions: layer.content.kind === "underlay" ? layer.content.positions : null, clips: layer.clips })),
     mapSymbols: (search = "", showsUnused = false, opened: string[] = []) => mapSymbolsPageOf(editor.session, { search, showsUnused, opened }),
     setViewport: (centre: MapPoint, pointsPerMm: number) => {
       editor.view.setViewport(centre, pointsPerMm);
       editor.requestFrame();
+    },
+    buildingHiddenSymbols: () => editor.session.is_building_hidden_symbols() || editor.session.hidden_scene_requests() > 0,
+    mapPixel: (point: MapPoint) => {
+      const side = 5;
+      const target = new OffscreenTarget(editor.renderer.gl, side, side);
+      editor.renderer.draw(editor.session, { centre: point, pixelsPerMm: editor.view.canvasView.pointsPerMm * window.devicePixelRatio, width: side, height: side }, target.framebuffer);
+      const pixels = target.readTopDown();
+      target.dispose();
+      editor.requestFrame();
+      const at = (Math.floor(side / 2) * side + Math.floor(side / 2)) * 4;
+      return [pixels[at], pixels[at + 1], pixels[at + 2]];
     },
     labelWidth: (label: string) => naturalLabelWidth(label),
     fitRect: () => Array.from(editor.session.fit_rect()),

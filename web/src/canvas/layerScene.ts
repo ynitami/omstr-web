@@ -14,6 +14,7 @@ export type LayerJson = {
   opacity: number;
   blend: LayerBlend;
   whitening: LayerWhitening;
+  clips: boolean;
   content: { kind: "underlay"; underlay: string; scene: UnderlaySceneJson; positions: [number, number] | null } | { kind: "marks"; count: number };
 };
 
@@ -120,6 +121,7 @@ export class LayerScene {
       opacity: layer.opacity,
       blend: layer.blend,
       whitening: layer.whitening,
+      clip: layer.clips ? { key: `${layer.id}:${layer.generation}`, triangles: () => session.layer_clip_triangles(layer.id) } : undefined,
       paint: this.painting(session, layer),
     }));
   }

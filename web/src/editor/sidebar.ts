@@ -127,7 +127,17 @@ export class Sidebar {
     }
     this.body.hidden = page.emptyCourse;
     this.heldState = this.pointerHeld ? state : null;
-    if (!page.emptyCourse && !this.pointerHeld) this.views[page.name](this.body, state);
+    const view = this.views[page.name];
+    if (!page.emptyCourse && !this.pointerHeld) this.keepingMenusOpen(() => view(this.body, state));
+  }
+
+  private keepingMenusOpen(render: () => void): void {
+    const openMenus = [...this.body.querySelectorAll<HTMLDetailsElement>("details.row-menu[open] > summary")].map((summary) => summary.dataset.testid);
+    render();
+    for (const testid of openMenus) {
+      const summary = this.body.querySelector<HTMLElement>(`details.row-menu > summary[data-testid="${testid}"]`);
+      if (summary) (summary.parentElement as HTMLDetailsElement).open = true;
+    }
   }
 
   private renderInfo(state: EditorStateJson): void {

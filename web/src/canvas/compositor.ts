@@ -1,5 +1,5 @@
 export type LayerBlend = "normal" | "multiply";
-export type LayerWhitening = "none" | "dimmedInWhite" | "onlyInWhite";
+export type LayerWhitening = "none" | "dimmedInWhite" | "onlyInWhite" | "outsideWhite";
 
 export type FrameView = {
   centre: { x: number; y: number };
@@ -13,8 +13,11 @@ export type CompositeLayer = {
   opacity: number;
   blend: LayerBlend;
   whitening: LayerWhitening;
+  clip?: LayerClip;
   paint(painter: LayerPainter): void;
 };
+
+export type LayerClip = { key: string; triangles(): Float32Array };
 
 export type MeshBand = { buffer: WebGLBuffer; layers: { rgb: [number, number, number]; chunks: { first: number; count: number; opacity: number }[] }[]; origin: [number, number] };
 export type MarkBatch = { buffer: WebGLBuffer; ranges: Uint32Array; colors: Float32Array; multiplies: Uint8Array };
@@ -60,12 +63,14 @@ const compositeFragmentShader = `#version 300 es
 precision highp float;
 uniform sampler2D u_layer;
 uniform sampler2D u_white;
+uniform sampler2D u_clip;
 uniform vec2 u_size;
 uniform vec3 u_tint;
 out vec4 fragColor;
 void main() {
   float w = texture(u_white, gl_FragCoord.xy / u_size).r;
-  float factor = u_tint.x * (1.0 - u_tint.y * w) * mix(1.0, w, u_tint.z);
+  float inside = texture(u_clip, gl_FragCoord.xy / u_size).r;
+  float factor = u_tint.x * (1.0 - u_tint.y * w) * mix(1.0, w, u_tint.z) * inside;
   fragColor = texelFetch(u_layer, ivec2(gl_FragCoord.xy), 0) * factor;
 }`;
 
@@ -94,6 +99,8 @@ export function compositeTint(layer: Pick<CompositeLayer, "opacity" | "whitening
       return [layer.opacity, whiteOpacity, 0];
     case "onlyInWhite":
       return whiteOpacity > 0 ? [layer.opacity, 0, 1] : null;
+    case "outsideWhite":
+      return [layer.opacity, 1, 0];
   }
 }
 
@@ -219,6 +226,7 @@ class WhiteSurface {
 }
 
 type DrawnWhite = { surface: WhiteSurface; view: FrameView; generation: number; opacity: number };
+type DrawnClip = { key: string; view: FrameView; surface: WhiteSurface; buffer: WebGLBuffer; vertexCount: number };
 
 function sameView(a: FrameView, b: FrameView) {
   return a.centre.x === b.centre.x && a.centre.y === b.centre.y && a.pixelsPerMm === b.pixelsPerMm && a.width === b.width && a.height === b.height;
@@ -304,10 +312,12 @@ export class CanvasCompositor {
   private compositeProgram: WebGLProgram;
   private accumulateProgram: WebGLProgram;
   private accumulateUniforms: Record<"pass" | "weight", WebGLUniformLocation>;
-  private compositeUniforms: Record<"layer" | "white" | "size" | "tint", WebGLUniformLocation>;
+  private compositeUniforms: Record<"layer" | "white" | "clip" | "size" | "tint", WebGLUniformLocation>;
   private emptyVao: WebGLVertexArrayObject;
   private surface: LayerSurface | null = null;
   private noWhite: WebGLTexture;
+  private noClip: WebGLTexture;
+  private clips = new Map<string, DrawnClip>();
   private white: { source: WhiteSource; buffer: WebGLBuffer } | null = null;
   private drawnWhite: DrawnWhite | null = null;
   lastFrame: FrameStats = { layersDrawn: 0, layersSkipped: 0, drawn: [], whiteRedraw: "none", whitePixels: 0 };
@@ -316,14 +326,50 @@ export class CanvasCompositor {
     this.painter = new LayerPainter(gl, link(gl, shapeVertexShader, shapeFragmentShader));
     this.compositeProgram = link(gl, compositeVertexShader, compositeFragmentShader);
     const at = (name: string) => gl.getUniformLocation(this.compositeProgram, `u_${name}`)!;
-    this.compositeUniforms = { layer: at("layer"), white: at("white"), size: at("size"), tint: at("tint") };
+    this.compositeUniforms = { layer: at("layer"), white: at("white"), clip: at("clip"), size: at("size"), tint: at("tint") };
     this.accumulateProgram = link(gl, compositeVertexShader, accumulateFragmentShader);
     this.accumulateUniforms = { pass: gl.getUniformLocation(this.accumulateProgram, "u_pass")!, weight: gl.getUniformLocation(this.accumulateProgram, "u_weight")! };
     this.emptyVao = gl.createVertexArray()!;
     this.noWhite = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.noWhite);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    this.noClip = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.noClip);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
     gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  private clipTexture(id: string, clip: LayerClip | undefined, view: FrameView): WebGLTexture {
+    if (!clip) return this.noClip;
+    const drawn = this.clips.get(id);
+    if (drawn && drawn.key === clip.key && sameView(drawn.view, view)) return drawn.surface.texture;
+    let surface = drawn?.surface;
+    let buffer = drawn?.buffer;
+    let vertexCount = drawn?.vertexCount ?? 0;
+    if (!surface || surface.width !== view.width || surface.height !== view.height) {
+      surface?.dispose();
+      surface = new WhiteSurface(this.gl, view.width, view.height);
+    }
+    if (!drawn || drawn.key !== clip.key) {
+      if (buffer) this.gl.deleteBuffer(buffer);
+      const triangles = clip.triangles();
+      buffer = this.uploadVertices(triangles);
+      vertexCount = triangles.length / 2;
+    }
+    this.painter.view = view;
+    surface.paint(this.painter, buffer!, vertexCount, { x: 0, y: 0, width: view.width, height: view.height });
+    this.clips.set(id, { key: clip.key, view: { ...view, centre: { ...view.centre } }, surface, buffer: buffer!, vertexCount });
+    return surface.texture;
+  }
+
+  private forgetClips(layers: readonly CompositeLayer[]) {
+    const kept = new Set(layers.filter((layer) => layer.clip).map((layer) => layer.id));
+    for (const [id, drawn] of this.clips) {
+      if (kept.has(id)) continue;
+      drawn.surface.dispose();
+      this.gl.deleteBuffer(drawn.buffer);
+      this.clips.delete(id);
+    }
   }
 
   uploadVertices(vertices: Float32Array): WebGLBuffer {
@@ -392,14 +438,16 @@ export class CanvasCompositor {
         stats.layersSkipped++;
         continue;
       }
+      const clip = this.clipTexture(layer.id, layer.clip, view);
       this.paintLayer(surface, view, layer);
       gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
       gl.viewport(0, 0, view.width, view.height);
-      this.composite(surface, layer.blend, tint, layer.whitening === "none" ? this.noWhite : white);
+      this.composite(surface, layer.blend, tint, layer.whitening === "none" ? this.noWhite : white, clip);
       stats.layersDrawn++;
       stats.drawn.push(layer.id);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.forgetClips(layers);
     this.lastFrame = stats;
   }
 
@@ -433,7 +481,7 @@ export class CanvasCompositor {
     this.painter.view = view;
   }
 
-  private composite(surface: LayerSurface, blend: LayerBlend, tint: [number, number, number], white: WebGLTexture) {
+  private composite(surface: LayerSurface, blend: LayerBlend, tint: [number, number, number], white: WebGLTexture, clip: WebGLTexture) {
     const gl = this.gl;
     gl.useProgram(this.compositeProgram);
     gl.blendFuncSeparate(...blendFactors(gl, blend));
@@ -443,11 +491,16 @@ export class CanvasCompositor {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, white);
     gl.uniform1i(this.compositeUniforms.white, 1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, clip);
+    gl.uniform1i(this.compositeUniforms.clip, 2);
     gl.uniform2f(this.compositeUniforms.size, surface.width, surface.height);
     gl.uniform3f(this.compositeUniforms.tint, ...tint);
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, null);

@@ -704,6 +704,7 @@ fn kind_name(kind: HiddenSceneKind) -> &'static str {
         HiddenSceneKind::Outside => "outside",
         HiddenSceneKind::Reduced => "reduced",
         HiddenSceneKind::NorthLines => "northLines",
+        HiddenSceneKind::InsideCircles => "insideCircles",
     }
 }
 
@@ -738,6 +739,7 @@ fn layer_differences(scene: &Value, swift: &Value, rust: &TileLayer, canvas: &ca
         TileWhitening::None => "none",
         TileWhitening::DimmedInWhite => "dimmedInWhite",
         TileWhitening::OnlyInWhite => "onlyInWhite",
+        TileWhitening::OutsideWhite => "outsideWhite",
     };
     if swift["opacity"].as_f64().expect("an opacity") as f32 != rust.opacity {
         differences.push(format!("opacity {} / {}", swift["opacity"], rust.opacity));

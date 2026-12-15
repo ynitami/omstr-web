@@ -20,6 +20,7 @@ pub fn hidden_kind_name(kind: HiddenSceneKind) -> &'static str {
         HiddenSceneKind::Outside => "outside",
         HiddenSceneKind::Reduced => "reduced",
         HiddenSceneKind::NorthLines => "northLines",
+        HiddenSceneKind::InsideCircles => "insideCircles",
     }
 }
 
@@ -28,6 +29,7 @@ fn hidden_kind_of(name: &str) -> Result<HiddenSceneKind, JsError> {
         "outside" => Ok(HiddenSceneKind::Outside),
         "reduced" => Ok(HiddenSceneKind::Reduced),
         "northLines" => Ok(HiddenSceneKind::NorthLines),
+        "insideCircles" => Ok(HiddenSceneKind::InsideCircles),
         other => Err(JsError::new(&format!("隠した場面の種類 {other} は無い"))),
     }
 }

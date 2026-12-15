@@ -46,6 +46,7 @@ pub enum TileWhitening {
     None,
     DimmedInWhite,
     OnlyInWhite,
+    OutsideWhite,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +70,7 @@ pub struct TileLayer {
     pub opacity: f32,
     pub blend: TileBlend,
     pub whitening: TileWhitening,
+    pub clip: Option<Path>,
     pub content: LayerContent,
 }
 
@@ -352,6 +354,7 @@ impl<S> CanvasCache<S> {
         let whitens = self.mask.as_ref().is_some_and(MaskPainting::hides);
         let has_north_scene = |underlay: &LoadedUnderlay| underlay.is_ocad() && !north_line_symbols(&north_line_choice(event, &underlay.id), underlay).is_empty();
         let underlays_have_north_lines = whitens && base.iter().any(|underlay| has_north_scene(underlay));
+        let circle_area = layout.and_then(|layout| layout.whole_map_area(None));
         let plans: HashMap<UnderlayID, SymbolHidingPlan> = base.iter().filter_map(|underlay| self.symbol_hiding_plan(state, underlay).map(|plan| (underlay.id.clone(), plan))).collect();
 
         let underlay_layers = |cache: &mut CanvasCache<S>, requests: &mut Vec<HiddenSceneKey>, underlay: &LoadedUnderlay, suffix: &str, positions: Option<Range<i64>>| -> Vec<TileLayer> {
@@ -367,9 +370,23 @@ impl<S> CanvasCache<S> {
                 opacity: 1.0,
                 blend: TileBlend::Normal,
                 whitening,
+                clip: None,
                 content: LayerContent::Underlay { underlay: underlay.id.clone(), scene, positions: positions.clone() },
             };
             let mut layers = vec![scene_layer(id.clone(), generation, outside.map_or(UnderlayScene::Whole, UnderlayScene::Hidden), TileWhitening::DimmedInWhite)];
+            if let (Some(area), Some(inside)) = (circle_area.as_ref(), plan.and_then(|plan| plan.inside_circles.as_ref())) {
+                let scene = cache.hidden_scene(underlay, HiddenSceneKind::InsideCircles, inside, requests);
+                if inside.is_empty() || scene.is_some() {
+                    let circles_id = format!("{id}-circles");
+                    let content = format!("{} {:?} {}", underlay.generation, scene.as_ref().map(|key| key.codes.clone()).unwrap_or_default(), cache.course_generation);
+                    let generation = cache.layer_generation(&circles_id, content);
+                    layers.push(TileLayer {
+                        extent: area.bounding_box(),
+                        clip: Some(area.clone()),
+                        ..scene_layer(circles_id, generation, scene.map_or(UnderlayScene::Whole, UnderlayScene::Hidden), TileWhitening::OutsideWhite)
+                    });
+                }
+            }
             if !whitens {
                 return layers;
             }
@@ -416,6 +433,7 @@ impl<S> CanvasCache<S> {
                 opacity: 1.0,
                 blend,
                 whitening: TileWhitening::None,
+                clip: None,
                 content: LayerContent::Marks(marks),
             }]
         };
@@ -465,6 +483,7 @@ impl<S> CanvasCache<S> {
                 opacity: REGISTERING_OPACITY,
                 blend: TileBlend::Normal,
                 whitening: TileWhitening::None,
+                clip: None,
                 content: LayerContent::Underlay { underlay: underlay.id.clone(), scene: UnderlayScene::Whole, positions: None },
             });
         }
@@ -503,6 +522,7 @@ impl<S> CanvasCache<S> {
                     opacity,
                     blend: TileBlend::Normal,
                     whitening: TileWhitening::None,
+                    clip: None,
                     content: LayerContent::Marks(painting.marks(tier)),
                 },
             );
@@ -530,6 +550,7 @@ impl<S> CanvasCache<S> {
             opacity: 1.0,
             blend: TileBlend::Normal,
             whitening: if in_white_only { TileWhitening::OnlyInWhite } else { TileWhitening::None },
+            clip: None,
             content: LayerContent::Marks(vec![unclipped.mark()]),
         };
         Some(DrawnLayer { painting, layer })

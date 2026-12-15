@@ -131,6 +131,7 @@ fn whitening_name(whitening: TileWhitening) -> &'static str {
         TileWhitening::None => "none",
         TileWhitening::DimmedInWhite => "dimmedInWhite",
         TileWhitening::OnlyInWhite => "onlyInWhite",
+        TileWhitening::OutsideWhite => "outsideWhite",
     }
 }
 
@@ -173,6 +174,7 @@ fn layer_json(event: &Event, layer: &TileLayer) -> Value {
         "opacity": layer.opacity,
         "blend": blend_name(layer.blend),
         "whitening": whitening_name(layer.whitening),
+        "clips": layer.clip.is_some(),
         "content": content,
     })
 }
@@ -526,6 +528,12 @@ impl CanvasSession {
         }
         let kept = self.course_marks_without_numbers(id).unwrap_or_else(|| marks.iter().filter(|mark| !is_text(mark)).cloned().collect());
         Ok(mark_mesh(&kept, &self.fonts))
+    }
+
+    pub fn layer_clip_triangles(&self, id: &str) -> Result<js_sys::Float32Array, JsError> {
+        let layer = self.layers.iter().find(|layer| layer.id == id).ok_or_else(|| JsError::new(&format!("層 {id} は無い")))?;
+        let clip = layer.clip.as_ref().ok_or_else(|| JsError::new(&format!("層 {id} は切り抜かない")))?;
+        Ok(js_sys::Float32Array::from(area_triangles(clip).as_slice()))
     }
 
     pub fn white(&self) -> String {
