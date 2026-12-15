@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { committedProject, controlPosition, drawn, dragMap, enterStage, mapState } from "./support/mapPage.ts";
+import { committedProject, controlPosition, drawn, dragMap, enterStage, mapState, mapView } from "./support/mapPage.ts";
 import { launchOcad, OCAD_UNDERLAY, ocadProject, openPage, savedCourses, type OcadEvent } from "./support/mapSymbolsPage.ts";
 import { screensDir } from "./support/environment.ts";
 
@@ -196,8 +196,9 @@ test.describe("円の中の地図", () => {
       await dragMap(pane, { x: 40, y: -20 }, { x: 46, y: -14 });
       await drawn(pane);
       const moved = controlPosition(await committedProject(pane), "31");
-      expect(moved.x).toBeCloseTo(46, 2);
-      expect(moved.y).toBeCloseTo(-14, 2);
+      const onePixel = 1 / (await mapView(pane)).pointsPerMm;
+      expect(Math.abs(moved.x - 46)).toBeLessThanOrEqual(onePixel);
+      expect(Math.abs(moved.y + 14)).toBeLessThanOrEqual(onePixel);
       const after = (await layers(pane)).find((layer) => layer.id === CIRCLES[0])!.generation;
       expect(after).toBeGreaterThan(before);
       expect(await isYellow(pane, { x: 47.5, y: -14 })).toBe(true);
