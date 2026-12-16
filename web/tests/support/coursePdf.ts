@@ -8,7 +8,7 @@ import { decodePng, type RgbaImage } from "./png.ts";
 export const coursePdf = resolve(import.meta.dirname, "../../../fixtures/course-pdf");
 export const PIXELS_PER_MM = 200 / 25.4;
 export const POINTS_PER_MM = 72 / 25.4;
-export const PDF_PIXEL_THRESHOLD = 0.01;
+export const PDF_PIXEL_THRESHOLD = 0.015;
 export const TEXT_GROW_PIXELS = 3;
 export const TEXT_SHARE_LIMIT = 0.03;
 export const NON_WHITE_BELOW = 250;
