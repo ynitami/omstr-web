@@ -12,7 +12,7 @@ pub fn counting_random() -> impl FnMut() -> [u8; 16] {
     }
 }
 
-fn iof_course(name: &str, controls: &[&str]) -> Course {
+pub fn iof_course(name: &str, controls: &[&str]) -> Course {
     let mut course = Course::new(CourseID::new(name), name, 10000);
     course.elements = controls
         .iter()
