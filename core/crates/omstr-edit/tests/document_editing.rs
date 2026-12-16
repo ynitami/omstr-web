@@ -123,7 +123,7 @@ fn moves_control_numbers_and_deletes_with_the_keyboard() {
 }
 
 #[test]
-fn places_special_symbols_and_sets_print_scale_climb_and_area() {
+fn places_special_symbols_and_the_print_area_tool_draws_no_area() {
     let mut app = App::new();
     app.build_course();
     app.model.set_tool(Tool::Special(CourseSymbolID::FirstAidPost));
@@ -144,7 +144,5 @@ fn places_special_symbols_and_sets_print_scale_climb_and_area() {
 
     app.model.set_tool(Tool::PrintArea);
     app.drag(point(5.0, -90.0), point(90.0, -5.0));
-    let area = app.course().print_area.unwrap();
-    assert!((area.min_x - 5.0).abs() < 0.05);
-    assert!((area.max_y + 5.0).abs() < 0.05);
+    assert_eq!(app.course().print_area, None);
 }

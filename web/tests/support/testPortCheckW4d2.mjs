@@ -69,7 +69,8 @@ const MAY_BE_DONE_UPSTREAM = [
 ];
 const PRINT_PAPER = "PrintPaperTests";
 const PRINT_PAPER_PDF_PART = "PrintPaperTests.testTheScreenTheWhiteThePdfAndTheOcadSettingPrintTheSameArea";
-const UNNEEDED_KINDS = ["ux4", "実地図", "Swift だけの仕組み"];
+const OWNER_PRINT_AREA_DECISION = "持ち主の決定（印刷範囲は用紙の枠を動かすだけ）";
+const UNNEEDED_KINDS = ["ux4", "実地図", "Swift だけの仕組み", OWNER_PRINT_AREA_DECISION];
 const STAGE_SCOPES = {
   W5a: ["PDF", ".ocd", "紙の絵", "書き出", "descriptionTableArea", "DescriptionSheet"],
   W5b: ["PDF", ".ocd", "紙の絵", "書き出", "descriptionTableArea", "DescriptionSheet"],
@@ -241,12 +242,12 @@ for (const row of flows) checkLeftOver(row["残り"], `flow "${row["Playwright �
 
 const printPaperMethods = methods.filter((method) => method.startsWith(`${PRINT_PAPER}.`));
 const laterKeys = new Set(later.map((row) => row["鍵"]));
-const unneededKeys = new Set(unneeded.map((row) => row["鍵"]));
+const unneededKeys = new Set(unneeded.filter((row) => !(row["理由"] ?? "").startsWith(OWNER_PRINT_AREA_DECISION)).map((row) => row["鍵"]));
 const goesLater = (method) => {
   const row = inRows.find((found) => found["鍵"] === method);
   return laterKeys.has(method) || unneededKeys.has(method) || (row !== undefined && (laterKeys.has(row["行の鍵"]) || unneededKeys.has(row["行の鍵"])));
 };
-for (const method of printPaperMethods) if (goesLater(method)) fail(`"${method}" may not leave this stage: only the PDF and .ocd part of ${PRINT_PAPER_PDF_PART} goes to W5a, through the 残り of its flow`);
+for (const method of printPaperMethods) if (goesLater(method)) fail(`"${method}" may not leave this stage: only the PDF and .ocd part of ${PRINT_PAPER_PDF_PART} goes to W5a, through the 残り of its flow, and only the owner's print area decision makes one unneeded`);
 const pdfFlow = flows.find((row) => splitKeys(row["元の行の鍵"]).includes(PRINT_PAPER_PDF_PART));
 if (!pdfFlow) fail(`${PRINT_PAPER_PDF_PART} has no flow for its screen part`);
 else if (!(leftOver(pdfFlow["残り"])?.stages ?? []).includes("W5a")) fail(`the flow of ${PRINT_PAPER_PDF_PART} does not leave its PDF and .ocd part to W5a`);

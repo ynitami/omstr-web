@@ -357,7 +357,7 @@ impl PressRefusal {
             PressRefusal::NeedsLegOrTrace => "レッグを押すか、コントロールから引いてなぞってください",
             PressRefusal::DragToDraw => "ドラッグして描きます",
             PressRefusal::DragToMoveTable => "定義表は引いて動かします",
-            PressRefusal::DragToEditPrintArea => "枠の辺や丸いつまみを引くと大きさが、枠の中を引くと位置が変わります",
+            PressRefusal::DragToEditPrintArea => "枠の中を引くと枠が動きます",
             PressRefusal::DragToContinueTrace => "続けて引くか、Esc でやめます（コントロールを動かすときは「選ぶ」で引きます）",
             PressRefusal::SpaceHeld => "Space を押している間は地図を動かします",
         }

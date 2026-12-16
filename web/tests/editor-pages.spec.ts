@@ -197,7 +197,7 @@ test.describe("ページの行き先", () => {
       await expect(pane.getByTestId("canvas-status")).toContainText("Esc で「選ぶ」に戻ります");
       await enterStage(pane, 4);
       await chooseSlot(pane, "printArea");
-      await expect(pane.getByTestId("canvas-status").locator("li").first()).toHaveText("モード: 印刷範囲を描く");
+      await expect(pane.getByTestId("canvas-status").locator("li").first()).toHaveText("モード: 印刷範囲を動かす");
     } finally {
       await projects.close();
     }

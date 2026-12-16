@@ -36,6 +36,7 @@ import { customPageView } from "./customPage";
 import { whitePageView } from "./whitePage";
 import { mapSymbolsPageView, type MapSymbolsPageControl } from "./mapSymbolsPage";
 import { northLinesPageView } from "./northLinesPage";
+import { printAreaPageView } from "./printAreaPage";
 import { sheetsPageView } from "./sheetsPage";
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson, GridReferenceJson } from "./wasmTypes";
@@ -178,6 +179,13 @@ export class Editor {
         setOmitsNorthLines: (omits) => this.change((session) => session.set_window_course_omits_north_lines(omits)),
         openNorthLines: () => this.look((session) => session.open_north_line_page_of_window()),
         toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
+      printArea: printAreaPageView({
+        choosePaper: (size, orientation) => this.change((session) => session.choose_print_paper(size, orientation)),
+        moveFrame: () => this.look((session) => session.use_print_area_tool(true)),
+        reset: () => this.change((session) => session.reset_print_area()),
+        stepCell: (larger) => this.change((session) => session.step_description_cell(larger)),
+        removeDescriptions: () => this.change((session) => session.remove_descriptions()),
       }),
       controls: controlsPageView(coursePages),
       courseSettings: courseSettingsPageView(coursePages),

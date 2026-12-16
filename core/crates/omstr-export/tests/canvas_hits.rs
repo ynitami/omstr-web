@@ -3,6 +3,7 @@ mod canvas_support;
 
 use canvas_support::{map_window_canvas, map_window_event, mid, point, split_canvas, Canvas};
 use omstr_edit::document_state::sheets::CanvasMode;
+use omstr_path::Rect;
 use omstr_edit::map_press::PrintAreaHit;
 use omstr_edit::picking::Selection;
 use omstr_edit::press_rules::{PressTarget, Stage};
@@ -93,19 +94,14 @@ fn oversized_print_area_canvas() -> Canvas {
 }
 
 #[test]
-fn the_print_area_answers_on_the_drawn_frame_and_not_on_the_edge_of_the_printed_part() {
+fn the_print_area_answers_inside_the_frame_of_its_paper_and_not_outside_it() {
     let canvas = oversized_print_area_canvas();
-    let page = canvas.model.event().print_page(canvas.model.course().expect("a course")).expect("a page");
-    let printed = page.printed_area.expect("a printed part");
-    assert_eq!(print_frame(&canvas.model), Some(page.frame));
-    assert_eq!(map_rect(&page.frame), MapRect::new(-300.0, -400.0, 300.0, 100.0));
-    assert!(printed.min_x() > page.frame.min_x() + 10.0, "{printed:?} {:?}", page.frame);
-    let on_frame = point(page.frame.min_x(), page.frame.mid_y());
-    assert!(matches!(canvas.hits(on_frame).print_area, Some(PrintAreaHit::Handle(_))));
-    assert_eq!(canvas.hits(on_frame).editable_print_area, Some(map_rect(&page.frame)));
-    let on_printed_edge = point(printed.min_x(), printed.mid_y());
-    assert_eq!(canvas.hits(on_printed_edge).print_area, Some(PrintAreaHit::Inside));
-    assert_eq!(canvas.hits(point(page.frame.min_x() - 20.0, page.frame.mid_y())).print_area, None);
+    let frame = Rect::new(-210.0, -298.5, 420.0, 297.0);
+    assert_eq!(print_frame(&canvas.model), Some(frame));
+    assert_eq!(canvas.hits(point(frame.mid_x(), frame.mid_y())).print_area, Some(PrintAreaHit::Inside));
+    assert_eq!(canvas.hits(point(frame.min_x(), frame.mid_y())).print_area, Some(PrintAreaHit::Inside));
+    assert_eq!(canvas.hits(point(frame.min_x(), frame.mid_y())).editable_print_area, Some(map_rect(&frame)));
+    assert_eq!(canvas.hits(point(frame.min_x() - 1.0, frame.mid_y())).print_area, None);
 }
 
 #[test]

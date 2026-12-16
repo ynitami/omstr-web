@@ -194,6 +194,7 @@ pub struct EditorStateView {
     pub hidden_symbols_badge: Option<HiddenSymbolsBadgeView>,
     pub north_lines: Option<NorthLinesPageView>,
     pub sheets: Option<SheetsPageView>,
+    pub print_area: Option<PrintAreaPageView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -678,6 +679,40 @@ pub struct SheetsPageView {
     pub rows: Vec<SheetRowView>,
     pub course_windows_line: Option<String>,
     pub open: Option<OpenSheetView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PrintFrameJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PrintFrameView {
+    pub size: String,
+    pub sizes: Vec<ChoiceView>,
+    pub orientation: String,
+    pub orientations: Vec<ChoiceView>,
+    pub title: String,
+    pub note: Option<String>,
+    pub warning: Option<String>,
+    pub moving: bool,
+    pub can_reset: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionTableJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionTableView {
+    pub placed: bool,
+    pub summary: String,
+    pub cell: Option<String>,
+    pub can_shrink: bool,
+    pub can_grow: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PrintAreaPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PrintAreaPageView {
+    pub frame: Option<PrintFrameView>,
+    pub description: DescriptionTableView,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -1655,6 +1690,9 @@ mod generated_typescript {
             SheetNoticeRowView::decl(&config),
             OpenSheetView::decl(&config),
             SheetsPageView::decl(&config),
+            PrintFrameView::decl(&config),
+            DescriptionTableView::decl(&config),
+            PrintAreaPageView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

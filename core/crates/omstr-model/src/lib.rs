@@ -22,6 +22,7 @@ pub mod north_lines;
 pub mod number_glyphs;
 pub mod number_placement;
 pub mod primitives;
+pub mod paper_frame;
 pub mod print_page;
 pub mod project_archive;
 pub mod project_format;

@@ -300,6 +300,7 @@ test.describe("紙で見る画面", () => {
 
   test("ThePaperFramesSitOnTheirCentresAndTheMapCornersFollowTheTurn", async ({ playwright, browserName }) => {
     const project = paperProject([{ id: "sheet-1", name: "シート 1", drawsTitle: false, windows: [{ id: "window-a", course: "a", at: { x: 100, y: 90 }, rotation: 90, shape: "rectangle", manual: { width: 80, height: 40, mapCenter: { x: 28, y: -30 } } }] }]);
+    (project.event as { courses: { id: string; printScale: number }[] }).courses.find((course) => course.id === "a")!.printScale = 15000;
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "paper-frames", project);
     try {
       await openSheetOnPaper(pane, "シート 1");
@@ -319,6 +320,24 @@ test.describe("紙で見る画面", () => {
       expect(dial.y).toBeCloseTo(90, 0);
       await expect(pane.getByTestId("window-size-text")).toHaveCount(0);
       expect((await pane.evaluate(() => window.omstrEditorTesting!.overlayKinds())).filter((kind) => kind === "paper-angle-tag" || kind === "paper-size-tag")).toEqual(["paper-angle-tag", "paper-size-tag"]);
+
+      await pane.getByTestId("show-map").click();
+      await drawn(pane);
+      expect((await mapState(pane)).paper).toBe(false);
+      const mapPerPaper = 15000 / 10000;
+      const turned = (paper: { x: number; y: number }) => {
+        const offset = { x: paper.x - 100, y: 90 - paper.y };
+        return { x: 28 - offset.y * mapPerPaper, y: -30 + offset.x * mapPerPaper };
+      };
+      const corners = [turned({ x: 60, y: 70 }), turned({ x: 140, y: 70 }), turned({ x: 140, y: 110 }), turned({ x: 60, y: 110 })];
+      const onTheMap = await pane.evaluate(() => window.omstrEditorTesting!.overlayPoints("window-outline"));
+      for (const corner of corners) expect(onTheMap.some((point) => Math.hypot(point.x - corner.x, point.y - corner.y) < 1e-6), JSON.stringify(corner)).toBe(true);
+      const reach = (0.8 + 6.8 / 2) * Math.SQRT1_2;
+      const badge = await pane.evaluate(() => window.omstrEditorTesting!.overlayAnchors("window-badge"));
+      const expectedBadge = turned({ x: 60 - reach, y: 70 - reach });
+      expect(badge).toHaveLength(1);
+      expect(badge[0].x).toBeCloseTo(expectedBadge.x, 6);
+      expect(badge[0].y).toBeCloseTo(expectedBadge.y, 6);
     } finally {
       await projects.close();
     }

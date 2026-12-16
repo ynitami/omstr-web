@@ -19,7 +19,7 @@ fn names_the_current_mode_on_the_canvas() {
     assert_eq!(canvas_status(&state, None)[0], "モード: 立入禁止区域を置く");
     assert!(canvas_status(&state, None)[1].contains("Return で確定"));
     state.set_tool(Tool::PrintArea);
-    assert_eq!(canvas_status(&state, None)[0], "モード: 印刷範囲を描く");
+    assert_eq!(canvas_status(&state, None)[0], "モード: 印刷範囲を動かす");
     state.set_tool(Tool::Gap);
     assert_eq!(canvas_status(&state, None)[0], "モード: 線を切る");
 }

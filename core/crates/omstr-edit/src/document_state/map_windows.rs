@@ -226,17 +226,13 @@ impl DocumentState {
         printed_area
     }
 
-    pub fn print_area_hit(&self, point: MapPoint, tolerance: f64, printed_area: Option<MapRect>) -> Option<PrintAreaHit> {
+    pub fn print_area_hit(&self, point: MapPoint, _tolerance: f64, printed_area: Option<MapRect>) -> Option<PrintAreaHit> {
         if self.tool != Tool::PrintArea || self.is_drawing() {
             return None;
         }
         let area = self.editable_print_area(printed_area)?;
-        let handle_radius = tolerance * (PRINT_HANDLE_RADIUS_POINTS / PICK_TOLERANCE_POINTS);
-        let hit = PrintAreaHit::hit(point, &area, handle_radius, tolerance)?;
-        if hit == PrintAreaHit::Inside && self.course().is_some_and(|course| course.print_area.is_none()) {
-            return None;
-        }
-        Some(hit)
+        let inside = point.x >= area.min_x && point.x <= area.max_x && point.y >= area.min_y && point.y <= area.max_y;
+        inside.then_some(PrintAreaHit::Inside)
     }
 
     pub fn hits_description_table(&self, point: MapPoint, table_area: Option<MapRect>) -> bool {

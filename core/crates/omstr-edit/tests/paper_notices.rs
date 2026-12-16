@@ -32,12 +32,13 @@ fn event(far_control_at: f64, print_scale: i64) -> Event {
 }
 
 #[test]
-fn a_course_that_does_not_fit_a3_landscape_gets_one_notice_that_leads_to_the_print_area_page() {
+fn a_course_that_does_not_fit_its_paper_gets_one_notice_that_names_the_paper_and_leads_to_the_print_area_page() {
     let event = event(450.0, 10000);
     let notices = paper_notices(&event);
     assert_eq!(notices.iter().map(|notice| notice.course.clone()).collect::<Vec<_>>(), vec![CourseID::new("A")]);
     let notice = &notices[0];
-    assert_eq!(notice.message(), "コースが A3 横に入りません（1:10000）");
+    assert_eq!(notice.kind, PaperNoticeKind::CourseDoesNotFitPaper);
+    assert_eq!(notice.message(), "コースが印刷範囲（A4 横）に入りません（1:10000）");
     assert_eq!(notice.destination().stage, Stage::Output);
     assert_eq!(notice.destination().course, Some(CourseID::new("A")));
     assert_eq!(notice.destination().target, FindingTarget::PrintArea(CourseID::new("A")));
@@ -47,21 +48,21 @@ fn a_course_that_does_not_fit_a3_landscape_gets_one_notice_that_leads_to_the_pri
 
 #[test]
 fn a_course_that_fits_gets_no_notice_and_a_larger_scale_can_make_it_fit() {
-    assert_eq!(paper_notices(&event(380.0, 10000)), vec![]);
-    assert_eq!(paper_notices(&event(450.0, 15000)), vec![]);
+    assert_eq!(paper_notices(&event(250.0, 10000)), vec![]);
+    assert_eq!(paper_notices(&event(380.0, 10000)).len(), 1);
+    assert_eq!(paper_notices(&event(380.0, 15000)), vec![]);
 }
 
 #[test]
-fn a_manual_area_larger_than_a3_landscape_gets_its_own_message() {
+fn the_notice_follows_the_chosen_paper_and_where_its_frame_sits() {
     let mut event = event(100.0, 10000);
-    event.courses[1].print_area = Some(MapRect { min_x: 0.0, min_y: 0.0, max_x: 460.0, max_y: 200.0 });
+    event.courses[1].print_area = Some(MapRect { min_x: -210.0, min_y: -148.5, max_x: 210.0, max_y: 148.5 });
+    assert_eq!(paper_notices(&event), vec![]);
+    event.courses[1].print_area = Some(MapRect { min_x: 500.0, min_y: 0.0, max_x: 648.0, max_y: 210.0 });
     let notices = paper_notices(&event);
     assert_eq!(notices.len(), 1);
     assert_eq!(notices[0].course, CourseID::new("B"));
-    assert_eq!(notices[0].kind, PaperNoticeKind::PrintAreaDoesNotFitA3);
-    assert_eq!(notices[0].message(), "印刷範囲が A3 横に入りません（1:10000）");
-    event.courses[1].print_area = Some(MapRect { min_x: 0.0, min_y: 0.0, max_x: 420.0, max_y: 297.0 });
-    assert_eq!(paper_notices(&event), vec![]);
+    assert_eq!(notices[0].message(), "コースが印刷範囲（A5 縦）に入りません（1:10000）");
 }
 
 fn context_notices(event: &Event, should_stop: &mut impl FnMut() -> bool) -> Result<omstr_edit::every_course_notices::EveryCourseNotices, Cancelled> {

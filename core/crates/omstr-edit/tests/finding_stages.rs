@@ -90,7 +90,7 @@ fn the_notice_kind_lists_hold_every_kind_in_swifts_order() {
         ]
     );
     assert_eq!(SplitNoticeKind::ALL, [SplitNoticeKind::NotOnAnySheet]);
-    assert_eq!(PaperNoticeKind::ALL, [PaperNoticeKind::CourseDoesNotFitA3, PaperNoticeKind::PrintAreaDoesNotFitA3]);
+    assert_eq!(PaperNoticeKind::ALL, [PaperNoticeKind::CourseDoesNotFitPaper]);
 }
 
 fn stage_in_table(key: FindingStageKey) -> Stage {
@@ -315,7 +315,7 @@ fn each_kind_of_object_has_its_own_stage_and_label() {
 fn a_paper_notice_leads_to_the_print_area_page() {
     let event = event_with_two_courses();
     let a = CourseID::new("A");
-    let notice = PaperNotice { course: a.clone(), course_name: "A".to_string(), print_scale: 10000, kind: PaperNoticeKind::CourseDoesNotFitA3 };
+    let notice = PaperNotice { course: a.clone(), course_name: "A".to_string(), print_scale: 10000, paper: "A4 縦".to_string(), kind: PaperNoticeKind::CourseDoesNotFitPaper };
     assert_eq!(notice.destination().stage, Stage::Output);
     assert_eq!(notice.destination().course, Some(a.clone()));
     assert_eq!(notice.destination().target, FindingTarget::PrintArea(a.clone()));

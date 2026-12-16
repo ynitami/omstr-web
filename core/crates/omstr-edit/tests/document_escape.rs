@@ -260,7 +260,7 @@ fn names_the_current_mode() {
         (Tool::Select, "選ぶ"),
         (Tool::Add(ControlKind::Start), "スタートを置く"),
         (Tool::Special(omstr_model::symbology::CourseSymbolID::OutOfBoundsArea), "立入禁止区域を置く"),
-        (Tool::PrintArea, "印刷範囲を描く"),
+        (Tool::PrintArea, "印刷範囲を動かす"),
         (Tool::Gap, "線を切る"),
     ];
     for (tool, title) in cases {

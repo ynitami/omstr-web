@@ -18,6 +18,7 @@ pub mod mask_list;
 pub mod pages;
 pub mod paper_press;
 pub mod sheet_rows;
+pub mod print_frame;
 pub mod sheet_texts;
 pub mod sheets;
 pub mod splits;

@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use omstr_model::course_layout::CourseLayout;
 use omstr_model::event::{ControlID, Course, CourseID, Event};
 use omstr_model::layout_reuse::LayoutReuse;
+use omstr_model::paper_frame::PaperFrame;
 use omstr_model::print_page::{layout_extent, PrintPage};
 use omstr_model::variations::Variation;
 
@@ -105,6 +106,12 @@ impl CourseLayouts {
             kept.pluses.truncate(KEPT_PLUSES);
         });
         pluses
+    }
+
+    pub fn paper_frame(&self, event: &Event, course: &Course) -> Option<PaperFrame> {
+        let source = event.course(&course.id).unwrap_or(course);
+        let extent = self.layout(event, source, true).as_ref().and_then(layout_extent);
+        event.paper_frame(course, extent)
     }
 
     fn print_page_of(&self, event: &Event, course: &Course) -> Option<PrintPage> {

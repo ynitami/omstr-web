@@ -59,6 +59,7 @@ pub mod white_page;
 pub mod map_symbols_page;
 pub mod map_scale;
 pub mod north_lines_page;
+pub mod print_area_page;
 pub mod sheets_page;
 mod overlay_json;
 mod probe;

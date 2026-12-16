@@ -16,6 +16,7 @@ use omstr_export::canvas_scene::custom_painting;
 use omstr_export::canvas_overlay::paper_fit_rect;
 use omstr_export::canvas_tags::BundledTagFont;
 use omstr_model::event::{CourseControl, CourseControlID, CourseElement, CourseID, Event};
+use omstr_model::paper_frame::PaperFrameSource;
 use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
 use wasm_bindgen::prelude::*;
@@ -257,6 +258,7 @@ impl CanvasSession {
             hidden_symbols_badge: self.hidden_symbols_badge_view(),
             north_lines: self.north_lines_view(),
             sheets: self.sheets_view(),
+            print_area: self.print_area_view(),
             georeferenced: is_georeferenced(state),
             menu_open: self.menu.is_some(),
             status: self.status_view(),
@@ -350,6 +352,9 @@ impl CanvasSession {
         let outcome = self.state.press_up();
         if let (Some(LaterCall { work: LaterWork::RegistrationClick, .. }), Some(point)) = (outcome.later(), pressed_at) {
             self.state.registration_click(point);
+        }
+        if let Outcome::Opened(request) = outcome {
+            self.follow_request(Some(request));
         }
         if pressed_custom.is_some() && self.state.selected_custom_object() == pressed_custom.as_ref() {
             self.show_entry(omstr_edit::document_state::pages::PageEntry::Canvas(omstr_edit::document_state::pages::CanvasPick::CustomObject));
@@ -564,8 +569,8 @@ impl CanvasSession {
         if let Some(paper) = self.state.is_paper().then(|| paper_fit_rect(&self.state)).flatten() {
             return vec![paper.min_x(), paper.min_y(), paper.max_x(), paper.max_y()];
         }
-        if let Some(area) = self.state.course().and_then(|course| course.print_area) {
-            return vec![area.min_x, area.min_y, area.max_x, area.max_y];
+        if let Some(frame) = self.state.course().and(self.state.paper_frame()).filter(|frame| frame.source != PaperFrameSource::First) {
+            return vec![frame.rect.min_x(), frame.rect.min_y(), frame.rect.max_x(), frame.rect.max_y()];
         }
         let view = self.state.view();
         let layout = view.layout.iter().flat_map(|layout| layout.items.iter().filter_map(|item| item.bounding_box()));

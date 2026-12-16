@@ -117,7 +117,7 @@ fn course_setting_edits_carry_swift_names_and_are_undone_by_one_undo() {
     undone(&mut s, "コース名を変える", |s| s.rename_course("新しい名前"));
     undone(&mut s, "印刷縮尺を変える", |s| s.set_current_print_scale(15000));
     undone(&mut s, "登距離を変える", |s| s.set_current_climb(Some(120.0)));
-    undone(&mut s, "印刷範囲を自動にする", |s| s.clear_print_area());
+    undone(&mut s, "印刷範囲を最初の枠に戻す", |s| s.clear_print_area());
     undone(&mut s, "コースを消す", |s| s.delete_current_course());
     let before = s.event().clone();
     s.rename_course("");
@@ -306,7 +306,7 @@ fn rows_come_in_the_order_rules_masks_sheets_splits_papers_and_notices_count_on_
         counterpart: None,
     }];
     let split = [SplitNotice { course: CourseID::new("B"), course_name: "B".to_string(), range: 2, kind: SplitNoticeKind::NotOnAnySheet }];
-    let paper = [PaperNotice { course: CourseID::new("A"), course_name: "A".to_string(), print_scale: 10000, kind: PaperNoticeKind::CourseDoesNotFitA3 }];
+    let paper = [PaperNotice { course: CourseID::new("A"), course_name: "A".to_string(), print_scale: 10000, paper: "A4 縦".to_string(), kind: PaperNoticeKind::CourseDoesNotFitPaper }];
     let lists = FindingLists { every_course: &all, mask_notices: &mask, sheet_notices: &sheet, split_notices: &split, paper_notices: &paper };
     let rows = s.finding_rows(&lists);
     let tail: Vec<(&str, &str)> = rows[all.len()..].iter().map(|row| (row.title.as_str(), row.courses.as_str())).collect();
@@ -316,7 +316,7 @@ fn rows_come_in_the_order_rules_masks_sheets_splits_papers_and_notices_count_on_
             ("白の手修正 1", "コース A で"),
             ("シート「練習」", "紙の縁"),
             ("Bの分割範囲 2 がどのシートにも入っていません", "コース B で"),
-            ("コースが A3 横に入りません（1:10000）", "コース A で"),
+            ("コースが印刷範囲（A4 縦）に入りません（1:10000）", "コース A で"),
         ]
     );
     assert!(rows[all.len()..].iter().all(|row| row.is_notice && !row.is_warning));

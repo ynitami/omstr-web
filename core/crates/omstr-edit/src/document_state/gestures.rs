@@ -112,7 +112,7 @@ impl DocumentState {
 
     fn start_drawing(&mut self, pending: &PendingPress) -> Gesture {
         match self.tool.clone() {
-            Tool::PrintArea => Gesture::PrintArea { start: pending.point, current: pending.point },
+            Tool::PrintArea => Gesture::Pan,
             Tool::MaskEdit(_, shape @ (MaskShapeKind::Circle | MaskShapeKind::Rectangle)) => {
                 if self.mask_editable_course_id().is_none() {
                     return Gesture::Pan;

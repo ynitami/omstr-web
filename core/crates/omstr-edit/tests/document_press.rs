@@ -479,7 +479,7 @@ fn starting_to_draw_with_each_tool() {
         let mut app = with_tool(&tool);
         let gesture = app.model.start_gesture_for(PressAction::Draw, &pending(point(5.0, -90.0), PressTarget::Empty, None));
         match &tool {
-            Tool::PrintArea => assert_eq!(gesture, Gesture::PrintArea { start: point(5.0, -90.0), current: point(5.0, -90.0) }),
+            Tool::PrintArea => assert_eq!(gesture, Gesture::Pan),
             Tool::MaskEdit(_, shape @ (MaskShapeKind::Circle | MaskShapeKind::Rectangle)) => {
                 assert_eq!(gesture, Gesture::MaskShape { shape: *shape, start: point(5.0, -90.0), current: point(5.0, -90.0) })
             }

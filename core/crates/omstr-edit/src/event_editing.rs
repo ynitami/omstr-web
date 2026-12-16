@@ -7,7 +7,9 @@ use omstr_model::event::{
 use omstr_model::forking::{removing_controls, updating_controls, ForkingError};
 use omstr_model::primitives::{AffineTransform2D, EntityID, MapPoint, MapRect};
 use omstr_model::symbology::{CourseSymbolCatalog, CourseSymbolID};
+use omstr_model::paper_frame::PaperFrame;
 use omstr_path::registration::{similarity, PointCorrespondence, RegistrationFit};
+use omstr_path::Point;
 
 use crate::control_code::CodeRefusal;
 use crate::custom_editing::CustomEditError;
@@ -204,8 +206,16 @@ pub fn set_print_scale(event: &mut Event, scale: i64, course: &CourseID) -> Resu
     if !CourseSymbolCatalog::isom2017_2().supported_print_scales().contains(&scale) {
         return Err(EditError::UnsupportedPrintScale(scale));
     }
+    let map_scale = event.map_scale;
     update_course(event, course, |course| {
+        let before = map_scale as f64 / course.print_scale as f64;
+        let kept = course.print_area.and_then(|area| PaperFrame::stored_paper(&area, before).map(|paper| (paper, area)));
         course.print_scale = scale;
+        if let Some((paper, area)) = kept {
+            let center = Point::new((area.min_x + area.max_x) / 2.0, (area.min_y + area.max_y) / 2.0);
+            let rect = PaperFrame::placed(paper, center, map_scale as f64 / scale as f64);
+            course.print_area = Some(MapRect::new(rect.min_x(), rect.min_y(), rect.max_x(), rect.max_y()));
+        }
         Ok(())
     })
 }
