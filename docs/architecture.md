@@ -38,6 +38,10 @@ flowchart TD
   end
   subgraph layer6[" "]
     direction LR
+    omstr_pdf["omstr-pdf"]
+  end
+  subgraph layer7[" "]
+    direction LR
     omstr_wasm["omstr-wasm"]
   end
   omstr_edit --> omstr_rules
@@ -45,6 +49,7 @@ flowchart TD
   omstr_export --> omstr_symbolize
   omstr_export --> omstr_underlay
   omstr_model --> omstr_text
+  omstr_pdf --> omstr_export
   omstr_rules --> omstr_model
   omstr_rules --> omstr_ocad
   omstr_symbolize --> omstr_model
@@ -59,6 +64,7 @@ flowchart TD
 | 部品 | 役目 |
 | --- | --- |
 | omstr-wasm | Web から Rust を呼ぶ境目 |
+| omstr-pdf | コース地図の PDF を書く |
 | omstr-export | 画面と書き出しのための描画 |
 | omstr-edit | 編集の操作と、元に戻せる編集の状態 |
 | omstr-track | GPX の走った跡を区間ごとに調べ、地図があれば遅れの理由の候補を挙げる（試作） |

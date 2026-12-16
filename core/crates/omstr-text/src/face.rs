@@ -106,6 +106,10 @@ impl FontData {
         Ok(FontData { bytes, units_per_em, metrics })
     }
 
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
     pub fn face(&self) -> ttf_parser::Face<'_> {
         ttf_parser::Face::parse(&self.bytes, 0).expect("checked when the font was loaded")
     }

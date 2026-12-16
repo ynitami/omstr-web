@@ -16,6 +16,7 @@ const crateLayers = [
   ["omstr-rules", "omstr-symbolize", "omstr-underlay"],
   ["omstr-edit", "omstr-track"],
   ["omstr-export"],
+  ["omstr-pdf"],
   ["omstr-wasm"],
 ];
 
