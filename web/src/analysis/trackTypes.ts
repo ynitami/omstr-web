@@ -44,7 +44,19 @@ export type MistakeJson = { legKey: string, kind: MistakeKindName, kindLabel: st
 
 export type PendingLegJson = { legKey: string, from: string, to: string, reason: PendingReasonName, reasonLabel: string, timeS: number, expectedS: number | null, delayS: number | null, };
 
-export type TrackJudgmentAnswerJson = { "kind": "judged", map: TrackMapJson, totalS: number | null, legs: Array<JudgedLegJson>, mistakes: Array<MistakeJson>, pending: Array<PendingLegJson>, warnings: Array<string>, } | { "kind": "problem", problem: TrackProblemJson, };
+export type AlignmentSourceName = "estimated" | "manual" | "none";
+
+export type AlignmentJson = { source: AlignmentSourceName, rightM: number, upM: number, };
+
+export type PassageSourceName = "detected" | "manual" | "missing";
+
+export type PassageJson = { index: number, code: string, at: MapPointJson, time: string | null, source: PassageSourceName, suspect: boolean, };
+
+export type TimedPointJson = { at: MapPointJson, time: string, };
+
+export type PassageWindowJson = { index: number, points: Array<TimedPointJson>, };
+
+export type TrackJudgmentAnswerJson = { "kind": "judged", map: TrackMapJson, totalS: number | null, legs: Array<JudgedLegJson>, mistakes: Array<MistakeJson>, pending: Array<PendingLegJson>, warnings: Array<string>, alignment: AlignmentJson, metresPerMm: number, passages: Array<PassageJson>, passageWindow: PassageWindowJson | null, } | { "kind": "problem", problem: TrackProblemJson, };
 
 export type TrackPlanAnswerJson = { "kind": "chosen", planJson: string, } | { "kind": "problem", problem: TrackProblemJson, };
 
@@ -52,7 +64,11 @@ export type TrackProposalRequestJson = { courseId: string, runName: string, };
 
 export type TrackCandidatesRequestJson = { courseId: string, sequence: Array<PlanControlJson> | null, };
 
-export type TrackJudgeRequestJson = { courseId: string, runName: string, sequence: Array<PlanControlJson> | null, };
+export type TrackJudgeRequestJson = { courseId: string, runName: string, sequence: Array<PlanControlJson> | null, offset: OffsetJson | null, passages: Array<PassageFixJson>, passageWindow: number | null, };
+
+export type OffsetJson = { rightM: number, upM: number, };
+
+export type PassageFixJson = { index: number, time: string, };
 
 export type TrackChoiceRequestJson = { from: string, to: string, candidate: CandidateKindName, points: Array<MapPointJson>, trackSeen: boolean, };
 

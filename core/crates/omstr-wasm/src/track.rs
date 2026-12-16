@@ -10,8 +10,11 @@ use omstr_model::project_format::ProjectFormat;
 use omstr_track::candidates::CandidateKind;
 use omstr_track::judge::{MistakeDetail, MistakeKind};
 use omstr_track::plan::{with_sequence, PlacedHow, Plan, PlanControl, PlanHow, PlanLeg, PlanSegment, PlanShape, PlanWhen, PLAN_SCHEMA};
-use omstr_track::report::{MapMillimetres, PendingReasonReport, ProposedHowReport, Report};
-use omstr_track::{analyze_on_map, analyze_sequence, Analysis, AnalysisSettings, MapFeatures, PublishedCourse, RunInput};
+use omstr_track::analysis::RunAnalysis;
+use omstr_track::geo::Xy;
+use omstr_track::report::{AlignmentSource, MapMillimetres, PassageSourceReport, PendingReasonReport, ProposedHowReport, Report};
+use omstr_track::time::format_iso8601;
+use omstr_track::{analyze_on_map, analyze_sequence, Analysis, AnalysisSettings, MapFeatures, OffsetInput, PassageInput, PublishedCourse, RunInput};
 use wasm_bindgen::prelude::*;
 
 use crate::canvas::editor::to_json;
@@ -743,6 +746,8 @@ impl TrackSession {
     pub fn analysis(&self, request: &TrackJudgeRequest, gpx: &str, plan_json: Option<&str>) -> Result<Analysis, TrackProblemView> {
         let course = self.course(&request.course_id).map_err(Problem::view)?;
         let mut run = RunInput::new(request.run_name.clone(), gpx);
+        run.offset = request.offset.map(|offset| OffsetInput { right_m: offset.right_m, up_m: offset.up_m });
+        run.passages = request.passages.iter().map(|passage| PassageInput { index: passage.index, time: passage.time.clone() }).collect();
         if let Some(sequence) = &request.sequence {
             let (_, _, sequence) = self.sequenced_course(&request.course_id, sequence).map_err(Problem::view)?;
             let legs = match plan_json {
@@ -765,12 +770,12 @@ impl TrackSession {
 
     pub fn judgment(&self, request: &TrackJudgeRequest, gpx: &str, plan_json: Option<&str>) -> TrackJudgmentAnswer {
         match self.analysis(request, gpx, plan_json) {
-            Ok(analysis) => self.judged(&analysis),
+            Ok(analysis) => self.judged(&analysis, request.passage_window),
             Err(problem) => TrackJudgmentAnswer::Problem { problem },
         }
     }
 
-    fn judged(&self, analysis: &Analysis) -> TrackJudgmentAnswer {
+    fn judged(&self, analysis: &Analysis, window: Option<usize>) -> TrackJudgmentAnswer {
         let report = analysis.report();
         let Some(Ok(run)) = analysis.runs.first() else {
             return TrackJudgmentAnswer::Problem { problem: Problem(TrackProblemKind::Failed, "走りを分析できませんでした。".to_string()).view() };
@@ -866,6 +871,18 @@ impl TrackSession {
                 }
             })
             .collect();
+        let passages = run_report
+            .passages
+            .iter()
+            .map(|passage| PassageView {
+                index: passage.index,
+                code: passage.code.clone(),
+                at: at(passage.index),
+                time: passage.time.clone(),
+                source: passage_source(passage.source),
+                suspect: passage.suspect,
+            })
+            .collect();
         TrackJudgmentAnswer::Judged {
             map: self.map_view(),
             total_s: run_report.total_s,
@@ -873,8 +890,50 @@ impl TrackSession {
             mistakes,
             pending,
             warnings: run_report.plan.as_ref().map(|plan| plan.warnings.clone()).unwrap_or_default(),
+            alignment: AlignmentView { source: alignment_source(run_report.alignment.source), right_m: run_report.alignment.right_m, up_m: run_report.alignment.up_m },
+            metres_per_mm: analysis.frame.metres_per_millimetre(),
+            passages,
+            passage_window: window.and_then(|index| passage_window(analysis, run, index)),
         }
     }
+}
+
+fn alignment_source(source: AlignmentSource) -> AlignmentSourceName {
+    match source {
+        AlignmentSource::Estimated => AlignmentSourceName::Estimated,
+        AlignmentSource::Manual => AlignmentSourceName::Manual,
+        AlignmentSource::None => AlignmentSourceName::None,
+    }
+}
+
+fn passage_source(source: PassageSourceReport) -> PassageSourceName {
+    match source {
+        PassageSourceReport::Detected => PassageSourceName::Detected,
+        PassageSourceReport::Manual => PassageSourceName::Manual,
+        PassageSourceReport::Missing => PassageSourceName::Missing,
+    }
+}
+
+fn paper_view(analysis: &Analysis, position: Xy) -> MapPointView {
+    let paper = analysis.frame.to_paper(position);
+    MapPointView { x: hundredths(paper.x), y: hundredths(paper.y) }
+}
+
+pub fn passage_window(analysis: &Analysis, run: &RunAnalysis, index: usize) -> Option<PassageWindowView> {
+    let passages = &run.detection.passages;
+    if index >= passages.len() {
+        return None;
+    }
+    let samples = &run.track.samples;
+    let (first, last) = (samples.first()?.time, samples.last()?.time);
+    let from = passages[..index].iter().rev().find_map(|passage| passage.as_ref().map(|passage| passage.time)).unwrap_or(first);
+    let to = passages[index + 1..].iter().find_map(|passage| passage.as_ref().map(|passage| passage.time)).unwrap_or(last);
+    let points = samples
+        .iter()
+        .filter(|sample| sample.time >= from && sample.time <= to)
+        .map(|sample| TimedPointView { at: paper_view(analysis, sample.position), time: format_iso8601(sample.time) })
+        .collect();
+    Some(PassageWindowView { index, points })
 }
 
 #[wasm_bindgen]
