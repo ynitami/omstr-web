@@ -64,7 +64,12 @@ export function legTimeText(timeS: number | null, ends: (PassageState | null)[])
   return elapsedText(timeS);
 }
 
-export function passageNotice(before: string | null, after: string | null): string {
-  const seen = before !== null && after !== null ? `前後 2 区間（${before} と ${after}）` : before !== null ? `前の 1 区間（${before}）` : `後ろの 1 区間（${after ?? ""}）`;
-  return `通過を直すと、${seen}の軌跡が見えます。見たあとに線を決めると「軌跡を見て決めた」になります。`;
+function namesText(names: string[]): string {
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join("、")} と ${names[names.length - 1]}`;
+}
+
+export function passageNotice(before: string[], after: string[]): string {
+  const side = before.length > 0 && after.length > 0 ? "前後" : before.length > 0 ? "前の" : "後ろの";
+  const names = [...before, ...after];
+  return `通過を直すと、${side} ${names.length} 区間（${namesText(names)}）の軌跡が見えます。見たあとに線を決めると「軌跡を見て決めた」になります。`;
 }

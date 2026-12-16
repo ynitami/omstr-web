@@ -55,7 +55,7 @@ function offsetOf(value: unknown): RunOffset | null | undefined {
 }
 
 function passagesOf(value: unknown): RunPassage[] | undefined {
-  if (value === undefined) return [];
+  if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) return undefined;
   const passages: RunPassage[] = [];
   for (const passage of value) {

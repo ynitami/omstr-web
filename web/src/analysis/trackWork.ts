@@ -1,11 +1,12 @@
 import { runInWorker } from "../heavy/runInWorker";
 import type { TrackMapSource } from "../heavy/protocol";
-import { candidatesAnswerOf, judgmentAnswerOf, proposalAnswerOf } from "./trackAnswers";
+import { candidatesAnswerOf, judgmentAnswerOf, offsetTracksAnswerOf, proposalAnswerOf } from "./trackAnswers";
 import type {
   TrackCandidatesAnswerJson,
   TrackCandidatesRequestJson,
   TrackJudgeRequestJson,
   TrackJudgmentAnswerJson,
+  TrackOffsetAnswerJson,
   TrackOverviewJson,
   TrackProposalAnswerJson,
   TrackProposalRequestJson,
@@ -29,4 +30,8 @@ export async function candidatesFor(sources: TrackSources, request: TrackCandida
 
 export async function judgeRun(sources: TrackSources, request: TrackJudgeRequestJson, gpx: Uint8Array, plan: string | null, signal?: AbortSignal): Promise<TrackJudgmentAnswerJson> {
   return judgmentAnswerOf(await runInWorker("judgeTrack", { ...sources, request: JSON.stringify(request), gpx, plan }, [], signal));
+}
+
+export async function offsetTracksOf(sources: TrackSources, request: TrackJudgeRequestJson, gpx: Uint8Array, plan: string | null, signal?: AbortSignal): Promise<TrackOffsetAnswerJson> {
+  return offsetTracksAnswerOf(await runInWorker("offsetTracks", { ...sources, request: JSON.stringify(request), gpx, plan }, [], signal));
 }

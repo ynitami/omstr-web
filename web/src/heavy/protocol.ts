@@ -97,6 +97,7 @@ export type HeavyTasks = {
   proposeTrackSequence: { input: TrackProposalWork; output: string };
   trackCandidates: { input: TrackCandidatesWork; output: string };
   judgeTrack: { input: TrackJudgmentWork; output: string };
+  offsetTracks: { input: TrackJudgmentWork; output: string };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;

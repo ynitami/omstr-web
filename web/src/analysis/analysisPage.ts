@@ -30,9 +30,9 @@ import type {
   CandidateJson,
   CandidateKindName,
   CandidateLegJson,
-  JudgedLegJson,
   MistakeJson,
   MistakeKindName,
+  OffsetTrackJson,
   PlanControlJson,
   PlanLegJson,
   PlanShapeHitJson,
@@ -47,7 +47,7 @@ import type {
   TrackOverviewJson,
   TrackProblemJson,
 } from "./trackTypes";
-import { candidatesFor, judgeRun, proposeSequence, type TrackSources } from "./trackWork";
+import { candidatesFor, judgeRun, offsetTracksOf, proposeSequence, type TrackSources } from "./trackWork";
 
 export type AnalysisContext = {
   project: ProjectSession;
@@ -75,7 +75,7 @@ type LegRow = {
   fromPassage: PassageState | null;
   toPassage: PassageState | null;
 };
-type OffsetEditing = { start: AlignmentJson; metresPerMm: number; legs: JudgedLegJson[]; dragMm: MapPoint };
+type OffsetEditing = { start: AlignmentJson; metresPerMm: number; legs: OffsetTrackJson[]; dragMm: MapPoint };
 type PassageEditing = { index: number; code: string; at: MapPoint; window: PassageWindowJson; legKeys: string[] };
 type JudgeOverrides = Partial<Pick<TrackJudgeRequestJson, "offset" | "passageWindow">>;
 type PlanMessage = { kind: "done" | "problem"; text: string };
@@ -95,6 +95,8 @@ const NO_OBSTRUCTIONS = { left: 0, right: 0, top: 0, bottom: 0 };
 const CLICK_SLOP_PX = 4;
 const HIT_TOLERANCE_PX = 8;
 const LEG_HIT_TOLERANCE_PX = 10;
+const NO_OFFSET_TRACK_TEXT = "線を決めた区間の軌跡を切り出せなかったので、ずれを直せません。";
+const OFFSET_UNKNOWN_TEXT = "自動（判定できなかったので量はまだ出ていません）";
 const MISTAKE_GROUPS: [MistakeKindName, string][] = [
   ["exit", "脱出"],
   ["en_route", "途中"],
@@ -211,6 +213,7 @@ export class AnalysisPage {
   private press: Press | null = null;
   private planning: string | null = null;
   private planLegs: PlanLegJson[] = [];
+  private decidedLegs = new Set<string>();
   private planMessage: PlanMessage | null = null;
   private offsetEditing: OffsetEditing | null = null;
   private passageEditing: PassageEditing | null = null;
@@ -454,6 +457,7 @@ export class AnalysisPage {
     this.press = null;
     this.planning = null;
     this.planLegs = [];
+    this.decidedLegs = new Set();
     this.offsetEditing = null;
     this.passageEditing = null;
     this.selectedControl = null;
@@ -612,7 +616,9 @@ export class AnalysisPage {
   private async judgeWith(run: StoredRun, sequence: PlanControlJson[], overrides: JudgeOverrides = {}): Promise<TrackJudgmentAnswerJson> {
     const { runs, sources } = this.context;
     const [gpx, plan] = await Promise.all([runs.readTrack(run.id), runs.readPlan()]);
-    return judgeRun(sources, this.judgeRequestOf(run, sequence, overrides), gpx, plan);
+    const judgment = await judgeRun(sources, this.judgeRequestOf(run, sequence, overrides), gpx, plan);
+    if (this.run?.id === run.id) this.decidedLegs = new Set(planLegsIn(plan).map((leg) => pairKey(leg.from, leg.to)));
+    return judgment;
   }
 
   private async loadLegs(run: StoredRun, sequence: PlanControlJson[]): Promise<void> {
@@ -658,17 +664,24 @@ export class AnalysisPage {
   }
 
   private hasPlannedLeg(): boolean {
-    return this.judgment?.legs.some((leg) => leg.planned) ?? false;
+    const sequence = this.run && confirmedSequenceOf(this.run);
+    if (!sequence) return false;
+    return sequence.some((control, index) => index > 0 && this.decidedLegs.has(pairKey(sequence[index - 1].code, control.code)));
   }
 
   private async startOffsetEditing(): Promise<void> {
     const run = this.run;
     const sequence = run && confirmedSequenceOf(run);
     if (!run || !sequence || !this.hasPlannedLeg()) return;
-    const answer = await this.judgeWith(run, sequence, { offset: null });
+    const { runs, sources } = this.context;
+    const [gpx, plan] = await Promise.all([runs.readTrack(run.id), runs.readPlan()]);
+    const answer = await offsetTracksOf(sources, this.judgeRequestOf(run, sequence, { offset: null }), gpx, plan);
     if (this.run?.id !== run.id) return;
     if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
-    if (!answer.legs.some((leg) => leg.planned)) return;
+    if (!answer.legs.some((leg) => leg.track.length >= 2)) {
+      this.problem = NO_OFFSET_TRACK_TEXT;
+      return;
+    }
     this.endCorrections();
     this.selectedLeg = null;
     this.choosing = false;
@@ -679,7 +692,7 @@ export class AnalysisPage {
 
   private shiftedTracks(editing: OffsetEditing): ShiftedTrack[] {
     const { x, y } = editing.dragMm;
-    return editing.legs.filter((leg) => leg.planned && leg.track.length >= 2).map((leg) => ({ legKey: leg.legKey, points: leg.track.map((point) => ({ x: point.x + x, y: point.y + y })) }));
+    return editing.legs.filter((leg) => leg.track.length >= 2).map((leg) => ({ legKey: leg.legKey, points: leg.track.map((point) => ({ x: point.x + x, y: point.y + y })) }));
   }
 
   private grabsTrack(editing: OffsetEditing, at: MapPoint): boolean {
@@ -730,10 +743,9 @@ export class AnalysisPage {
     this.acceptJudgment(answer);
     if (answer.kind !== "judged" || !answer.passageWindow) return;
     const passage = answer.passages[index];
-    const legKeys = [answer.legs[index - 1], answer.legs[index]].filter((leg): leg is JudgedLegJson => leg !== undefined).map((leg) => leg.legKey);
     this.editingShape = null;
     this.press = null;
-    this.passageEditing = { index, code: passage.code, at: passage.at, window: answer.passageWindow, legKeys };
+    this.passageEditing = { index, code: passage.code, at: passage.at, window: answer.passageWindow, legKeys: answer.passageWindow.legKeys };
     this.view.fit(rectAround([passage.at, ...answer.passageWindow.points.map((point) => point.at)]), NO_OBSTRUCTIONS);
   }
 
@@ -1116,15 +1128,15 @@ export class AnalysisPage {
     const shown = this.phase === "legs";
     const judgment = this.judgment;
     const stored = this.run?.info.offset ?? null;
-    offsetRow.hidden = !shown || (judgment === null && stored === null);
+    offsetRow.hidden = !shown;
     reviewSequence.hidden = !shown;
     reviewSequence.disabled = this.busy > 0;
-    offsetState.textContent = judgment ? offsetText(judgment.alignment.source, judgment.alignment.rightM, judgment.alignment.upM) : stored ? offsetText("manual", stored.rightM, stored.upM) : "";
+    offsetState.textContent = judgment ? offsetText(judgment.alignment.source, judgment.alignment.rightM, judgment.alignment.upM) : stored ? offsetText("manual", stored.rightM, stored.upM) : OFFSET_UNKNOWN_TEXT;
     const planned = this.hasPlannedLeg();
     editOffset.disabled = this.busy > 0 || !planned;
     elements.resetOffset.hidden = !shown || judgment !== null || stored === null;
     elements.resetOffset.disabled = this.busy > 0;
-    offsetNote.hidden = !shown || judgment === null || planned;
+    offsetNote.hidden = !shown || planned;
   }
 
   private renderCorrection(rows: LegRow[]): void {
@@ -1184,8 +1196,9 @@ export class AnalysisPage {
   }
 
   private passageEditButton(index: number, code: string, rows: LegRow[]): HTMLElement[] {
-    const name = (leg: LegRow | undefined) => (leg ? legName(leg.order, leg.from, leg.to) : null);
-    const notice = textElement("p", passageNotice(name(rows[index - 1]), name(rows[index])), "note");
+    const shown = new Set(this.judgment?.passages[index]?.windowLegKeys ?? []);
+    const names = (side: LegRow[]) => side.filter((leg) => shown.has(leg.legKey)).map((leg) => legName(leg.order, leg.from, leg.to));
+    const notice = textElement("p", passageNotice(names(rows.slice(0, index)), names(rows.slice(index))), "note");
     notice.dataset.testid = "passage-notice";
     notice.dataset.index = String(index);
     const edit = button("edit-passage", `${code} の通過を直す`, () => void this.work(() => this.startPassageEditing(index)));

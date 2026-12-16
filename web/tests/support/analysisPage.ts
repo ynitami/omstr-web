@@ -31,6 +31,7 @@ export type AnalysisExpectation = {
   drawnLeg: { from: string; to: string; placed: MapPoint[]; result: ExpectedResult };
   runPassages: { offsetM: OffsetM; passages: ExpectedPassage[] };
   shifted: { gpx: string; shiftM: OffsetM; punches: ExpectedPassage[] };
+  far: { gpx: string; shiftM: OffsetM; punches: ExpectedPassage[] };
   missed: { gpx: string; code: string; index: number; punches: ExpectedPassage[] };
 };
 
@@ -59,6 +60,7 @@ export const expected = JSON.parse(readFileSync(resolve(analysisFixtures, "expec
 export const runGpx = new Uint8Array(readFileSync(resolve(analysisFixtures, "run.gpx")));
 export const shiftedGpx = new Uint8Array(readFileSync(resolve(analysisFixtures, expected.shifted.gpx)));
 export const missedGpx = new Uint8Array(readFileSync(resolve(analysisFixtures, expected.missed.gpx)));
+export const farGpx = new Uint8Array(readFileSync(resolve(analysisFixtures, expected.far.gpx)));
 export const syntheticOcd = new Uint8Array(readFileSync(resolve(repositoryRoot, "fixtures/track/mapped/synthetic.ocd")));
 
 export type FixtureProject = { event: Record<string, unknown> & { underlays: Record<string, unknown>[] }; formatVersion: number };

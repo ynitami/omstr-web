@@ -8,6 +8,7 @@ import {
   controlAt,
   dragMap,
   expected,
+  farGpx,
   importAnalysisProject,
   judgedAlignment,
   judgedPassages,
@@ -42,6 +43,8 @@ const PASSAGE_TOLERANCE_S = 1;
 const ELAPSED = /^\d+:\d\d$/;
 const NO_PASSAGE = "通過が取れていません";
 const OFFSET_NOTE = "線を 1 つ決めると、ずれを直せます。";
+const OFFSET_UNKNOWN = "自動（判定できなかったので量はまだ出ていません）";
+const DRAG_STEP_MM = 3;
 const PLANNED_LEG = `${expected.oneLeg.from}-${expected.oneLeg.to}`;
 
 type Opened = { window: ProjectsWindow; page: Page; id: string; runId: string };
@@ -138,11 +141,20 @@ async function enterOffsetEditing(page: Page): Promise<void> {
 }
 
 async function dragTrackBy(page: Page, dragMm: MapPoint, metresPerMm: number): Promise<void> {
-  const correction = await offsetCorrection(page);
-  expect(correction?.tracks.length, "掴む軌跡").toBeGreaterThan(0);
-  const grab = correction!.tracks[0].grab;
-  await zoomInAt(page, grab, metresPerMm * 1.5);
-  await dragMap(page, grab, { x: grab.x + dragMm.x, y: grab.y + dragMm.y });
+  const start = (await offsetCorrection(page))!.dragMm;
+  const goal = { x: start.x + dragMm.x, y: start.y + dragMm.y };
+  for (;;) {
+    const correction = await offsetCorrection(page);
+    expect(correction?.tracks.length, "掴む軌跡").toBeGreaterThan(0);
+    const left = { x: goal.x - correction!.dragMm.x, y: goal.y - correction!.dragMm.y };
+    const length = Math.hypot(left.x, left.y);
+    if (length * metresPerMm <= 0.5) return;
+    const scale = Math.min(1, DRAG_STEP_MM / length);
+    const grab = correction!.tracks[0].grab;
+    await zoomInAt(page, grab, metresPerMm * 1.5);
+    await dragMap(page, grab, { x: grab.x + left.x * scale, y: grab.y + left.y * scale });
+    if (scale === 1) return;
+  }
 }
 
 async function stored(page: Page, opened: Opened): Promise<StoredRunJson> {
@@ -411,6 +423,89 @@ test.describe("ずれと通過の手直し", () => {
         await reopen(page);
         await expect(page.getByTestId("runs-note")).toHaveText("読めない走りが 1 本あります。");
       }
+    } finally {
+      await window.close();
+    }
+  });
+});
+
+test.describe("隣が取れていない通過と、通過が外れた区間のずれ", () => {
+  test("隣の通過が欠けたコントロールで通過を直す場面に入ると、描いた区間がすべて知らせに出て、あとで線を決めるとその区間はどれも trackHidden: false になる", async ({ playwright, browserName }) => {
+    const opened = await openWith(playwright, browserName, "analysis-corrections-wide-window", missedGpx, "missed.gpx");
+    const { page, window, id, runId } = opened;
+    try {
+      const added = await stored(page, opened);
+      await writeRunJson(page, id, runId, { ...added, sequence: expected.sequence.map((code) => ({ code, map: null, how: null })) });
+      await reopen(page);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
+
+      const keys = courseLegKeys();
+      const missed = expected.missed.index;
+      const index = missed - 1;
+      const reached = [keys[index - 1], keys[index], keys[index + 1]];
+      const names = reached.map((legKey) => `区間 ${keys.indexOf(legKey) + 1}: ${legKey.replace("-", "→")}`);
+      await selectLeg(page, keys[index - 1]);
+      const notice = page.locator(`[data-testid=passage-notice][data-index="${index}"]`);
+      await expect(notice).toHaveText(`通過を直すと、前後 3 区間（${names[0]}、${names[1]} と ${names[2]}）の軌跡が見えます。見たあとに線を決めると「軌跡を見て決めた」になります。`);
+      await enterPassageEditing(page, index);
+      expect((await passageCorrection(page))!.legKeys).toEqual(reached);
+      expect(await trackLegs(page)).toEqual(reached);
+      await page.getByTestId("cancel-passage").click();
+      await expectEditingMode(page, "");
+
+      const away = keys[keys.length - 1];
+      for (const legKey of [...reached, away]) await chooseCandidate(page, legKey, firstCandidateOf(legKey));
+      const legs = (await storedPlan(page, id))!.legs;
+      const hidden = (legKey: string) => legs.find((leg) => `${leg.from as string}-${leg.to as string}` === legKey)?.trackHidden;
+      expect(reached.map(hidden), "見た区間").toEqual([false, false, false]);
+      expect(hidden(away), "見ていない区間").toBe(true);
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("線を決めた区間の通過まで外れるほどずらした走りでも、ずれを直す場面に軌跡が描かれ、ドラッグして決めると通過が戻る", async ({ playwright, browserName }) => {
+    const opened = await openConfirmed(playwright, browserName, "analysis-corrections-far");
+    const { page, window, id } = opened;
+    try {
+      const problems = collectPageProblems(page);
+      await chooseCandidate(page, PLANNED_LEG, expected.oneLeg.candidate);
+      const before = await storedRunIds(page, id);
+      await addGpx(page, expected.courseId, expected.far.gpx, farGpx);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "sequence");
+      const farId = (await storedRunIds(page, id)).find((runId) => !before.includes(runId))!;
+      const far = { ...opened, runId: farId };
+      await writeRunJson(page, id, farId, { ...(await stored(page, far)), sequence: expected.sequence.map((code) => ({ code, map: null, how: null })) });
+      await reopen(page);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
+      await expect(page.getByTestId("run-problem")).not.toHaveText("");
+      expect(await judgedPassages(page)).toEqual([]);
+      await expect(page.getByTestId("offset-state")).toHaveText(OFFSET_UNKNOWN);
+      await expect(page.getByTestId("edit-offset")).toBeEnabled();
+      await expect(page.getByTestId("offset-note")).toBeHidden();
+
+      await page.getByTestId("edit-offset").click();
+      await expectEditingMode(page, "offset");
+      const correction = (await offsetCorrection(page))!;
+      expect(correction.start).toEqual({ source: "none", rightM: 0, upM: 0 });
+      expect(correction.tracks.map((track) => track.legKey)).toEqual([PLANNED_LEG]);
+      expect(correction.tracks[0].count).toBeGreaterThan(1);
+      expect(await trackLegs(page)).toEqual([PLANNED_LEG]);
+
+      const target = { rightM: expected.runPassages.offsetM.rightM - expected.far.shiftM.rightM, upM: expected.runPassages.offsetM.upM - expected.far.shiftM.upM };
+      const dragMm = { x: (target.rightM - correction.start.rightM) / correction.metresPerMm, y: (target.upM - correction.start.upM) / correction.metresPerMm };
+      await dragTrackBy(page, dragMm, correction.metresPerMm);
+      const dragged = (await offsetCorrection(page))!;
+      expect(Math.hypot(dragged.dragMm.x - dragMm.x, dragged.dragMm.y - dragMm.y) * correction.metresPerMm, "動かした量（m）").toBeLessThanOrEqual(1);
+
+      await page.getByTestId("decide-offset").click();
+      await expectEditingMode(page, "");
+      await expect(page.getByTestId("run-problem")).toHaveText("");
+      expectPassagesNear(await judgedPassages(page), expected.runPassages.passages, "ずれを直したあと");
+      const saved = (await stored(page, far)).offset;
+      expect(saved, "run.json の offset").toBeDefined();
+      expect(Math.hypot(saved!.rightM - target.rightM, saved!.upM - target.upM)).toBeLessThanOrEqual(1);
+      expect(problems).toEqual([]);
     } finally {
       await window.close();
     }

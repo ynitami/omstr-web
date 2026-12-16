@@ -13,6 +13,7 @@ import type {
   TrackChoiceRequestJson,
   TrackDecideRequestJson,
   TrackJudgmentAnswerJson,
+  TrackOffsetAnswerJson,
   TrackOverviewJson,
   TrackPlanAnswerJson,
   TrackPlanImportAnswerJson,
@@ -46,6 +47,10 @@ export function candidatesAnswerOf(text: string): TrackCandidatesAnswerJson {
 
 export function judgmentAnswerOf(text: string): TrackJudgmentAnswerJson {
   return JSON.parse(text) as TrackJudgmentAnswerJson;
+}
+
+export function offsetTracksAnswerOf(text: string): TrackOffsetAnswerJson {
+  return JSON.parse(text) as TrackOffsetAnswerJson;
 }
 
 export function choosePlanCandidate(planJson: string | null, request: TrackChoiceRequestJson): TrackPlanAnswerJson {
