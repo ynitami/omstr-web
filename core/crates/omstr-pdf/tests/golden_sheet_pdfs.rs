@@ -6,6 +6,8 @@ mod golden_scenes;
 mod sheet_scenes;
 #[path = "../../omstr-model/tests/support/swift_number_ink.rs"]
 mod swift_number_ink;
+#[path = "../../omstr-model/tests/support/swift_text_measures.rs"]
+mod swift_text_measures;
 
 use golden_scenes::japanese_library;
 use omstr_model::symbology::DescriptionSymbolCatalog;
@@ -21,6 +23,8 @@ use omstr_path::{AffineTransform, Point, Rect};
 use omstr_pdf::course_map::{write_sheets, HiddenSceneCache, PrintedPage};
 use omstr_pdf::description::{DescriptionPdf, DescriptionSymbolSheet, DescriptionTableMetrics};
 use omstr_pdf::geometry::PageGeometry;
+use omstr_model::sheet::PrintSheet;
+use omstr_model::sheet_title::{SheetTitle, TitleMeasures};
 use omstr_pdf::sheet_pdf::{SheetPainter, SheetPdf};
 use omstr_pdf::surface::Surface;
 use omstr_pdf::writer::{Blend, FillRule, GlyphRun, Rgb, RgbImage, Stroke};
@@ -401,6 +405,68 @@ fn a_fitted_rectangle_with_the_bundled_number_ink_shrinks_about_its_centre_by_wh
     assert!(inset_windows >= 2, "{inset_windows}");
 }
 
+fn swift_title_measures(library: &omstr_text::FontLibrary) -> (omstr_text::TableMeasures, omstr_text::TableMeasures) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/sheet-title/layouts.json");
+    let layouts: serde_json::Value = serde_json::from_slice(&std::fs::read(path).expect("layouts.json")).expect("JSON");
+    let mut by_name: std::collections::BTreeMap<String, Vec<(Vec<swift_text_measures::SwiftGlyph>, f64)>> = std::collections::BTreeMap::new();
+    for scene in layouts["scenes"].as_array().expect("scenes") {
+        for sheet in scene["sheets"].as_array().expect("sheets") {
+            for line in sheet["lines"].as_array().expect("lines") {
+                let name = line["font"].as_str().expect("a font key").split('@').next().expect("a PostScript name").to_string();
+                by_name.entry(name).or_default().push((swift_text_measures::swift_glyphs(line), line["fontSize"].as_f64().expect("a size")));
+            }
+        }
+    }
+    let table = |name: &str| swift_text_measures::swift_table(&by_name[name], omstr_text::postscript_face(name).expect("a bundled title face"), library, None);
+    (table(SheetTitle::REGULAR_FONT_NAME), table(SheetTitle::BOLD_FONT_NAME))
+}
+
+#[test]
+fn every_sheet_title_sits_where_swift_set_it_with_swifts_advances() {
+    let fonts = japanese_library();
+    let (regular, bold) = swift_title_measures(&fonts);
+    let swift_tables = TitleMeasures { regular: &regular, bold: &bold };
+    let mut lines = 0;
+    let mut scenes_with_titles = Vec::new();
+    for name in sheet_scene_names() {
+        let scene = SheetScene::load(&name);
+        if scene.output_kind() != "sheet" || !scene.sheet().draws_title {
+            continue;
+        }
+        let title = SheetTitle::layout(&scene.event, &scene.sheet(), &fonts, &swift_tables);
+        let recorded = scene.record["title"].as_array().expect("title lines");
+        assert_eq!(title.lines.len(), recorded.len(), "{name}");
+        for (ours, swift) in title.lines.iter().zip(recorded) {
+            let what = format!("{name} {}", ours.text);
+            assert_eq!(ours.text, swift["text"].as_str().expect("text"), "{what}");
+            assert_eq!(ours.font_size, swift["size"].as_f64().expect("a size"), "{what}");
+            assert_eq!(ours.bold, swift["bold"].as_bool().expect("bold"), "{what}");
+            assert_near(&[ours.baseline_origin.x, ours.baseline_origin.y], &numbers(&swift["baseline"]), 1e-6, &what);
+            lines += 1;
+        }
+        scenes_with_titles.push(name);
+    }
+    assert!(scenes_with_titles.iter().any(|name| name == "pdf-underlay-sheet"), "{scenes_with_titles:?}");
+    assert!(lines >= 20, "{lines}");
+}
+
+fn outlined_text_boxes(event: &omstr_model::event::Event, sheet: &PrintSheet, fonts: &omstr_text::FontLibrary) -> Vec<[f64; 4]> {
+    if !sheet.draws_title {
+        return Vec::new();
+    }
+    let (_, paper_height) = sheet.paper.millimetres();
+    let badge = |center: Point, diameter: f64| Rect::new(center.x - diameter / 2.0, center.y - diameter / 2.0, diameter, diameter);
+    let title = SheetTitle::layout(event, sheet, fonts, &TitleMeasures::BUNDLED);
+    let window_badges = event.window_layouts(sheet, CourseSymbolCatalog::isom2017_2()).iter().filter_map(|layout| match layout.badge_outline(sheet.draws_cut_lines) {
+        WindowOutline::Circle { center, radius } => Some(badge(center, 2.0 * radius)),
+        WindowOutline::Rectangle(_) => None,
+    }).collect::<Vec<_>>();
+    std::iter::once(title.bounds)
+        .chain(window_badges)
+        .map(|rect| [rect.x, paper_height - rect.y - rect.height, rect.width, rect.height])
+        .collect()
+}
+
 #[test]
 fn the_sheet_pdfs_the_browser_compares_are_drawn_with_swifts_number_ink_where_it_moves_a_window() {
     let fonts = japanese_library();
@@ -422,6 +488,7 @@ fn the_sheet_pdfs_the_browser_compares_are_drawn_with_swifts_number_ink_where_it
         }
         let underlays = scene.underlays();
         scene.write_web_pdf(&SheetPdf::write(&scene.event, &sheet, &underlays, &fonts));
+        scene.write_web_file("outlined-text.json", &serde_json::to_vec(&outlined_text_boxes(&scene.event, &sheet, &fonts)).expect("JSON"));
     }
     assert_eq!(drawn_with_swift_ink, ["sheet-two-windows", "split-export-three-ranges", "pdf-underlay-sheet"]);
 }

@@ -73,6 +73,12 @@ export function webSheetPdf(name: string): Uint8Array {
   return new Uint8Array(readFileSync(path));
 }
 
+export function outlinedTextBoxes(name: string): PaperRect[] {
+  const path = resolve(testOutDir, "sheet-pdf/web", `${name}.outlined-text.json`);
+  if (!existsSync(path)) throw new Error(`${path} がありません。先に OMSTR_TEST_OUT を同じにして cargo test -p omstr-pdf --test golden_sheet_pdfs を流してください`);
+  return JSON.parse(readFileSync(path, "utf8")) as PaperRect[];
+}
+
 type TextWithFontsApi = { omstrPdfCheck: { textWithFonts(pdf: string): Promise<TextItem[]> } };
 
 export async function textWithFontsOf(page: Page, pdf: Uint8Array): Promise<TextItem[]> {
@@ -150,7 +156,8 @@ export async function judgeSheetAgainstSwift(page: Page, name: string, web: Uint
     for (const box of numberBoxes(record, pageRecord)) excluded.push(paperRectToPixels([box[0] - origin[0], box[1] - origin[1], box[2], box[3]], height, [0, 0], TEXT_GROW_PIXELS));
     const boxExclusion = judgeWithin(reference, picture, area, excluded);
     const glyphless = boxExclusion.excludedShareOfPrintArea > TEXT_SHARE_LIMIT;
-    const judgement = glyphless ? judgeWithin(await rasterizeWithoutText(page, swift, index + 1, a5), await rasterizeWithoutText(page, web, index + 1), area, []) : boxExclusion;
+    const outlined = (glyphless && record.output.kind === "sheet" ? outlinedTextBoxes(name) : []).map((box) => paperRectToPixels([box[0] - origin[0], box[1] - origin[1], box[2], box[3]], height, [0, 0], TEXT_GROW_PIXELS));
+    const judgement = glyphless ? judgeWithin(await rasterizeWithoutText(page, swift, index + 1, a5), await rasterizeWithoutText(page, web, index + 1), area, outlined) : boxExclusion;
     judged.push({
       scene: name,
       page: index + 1,

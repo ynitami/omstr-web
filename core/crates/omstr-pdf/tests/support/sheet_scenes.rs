@@ -87,6 +87,13 @@ impl SheetScene {
         std::fs::read(sheet_folder().join(&self.name).join(name)).expect("a scene file")
     }
 
+    pub fn write_web_file(&self, suffix: &str, bytes: &[u8]) {
+        if let Some(out) = web_output("web") {
+            std::fs::create_dir_all(&out).expect("the output folder");
+            std::fs::write(out.join(format!("{}.{suffix}", self.name)), bytes).expect("written");
+        }
+    }
+
     pub fn write_web_pdf(&self, bytes: &[u8]) {
         if let Some(out) = web_output("web") {
             std::fs::create_dir_all(&out).expect("the output folder");
