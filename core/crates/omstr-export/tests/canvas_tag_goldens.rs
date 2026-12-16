@@ -182,16 +182,24 @@ fn split_tags_with_swifts_text_sizes_match_swift_and_the_bundled_fonts_stay_with
     assert!(compared >= 4, "{compared}");
 }
 
-#[test]
-fn paper_notice_tags_with_swifts_text_sizes_land_where_swift_put_them() {
-    let record = recorded("tags-paper-notices");
+struct PlacedNoticeTag {
+    points_per_mm: f64,
+    placement: NoticeTagPlacement,
+    rect: Rect,
+    right_top: Rect,
+    marks: Vec<Rect>,
+    others: Vec<Rect>,
+}
+
+fn paper_notice_tags_land_where_swift_put_them(scene: &str) -> Vec<PlacedNoticeTag> {
+    let record = recorded(scene);
     let sizes = swift_sizes(&record);
-    let mut state = opened("tags-paper-notices", Stage::Output);
+    let mut state = opened(scene, Stage::Output);
     let sheet_id = SheetID::new(record["sheet"].as_str().expect("a sheet"));
     state.show_paper(&sheet_id, None);
     let sheet = state.open_sheet().expect("the open sheet").clone();
     let layouts = state.event().window_layouts(&sheet, CourseSymbolCatalog::isom2017_2());
-    let mut placed = 0;
+    let mut placed = Vec::new();
     for case in record["byPointsPerMm"].as_array().expect("cases") {
         let points_per_mm = case["pointsPerMm"].as_f64().unwrap();
         let canvas = PaperCanvas::new(&sheet, points_per_mm);
@@ -225,7 +233,14 @@ fn paper_notice_tags_with_swifts_text_sizes_land_where_swift_put_them() {
             };
             assert_eq!(placement, expected, "{points_per_mm} {number}");
             assert!(same_rect(&placement.rect(&window, width, height), &rect_of(&tag["rect"])), "{points_per_mm} {number}");
-            placed += 1;
+            placed.push(PlacedNoticeTag {
+                points_per_mm,
+                placement: expected,
+                rect: placement.rect(&window, width, height),
+                right_top: NoticeTagPlacement::RightTop.rect(&window, width, height),
+                marks: marks.clone(),
+                others: title.iter().chain(&badges).copied().collect(),
+            });
         }
         let fonts = japanese_fonts();
         let context = SheetNoticeContext { library: &fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
@@ -238,5 +253,24 @@ fn paper_notice_tags_with_swifts_text_sizes_land_where_swift_put_them() {
             assert!(same_rect(&tag.rect, &rect_of(&want["rect"])), "{points_per_mm} {} {:?} {:?}", tag.text, tag.placement, want["placement"]);
         }
     }
-    assert!(placed >= 8, "{placed}");
+    placed
+}
+
+#[test]
+fn paper_notice_tags_with_swifts_text_sizes_land_where_swift_put_them() {
+    let placed = paper_notice_tags_land_where_swift_put_them("tags-paper-notices");
+    assert!(placed.len() >= 8, "{}", placed.len());
+}
+
+#[test]
+fn a_notice_tag_whose_right_top_only_its_own_marks_block_lands_where_swift_put_it() {
+    let placed = paper_notice_tags_land_where_swift_put_them("tags-paper-own-marks");
+    let blocked: Vec<&PlacedNoticeTag> = placed.iter().filter(|tag| tag.placement != NoticeTagPlacement::RightTop).collect();
+    assert_eq!(blocked.iter().map(|tag| tag.points_per_mm).collect::<Vec<_>>(), vec![0.5, 1.0]);
+    for tag in blocked {
+        assert_eq!(tag.placement, NoticeTagPlacement::LeftTop, "{}", tag.points_per_mm);
+        assert!(tag.marks.iter().any(|mark| mark.intersects(&tag.right_top)), "{}", tag.points_per_mm);
+        assert!(tag.others.iter().all(|other| !other.intersects(&tag.right_top)), "{}", tag.points_per_mm);
+        assert!(tag.marks.iter().chain(&tag.others).all(|obstacle| !obstacle.intersects(&tag.rect)), "{}", tag.points_per_mm);
+    }
 }
