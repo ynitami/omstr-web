@@ -63,6 +63,33 @@ test.describe("地図のカード", () => {
     }
   });
 
+  test("TheCardStaysWhereItIsWhileItsCloseButtonIsHeldSoTheClickLands", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "card-held-close", openCourseProject());
+    try {
+      await openStage(pane, 2);
+      const card = pane.getByTestId("map-card");
+      await clickMap(pane, CONTROL_32);
+      await expect(card.getByTestId("card-title")).toHaveText("コントロール 32");
+      const close = await card.getByTestId("card-close").boundingBox();
+      expect(close).not.toBeNull();
+      await pane.mouse.move(close!.x + close!.width / 2, close!.y + close!.height / 2);
+      await pane.mouse.down();
+      await pane.evaluate(() => {
+        const testing = window.omstrEditorTesting!;
+        const view = testing.view();
+        testing.setViewport({ x: view.centre.x + 30, y: view.centre.y - 20 }, view.pointsPerMm);
+      });
+      await drawn(pane);
+      await drawn(pane);
+      expect(await card.getByTestId("card-close").boundingBox()).toEqual(close);
+      await pane.mouse.up();
+      await expect(card).toBeHidden();
+      expect((await mapState(pane)).card).toBeNull();
+    } finally {
+      await projects.close();
+    }
+  });
+
   test("TheCardMakesTheLastControlTheFinishAndPutsAPoolControlIntoTheCourse", async ({ playwright, browserName }) => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "card-finish-pool", openCourseProject());
     try {

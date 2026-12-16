@@ -370,6 +370,7 @@ export class MapCardView {
   private offset: Offset = { x: 0, y: 0 };
   private drag: Offset = { x: 0, y: 0 };
   private placed = "";
+  private held = false;
   readonly work: CardWork = { pointFetches: 0, placements: 0 };
 
   constructor(
@@ -377,7 +378,18 @@ export class MapCardView {
     private readonly actions: CardActions,
     private readonly fetchPoints: () => CardPointsJson,
     private readonly moved: () => void,
-  ) {}
+  ) {
+    root.addEventListener("pointerdown", () => {
+      this.held = true;
+    }, true);
+    const release = () => {
+      if (!this.held) return;
+      this.held = false;
+      this.moved();
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+  }
 
   render(card: CardJson | null, revision: number): void {
     const key = JSON.stringify(card);
@@ -422,6 +434,7 @@ export class MapCardView {
   private bindDrag(header: HTMLElement): void {
     header.addEventListener("pointerdown", (down) => {
       if (down.button !== 0 || (down.target instanceof HTMLElement && down.target.closest("button"))) return;
+      this.held = false;
       down.preventDefault();
       header.setPointerCapture(down.pointerId);
       const move = (event: PointerEvent) => {
@@ -470,6 +483,7 @@ export class MapCardView {
   }
 
   place(view: CanvasView, visible: Rect): void {
+    if (this.held) return;
     const anchor = this.points?.anchor;
     const around = this.surroundings(view, visible);
     if (this.root.hidden || !anchor || !around) return;
