@@ -11,7 +11,7 @@ use omstr_wasm::track::{
     choose_candidate, decide_leg, drawn_shape, fitted_shape, import_plan, plan_leg_shape, plan_leg_views, plan_points, shape_view, CandidateKindName, CandidateLegView,
     MapPointView, PlanControlView, PlanHowName, PlanLegShapeRequest, PlanShapeDrawRequest, PlanShapeFitRequest, PlanShapeView, PlanStartView, PlanWhenName, ProposedControlView,
     TrackCandidatesAnswer, TrackCandidatesRequest, TrackChoiceRequest, TrackDecideRequest, TrackJudgeRequest, TrackJudgmentAnswer, TrackMapStateName, TrackProblemKind,
-    TrackProposalAnswer, TrackProposalRequest, AlignmentSourceName, OffsetView, PassageFixView, PassageSourceName, PassageWindowView,
+    TrackProposalAnswer, TrackProposalRequest, AlignmentSourceName, OffsetView, PassageFixView, PassageSourceName, PassageWindowView, TrackOffsetAnswer,
 };
 use omstr_wasm::TrackSession;
 use serde_json::{json, Value};
@@ -45,6 +45,14 @@ fn gpx() -> String {
 fn shifted_runner() -> synth::Runner {
     let mut runner = stopping_runner();
     runner.gps_offset = runner.gps_offset + synth_xy(SHIFT_M.0, SHIFT_M.1);
+    runner
+}
+
+const FAR_SHIFT_M: (f64, f64) = (0.0, -120.0);
+
+fn far_runner() -> synth::Runner {
+    let mut runner = stopping_runner();
+    runner.gps_offset = runner.gps_offset + synth_xy(FAR_SHIFT_M.0, FAR_SHIFT_M.1);
     runner
 }
 
@@ -591,6 +599,11 @@ fn expected_json() -> Value {
             "shiftM": {"rightM": SHIFT_M.0, "upM": SHIFT_M.1},
             "punches": punches_json(&shifted_runner(), &cli.sequence()),
         },
+        "far": {
+            "gpx": "far.gpx",
+            "shiftM": {"rightM": FAR_SHIFT_M.0, "upM": FAR_SHIFT_M.1},
+            "punches": punches_json(&far_runner(), &cli.sequence()),
+        },
         "missed": {
             "gpx": "missed.gpx",
             "code": MISSED,
@@ -622,10 +635,11 @@ fn pretty(value: &Value) -> Vec<u8> {
 fn the_analysis_fixtures_are_written_by_the_cli_path_byte_for_byte() {
     let directory = std::path::Path::new(ANALYSIS_FIXTURES);
     let synthesized = |runner: &synth::Runner| synth::synthesize(runner, &synth::frame()).gpx.into_bytes();
-    let files: [(&str, Vec<u8>); 5] = [
+    let files: [(&str, Vec<u8>); 6] = [
         ("project.json", project_json(&synth::event())),
         ("run.gpx", gpx().into_bytes()),
         ("shifted.gpx", synthesized(&shifted_runner())),
+        ("far.gpx", synthesized(&far_runner())),
         ("missed.gpx", synthesized(&missed_runner())),
         ("expected.json", pretty(&expected_json())),
     ];
@@ -1127,6 +1141,7 @@ fn window_of(json: &Value) -> PassageWindowView {
     let window = &json["passageWindow"];
     PassageWindowView {
         index: window["index"].as_u64().unwrap() as usize,
+        leg_keys: window["legKeys"].as_array().unwrap().iter().map(|key| key.as_str().unwrap().to_string()).collect(),
         points: window["points"]
             .as_array()
             .unwrap()
@@ -1164,7 +1179,9 @@ fn a_request_without_an_offset_or_passages_is_judged_with_the_estimated_offset_a
     assert!(passages.iter().all(|passage| passage["source"] == json!("detected") && passage["suspect"] == json!(false)));
     for (shown, reported) in passages.iter().zip(&run.passages) {
         let at = course.controls.iter().find(|control| control.code == reported.code).unwrap().map;
-        assert_eq!(shown, &json!({"index": reported.index, "code": reported.code, "at": {"x": at.x, "y": at.y}, "time": reported.time, "source": reported.source, "suspect": reported.suspect}));
+        let mut shown = shown.clone();
+        assert!(shown.as_object_mut().unwrap().remove("windowLegKeys").is_some(), "窓の区間がある");
+        assert_eq!(shown, json!({"index": reported.index, "code": reported.code, "at": {"x": at.x, "y": at.y}, "time": reported.time, "source": reported.source, "suspect": reported.suspect}));
     }
 }
 
@@ -1288,4 +1305,122 @@ fn the_missed_run_misses_one_control_and_keeps_the_times_of_the_legs_away_from_i
     let keys: Vec<String> = json["legs"].as_array().unwrap().iter().map(|leg| leg["legKey"].as_str().unwrap().to_string()).collect();
     let untimed = [keys[MISSED_INDEX - 1].clone(), keys[MISSED_INDEX].clone()];
     assert_eq!(timed_legs(&json), keys.iter().filter(|key| !untimed.contains(key)).cloned().collect::<Vec<_>>());
+}
+
+
+fn leg_keys_of(json: &Value) -> Vec<String> {
+    json["legs"].as_array().unwrap().iter().map(|leg| leg["legKey"].as_str().unwrap().to_string()).collect()
+}
+
+fn window_leg_keys_of(json: &Value, index: usize) -> Vec<String> {
+    json["passages"][index]["windowLegKeys"].as_array().unwrap().iter().map(|key| key.as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn the_passage_window_names_the_legs_before_and_after_and_the_judgment_names_them_before_the_window_is_asked() {
+    let session = session();
+    let json = judged_answer(&session, &sequenced(&session), &gpx());
+    let keys = leg_keys_of(&json);
+    let last = keys.len();
+    let expected = |index: usize| -> Vec<String> {
+        match index {
+            0 => vec![keys[0].clone()],
+            index if index == last => vec![keys[last - 1].clone()],
+            index => vec![keys[index - 1].clone(), keys[index].clone()],
+        }
+    };
+    for index in 0..=last {
+        assert_eq!(window_leg_keys_of(&json, index), expected(index), "{index} の通過");
+        let window = window_of(&judged_answer(&session, &with_window(sequenced(&session), index), &gpx()));
+        assert_eq!(window.leg_keys, expected(index), "{index} の窓");
+    }
+}
+
+#[test]
+fn the_passage_window_next_to_a_missing_passage_names_every_leg_it_reaches_across() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame()).gpx;
+    let json = judged_answer(&session, &with_window(sequenced(&session), MISSED_INDEX - 1), &missed);
+    let keys = leg_keys_of(&json);
+    let reached: Vec<String> = keys[MISSED_INDEX - 2..=MISSED_INDEX].to_vec();
+    assert_eq!(reached.len(), 3);
+    assert_eq!(window_of(&json).leg_keys, reached);
+    assert_eq!(window_leg_keys_of(&json, MISSED_INDEX - 1), reached);
+    assert_eq!(window_leg_keys_of(&json, MISSED_INDEX + 1), keys[MISSED_INDEX - 1..=MISSED_INDEX + 1].to_vec());
+    assert_eq!(window_leg_keys_of(&json, MISSED_INDEX), keys[MISSED_INDEX - 1..=MISSED_INDEX].to_vec());
+}
+
+fn offset_tracks_of(session: &TrackSession, request: &TrackJudgeRequest, gpx: &str, plan: Option<&str>) -> (omstr_wasm::track::AlignmentView, f64, Vec<omstr_wasm::track::OffsetTrackView>) {
+    match session.offset_tracks(request, gpx, plan) {
+        TrackOffsetAnswer::Tracks { alignment, metres_per_mm, legs } => (alignment, metres_per_mm, legs),
+        TrackOffsetAnswer::Problem { problem } => panic!("ずれを直す軌跡が出ない: {problem:?}"),
+    }
+}
+
+fn distance_mm(a: MapPointView, b: MapPointView) -> f64 {
+    (a.x - b.x).hypot(a.y - b.y)
+}
+
+const CUT_END_TOLERANCE_MM: f64 = 1.0;
+
+#[test]
+fn the_offset_tracks_run_from_the_closest_approach_to_each_control_in_order_for_the_planned_legs_only() {
+    let session = session();
+    let every = easiest_plan(&session, None);
+    let (judged_legs, _) = judged(&session, Some(kept(&session)), Some(&every));
+    let request = with_offset(sequenced(&session), 30.0, -20.0);
+    let (alignment, metres_per_mm, legs) = offset_tracks_of(&session, &request, &gpx(), Some(&every));
+    let automatic = judged_answer(&session, &sequenced(&session), &gpx());
+    assert_eq!(serde_json::to_value(alignment).unwrap(), automatic["alignment"]);
+    assert_eq!(metres_per_mm, automatic["metresPerMm"].as_f64().unwrap());
+    assert_eq!(legs.iter().map(|leg| leg.leg_key.clone()).collect::<Vec<_>>(), judged_legs.iter().map(|leg| leg.leg_key.clone()).collect::<Vec<_>>());
+    for (cut, judged) in legs.iter().zip(&judged_legs) {
+        assert_eq!((&cut.from, &cut.to), (&judged.from, &judged.to));
+        let (first, last) = (cut.track[0], *cut.track.last().unwrap());
+        assert!(distance_mm(first, judged.track[0]) <= CUT_END_TOLERANCE_MM, "{} の始まり {first:?} と {:?}", cut.leg_key, judged.track[0]);
+        assert!(distance_mm(last, *judged.track.last().unwrap()) <= CUT_END_TOLERANCE_MM, "{} の終わり {last:?} と {:?}", cut.leg_key, judged.track.last());
+    }
+    for pair in legs.windows(2) {
+        assert_eq!(pair[0].track.last(), pair[1].track.first(), "{} と {} は続く", pair[0].leg_key, pair[1].leg_key);
+    }
+    let one = easiest_plan(&session, Some(ONE_LEG));
+    let (_, _, only) = offset_tracks_of(&session, &sequenced(&session), &gpx(), Some(&one));
+    assert_eq!(only.iter().map(|leg| (leg.from.as_str(), leg.to.as_str())).collect::<Vec<_>>(), vec![ONE_LEG]);
+    assert_eq!(only[0].track, legs[0].track);
+    let (_, _, none) = offset_tracks_of(&session, &sequenced(&session), &gpx(), None);
+    assert!(none.is_empty());
+}
+
+#[test]
+fn the_far_shifted_run_loses_the_passages_of_the_planned_leg_but_still_gives_its_offset_track_and_dragging_it_back_finds_them() {
+    let session = session();
+    let far = synth::synthesize(&far_runner(), &synth::frame());
+    let plan = easiest_plan(&session, Some(ONE_LEG));
+    let judgment = serde_json::to_value(session.judgment(&sequenced(&session), &far.gpx, Some(&plan))).unwrap();
+    assert_eq!(judgment["kind"], json!("problem"));
+    assert_eq!(judgment["problem"]["kind"], json!(TrackProblemKind::TooFewControls));
+    assert!(matches!(session.proposal(&TrackProposalRequest { course_id: COURSE.into(), run_name: RUN_NAME.into() }, &far.gpx), TrackProposalAnswer::Proposed { .. }));
+    let (start, metres_per_mm, legs) = offset_tracks_of(&session, &sequenced(&session), &far.gpx, Some(&plan));
+    assert_eq!(start.source, AlignmentSourceName::None);
+    assert_eq!((start.right_m, start.up_m), (0.0, 0.0));
+    assert_eq!(legs.len(), 1);
+    assert!(legs[0].track.len() >= 2, "線を決めた区間の軌跡がある");
+    let original = judged_answer(&session, &sequenced(&session), &gpx());
+    let target = (original["alignment"]["rightM"].as_f64().unwrap() - FAR_SHIFT_M.0, original["alignment"]["upM"].as_f64().unwrap() - FAR_SHIFT_M.1);
+    let drag_mm = ((target.0 - start.right_m) / metres_per_mm, (target.1 - start.up_m) / metres_per_mm);
+    let dragged = with_offset(sequenced(&session), start.right_m + drag_mm.0 * metres_per_mm, start.up_m + drag_mm.1 * metres_per_mm);
+    let found = judged_answer(&session, &dragged, &far.gpx);
+    for (time, original) in passage_seconds(&found).iter().zip(passage_seconds(&original)) {
+        let (time, original) = (time.unwrap(), original.unwrap());
+        assert!((time - original).abs() <= PASSAGE_TOLERANCE_S, "{time} と元の {original}");
+    }
+}
+
+#[test]
+fn the_closest_approaches_keep_the_order_of_the_controls_even_when_a_later_control_is_passed_closer_earlier() {
+    let at = |x: f64, y: f64| omstr_track::track::Sample { time: 0.0, position: synth_xy(x, y), elevation: None, heart_rate: None, cadence: None };
+    let samples = [at(10.0, 0.0), at(5.0, 5.0), at(0.0, 0.0), at(10.0, 1.0)];
+    let controls = [synth_xy(0.0, 0.0), synth_xy(10.0, 0.0)];
+    assert_eq!(omstr_wasm::track::closest_in_order(&controls, &samples), vec![2, 3]);
+    assert_eq!(omstr_wasm::track::closest_in_order(&controls, &[]), Vec::<usize>::new());
 }

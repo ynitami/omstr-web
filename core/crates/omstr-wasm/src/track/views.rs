@@ -288,6 +288,7 @@ pub enum PassageSourceName {
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PassageJson"))]
+#[serde(rename_all = "camelCase")]
 pub struct PassageView {
     pub index: usize,
     pub code: String,
@@ -295,6 +296,7 @@ pub struct PassageView {
     pub time: Option<String>,
     pub source: PassageSourceName,
     pub suspect: bool,
+    pub window_leg_keys: Vec<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -306,9 +308,36 @@ pub struct TimedPointView {
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PassageWindowJson"))]
+#[serde(rename_all = "camelCase")]
 pub struct PassageWindowView {
     pub index: usize,
+    pub leg_keys: Vec<String>,
     pub points: Vec<TimedPointView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OffsetTrackJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct OffsetTrackView {
+    pub leg_key: String,
+    pub from: String,
+    pub to: String,
+    pub track: Vec<MapPointView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrackOffsetAnswerJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TrackOffsetAnswer {
+    #[serde(rename_all = "camelCase")]
+    Tracks {
+        alignment: AlignmentView,
+        metres_per_mm: f64,
+        legs: Vec<OffsetTrackView>,
+    },
+    Problem {
+        problem: TrackProblemView,
+    },
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -326,7 +355,7 @@ pub enum TrackJudgmentAnswer {
         alignment: AlignmentView,
         metres_per_mm: f64,
         passages: Vec<PassageView>,
-        passage_window: Option<PassageWindowView>,
+        passage_window: Option<Box<PassageWindowView>>,
     },
     Problem {
         problem: TrackProblemView,
@@ -628,6 +657,8 @@ mod generated_typescript {
             PassageView::decl(&config),
             TimedPointView::decl(&config),
             PassageWindowView::decl(&config),
+            OffsetTrackView::decl(&config),
+            TrackOffsetAnswer::decl(&config),
             TrackJudgmentAnswer::decl(&config),
             TrackPlanAnswer::decl(&config),
             TrackProposalRequest::decl(&config),

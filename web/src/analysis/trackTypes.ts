@@ -50,11 +50,15 @@ export type AlignmentJson = { source: AlignmentSourceName, rightM: number, upM: 
 
 export type PassageSourceName = "detected" | "manual" | "missing";
 
-export type PassageJson = { index: number, code: string, at: MapPointJson, time: string | null, source: PassageSourceName, suspect: boolean, };
+export type PassageJson = { index: number, code: string, at: MapPointJson, time: string | null, source: PassageSourceName, suspect: boolean, windowLegKeys: Array<string>, };
 
 export type TimedPointJson = { at: MapPointJson, time: string, };
 
-export type PassageWindowJson = { index: number, points: Array<TimedPointJson>, };
+export type PassageWindowJson = { index: number, legKeys: Array<string>, points: Array<TimedPointJson>, };
+
+export type OffsetTrackJson = { legKey: string, from: string, to: string, track: Array<MapPointJson>, };
+
+export type TrackOffsetAnswerJson = { "kind": "tracks", alignment: AlignmentJson, metresPerMm: number, legs: Array<OffsetTrackJson>, } | { "kind": "problem", problem: TrackProblemJson, };
 
 export type TrackJudgmentAnswerJson = { "kind": "judged", map: TrackMapJson, totalS: number | null, legs: Array<JudgedLegJson>, mistakes: Array<MistakeJson>, pending: Array<PendingLegJson>, warnings: Array<string>, alignment: AlignmentJson, metresPerMm: number, passages: Array<PassageJson>, passageWindow: PassageWindowJson | null, } | { "kind": "problem", problem: TrackProblemJson, };
 

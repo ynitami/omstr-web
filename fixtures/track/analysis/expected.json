@@ -277,6 +277,50 @@
       "pending": []
     }
   },
+  "far": {
+    "gpx": "far.gpx",
+    "punches": [
+      {
+        "code": "S2",
+        "index": 0,
+        "time": "2026-11-12T01:18:59Z"
+      },
+      {
+        "code": "61",
+        "index": 1,
+        "time": "2026-11-12T01:21:34Z"
+      },
+      {
+        "code": "62",
+        "index": 2,
+        "time": "2026-11-12T01:23:39Z"
+      },
+      {
+        "code": "63",
+        "index": 3,
+        "time": "2026-11-12T01:25:07Z"
+      },
+      {
+        "code": "64",
+        "index": 4,
+        "time": "2026-11-12T01:27:05Z"
+      },
+      {
+        "code": "65",
+        "index": 5,
+        "time": "2026-11-12T01:28:58Z"
+      },
+      {
+        "code": "F2",
+        "index": 6,
+        "time": "2026-11-12T01:29:40Z"
+      }
+    ],
+    "shiftM": {
+      "rightM": 0.0,
+      "upM": -120.0
+    }
+  },
   "gpx": "run.gpx",
   "map": {
     "fixture": "../mapped/synthetic.ocd",
