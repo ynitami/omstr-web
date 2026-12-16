@@ -622,7 +622,8 @@ impl TrackSession {
 
     pub fn proposal_report(&self, request: &TrackProposalRequest, gpx: &str) -> Result<Report, TrackProblemView> {
         let course = self.course(&request.course_id).map_err(Problem::view)?;
-        let run = RunInput::new(request.run_name.clone(), gpx);
+        let mut run = RunInput::new(request.run_name.clone(), gpx);
+        run.offset = request.offset.map(offset_input);
         let analysis = analyze_sequence(&course, self.map_features(), &[run], &AnalysisSettings::default())
             .map_err(|error| Problem(TrackProblemKind::Failed, sentence(&error.to_string())).view())?;
         let report = analysis.report();
@@ -750,7 +751,7 @@ impl TrackSession {
     pub fn analysis(&self, request: &TrackJudgeRequest, gpx: &str, plan_json: Option<&str>) -> Result<Analysis, TrackProblemView> {
         let course = self.course(&request.course_id).map_err(Problem::view)?;
         let mut run = RunInput::new(request.run_name.clone(), gpx);
-        run.offset = request.offset.map(|offset| OffsetInput { right_m: offset.right_m, up_m: offset.up_m });
+        run.offset = request.offset.map(offset_input);
         run.passages = request.passages.iter().map(|passage| PassageInput { index: passage.index, time: passage.time.clone() }).collect();
         if let Some(sequence) = &request.sequence {
             let (_, _, sequence) = self.sequenced_course(&request.course_id, sequence).map_err(Problem::view)?;
@@ -774,7 +775,7 @@ impl TrackSession {
 
     pub fn judgment(&self, request: &TrackJudgeRequest, gpx: &str, plan_json: Option<&str>) -> TrackJudgmentAnswer {
         match self.analysis(request, gpx, plan_json) {
-            Ok(analysis) => self.judged(&analysis, request.passage_window),
+            Ok(analysis) => self.judged(&analysis, request.sequence.is_some(), request.passage_window),
             Err(problem) => TrackJudgmentAnswer::Problem { problem },
         }
     }
@@ -814,13 +815,13 @@ impl TrackSession {
         }
     }
 
-    fn judged(&self, analysis: &Analysis, window: Option<usize>) -> TrackJudgmentAnswer {
+    fn judged(&self, analysis: &Analysis, sequenced: bool, window: Option<usize>) -> TrackJudgmentAnswer {
         let report = analysis.report();
         let Some(Ok(run)) = analysis.runs.first() else {
             return TrackJudgmentAnswer::Problem { problem: Problem(TrackProblemKind::Failed, "走りを分析できませんでした。".to_string()).view() };
         };
         let run_report = &report.runs[0];
-        if run_report.legs.iter().all(|leg| leg.summary.is_none()) {
+        if !sequenced && run_report.legs.iter().all(|leg| leg.summary.is_none()) {
             return TrackJudgmentAnswer::Problem { problem: too_few_controls() };
         }
         let series = analysis.series(run);
@@ -937,6 +938,10 @@ impl TrackSession {
             passage_window: window.and_then(|index| passage_window(analysis, run, index, &leg_keys)).map(Box::new),
         }
     }
+}
+
+fn offset_input(offset: OffsetView) -> OffsetInput {
+    OffsetInput { right_m: offset.right_m, up_m: offset.up_m }
 }
 
 fn alignment_source(source: AlignmentSource) -> AlignmentSourceName {

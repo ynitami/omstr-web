@@ -377,6 +377,8 @@ pub enum TrackPlanAnswer {
 pub struct TrackProposalRequest {
     pub course_id: String,
     pub run_name: String,
+    #[serde(default)]
+    pub offset: Option<OffsetView>,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]

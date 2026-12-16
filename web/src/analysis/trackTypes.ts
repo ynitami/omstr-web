@@ -64,7 +64,7 @@ export type TrackJudgmentAnswerJson = { "kind": "judged", map: TrackMapJson, tot
 
 export type TrackPlanAnswerJson = { "kind": "chosen", planJson: string, } | { "kind": "problem", problem: TrackProblemJson, };
 
-export type TrackProposalRequestJson = { courseId: string, runName: string, };
+export type TrackProposalRequestJson = { courseId: string, runName: string, offset: OffsetJson | null, };
 
 export type TrackCandidatesRequestJson = { courseId: string, sequence: Array<PlanControlJson> | null, };
 
