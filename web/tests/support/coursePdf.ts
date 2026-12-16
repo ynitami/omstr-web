@@ -127,7 +127,7 @@ export function textRectOnPage(item: TextItem, pageHeightPoints: number, grow: n
   return { minX: Math.floor(Math.min(...xs)) - grow, minY: Math.floor(Math.min(...ys)) - grow, maxX: Math.ceil(Math.max(...xs)) + grow, maxY: Math.ceil(Math.max(...ys)) + grow };
 }
 
-export type PdfJudgement = Judgement & { counted: number; excluded: number; excludedShare: number };
+export type PdfJudgement = Judgement & { counted: number; excluded: number; excludedShare: number; excludedShareOfPrintArea: number };
 
 function nonWhite(image: RgbaImage, index: number) {
   const offset = index * 4;
@@ -142,13 +142,18 @@ export function judgeWithin(reference: RgbaImage, picture: RgbaImage, area: Pixe
   expect([picture.width, picture.height]).toEqual([reference.width, reference.height]);
   let counted = 0;
   let excludedCount = 0;
+  let printAreaPixels = 0;
+  let excludedOfPrintArea = 0;
   let differing = 0;
   let edgeFree = 0;
   for (let y = Math.max(0, area.minY); y < Math.min(reference.height, area.maxY); y++) {
     for (let x = Math.max(0, area.minX); x < Math.min(reference.width, area.maxX); x++) {
       const index = y * reference.width + x;
+      const isExcluded = excluded.some((rect) => inside(rect, x, y));
+      printAreaPixels++;
+      if (isExcluded) excludedOfPrintArea++;
       if (!nonWhite(reference, index) && !nonWhite(picture, index)) continue;
-      if (excluded.some((rect) => inside(rect, x, y))) {
+      if (isExcluded) {
         excludedCount++;
         continue;
       }
@@ -179,6 +184,7 @@ export function judgeWithin(reference: RgbaImage, picture: RgbaImage, area: Pixe
     counted,
     excluded: excludedCount,
     excludedShare: excludedCount / Math.max(1, counted + excludedCount),
+    excludedShareOfPrintArea: excludedOfPrintArea / Math.max(1, printAreaPixels),
   };
 }
 

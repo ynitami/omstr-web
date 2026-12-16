@@ -28,6 +28,8 @@ import {
 import { summary } from "./support/pixelJudge.ts";
 
 const outDir = resolve(testOutDir, "course-pdf");
+const tracingWouldKeepEveryRasterOnDisk = "off";
+test.use({ trace: tracingWouldKeepEveryRasterOnDisk });
 
 test.describe("コース地図の PDF", () => {
   test.describe.configure({ timeout: 600_000 });
@@ -67,9 +69,9 @@ test.describe("コース地図の PDF", () => {
       for (const judged of await judgeAgainstSwift(page, name, webPdf(name))) {
         judged.mediaBox.forEach((value, index) => expect(Math.abs(value - judged.expectedMediaBox[index]), `${name} ${judged.page} MediaBox`).toBeLessThanOrEqual(0.01));
         const { judgement } = judged;
-        rows.push({ scene: name, page: judged.page, rate: judgement.rate, edgeFreeRate: judgement.edgeFreeRate, blockRate: judgement.blockRate, counted: judgement.counted, excludedShare: judgement.excluded / Math.max(1, judgement.counted) });
+        rows.push({ scene: name, page: judged.page, rate: judgement.rate, edgeFreeRate: judgement.edgeFreeRate, blockRate: judgement.blockRate, counted: judgement.counted, excludedShare: judgement.excluded / Math.max(1, judgement.counted), excludedShareOfPrintArea: judgement.excludedShareOfPrintArea });
         if (pdfFails(judgement)) failing.push(`${name} ${judged.page}`);
-        if (judgement.excluded > judgement.counted * TEXT_SHARE_LIMIT) crowded.push(`${name} ${judged.page} ${(judgement.excluded / judgement.counted).toFixed(3)}`);
+        if (!(judgement.excludedShareOfPrintArea <= TEXT_SHARE_LIMIT)) crowded.push(`${name} ${judged.page} ${judgement.excludedShareOfPrintArea.toFixed(3)}`);
         compared.add(name);
       }
     }
