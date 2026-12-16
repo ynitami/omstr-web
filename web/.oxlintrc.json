@@ -34,7 +34,8 @@
   "overrides": [
     {
       "files": [
-        "src/workers/pdfPages.ts"
+        "src/workers/pdfPages.ts",
+        "src/pdfCheck/main.ts"
       ],
       "rules": {
         "import/default": "off"

@@ -1,0 +1,143 @@
+{
+  "bundle" : {
+    "course" : "A",
+    "kind" : "course"
+  },
+  "frame" : {
+    "height" : 297,
+    "name" : "a4-portrait",
+    "width" : 210
+  },
+  "groups" : [
+    "print-scale"
+  ],
+  "pages" : [
+    {
+      "canonicalToPaper" : [
+        2.5,
+        0,
+        0,
+        2.5,
+        -45,
+        298.5
+      ],
+      "discs" : [
+        {
+          "centre" : [
+            55,
+            248.5
+          ],
+          "owner" : "control 31@8",
+          "radius" : 3
+        },
+        {
+          "centre" : [
+            105,
+            211
+          ],
+          "owner" : "control 33@9",
+          "radius" : 3
+        },
+        {
+          "centre" : [
+            155,
+            123.5
+          ],
+          "owner" : "control 36@10",
+          "radius" : 3
+        },
+        {
+          "centre" : [
+            205,
+            78.5
+          ],
+          "owner" : "control 32@11",
+          "radius" : 3
+        }
+      ],
+      "fonts" : [
+        "AAAAAB+Helvetica-Bold"
+      ],
+      "label" : {
+        "origin" : [
+          105,
+          285
+        ],
+        "size" : [
+          18.3916015625,
+          7
+        ],
+        "text" : "A: M21"
+      },
+      "mediaBox" : [
+        0,
+        0,
+        595.27560000000005,
+        841.88980000000004
+      ],
+      "numbers" : [
+        {
+          "box" : [
+            48.894881402828105,
+            239.59060009410607,
+            1.7303070761014823,
+            4.7166889185580771
+          ],
+          "owner" : "number 31@8"
+        },
+        {
+          "box" : [
+            108.36815731546292,
+            215.10939990589392,
+            3.1054526034712922,
+            4.7166889185580771
+          ],
+          "owner" : "number 33@9"
+        },
+        {
+          "box" : [
+            158.44557253575664,
+            127.52608882445205,
+            3.0761014686248416,
+            4.7999999999999545
+          ],
+          "owner" : "number 36@10"
+        },
+        {
+          "box" : [
+            208.25331619396761,
+            82.609399905893952,
+            3.2491321762350083,
+            4.6974632843791824
+          ],
+          "owner" : "number 32@11"
+        }
+      ],
+      "paperPerCanonical" : 2.5,
+      "paperSize" : [
+        210,
+        297
+      ],
+      "png" : "swift-1.png",
+      "printArea" : [
+        18,
+        -119.40000000000001,
+        84,
+        118.8
+      ],
+      "printAreaOnPaper" : [
+        0,
+        0,
+        210,
+        297
+      ],
+      "title" : "A"
+    }
+  ],
+  "scene" : "print-scale-4000",
+  "underlay" : {
+    "file" : "synthetic.ocd",
+    "kind" : "ocad-insert",
+    "sha256" : "8237c6345deacfc76de060a0ed963f47d358bfb382d7dc60cd81da114a775f92"
+  }
+}

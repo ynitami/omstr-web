@@ -8,7 +8,7 @@ export const WEBGL_PIXEL_THRESHOLD = 0.03;
 export const EDGE_FREE_THRESHOLD = 0.001;
 export const BLOCK_THRESHOLD = 0.005;
 
-function pixelDiffers(a: Uint8Array, b: Uint8Array, offset: number) {
+export function pixelDiffers(a: Uint8Array, b: Uint8Array, offset: number) {
   for (let channel = 0; channel < 3; channel++) {
     if (Math.abs(a[offset + channel] - b[offset + channel]) > PIXEL_TOLERANCE) return true;
   }
@@ -19,7 +19,7 @@ function sameColor(data: Uint8Array, a: number, b: number) {
   return data[a] === data[b] && data[a + 1] === data[b + 1] && data[a + 2] === data[b + 2];
 }
 
-function isFlatAround(reference: RgbaImage, x: number, y: number) {
+export function isFlatAround(reference: RgbaImage, x: number, y: number) {
   const centre = (y * reference.width + x) * 4;
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
@@ -32,7 +32,7 @@ function isFlatAround(reference: RgbaImage, x: number, y: number) {
   return true;
 }
 
-function blockDiffers(reference: RgbaImage, picture: RgbaImage, bx: number, by: number) {
+export function blockDiffers(reference: RgbaImage, picture: RgbaImage, bx: number, by: number) {
   const sums = [0, 0, 0, 0, 0, 0];
   for (let y = by * BLOCK; y < (by + 1) * BLOCK; y++) {
     for (let x = bx * BLOCK; x < (bx + 1) * BLOCK; x++) {

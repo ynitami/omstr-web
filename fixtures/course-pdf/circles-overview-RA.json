@@ -1,0 +1,141 @@
+{
+  "bundle" : {
+    "course" : "RA",
+    "kind" : "course"
+  },
+  "frame" : {
+    "height" : 297,
+    "name" : "a4-portrait",
+    "width" : 210
+  },
+  "groups" : [
+    "whole-map-in-circles"
+  ],
+  "pages" : [
+    {
+      "canonicalToPaper" : [
+        1,
+        0,
+        0,
+        1,
+        45,
+        208.5
+      ],
+      "discs" : [
+        {
+          "centre" : [
+            85,
+            188.5
+          ],
+          "owner" : "control 31@14",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            105,
+            173.5
+          ],
+          "owner" : "control 33@1",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            125,
+            138.5
+          ],
+          "owner" : "control 36@15",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            100,
+            128.5
+          ],
+          "owner" : "control 37@4",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            80,
+            113.5
+          ],
+          "owner" : "control 38@5",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            115,
+            108.5
+          ],
+          "owner" : "control 39@6",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            120,
+            163.5
+          ],
+          "owner" : "control 34@2",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            137,
+            180.5
+          ],
+          "owner" : "control 35@3",
+          "radius" : 3.75
+        }
+      ],
+      "fonts" : [
+        "AAAAAB+Helvetica-Bold",
+        "AAAAAC+HiraginoSans-W6"
+      ],
+      "label" : {
+        "origin" : [
+          5,
+          284.45008873939514
+        ],
+        "size" : [
+          50.6181640625,
+          7.5499112606048584
+        ],
+        "text" : "RA（全体図）: Relay"
+      },
+      "mediaBox" : [
+        0,
+        0,
+        595.27560000000005,
+        841.88980000000004
+      ],
+      "numbers" : [
+
+      ],
+      "paperPerCanonical" : 1,
+      "paperSize" : [
+        210,
+        297
+      ],
+      "png" : "swift-1.png",
+      "printArea" : [
+        -45,
+        -208.5,
+        210,
+        297
+      ],
+      "printAreaOnPaper" : [
+        0,
+        0,
+        210,
+        297
+      ],
+      "title" : "RA（全体図）"
+    }
+  ],
+  "scene" : "circles-overview-RA",
+  "underlay" : {
+    "file" : "synthetic.ocd",
+    "kind" : "ocad-insert",
+    "sha256" : "8237c6345deacfc76de060a0ed963f47d358bfb382d7dc60cd81da114a775f92"
+  }
+}

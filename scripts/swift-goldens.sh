@@ -33,6 +33,8 @@ usage() {
   書き出しのテストは OMSTR_GOLDEN_OUT の下の自分のフォルダに書く。フォルダに render.json があれば、
   コピーの ocad-render でそのとおりに描き、書いてある条件を確かめる。
   終わったら --out へ写し、作った元の記録 goldens-source.json を --out の根に書く。
+  記録はターゲットごとに、書き出したコミット・戻したコミット・書いたファイルを持つ。
+  --skip したターゲットは、--out に前の記録があればその記録を引き継ぐ。
   --out に同じパスのファイルがあり、--compare と同じ規則で一致するなら上書きしない。
 
   --commit <SHA>   書き出す Swift 版のコミット
@@ -44,7 +46,10 @@ usage() {
 
 比べる:
   --compare <パス> 渡したフォルダと fixtures/ を比べる。一致すれば 0、違えば違いを出して 1。
-                   PNG は解いた画素で、ほかはバイトで比べる。
+                   PNG は解いた画素で、PDF は作成日・更新日・/ID を除いたバイトで、
+                   ほかはバイトで比べる。記録はターゲットごとに、
+                   コミット・戻したコミット・ファイルの一覧を比べる。どちらかが書かなかった
+                   ターゲット（記録の skipped）は比べない。
 EOF
 }
 
@@ -57,6 +62,10 @@ relative_files() {
   (cd "$1" && find . -type f ! -path '*/.*' | sed 's|^\./||' | LC_ALL=C sort)
 }
 
+without_pdf_dates() {
+  LC_ALL=C perl -0777 -pe 's{/(CreationDate|ModDate)\s*\(D:[^)]*\)}{}g; s{/ID\s*\[\s*<[0-9A-Fa-f]*>\s*<[0-9A-Fa-f]*>\s*\]}{}g' "$1"
+}
+
 files_match() {
   local rel=$1 first=$2 second=$3
   case "$rel" in
@@ -64,6 +73,9 @@ files_match() {
       local folder=${rel%%/*}
       set -- $(png_tolerance "$folder")
       /usr/bin/swift "$png_tool" same "$first" "$second" "$1" "$2"
+      ;;
+    *.pdf)
+      cmp <(without_pdf_dates "$first") <(without_pdf_dates "$second")
       ;;
     *)
       cmp "$first" "$second"
@@ -76,11 +88,12 @@ compare_records() {
     $given[0] as $g | $expected[0] as $e |
     (($g.skipped + $e.skipped) | unique) as $skip |
     def kept(r): r.targets | with_entries(select(.key as $k | $skip | index($k) | not));
-    (if $g.commit != $e.commit then "commit: \($g.commit) / fixtures \($e.commit)" else empty end),
-    (if $g.reverts != $e.reverts then "reverts: \($g.reverts) / fixtures \($e.reverts)" else empty end),
-    (kept($g) as $a | kept($e) as $b | ($a + $b | keys[]) as $t |
-      select($a[$t] != $b[$t]) |
-      "files of \($t): \(($a[$t] // []) - ($b[$t] // [])) only here, \(($b[$t] // []) - ($a[$t] // [])) only in fixtures")
+    kept($g) as $a | kept($e) as $b | ($a + $b | keys[]) as $t |
+    (if $a[$t].commit != $b[$t].commit then "commit of \($t): \($a[$t].commit) / fixtures \($b[$t].commit)" else empty end),
+    (if $a[$t].reverts != $b[$t].reverts then "reverts of \($t): \($a[$t].reverts) / fixtures \($b[$t].reverts)" else empty end),
+    (if $a[$t].files != $b[$t].files then
+      "files of \($t): \(($a[$t].files // []) - ($b[$t].files // [])) only here, \(($b[$t].files // []) - ($a[$t].files // [])) only in fixtures"
+    else empty end)
   '
 }
 
@@ -112,7 +125,7 @@ compare_with_fixtures() {
       fi
     done < <(jq -r --slurpfile given "$given_record" '
       ($given[0].skipped) as $skip |
-      .targets | to_entries[] | select(.key as $k | $skip | index($k) | not) | .value[]' "$expected_record")
+      .targets | to_entries[] | select(.key as $k | $skip | index($k) | not) | .value.files[]' "$expected_record")
     output=$(compare_records "$given_record" "$expected_record")
     if [ -n "$output" ]; then
       echo "$output" | sed "s|^|differs: $record_name: |"
@@ -259,22 +272,23 @@ json_lines() {
   jq -R 'select(length > 0)' | jq -s .
 }
 
+reverts_json=$(printf '%s' "$reverts_full" | json_lines)
 target_map=$(for list in "$lists"/*; do
-  LC_ALL=C sort -u "$list" | json_lines | jq --arg t "$(basename "$list")" '{($t): .}'
+  LC_ALL=C sort -u "$list" | json_lines |
+    jq --arg t "$(basename "$list")" --arg commit "$commit_full" --argjson reverts "$reverts_json" \
+      '{($t): {commit: $commit, reverts: $reverts, files: .}}'
 done | jq -s 'add // {}')
 
+skip_json=$(printf '%s' "$skips" | LC_ALL=C sort -u | json_lines)
 carried='{}'
 if [ -n "$skips" ] && [ -f "$out/$record_name" ]; then
-  carried=$(jq --argjson skip "$(printf '%s' "$skips" | LC_ALL=C sort -u | json_lines)" \
-    '.targets | with_entries(select(.key as $k | $skip | index($k)))' "$out/$record_name")
+  carried=$(jq --argjson skip "$skip_json" '.targets | with_entries(select(.key as $k | $skip | index($k)))' "$out/$record_name")
 fi
 
 jq -n -S \
-  --arg commit "$commit_full" \
-  --argjson reverts "$(printf '%s' "$reverts_full" | json_lines)" \
-  --argjson skipped "$(printf '%s' "$skips" | LC_ALL=C sort -u | json_lines)" \
+  --argjson skipped "$(jq -n --argjson skip "$skip_json" --argjson carried "$carried" '$skip - ($carried | keys)')" \
   --argjson targets "$(jq -n --argjson carried "$carried" --argjson made "$target_map" '$carried + $made')" \
-  '{commit: $commit, reverts: $reverts, skipped: $skipped, targets: $targets}' > "$staging/$record_name"
+  '{skipped: $skipped, targets: $targets}' > "$staging/$record_name"
 
 mkdir -p "$out"
 while IFS= read -r rel; do

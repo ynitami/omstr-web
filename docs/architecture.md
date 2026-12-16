@@ -82,6 +82,7 @@ flowchart TD
     bench["bench"]
     canvasCheck["canvasCheck"]
     editor["editor"]
+    pdfCheck["pdfCheck"]
     projects["projects"]
     renderCheck["renderCheck"]
   end
@@ -149,6 +150,7 @@ flowchart TD
 | editor | コースを編集する画面 |
 | fonts | 日本語フォントの読み込み |
 | heavy | 重い計算を Worker に頼む口 |
+| pdfCheck | PDF を Swift 版と照らし合わせる画面 |
 | pkg | omstr-wasm から作られる、Rust を呼ぶ境目 |
 | projects | プロジェクトの一覧の画面 |
 | renderCheck | 描画を Swift 版と照らし合わせる画面 |
