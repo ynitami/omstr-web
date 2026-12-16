@@ -21,6 +21,7 @@ import {
   passageCorrection,
   runGpx,
   selectLeg,
+  sequenceElapsed,
   shiftedGpx,
   showOnMap,
   showOverview,
@@ -43,7 +44,6 @@ const PASSAGE_TOLERANCE_S = 1;
 const ELAPSED = /^\d+:\d\d$/;
 const NO_PASSAGE = "通過が取れていません";
 const OFFSET_NOTE = "線を 1 つ決めると、ずれを直せます。";
-const OFFSET_UNKNOWN = "自動（判定できなかったので量はまだ出ていません）";
 const DRAG_STEP_MM = 3;
 const PLANNED_LEG = `${expected.oneLeg.from}-${expected.oneLeg.to}`;
 
@@ -376,7 +376,8 @@ test.describe("ずれと通過の手直し", () => {
       const confirmed = await stored(page, opened);
       const fixed = expected.runPassages.passages[2];
       const offset = { rightM: 9, upM: 7 };
-      await writeRunJson(page, id, runId, { ...confirmed, offset, passages: [{ index: fixed.index, time: fixed.time }] });
+      const seen = courseLegKeys().slice(0, 2);
+      await writeRunJson(page, id, runId, { ...confirmed, offset, passages: [{ index: fixed.index, time: fixed.time }], trackSeenLegs: seen });
       await reopen(page);
       await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
       await expect(page.getByTestId("offset-state")).toHaveText("手で直した: 右に 9 m・上に 7 m");
@@ -394,7 +395,9 @@ test.describe("ずれと通過の手直し", () => {
       await waitAnalysisIdle(page);
       await confirmSequenceWithout(page, expected.removed);
       const reviewed = await stored(page, opened);
+      expect(written.trackSeenLegs).toEqual(seen);
       expect(reviewed).not.toHaveProperty("passages");
+      expect(reviewed).not.toHaveProperty("trackSeenLegs");
       expect(reviewed.offset).toEqual(offset);
       await expect(page.getByTestId("offset-state")).toHaveText("手で直した: 右に 9 m・上に 7 m");
       expect((await rowOf(page, courseLegKeys()[1])).marks).toEqual([]);
@@ -410,7 +413,7 @@ test.describe("ずれと通過の手直し", () => {
       const confirmed = await stored(page, opened);
       const old = { runVersion: confirmed.runVersion, name: confirmed.name, courseId: confirmed.courseId, addedAt: confirmed.addedAt, sequence: confirmed.sequence };
       const { offsetM } = expected.runPassages;
-      for (const json of [old, { ...old, offset: null }]) {
+      for (const json of [old, { ...old, offset: null }, { ...old, passages: null }, { ...old, trackSeenLegs: null }]) {
         await writeRunJson(page, id, runId, json);
         await reopen(page);
         await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
@@ -418,7 +421,7 @@ test.describe("ずれと通過の手直し", () => {
         await expect(page.getByTestId("offset-state")).toHaveText(offsetWords("estimated", offsetM.rightM, offsetM.upM));
         expect((await legRows(page)).map((row) => row.legKey)).toEqual(courseLegKeys());
       }
-      for (const json of [{ ...old, offset: { rightM: "5", upM: 0 } }, { ...old, passages: [{ index: -1, time: "2026-11-12T01:18:59Z" }] }]) {
+      for (const json of [{ ...old, offset: { rightM: "5", upM: 0 } }, { ...old, passages: [{ index: -1, time: "2026-11-12T01:18:59Z" }] }, { ...old, trackSeenLegs: [1] }]) {
         await writeRunJson(page, id, runId, json);
         await reopen(page);
         await expect(page.getByTestId("runs-note")).toHaveText("読めない走りが 1 本あります。");
@@ -478,9 +481,11 @@ test.describe("隣が取れていない通過と、通過が外れた区間の�
       await writeRunJson(page, id, farId, { ...(await stored(page, far)), sequence: expected.sequence.map((code) => ({ code, map: null, how: null })) });
       await reopen(page);
       await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
-      await expect(page.getByTestId("run-problem")).not.toHaveText("");
-      expect(await judgedPassages(page)).toEqual([]);
-      await expect(page.getByTestId("offset-state")).toHaveText(OFFSET_UNKNOWN);
+      await expect(page.getByTestId("run-problem")).toHaveText("");
+      await expect(page.getByTestId("untimed-notice")).toBeVisible();
+      expect((await judgedPassages(page)).map((passage) => passage.code)).toEqual(expected.sequence);
+      const farAlignment = (await judgedAlignment(page))!;
+      await expect(page.getByTestId("offset-state")).toHaveText(offsetWords(farAlignment.source, farAlignment.rightM, farAlignment.upM));
       await expect(page.getByTestId("edit-offset")).toBeEnabled();
       await expect(page.getByTestId("offset-note")).toBeHidden();
 
@@ -501,6 +506,7 @@ test.describe("隣が取れていない通過と、通過が外れた区間の�
       await page.getByTestId("decide-offset").click();
       await expectEditingMode(page, "");
       await expect(page.getByTestId("run-problem")).toHaveText("");
+      await expect(page.getByTestId("untimed-notice")).toBeHidden();
       expectPassagesNear(await judgedPassages(page), expected.runPassages.passages, "ずれを直したあと");
       const saved = (await stored(page, far)).offset;
       expect(saved, "run.json の offset").toBeDefined();
@@ -527,6 +533,112 @@ test.describe("ずれと通過の手直しの地図", () => {
       await waitAnalysisIdle(page);
       await expect(analysisRoot(page)).toHaveAttribute("data-editing", "offset");
       await expect(page.getByTestId("leg-detail")).toBeHidden();
+    } finally {
+      await window.close();
+    }
+  });
+});
+
+test.describe("並びの案のずれ、区間タイムの出ない走り、見た区間の残し方", () => {
+  test("手でずれを直したあと並びを確かめ直すと、手のずれを当てた並びの案になる", async ({ playwright, browserName }) => {
+    const window = await launchProjects(playwright, browserName, "analysis-corrections-review-offset");
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      const id = await importAnalysisProject(window.page);
+      const page = await openAnalysis(window, id);
+      await addGpx(page, expected.courseId, `${expected.runName}.gpx`, runGpx);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "sequence");
+      const original = await sequenceElapsed(page);
+      const [originalId] = await storedRunIds(page, id);
+
+      await addGpx(page, expected.courseId, "shifted.gpx", shiftedGpx);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "sequence");
+      const automatic = await sequenceElapsed(page);
+      const near = (proposal: typeof original) =>
+        proposal.length === original.length &&
+        proposal.every((control, index) => control.code === original[index].code && control.how === original[index].how && Math.abs(control.elapsedS - original[index].elapsedS) <= PASSAGE_TOLERANCE_S);
+      expect(near(automatic), "自動のずれでは案の時刻が外れる").toBe(false);
+      await confirmSequenceWithout(page, expected.removed);
+      const shiftedId = (await storedRunIds(page, id)).find((runId) => runId !== originalId)!;
+      const shifted = { window, page, id, runId: shiftedId };
+
+      const target = { rightM: expected.runPassages.offsetM.rightM - expected.shifted.shiftM.rightM, upM: expected.runPassages.offsetM.upM - expected.shifted.shiftM.upM };
+      await writeRunJson(page, id, shiftedId, { ...(await stored(page, shifted)), offset: target });
+      await reopen(page);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
+      await expect(page.getByTestId("offset-state")).toHaveText(offsetWords("manual", target.rightM, target.upM));
+
+      await page.getByTestId("review-sequence").click();
+      await waitAnalysisIdle(page);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "sequence");
+      const reviewed = await sequenceElapsed(page);
+      expect(near(reviewed), `手のずれを当てた案 ${JSON.stringify(reviewed)} と元の走りの案 ${JSON.stringify(original)}`).toBe(true);
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("区間タイムが 1 つも出ない走りでも、知らせと通過の一覧とずれの行を出し、一覧のコントロールから通過を直せる", async ({ playwright, browserName }) => {
+    const opened = await openWith(playwright, browserName, "analysis-corrections-untimed", farGpx, expected.far.gpx);
+    const { page, window, id, runId } = opened;
+    try {
+      const problems = collectPageProblems(page);
+      await writeRunJson(page, id, runId, { ...(await stored(page, opened)), sequence: expected.sequence.map((code) => ({ code, map: null, how: null })) });
+      await reopen(page);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
+      await expect(page.getByTestId("run-problem")).toHaveText("");
+      await expect(page.getByTestId("untimed-notice")).toBeVisible();
+      await expect(page.getByTestId("offset-row")).toBeVisible();
+      const alignment = (await judgedAlignment(page))!;
+      await expect(page.getByTestId("offset-state")).toHaveText(offsetWords(alignment.source, alignment.rightM, alignment.upM));
+      for (const leg of await legRows(page)) expect(leg.timeS, leg.legKey).toBeNull();
+
+      const passages = await judgedPassages(page);
+      expect(passages.map((passage) => passage.code)).toEqual(expected.sequence);
+      const rows = page.getByTestId("passage-row");
+      await expect(rows).toHaveCount(expected.sequence.length);
+      const stateOf = (passage: JudgedPassage) => (passage.source === "detected" ? (passage.suspect ? "suspect" : "detected") : passage.source);
+      expect(await rows.evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.state))).toEqual(passages.map(stateOf));
+
+      const { code, index } = expected.missed;
+      await page.locator(`[data-testid=passage-row][data-index="${index}"]`).click();
+      await expect(page.getByTestId("control-heading")).toHaveText(`${code} の通過`);
+      await expect(page.locator(`[data-testid=passage-notice][data-index="${index}"]`)).toBeVisible();
+      await enterPassageEditing(page, index);
+      const correction = (await passageCorrection(page))!;
+      expect(await trackLegs(page)).toEqual(correction.legKeys);
+      const picked = await clickWindowPointNear(page, controlAt(code));
+      await expectEditingMode(page, "");
+      expect((await stored(page, opened)).passages).toEqual([{ index, time: picked.time }]);
+      const fixed = (await judgedPassages(page))[index];
+      expect([fixed.source, fixed.time]).toEqual(["manual", picked.time]);
+      await expect(page.getByTestId("control-heading")).toHaveText(`${code} の通過`);
+      await expect(page.getByTestId("passage-state")).toHaveText(`${code} の通過: 手で直した`);
+      expect(problems).toEqual([]);
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("通過を直す場面で見た区間は run.json に残り、読み直してから線を決めても軌跡を見て決めた（trackHidden: false）になる", async ({ playwright, browserName }) => {
+    const opened = await openConfirmed(playwright, browserName, "analysis-corrections-seen-reopened");
+    const { page, window, id } = opened;
+    try {
+      const keys = courseLegKeys();
+      const index = 2;
+      const [before, after, away] = [keys[index - 1], keys[index], keys[index + 2]];
+      await selectLeg(page, before);
+      await enterPassageEditing(page, index);
+      await page.getByTestId("cancel-passage").click();
+      await expectEditingMode(page, "");
+      expect((await stored(page, opened)).trackSeenLegs).toEqual([before, after]);
+
+      await reopen(page);
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
+      for (const legKey of [before, after, away]) await chooseCandidate(page, legKey, firstCandidateOf(legKey));
+      const legs = (await storedPlan(page, id))!.legs;
+      const hidden = (legKey: string) => legs.find((leg) => `${leg.from as string}-${leg.to as string}` === legKey)?.trackHidden;
+      expect([hidden(before), hidden(after), hidden(away)]).toEqual([false, false, true]);
     } finally {
       await window.close();
     }

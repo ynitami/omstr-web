@@ -142,6 +142,12 @@ export async function sequenceCodes(page: Page): Promise<{ code: string; how: st
   );
 }
 
+export async function sequenceElapsed(page: Page): Promise<{ code: string; how: string; elapsedS: number }[]> {
+  return page.getByTestId("sequence-row").evaluateAll((rows) =>
+    rows.map((row) => ({ code: (row as HTMLElement).dataset.code!, how: (row as HTMLElement).dataset.how!, elapsedS: Number((row as HTMLElement).dataset.elapsedS) })),
+  );
+}
+
 export async function confirmSequenceWithout(page: Page, removed: string): Promise<void> {
   await page.locator(`[data-testid=sequence-row][data-code="${removed}"] [data-testid=sequence-keep]`).uncheck();
   await page.getByTestId("confirm-sequence").click();
@@ -369,6 +375,7 @@ export type StoredRunJson = {
   sequence: { code: string; map: unknown; how: unknown }[] | null;
   offset?: OffsetM | null;
   passages?: { index: number; time: string }[];
+  trackSeenLegs?: string[];
 };
 
 export async function storedRunJson(page: Page, projectId: string, runId: string): Promise<StoredRunJson> {
