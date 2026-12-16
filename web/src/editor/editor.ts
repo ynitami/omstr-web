@@ -187,6 +187,7 @@ export class Editor {
         reset: () => this.change((session) => session.reset_print_area()),
         stepCell: (larger) => this.change((session) => session.step_description_cell(larger)),
         removeDescriptions: () => this.change((session) => session.remove_descriptions()),
+        toggleInfo: (topic) => this.toggleInfo(topic),
       }),
       splits: splitsPageView({
         openForks: () => this.showPage("forks"),
@@ -197,6 +198,7 @@ export class Editor {
         openTarget: (range, index) => this.change((session) => session.open_split_print_target(range, index)),
         arrange: () => this.change((session) => session.arrange_unplaced_split_ranges()),
         showSheets: () => this.change((session) => session.show_sheets_of_stage_four()),
+        toggleInfo: (topic) => this.toggleInfo(topic),
       }),
       controls: controlsPageView(coursePages),
       courseSettings: courseSettingsPageView(coursePages),

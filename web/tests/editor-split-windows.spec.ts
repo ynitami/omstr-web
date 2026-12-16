@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { screenOf } from "./support/screens.ts";
 import { committedProject, drawn, enterStage, launchWithProject, mapState } from "./support/mapPage.ts";
 import { openSheetsPage, sheetsOf, type WindowSpec } from "./support/sheetPage.ts";
 import { chooseCourse, openSplitsPage, splitProject, undo, undoName, type SplitCourseSpec } from "./support/splits.ts";
@@ -91,6 +92,7 @@ test.describe("分割範囲の窓", () => {
       await pane.getByTestId("window-row-2").click();
       await drawn(pane);
       await expect(pane.getByTestId("window-range")).toHaveCount(1);
+      await screenOf(pane, `${browserName}-split-range-window`, pane.getByTestId("map-area"), pane.getByTestId("window-range"));
       await pane.getByTestId("show-map").click();
       await drawn(pane);
       expect((await mapState(pane)).paper).toBe(false);
@@ -101,7 +103,7 @@ test.describe("分割範囲の窓", () => {
         await drawn(pane);
         await pane.getByTestId("show-map").click();
         await drawn(pane);
-        const selected = (await pane.evaluate(() => window.omstrEditorTesting!.windowTags())).filter((tag) => tag.selected);
+        const selected = (await pane.evaluate(() => window.omstrEditorProbe!.windowTags())).filter((tag) => tag.selected);
         labels.push(...selected.map((tag) => tag.text));
       }
       expect(labels).toEqual(["フリップ 2 枚・窓 1・分割範囲 1・0°・記号に合わせる", "フリップ 2 枚・窓 2・分割範囲 2・0°・記号に合わせる", "フリップ 2 枚・窓 3・0°・記号に合わせる"]);

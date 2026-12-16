@@ -186,6 +186,7 @@ export function mapSymbolsPageView(actions: MapSymbolsActions): MapSymbolsPageCo
     return box;
   };
 
+  let copySheetShown = false;
   const copySheet = (page: MapSymbolsPageJson, explanation: string): HTMLElement => {
     const sheet = document.createElement("div");
     sheet.className = "copy-sheet";
@@ -332,6 +333,9 @@ export function mapSymbolsPageView(actions: MapSymbolsActions): MapSymbolsPageCo
       searchField.setSelectionRange(searchField.value.length, searchField.value.length);
     }
     if (hadTreeFocus) body.querySelector<HTMLElement>('[data-testid="symbol-tree-keys"]')?.focus();
+    const sheet = body.querySelector<HTMLElement>(".copy-sheet");
+    if (sheet && !copySheetShown) sheet.scrollIntoView({ block: "nearest" });
+    copySheetShown = sheet !== null;
   };
 
   return {

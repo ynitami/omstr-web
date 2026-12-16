@@ -49,7 +49,6 @@ export function editorTesting(editor: Editor) {
     mapStrip: (centre: MapPoint, width: number, height: number) => mapStrip(editor, centre, width, height),
     labelWidth: (label: string) => naturalLabelWidth(label),
     fitRect: () => Array.from(editor.session.fit_rect()),
-    windowTags: () => windowTagsOf(editor.session, editor.view.canvasView.pointsPerMm),
     frames: () => Number(document.body.dataset.frames ?? "0"),
     report: () => editor.report,
     saveNow: () => editor.saveNow(),
@@ -88,6 +87,7 @@ export function editorTesting(editor: Editor) {
 export function editorProbe(project: ProjectSession, editor: Editor, costs: FrameCosts) {
   return {
     frameCosts: () => costs.taken(),
+    windowTags: () => windowTagsOf(editor.session, editor.view.canvasView.pointsPerMm),
     frameWorks: () => costs.works(),
     resetFrameCosts: () => costs.reset(),
     paintedClips: () => costs.paintedClips(),

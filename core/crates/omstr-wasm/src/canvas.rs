@@ -17,7 +17,7 @@ use omstr_export::canvas_tags::{map_window_tags, split_tags, BundledTagFont};
 use omstr_edit::map_press::Gesture;
 use omstr_export::canvas_overlay::{canvas_overlay, FillRule, MovedGapEnd, OverlayInputs, OverlayItem, OverlayPart, OverlayStroke, Rgba, HIGHLIGHT, PRINT_AREA_BORDER, PRINT_AREA_DASH};
 use omstr_export::paper_notice_tags::paper_notice_tags;
-use omstr_edit::sheet_notices::{sheet_notices, SheetNotice, SheetNoticeContext};
+use omstr_edit::sheet_notices::{sheet_notices_with, SheetNotice, SheetNoticeContext};
 use omstr_model::sheet::{SheetID, SheetWindowID};
 use omstr_model::sheet_title::TitleMeasures;
 use omstr_model::symbology::CourseSymbolCatalog;
@@ -364,7 +364,7 @@ impl CanvasSession {
 
     fn sheet_notices(&self) -> Vec<SheetNotice> {
         let context = SheetNoticeContext { library: &self.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
-        sheet_notices(self.state.event(), Some(&self.underlay_north_line_symbols()), &context)
+        sheet_notices_with(self.state.event(), Some(&self.underlay_north_line_symbols()), &context, &|sheet| self.state.window_layouts(sheet))
     }
 
     pub(crate) fn hit_report(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {

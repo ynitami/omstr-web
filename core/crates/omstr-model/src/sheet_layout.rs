@@ -4,7 +4,7 @@ use omstr_path::{AffineTransform, Path, Point, Rect};
 
 use crate::course_layout::{CourseLayout, LayoutItem, LayoutOwner, LayoutShape};
 use crate::course_mask::MaskShape;
-use crate::event::{AngleGap, Course, CourseControl, CourseElement, Event, LegSegment};
+use crate::event::{AngleGap, Course, CourseControl, CourseElement, CourseID, Event, LegSegment};
 use crate::forking::{Branch, Fork};
 use crate::primitives::MapPoint;
 use crate::rects::{rect_applying, rect_center, rect_intersection};
@@ -152,6 +152,13 @@ impl SheetGeometry {
 pub enum WindowSizing {
     Fitted,
     Manual,
+}
+
+pub struct PivotLayoutRequest<'r, 'a> {
+    pub course: &'r CourseID,
+    pub range: Option<&'r SplitRange>,
+    pub rotation_degrees: f64,
+    pub compute: &'r dyn Fn() -> Option<CourseLayout<'a>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -530,6 +537,17 @@ impl Event {
         paper: SheetPaper,
         catalog: &'a CourseSymbolCatalog,
     ) -> Option<SheetWindowLayout<'a>> {
+        self.window_layout_reusing(window, number, paper, catalog, &|request| (request.compute)())
+    }
+
+    pub fn window_layout_reusing<'a>(
+        &self,
+        window: &SheetWindow,
+        number: usize,
+        paper: SheetPaper,
+        catalog: &'a CourseSymbolCatalog,
+        pivot_layouts: &dyn Fn(PivotLayoutRequest<'_, 'a>) -> Option<CourseLayout<'a>>,
+    ) -> Option<SheetWindowLayout<'a>> {
         let course = self.course(&window.course)?;
         let (paper_width, paper_height) = paper.millimetres();
         let range = if course.has_forking_elements() { None } else { course.split_range(window.range.as_ref()) };
@@ -544,11 +562,14 @@ impl Event {
         let mut pivot_layout: Option<CourseLayout<'a>> = None;
         let mut enclosure: Option<Enclosure> = None;
         if let Some(pivot) = pivot {
-            let turned = self.rotated_copy(pivot.into(), theta);
-            pivot_layout = turned.course(&course.id).and_then(|turned_course| match &range {
-                Some(range) => turned.split_range_layout_with(range, turned_course, catalog).ok(),
-                None => turned.layout_with(turned_course, catalog).ok(),
-            });
+            let compute = || {
+                let turned = self.rotated_copy(pivot.into(), theta);
+                turned.course(&course.id).and_then(|turned_course| match &range {
+                    Some(range) => turned.split_range_layout_with(range, turned_course, catalog).ok(),
+                    None => turned.layout_with(turned_course, catalog).ok(),
+                })
+            };
+            pivot_layout = pivot_layouts(PivotLayoutRequest { course: &course.id, range: range.as_ref(), rotation_degrees: theta, compute: &compute });
             if let Some(layout) = &pivot_layout {
                 let enclosed: Vec<&LayoutItem> = layout.items.iter().filter(|item| !item.is_special()).collect();
                 enclosure = Enclosure::new(&enclosed, window.shape);
@@ -626,11 +647,20 @@ impl Event {
     }
 
     pub fn window_layouts<'a>(&self, sheet: &PrintSheet, catalog: &'a CourseSymbolCatalog) -> Vec<SheetWindowLayout<'a>> {
+        self.window_layouts_reusing(sheet, catalog, &|request| (request.compute)())
+    }
+
+    pub fn window_layouts_reusing<'a>(
+        &self,
+        sheet: &PrintSheet,
+        catalog: &'a CourseSymbolCatalog,
+        pivot_layouts: &dyn Fn(PivotLayoutRequest<'_, 'a>) -> Option<CourseLayout<'a>>,
+    ) -> Vec<SheetWindowLayout<'a>> {
         sheet
             .windows
             .iter()
             .enumerate()
-            .filter_map(|(offset, window)| self.window_layout(window, offset + 1, sheet.paper, catalog))
+            .filter_map(|(offset, window)| self.window_layout_reusing(window, offset + 1, sheet.paper, catalog, pivot_layouts))
             .collect()
     }
 }

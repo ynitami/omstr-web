@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { screenOf } from "./support/screens.ts";
 import { clickMap, closeCard, committedProject, drawn, enterStage, launchWithProject, mapState, moveCardOffTheMap } from "./support/mapPage.ts";
 import { sheetsOf } from "./support/sheetPage.ts";
 import { chooseCourse, EXCHANGE, FLIP, openSplitsPage, spot, splitProject, storedSplit, storedSplits, undo, undoName, type SplitCourseSpec } from "./support/splits.ts";
@@ -42,6 +43,7 @@ test.describe("分割範囲", () => {
       expect((await mapState(pane)).undo.count).toBe(before + 1);
       expect(await storedSplit(pane, "flip-b")).toEqual({ numbering: "continuing", startMark: "start" });
       await expect(pane.getByTestId("card-split-explanation")).toHaveText("このコースだけの設定です。この後は分割範囲 2 で、印と番号は「分割範囲」で決めます");
+      await screenOf(pane, `${browserName}-split-card`, pane.getByTestId("card-split"), pane.getByTestId("card-split-explanation"));
       await pane.getByTestId("card-split-detail").click();
       await drawn(pane);
       expect((await mapState(pane)).page.name).toBe("splits");
@@ -237,6 +239,7 @@ test.describe("分割範囲", () => {
       await expect(pane.getByTestId("splits-unplaced-2")).toHaveText("どのシートにも無い");
       await expect(pane.getByTestId("splits-arrange")).toHaveText("残りを新しいシートに並べる");
       await expect(pane.getByTestId("splits-stage-four")).toHaveCount(0);
+      await screenOf(pane, `${browserName}-splits-page`, pane.getByTestId("splits-ranges"));
       await pane.getByTestId("splits-target-1-フリップ 2 枚・窓 2").click();
       await drawn(pane);
       const state = await mapState(pane);
@@ -312,6 +315,7 @@ test.describe("分割範囲", () => {
       const marks = await pane.locator("[data-testid=control-list] > [data-testid^=control-list-]").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.testid));
       expect(marks).toEqual(["control-list-split-2", "control-list-insertion"]);
       await expect(pane.getByTestId("control-list-split-2")).toHaveText("分割範囲 2");
+      await screenOf(pane, `${browserName}-split-tags-and-control-list`, pane.getByTestId("map-area"), pane.getByTestId("control-list-split-2"));
       await expect(pane.getByTestId("control-list-insertion")).toHaveAttribute("title", "次に足す位置: 32 の後（分割範囲 2 の始め）");
       await pane.getByTestId("control-row-flip-c").click();
       await drawn(pane);

@@ -144,9 +144,8 @@ impl CanvasSession {
 
     fn open_sheet_view(&self, sheet: &PrintSheet, shown: &[SheetNotice]) -> OpenSheetView {
         let state = &self.state;
-        let catalog = CourseSymbolCatalog::isom2017_2();
         let noticed = state.windows_with_notices(&sheet.id, shown);
-        let layouts = state.event().window_layouts(sheet, catalog);
+        let layouts = state.window_layouts(sheet);
         let windows = sheet
             .windows
             .iter()

@@ -130,7 +130,7 @@ impl DocumentState {
             .sheets
             .iter()
             .flat_map(|sheet| {
-                self.event.window_layouts(sheet, catalog()).into_iter().filter(|layout| &layout.window.course == course).map(|layout| MapWindowMark {
+                self.window_layouts(sheet).into_iter().filter(|layout| &layout.window.course == course).map(|layout| MapWindowMark {
                     sheet: sheet.id.clone(),
                     selected: Some(&sheet.id) == self.open_sheet_id.as_ref() && Some(&layout.window.id) == self.selected_window.as_ref(),
                     layout,

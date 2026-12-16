@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { screenOf } from "./support/screens.ts";
 import { clickMap, committedProject, drawn, launchWithProject, mapState } from "./support/mapPage.ts";
 import { clickPaper, dragPaper, openSheetOnPaper, paperProject, sheetsOf, type PaperPoint } from "./support/sheetPage.ts";
 
@@ -67,6 +68,7 @@ test.describe("紙で見る画面", () => {
       const state = await mapState(pane);
       expect(state.selectedWindow).toBe("window-b");
       expect(state.course).toBe("b");
+      await screenOf(pane, `${browserName}-paper-window-selected`, pane.getByTestId("map-area"), pane.getByTestId("selected-window"));
       const moved = (await windowOf(pane, "window-b"))!.paperCenter;
       expect(moved.x).toBeCloseTo(210, 0);
       expect(moved.y).toBeCloseTo(120, 0);
@@ -91,6 +93,7 @@ test.describe("紙で見る画面", () => {
       expect(turned.paperCenter).toEqual({ x: 70, y: 100 });
       expect((await mapState(pane)).undo.name).toBe("窓を回す");
       await expect(pane.getByTestId("window-rotation")).toHaveValue("75");
+      await screenOf(pane, `${browserName}-paper-window-turned`, pane.getByTestId("map-area"));
     } finally {
       await projects.close();
     }
@@ -198,6 +201,7 @@ test.describe("紙で見る画面", () => {
       const state = await mapState(pane);
       expect(state.status.lines.join("")).toContain("「紙 A」の窓を足します");
       expect(state.legend).toEqual([{ gesture: "紙を押す", effect: "窓を足す" }, { gesture: "窓を押す", effect: "選ぶ" }]);
+      await screenOf(pane, `${browserName}-paper-window-tool`, pane.getByTestId("dock-area"));
       await press(pane, "Escape");
       expect((await mapState(pane)).legend).toEqual([
         { gesture: "窓を引く", effect: "動かす" },
@@ -205,6 +209,7 @@ test.describe("紙で見る画面", () => {
         { gesture: "矢印", effect: "1 mm 動かす（⇧ 10 mm）" },
         { gesture: "空いた所を引く", effect: "紙を動かす" },
       ]);
+      await screenOf(pane, `${browserName}-paper-legend`, pane.getByTestId("dock-legend"));
       await pane.getByTestId("show-map").click();
       await drawn(pane);
       expect((await mapState(pane)).legend).toEqual([

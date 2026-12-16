@@ -87,9 +87,9 @@
       .paper-map-dialog .paper-map-title { font-weight: 700; }
       .paper-map-dialog input { width: 96px; }
       .paper-map-dialog .button-row { display: flex; justify-content: flex-end; gap: 8px; }
-      .info { position: relative; display: inline-flex; }
+      .info { display: inline-flex; }
       .info-button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 12px; }
-      .info-note { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: 260px; max-width: calc(100vw - 16px); padding: 12px; background: var(--background); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); font-size: 13px; color: var(--text); }
+      .info-note { position: absolute; left: 8px; right: 8px; margin-top: 22px; z-index: 6; box-sizing: border-box; padding: 12px; background: var(--background); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); font-size: 13px; color: var(--text); }
       .caption-note { font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
       .control-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
       .control-list-header, .control-row-line { display: flex; align-items: center; gap: 4px; padding: 0 4px; min-width: 0; }
@@ -288,7 +288,7 @@
       .page-header h2 { margin: 0; font-size: 15px; line-height: 44px; }
       .page-header .page-actions { margin-left: auto; align-self: center; }
       .page-header .reach { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .page-scroll { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+      .page-scroll { position: relative; flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
       .message { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 6px; border: 1px solid #d4d4d8; background: #f2f2f4; color: rgb(0 0 0 / 0.88); font-size: 12px; }
       .message[data-kind="failure"] { border-color: #f2b8b8; background: #fdecec; }
       .message p { margin: 0; flex: 1; }

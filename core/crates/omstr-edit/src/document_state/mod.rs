@@ -44,7 +44,8 @@ use omstr_model::event::{Course, CourseID, Event};
 use omstr_model::print_page::PrintPage;
 use omstr_model::forking::ForkID;
 use omstr_model::course_mask::{MaskEditID, MaskSectionID};
-use omstr_model::sheet::{SheetID, SheetWindowID};
+use omstr_model::sheet::{PrintSheet, SheetID, SheetWindowID};
+use omstr_model::sheet_layout::SheetWindowLayout;
 use omstr_model::primitives::MapPoint;
 use omstr_model::symbology::DescriptionColumn;
 use omstr_model::variations::Variation;
@@ -219,6 +220,10 @@ impl DocumentState {
 
     pub fn print_page(&self, course: &Course) -> Option<PrintPage> {
         self.layouts.print_page(&self.event, course)
+    }
+
+    pub fn window_layouts(&self, sheet: &PrintSheet) -> Vec<SheetWindowLayout<'static>> {
+        self.layouts.window_layouts(&self.event, sheet)
     }
 
     pub fn replace_kept_layouts(&mut self, layouts: CourseLayouts) -> CourseLayouts {

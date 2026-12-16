@@ -1,4 +1,4 @@
-import { button, formRow, muted, pageBox, rowMenu, sectionCaption } from "./pageForm";
+import { button, formRow, infoButton, muted, pageBox, rowMenu, sectionCaption, type InfoState } from "./pageForm";
 import type { PageView } from "./sidebar";
 import type { EditorStateJson, SplitChoiceJson, SplitPointJson, SplitRangeMarkJson, SplitRangeRowJson, SplitsPageJson } from "./wasmTypes";
 
@@ -11,6 +11,7 @@ export type SplitsActions = {
   openTarget(range: number, index: number): void;
   arrange(): void;
   showSheets(): void;
+  toggleInfo(topic: string): void;
 };
 
 type RangesPage = Extract<SplitsPageJson, { kind: "ranges" }>;
@@ -65,7 +66,7 @@ function rangeRow(row: SplitRangeRowJson, unplacedColor: string, actions: Splits
   return box;
 }
 
-function rangeSection(page: RangesPage, actions: SplitsActions): HTMLElement {
+function rangeSection(page: RangesPage, info: InfoState, actions: SplitsActions): HTMLElement {
   const count = Object.assign(document.createElement("span"), { className: "caption-note", textContent: String(page.ranges.length) });
   const arrange = button(page.arrangeTitle, "splits-arrange", () => actions.arrange());
   arrange.disabled = !page.arrangeEnabled;
@@ -76,7 +77,7 @@ function rangeSection(page: RangesPage, actions: SplitsActions): HTMLElement {
   if (page.toStageFour) buttons.append(linkButton("シートを開く →", "splits-stage-four", () => actions.showSheets()));
   return pageBox(
     { testid: "splits-ranges" },
-    sectionCaption("分割範囲", count),
+    sectionCaption("分割範囲", infoButton("splits", info, (topic) => actions.toggleInfo(topic)), count),
     muted(page.summary, "splits-summary"),
     ...page.ranges.map((row) => rangeRow(row, page.unplacedColor, actions)),
     buttons,
@@ -114,9 +115,10 @@ export function splitsPageView(actions: SplitsActions): PageView {
       shown = "";
       return body.replaceChildren();
     }
-    const key = JSON.stringify(page);
+    const key = JSON.stringify([page, state.page.openInfo]);
     if (key === shown && body.childElementCount > 0) return;
     shown = key;
+    const info = { openInfo: state.page.openInfo, infoText: state.page.infoText };
     switch (page.kind) {
       case "forked": {
         const reason = Object.assign(document.createElement("p"), { textContent: page.reason });
@@ -128,7 +130,7 @@ export function splitsPageView(actions: SplitsActions): PageView {
           pageBox({}, muted("コントロールのカードの「ここでコースを分ける」で、コースをいくつかの分割範囲に分けます。分割範囲は段階 4 のシートの窓に入れて刷ります。", "splits-empty")),
         );
       case "ranges":
-        return body.replaceChildren(rangeSection(page, actions), ...page.points.map((point) => pointEditor(point, actions)));
+        return body.replaceChildren(rangeSection(page, info, actions), ...page.points.map((point) => pointEditor(point, actions)));
     }
   };
 }

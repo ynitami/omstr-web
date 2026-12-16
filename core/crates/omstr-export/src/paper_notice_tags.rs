@@ -8,7 +8,6 @@ use omstr_edit::sheet_paper_press::SheetDial;
 use omstr_model::sheet::{PrintSheet, SheetWindowID};
 use omstr_model::sheet_layout::{SheetGeometry, SheetWindowLayout};
 use omstr_model::sheet_title::{SheetTitle, TitleMeasures};
-use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_path::{Point, Rect};
 use omstr_text::FontLibrary;
 
@@ -106,7 +105,7 @@ pub fn paper_notice_tags(
 ) -> Result<Vec<PaperNoticeTag>, MissingGlyphs> {
     let Some(sheet) = state.open_sheet() else { return Ok(Vec::new()) };
     let canvas = PaperCanvas::new(sheet, points_per_mm);
-    let layouts = state.event().window_layouts(sheet, CourseSymbolCatalog::isom2017_2());
+    let layouts = state.window_layouts(sheet);
     let badges: Vec<Rect> = layouts.iter().map(|layout| canvas.rect(&layout.badge_outline(sheet.draws_cut_lines).bounds())).collect();
     let title: Vec<Rect> =
         if sheet.draws_title { vec![canvas.rect(&SheetTitle::layout(state.event(), sheet, title_fonts, title_measures).bounds)] } else { Vec::new() };

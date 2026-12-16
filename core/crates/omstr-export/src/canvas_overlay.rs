@@ -18,7 +18,6 @@ use omstr_text::{BundledFace, FontLibrary, LineLayout};
 use omstr_edit::sheet_notices::SheetNotice;
 use omstr_model::sheet_layout::SheetGeometry;
 use omstr_model::sheet_title::TitleMeasures;
-use omstr_model::symbology::CourseSymbolCatalog;
 
 use crate::canvas_hits::print_frame;
 use crate::paper_notice_tags::{paper_notice_tags, tag_rect, PaperCanvas, SelectedWindowMarks};
@@ -802,7 +801,7 @@ pub fn paper_fit_rect(state: &DocumentState) -> Option<Rect> {
     let geometry = SheetGeometry::new(sheet.paper);
     let pdf_from_paper = geometry.pdf_from_paper();
     let paper = Rect::new(0.0, 0.0, geometry.paper_size.width, geometry.paper_size.height);
-    let outlines = state.event().window_layouts(sheet, CourseSymbolCatalog::isom2017_2()).into_iter().filter_map(|layout| layout.outer_outline(sheet.draws_cut_lines).path().transformed(&pdf_from_paper).bounding_box());
+    let outlines = state.window_layouts(sheet).into_iter().filter_map(|layout| layout.outer_outline(sheet.draws_cut_lines).path().transformed(&pdf_from_paper).bounding_box());
     Some(outlines.fold(paper, |rect, bounds| rect.union(&bounds)))
 }
 
@@ -816,7 +815,7 @@ pub fn paper_overlay(state: &DocumentState, inputs: &OverlayInputs) -> Result<Ve
         item("paper", vec![OverlayPart::Map(rect_path(paper))], filled(WHITE), None),
         item("clearance", vec![OverlayPart::Map(rect_path(geometry.clearance_rect()).transformed(&pdf_from_paper))], None, stroke(CLEARANCE_COLOR, 0.5)),
     ];
-    let layouts = state.event().window_layouts(sheet, CourseSymbolCatalog::isom2017_2());
+    let layouts = state.window_layouts(sheet);
     for layout in &layouts {
         let outer = layout.outer_outline(sheet.draws_cut_lines).path().transformed(&pdf_from_paper);
         let Some(bounds) = outer.bounding_box() else { continue };

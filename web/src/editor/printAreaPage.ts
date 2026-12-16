@@ -1,4 +1,4 @@
-import { button, formRow, muted, noticeLine, pageBox, sectionCaption, segmented } from "./pageForm";
+import { button, formRow, infoButton, muted, noticeLine, pageBox, sectionCaption, segmented, type InfoState } from "./pageForm";
 import type { PageView } from "./sidebar";
 import type { DescriptionTableJson, EditorStateJson, PrintFrameJson } from "./wasmTypes";
 
@@ -8,6 +8,7 @@ export type PrintAreaActions = {
   reset(): void;
   stepCell(larger: boolean): void;
   removeDescriptions(): void;
+  toggleInfo(topic: string): void;
 };
 
 function framePanel(frame: PrintFrameJson, actions: PrintAreaActions): HTMLElement {
@@ -31,8 +32,8 @@ function framePanel(frame: PrintFrameJson, actions: PrintAreaActions): HTMLEleme
   return pageBox({ testid: "print-area-panel" }, ...parts);
 }
 
-function descriptionPanel(description: DescriptionTableJson, actions: PrintAreaActions): HTMLElement {
-  const parts: HTMLElement[] = [sectionCaption("定義表"), muted(description.summary, "description-summary")];
+function descriptionPanel(description: DescriptionTableJson, info: InfoState, actions: PrintAreaActions): HTMLElement {
+  const parts: HTMLElement[] = [sectionCaption("定義表", infoButton("description-table", info, (topic) => actions.toggleInfo(topic))), muted(description.summary, "description-summary")];
   if (description.cell !== null) {
     const smaller = button("−", "description-cell-smaller", () => actions.stepCell(false));
     smaller.disabled = !description.canShrink;
@@ -58,12 +59,13 @@ export function printAreaPageView(actions: PrintAreaActions): PageView {
       shown = "";
       return body.replaceChildren();
     }
-    const key = JSON.stringify(page);
+    const key = JSON.stringify([page, state.page.openInfo]);
     if (key === shown && body.childElementCount > 0) return;
     shown = key;
+    const info = { openInfo: state.page.openInfo, infoText: state.page.infoText };
     const parts: HTMLElement[] = [];
     if (page.frame !== null) parts.push(framePanel(page.frame, actions));
-    parts.push(descriptionPanel(page.description, actions));
+    parts.push(descriptionPanel(page.description, info, actions));
     body.replaceChildren(...parts);
   };
 }

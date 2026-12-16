@@ -100,7 +100,16 @@ pub struct SheetNoticeContext<'a> {
 }
 
 pub fn sheet_notices(event: &Event, north_lines: Option<&UnderlayNorthLineSymbols>, context: &SheetNoticeContext) -> Vec<SheetNotice> {
-    event.sheets.iter().flat_map(|sheet| sheet_notices_for(event, sheet, north_lines, context)).collect()
+    sheet_notices_with(event, north_lines, context, &|sheet| event.window_layouts(sheet, context.catalog))
+}
+
+pub fn sheet_notices_with<'a>(
+    event: &Event,
+    north_lines: Option<&UnderlayNorthLineSymbols>,
+    context: &SheetNoticeContext,
+    layouts_of: &dyn Fn(&PrintSheet) -> Vec<SheetWindowLayout<'a>>,
+) -> Vec<SheetNotice> {
+    event.sheets.iter().flat_map(|sheet| sheet_notices_of_layouts(event, sheet, &layouts_of(sheet), north_lines, context)).collect()
 }
 
 pub fn sheet_notices_for(
@@ -109,7 +118,16 @@ pub fn sheet_notices_for(
     north_lines: Option<&UnderlayNorthLineSymbols>,
     context: &SheetNoticeContext,
 ) -> Vec<SheetNotice> {
-    let layouts = event.window_layouts(sheet, context.catalog);
+    sheet_notices_of_layouts(event, sheet, &event.window_layouts(sheet, context.catalog), north_lines, context)
+}
+
+fn sheet_notices_of_layouts(
+    event: &Event,
+    sheet: &PrintSheet,
+    layouts: &[SheetWindowLayout],
+    north_lines: Option<&UnderlayNorthLineSymbols>,
+    context: &SheetNoticeContext,
+) -> Vec<SheetNotice> {
     let geometry = SheetGeometry::new(sheet.paper);
     let clearance = geometry.clearance_rect().inset_by(-SHEET_NOTICE_TOLERANCE, -SHEET_NOTICE_TOLERANCE);
     let title = sheet.draws_title.then(|| SheetTitle::layout(event, sheet, context.library, context.measures).bounds);

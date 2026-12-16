@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { screenOf } from "./support/screens.ts";
 import { committedProject, drawn, launchWithProject, mapState, syntheticEvent } from "./support/mapPage.ts";
 import { openSheetOnPaper, openSheetsPage, PAPER_CONTROLS, PAPER_COURSES, paperProject, sheetsOf } from "./support/sheetPage.ts";
 
@@ -68,6 +69,7 @@ test.describe("シートのページ", () => {
       await drawn(pane);
       await pane.getByTestId("window-menu").click();
       await expect(pane.locator(".row-menu[open] [role=menuitem]")).toHaveText(["上へ", "下へ", "窓を消す"]);
+      await screenOf(pane, `${browserName}-sheet-window-menu`, pane.locator(".row-menu[open] .row-menu-items"));
       expect(await pane.locator(".row-menu[open] [role=menuitem]").evaluateAll((items) => items.map((item) => !(item as HTMLButtonElement).disabled))).toEqual([false, true, true]);
       await pane.getByTestId("window-menu").click();
       await pane.getByTestId("window-row-2").click();
@@ -106,6 +108,7 @@ test.describe("シートのページ", () => {
       await expect(pane.getByTestId("window-range")).toBeDisabled();
       await expect(pane.getByTestId("window-range")).toHaveAttribute("title", "コントロールのカードの「ここでコースを分ける」で分けると選べます");
       await expect(pane.getByTestId("window-north-up")).toBeDisabled();
+      await screenOf(pane, `${browserName}-sheet-window-fields`, pane.getByTestId("window-list"), pane.getByTestId("map-area"));
 
       await pane.getByTestId("sheet-paper-size-a3").click();
       await drawn(pane);
@@ -200,6 +203,7 @@ test.describe("シートのページ", () => {
       await pane.getByTestId("sheet-row-シート 1").click();
       await drawn(pane);
       await expect(pane.getByTestId("sheet-notices")).toContainText("このシートの注意");
+      await screenOf(pane, `${browserName}-sheet-notices`, pane.getByTestId("sheet-notices"));
       await pane.getByTestId("sheet-notice-0").click();
       await drawn(pane);
       expect((await mapState(pane)).selectedWindow).toBe("window-off");
