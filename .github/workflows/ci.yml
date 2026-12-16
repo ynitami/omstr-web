@@ -83,8 +83,8 @@ jobs:
         run: scripts/build-deploy.sh
       - name: Playwright のブラウザ
         run: pnpm --dir web exec playwright install --with-deps ${{ matrix.browser }}
-      - name: 画面のテストが読むコース地図の PDF を Rust のテストで書く
-        run: cargo test --manifest-path core/Cargo.toml -p omstr-pdf --locked --test golden_pdfs --test course_pdf --test partly_whitened_edge
+      - name: 画面のテストが読むコース地図・紙・定義表の PDF を Rust のテストで書く
+        run: cargo test --manifest-path core/Cargo.toml -p omstr-pdf --locked --test golden_pdfs --test course_pdf --test partly_whitened_edge --test golden_sheet_pdfs
       - name: 画面のテスト
         run: OMSTR_JOBS=$(nproc) OMSTR_BROWSERS=${{ matrix.browser }} WASM_BINDGEN="$OMSTR_TOOLS_DIR/bin/wasm-bindgen" scripts/test.sh web
       - name: 落ちたときの出力
