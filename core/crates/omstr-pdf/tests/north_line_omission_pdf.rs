@@ -122,3 +122,14 @@ fn an_omitting_course_pdf_looks_like_hiding_the_north_line_symbols_without_drawn
         assert!(omitting != course_pdf(Variant::NoDrawnLines, white), "white {white}");
     }
 }
+
+#[test]
+fn the_pdf_counts_north_line_symbols_of_any_underlay_whether_or_not_the_course_has_a_white() {
+    let unmasked = GoldenScene::load("unmasked-ocad-insert-course-A");
+    assert!(unmasked.event.course(&course_a()).expect("course A").mask.is_none());
+    assert!(omstr_pdf::course_map::pdf_underlays_have_north_lines(&unmasked.underlays));
+    let masked = GoldenScene::load("masked-window-100-ocad-insert");
+    assert!(masked.event.course(&course_a()).and_then(|course| course.mask.as_ref()).is_some_and(|mask| mask.whitens()));
+    assert!(omstr_pdf::course_map::pdf_underlays_have_north_lines(&masked.underlays));
+    assert!(!omstr_pdf::course_map::pdf_underlays_have_north_lines(&GoldenScene::load("unmasked-image-course-A").underlays));
+}

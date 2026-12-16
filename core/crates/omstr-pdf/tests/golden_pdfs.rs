@@ -74,3 +74,47 @@ fn every_golden_page_puts_the_paper_and_circles_where_swift_did() {
     assert!(circles > 100, "{circles}");
 }
 
+
+fn first_control_circle(scene: &GoldenScene) -> (omstr_path::Point, f64, f64) {
+    let sheet = &scene.sheets()[0];
+    let item = sheet
+        .layout
+        .items
+        .iter()
+        .find(|item| matches!(item.owner, omstr_model::course_layout::LayoutOwner::Control(_)) && matches!(item.shape, omstr_model::course_layout::LayoutShape::Stroke(_)))
+        .expect("a control circle");
+    let omstr_model::course_layout::LayoutShape::Stroke(stroke) = &item.shape else { unreachable!() };
+    let bounds = stroke.path.bounding_box().expect("bounds");
+    let page = omstr_pdf::geometry::PageGeometry::of(&scene.event, &sheet.layout.course).expect("a page");
+    let disc = scene.record["pages"][0]["discs"].as_array().expect("discs").iter().find(|disc| disc["owner"].as_str().is_some_and(|owner| owner.starts_with("control "))).expect("a recorded disc");
+    (omstr_path::Point::new(bounds.mid_x(), bounds.mid_y()), bounds.width / 2.0 * page.paper_per_canonical, disc["radius"].as_f64().expect("a radius"))
+}
+
+#[test]
+fn the_frame_scenes_put_a_control_where_the_print_scale_and_the_frame_centre_say() {
+    for name in ["frame-a5-portrait", "frame-a5-landscape", "frame-a4-portrait", "frame-a4-landscape", "frame-a3-portrait", "frame-a3-landscape", "print-scale-4000"] {
+        let scene = GoldenScene::load(name);
+        let sheet = &scene.sheets()[0];
+        let course = &sheet.layout.course;
+        let area = course.print_area.expect("a print area");
+        let paper = &scene.record["frame"];
+        let (width, height) = (paper["width"].as_f64().expect("a width"), paper["height"].as_f64().expect("a height"));
+        let scale = scene.event.map_scale as f64 / course.print_scale as f64;
+        let (centre, _, _) = first_control_circle(&scene);
+        let expected = (width / 2.0 + (centre.x - (area.min_x + area.max_x) / 2.0) * scale, height / 2.0 + (centre.y - (area.min_y + area.max_y) / 2.0) * scale);
+        let page = omstr_pdf::geometry::PageGeometry::of(&scene.event, course).expect("a page");
+        let found = page.paper_point(centre);
+        assert!((found.x - expected.0).abs() <= 0.05 && (found.y - expected.1).abs() <= 0.05, "{name}: {found:?} {expected:?}");
+        assert!(page.paper_size.0 == width && page.paper_size.1 == height, "{name}");
+    }
+}
+
+#[test]
+fn circles_keep_swifts_radius_when_the_print_scale_or_the_symbol_size_changes() {
+    let (_, base, base_record) = first_control_circle(&GoldenScene::load("unmasked-ocad-insert-course-A"));
+    for name in ["print-scale-4000", "symbol-size-150"] {
+        let (_, radius, record) = first_control_circle(&GoldenScene::load(name));
+        assert!((radius - base * record / base_record).abs() <= 0.05, "{name}: {radius} against {}", base * record / base_record);
+        assert!((radius - base).abs() > 0.5, "{name}: {radius} {base}");
+    }
+}
