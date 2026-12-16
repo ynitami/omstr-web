@@ -4,11 +4,16 @@ mod golden_scenes;
 #[path = "support/sheet_scenes.rs"]
 #[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない物がある")]
 mod sheet_scenes;
+#[path = "../../omstr-model/tests/support/swift_number_ink.rs"]
+mod swift_number_ink;
 
 use golden_scenes::japanese_library;
 use omstr_model::symbology::DescriptionSymbolCatalog;
 use omstr_model::event::ControlID;
 use omstr_model::course_layout::LayoutOwner;
+use omstr_model::number_glyphs::{use_number_ink, BundledNumberInk, NumberInk};
+use omstr_path::{Path, PathElement};
+use std::rc::Rc;
 use omstr_model::rects::rect_applying;
 use omstr_model::sheet_layout::{SheetWindowLayout, WindowOutline, WindowSizing};
 use omstr_model::symbology::CourseSymbolCatalog;
@@ -20,6 +25,7 @@ use omstr_pdf::sheet_pdf::{SheetPainter, SheetPdf};
 use omstr_pdf::surface::Surface;
 use omstr_pdf::writer::{Blend, FillRule, GlyphRun, Rgb, RgbImage, Stroke};
 use sheet_scenes::{sheet_scene_names, SheetScene};
+use swift_number_ink::SwiftNumberInk;
 
 #[test]
 fn the_description_scenes_write_the_tables_swift_wrote() {
@@ -195,8 +201,6 @@ fn turned_by_hand(point: Point, map_center: Point, degrees: f64, paper_per_map: 
     Point::new(paper_center_from_top.x + paper_per_map * turned.x, paper_height - paper_center_from_top.y + paper_per_map * turned.y)
 }
 
-const NUMBER_INK_CENTRE_SPREAD_MM: f64 = 0.5;
-
 fn number_centre_spread(layout: &SheetWindowLayout<'_>, swift: &serde_json::Value, what: &str) -> f64 {
     let ours: Vec<Rect> = layout
         .rotated_layout
@@ -213,10 +217,140 @@ fn number_centre_spread(layout: &SheetWindowLayout<'_>, swift: &serde_json::Valu
         .fold(0.0, f64::max)
 }
 
+fn item_boxes_on_the_turned_map(layout: &SheetWindowLayout<'_>) -> Vec<(bool, Rect)> {
+    layout
+        .enclosed_items()
+        .iter()
+        .map(|item| (matches!(item.owner, LayoutOwner::Number(_)), item.bounding_box().expect("a box")))
+        .collect()
+}
+
+struct BundledShapesInSwiftsBoxes {
+    swift: Rc<dyn NumberInk>,
+}
+
+impl BundledShapesInSwiftsBoxes {
+    fn shared() -> Rc<dyn NumberInk> {
+        Rc::new(BundledShapesInSwiftsBoxes { swift: SwiftNumberInk::from_golden() })
+    }
+}
+
+fn subpath_boxes(path: &Path) -> Vec<Rect> {
+    let mut pieces: Vec<Vec<PathElement>> = Vec::new();
+    for element in path.elements() {
+        if matches!(element, PathElement::MoveTo(_)) {
+            pieces.push(Vec::new());
+        }
+        pieces.last_mut().expect("a path that starts with a move").push(*element);
+    }
+    pieces.into_iter().map(|piece| Path::from_elements(piece).bounding_box().expect("a box")).collect()
+}
+
+impl NumberInk for BundledShapesInSwiftsBoxes {
+    fn number_path(&self, text: &str, digit_height: f64, center: Point) -> Path {
+        let boxes = subpath_boxes(&self.swift.number_path(text, digit_height, center));
+        let mut path = Path::new();
+        for (character, swift_box) in text.chars().zip(&boxes) {
+            let shape = BundledNumberInk.number_path(&character.to_string(), digit_height, Point::new(0.0, 0.0));
+            let ours = shape.bounding_box().expect("a digit");
+            let into_swifts_box = AffineTransform::translation(-ours.x, -ours.y)
+                .concatenating(&AffineTransform::scale(swift_box.width / ours.width, swift_box.height / ours.height))
+                .concatenating(&AffineTransform::translation(swift_box.x, swift_box.y));
+            path.add_path(&shape.transformed(&into_swifts_box));
+        }
+        path
+    }
+}
+
 #[test]
-fn the_sheet_scenes_lay_out_every_window_where_swift_did() {
-    let fonts = japanese_library();
+fn the_comparison_ink_fills_swifts_number_boxes_with_the_bundled_digits() {
+    let swift = SwiftNumberInk::from_golden();
+    let boxed = BundledShapesInSwiftsBoxes::shared();
+    for text in ["1", "12", "47", "203"] {
+        let center = Point::new(10.0, 20.0);
+        assert_eq!(swift.number_path(text, 6.0, center).bounding_box(), boxed.number_path(text, 6.0, center).bounding_box(), "{text}");
+        let swift_boxes = subpath_boxes(&swift.number_path(text, 6.0, center));
+        assert_eq!(swift_boxes.len(), text.chars().count(), "{text}");
+    }
+}
+
+fn union_of(boxes: &[(bool, Rect)]) -> Rect {
+    boxes.iter().map(|(_, rect)| *rect).reduce(|a, b| a.union(&b)).expect("items")
+}
+
+fn shrink_by_the_number_ink(swift_ink: &SheetWindowLayout<'_>, bundled: &SheetWindowLayout<'_>, what: &str) -> [f64; 2] {
+    let theirs = item_boxes_on_the_turned_map(swift_ink);
+    let ours = item_boxes_on_the_turned_map(bundled);
+    assert_eq!(theirs.iter().map(|(number, _)| *number).collect::<Vec<_>>(), ours.iter().map(|(number, _)| *number).collect::<Vec<_>>(), "{what} items");
+    let (their_union, our_union) = (union_of(&theirs), union_of(&ours));
+    let sides: [fn(&Rect) -> f64; 4] = [|rect| rect.x, |rect| rect.y, |rect| rect.x + rect.width, |rect| rect.y + rect.height];
+    for side in sides {
+        if (side(&their_union) - side(&our_union)).abs() > 1e-9 {
+            let edge_items: Vec<bool> = theirs.iter().filter(|(_, rect)| (side(rect) - side(&their_union)).abs() <= 1e-9).map(|(number, _)| *number).collect();
+            assert!(edge_items.iter().all(|number| *number), "{what}: an edge that moved is not set by a number");
+        }
+    }
+    let transform = swift_ink.paper_from_rotated_map;
+    let paper_per_map = transform.a.hypot(transform.b);
+    [paper_per_map * (their_union.width - our_union.width), paper_per_map * (their_union.height - our_union.height)]
+}
+
+fn outline_numbers(outline: &WindowOutline) -> Vec<f64> {
+    match outline {
+        WindowOutline::Circle { center, radius } => vec![center.x, center.y, *radius],
+        WindowOutline::Rectangle(rect) => vec![rect.x, rect.y, rect.width, rect.height],
+    }
+}
+
+fn check_against_swift(scene: &SheetScene, layout: &SheetWindowLayout<'_>, swift: &serde_json::Value, paper_height: f64, draws_cut_lines: bool) -> usize {
+    let what = format!("{} {}", scene.name, layout.number);
+    assert!(number_centre_spread(layout, swift, &what) <= 1e-6, "{what} numbers");
+    assert_eq!(layout.number as u64, swift["number"].as_u64().expect("a number"), "{what}");
+    assert_eq!(layout.course.id.raw_value(), swift["course"].as_str().expect("a course"), "{what}");
+    assert_eq!(layout.range.as_ref().map(|range| range.number as u64), swift["range"].as_u64(), "{what}");
+    assert_eq!(matches!(layout.sizing(), WindowSizing::Fitted), swift["sizing"] == "fitted", "{what}");
+    assert_eq!(layout.symbols_fit, swift["symbolsFit"].as_bool().expect("a flag"), "{what}");
+    assert_near(&transform_numbers(&layout.paper_from_map), &numbers(&swift["paperFromMap"]), 1e-6, &what);
+    assert_near(&transform_numbers(&layout.paper_from_rotated_map), &numbers(&swift["paperFromRotatedMap"]), 1e-6, &what);
+    let badge = layout.badge_center(draws_cut_lines);
+    assert_near(&[badge.x, badge.y], &numbers(&swift["badge"]), 1e-6, &what);
+    assert_near(&outline_numbers(&layout.outline()), &swift_outline(swift, &layout.outline(), &what), 1e-6, &what);
+    let degrees = swift["rotationDegrees"].as_f64().expect("degrees");
+    let map_center = numbers(&swift["mapCenter"]);
+    let paper_center = numbers(&swift["paperCenter"]);
+    let paper_per_map = scene.event.map_scale as f64 / layout.course.print_scale as f64;
+    let mut turned_circles = 0;
+    for disc in swift["discs"].as_array().expect("discs") {
+        let owner = disc["owner"].as_str().expect("an owner");
+        let Some(id) = owner.strip_prefix("control ") else { continue };
+        let control_id = id.split_once('@').map(|(control, _)| control).expect("an id written as control@serial");
+        let control = scene.event.control(&ControlID::new(control_id)).unwrap_or_else(|| panic!("{what} {owner}"));
+        let position = Point::new(control.position.x, control.position.y);
+        let by_hand = turned_by_hand(position, Point::new(map_center[0], map_center[1]), degrees, paper_per_map, Point::new(paper_center[0], paper_center[1]), paper_height);
+        assert_near(&[by_hand.x, by_hand.y], &numbers(&disc["centre"]), 0.05, &format!("{what} {owner} by hand"));
+        let ours = layout.paper_from_map.apply(position);
+        let ours_by_hand = turned_by_hand(position, layout.map_center.point(), layout.window.rotation_degrees, paper_per_map, layout.paper_center(), paper_height);
+        assert_near(&[ours.x, ours.y], &[ours_by_hand.x, ours_by_hand.y], 0.05, &format!("{what} {owner} ours by hand"));
+        assert_near(&[ours.x, ours.y], &numbers(&disc["centre"]), 0.05, &format!("{what} {owner}"));
+        if degrees.rem_euclid(360.0) != 0.0 {
+            turned_circles += 1;
+        }
+    }
+    turned_circles
+}
+
+fn swift_outline(swift: &serde_json::Value, ours: &WindowOutline, what: &str) -> Vec<f64> {
+    match (ours, swift["outline"]["kind"].as_str().expect("a kind")) {
+        (WindowOutline::Circle { .. }, "circle") => [numbers(&swift["outline"]["centre"]), vec![swift["outline"]["radius"].as_f64().expect("a radius")]].concat(),
+        (WindowOutline::Rectangle(_), "rectangle") => numbers(&swift["outline"]["rect"]),
+        (ours, theirs) => panic!("{what}: {ours:?} against {theirs}"),
+    }
+}
+
+#[test]
+fn the_sheet_scenes_lay_out_every_window_where_swift_did_with_swifts_number_ink() {
     let catalog = CourseSymbolCatalog::isom2017_2();
+    let _swift_ink = use_number_ink(SwiftNumberInk::from_golden());
     let mut turned_circles = 0;
     let mut windows = 0;
     for name in sheet_scene_names() {
@@ -224,74 +358,72 @@ fn the_sheet_scenes_lay_out_every_window_where_swift_did() {
         if scene.output_kind() != "sheet" {
             continue;
         }
-        let id = scene.record["output"]["sheet"].as_str().expect("a sheet");
-        let sheet = scene.event.sheets.iter().find(|sheet| sheet.id.raw_value() == id).expect("the sheet").clone();
+        let sheet = scene.sheet();
         let layouts = scene.event.window_layouts(&sheet, catalog);
         let recorded = scene.record["windows"].as_array().expect("windows");
         assert_eq!(layouts.len(), recorded.len(), "{name}");
         let (_, paper_height) = sheet.paper.millimetres();
         for (layout, swift) in layouts.iter().zip(recorded) {
-            let what = format!("{name} {}", layout.number);
-            let number_spread = number_centre_spread(layout, swift, &what);
-            assert!(number_spread <= NUMBER_INK_CENTRE_SPREAD_MM, "{what} numbers {number_spread}");
-            let follows_the_numbers = if matches!(layout.sizing(), WindowSizing::Fitted) { number_spread } else { 0.0 };
-            let window_tolerance = 1e-6 + follows_the_numbers;
-            assert_eq!(layout.number as u64, swift["number"].as_u64().expect("a number"), "{what}");
-            assert_eq!(layout.course.id.raw_value(), swift["course"].as_str().expect("a course"), "{what}");
-            assert_eq!(layout.range.as_ref().map(|range| range.number as u64), swift["range"].as_u64(), "{what}");
-            assert_eq!(matches!(layout.sizing(), WindowSizing::Fitted), swift["sizing"] == "fitted", "{what}");
-            assert_eq!(layout.symbols_fit, swift["symbolsFit"].as_bool().expect("a flag"), "{what}");
-            assert_near(&transform_numbers(&layout.paper_from_map), &numbers(&swift["paperFromMap"]), window_tolerance, &what);
-            assert_near(&transform_numbers(&layout.paper_from_rotated_map), &numbers(&swift["paperFromRotatedMap"]), window_tolerance, &what);
-            let badge = layout.badge_center(sheet.draws_cut_lines);
-            assert_near(&[badge.x, badge.y], &numbers(&swift["badge"]), window_tolerance, &what);
-            match (layout.outline(), swift["outline"]["kind"].as_str().expect("a kind")) {
-                (WindowOutline::Circle { center, radius }, "circle") => {
-                    assert_near(&[center.x, center.y, radius], &[numbers(&swift["outline"]["centre"]), vec![swift["outline"]["radius"].as_f64().expect("a radius")]].concat(), window_tolerance, &what);
-                }
-                (WindowOutline::Rectangle(rect), "rectangle") => assert_near(&[rect.x, rect.y, rect.width, rect.height], &numbers(&swift["outline"]["rect"]), window_tolerance, &what),
-                (ours, theirs) => panic!("{what}: {ours:?} against {theirs}"),
-            }
-            let degrees = swift["rotationDegrees"].as_f64().expect("degrees");
-            let map_center = numbers(&swift["mapCenter"]);
-            let paper_center = numbers(&swift["paperCenter"]);
-            let paper_per_map = scene.event.map_scale as f64 / layout.course.print_scale as f64;
-            for disc in swift["discs"].as_array().expect("discs") {
-                let owner = disc["owner"].as_str().expect("an owner");
-                let Some(id) = owner.strip_prefix("control ") else { continue };
-                let control_id = id.split_once('@').map(|(control, _)| control).expect("an id written as control@serial");
-                let control = scene.event.control(&ControlID::new(control_id)).unwrap_or_else(|| panic!("{what} {owner}"));
-                let by_hand = turned_by_hand(
-                    Point::new(control.position.x, control.position.y),
-                    Point::new(map_center[0], map_center[1]),
-                    degrees,
-                    paper_per_map,
-                    Point::new(paper_center[0], paper_center[1]),
-                    paper_height,
-                );
-                assert_near(&[by_hand.x, by_hand.y], &numbers(&disc["centre"]), 0.05, &format!("{what} {owner} by hand"));
-                let ours = layout.paper_from_map.apply(Point::new(control.position.x, control.position.y));
-                let ours_by_hand = turned_by_hand(
-                    Point::new(control.position.x, control.position.y),
-                    layout.map_center.point(),
-                    layout.window.rotation_degrees,
-                    paper_per_map,
-                    layout.paper_center(),
-                    paper_height,
-                );
-                assert_near(&[ours.x, ours.y], &[ours_by_hand.x, ours_by_hand.y], 0.05, &format!("{what} {owner} ours by hand"));
-                assert_near(&[ours.x, ours.y], &numbers(&disc["centre"]), 0.05 + follows_the_numbers, &format!("{what} {owner}"));
-                if degrees.rem_euclid(360.0) != 0.0 {
-                    turned_circles += 1;
-                }
-            }
+            turned_circles += check_against_swift(&scene, layout, swift, paper_height, sheet.draws_cut_lines);
             windows += 1;
+        }
+    }
+    assert!(windows >= 20, "{windows}");
+    assert!(turned_circles >= 10, "{turned_circles}");
+}
+
+#[test]
+fn a_fitted_rectangle_with_the_bundled_number_ink_shrinks_about_its_centre_by_what_the_number_boxes_lose() {
+    let catalog = CourseSymbolCatalog::isom2017_2();
+    let mut inset_windows = 0;
+    for name in sheet_scene_names() {
+        let scene = SheetScene::load(&name);
+        if scene.output_kind() != "sheet" {
+            continue;
+        }
+        let sheet = scene.sheet();
+        let swift_ink = use_number_ink(SwiftNumberInk::from_golden());
+        let with_swift_ink = scene.event.window_layouts(&sheet, catalog);
+        drop(swift_ink);
+        let bundled = scene.event.window_layouts(&sheet, catalog);
+        for ((theirs, ours), swift) in with_swift_ink.iter().zip(&bundled).zip(scene.record["windows"].as_array().expect("windows")) {
+            let what = format!("{name} {}", ours.number);
+            let (WindowOutline::Rectangle(_), WindowSizing::Fitted) = (ours.outline(), ours.sizing()) else { continue };
+            let [narrower, lower] = shrink_by_the_number_ink(theirs, ours, &what);
+            let recorded = numbers(&swift["outline"]["rect"]);
+            let expected = [recorded[0] + narrower / 2.0, recorded[1] + lower / 2.0, recorded[2] - narrower, recorded[3] - lower];
+            assert_near(&outline_numbers(&ours.outline()), &expected, 1e-6, &what);
+            if [narrower, lower].iter().any(|shrink| shrink.abs() > 1e-3) {
+                inset_windows += 1;
+            }
+        }
+    }
+    assert!(inset_windows >= 2, "{inset_windows}");
+}
+
+#[test]
+fn the_sheet_pdfs_the_browser_compares_are_drawn_with_swifts_number_ink_where_it_moves_a_window() {
+    let fonts = japanese_library();
+    let catalog = CourseSymbolCatalog::isom2017_2();
+    let mut drawn_with_swift_ink = Vec::new();
+    for name in sheet_scene_names() {
+        let scene = SheetScene::load(&name);
+        if scene.output_kind() != "sheet" {
+            continue;
+        }
+        let sheet = scene.sheet();
+        let bundled: Vec<Vec<f64>> = scene.event.window_layouts(&sheet, catalog).iter().map(|layout| outline_numbers(&layout.outline())).collect();
+        let swift_ink = use_number_ink(BundledShapesInSwiftsBoxes::shared());
+        let moved = scene.event.window_layouts(&sheet, catalog).iter().zip(&bundled).any(|(theirs, ours)| outline_numbers(&theirs.outline()).iter().zip(ours).any(|(a, b)| (a - b).abs() > 1e-6));
+        if !moved {
+            drop(swift_ink);
+        } else {
+            drawn_with_swift_ink.push(name.clone());
         }
         let underlays = scene.underlays();
         scene.write_web_pdf(&SheetPdf::write(&scene.event, &sheet, &underlays, &fonts));
     }
-    assert!(windows >= 20, "{windows}");
-    assert!(turned_circles >= 10, "{turned_circles}");
+    assert_eq!(drawn_with_swift_ink, ["sheet-two-windows", "split-export-three-ranges", "pdf-underlay-sheet"]);
 }
 
 struct WhiteInk<'f> {

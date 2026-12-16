@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use omstr_model::event::{CourseID, Event, UnderlayKind};
+use omstr_model::sheet::PrintSheet;
 use omstr_model::project_format::ProjectFormat;
 use omstr_pdf::course_map::PdfUnderlay;
 use omstr_pdf::sheets::{assignment_sheets, course_sheet, team_leg_pages, MapSheet};
@@ -71,6 +72,11 @@ impl SheetScene {
             }
             kind => panic!("{kind} is not a course map"),
         }
+    }
+
+    pub fn sheet(&self) -> PrintSheet {
+        let id = self.record["output"]["sheet"].as_str().expect("a sheet");
+        self.event.sheets.iter().find(|sheet| sheet.id.raw_value() == id).expect("the sheet").clone()
     }
 
     pub fn output_kind(&self) -> &str {
