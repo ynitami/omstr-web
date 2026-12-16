@@ -59,6 +59,7 @@ pub mod white_page;
 pub mod map_symbols_page;
 pub mod map_scale;
 pub mod north_lines_page;
+pub mod sheets_page;
 mod overlay_json;
 mod probe;
 pub mod status;
@@ -636,7 +637,7 @@ impl CanvasSession {
         let glyphs = |missing| JsError::new(&format!("字形の無い字: {missing:?}"));
         let custom = custom_painting(&self.state, &self.fonts);
         let hover = match hover_at.as_slice() {
-            [x, y] => {
+            [x, y] if !self.state.is_paper() => {
                 let measure = BundledTagFont(&self.fonts);
                 let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
                 hover_target(&mut self.state, &sources, MapPoint::new(*x, *y), 4.0 / points_per_mm).map_err(glyphs)?

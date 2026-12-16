@@ -36,6 +36,7 @@ import { customPageView } from "./customPage";
 import { whitePageView } from "./whitePage";
 import { mapSymbolsPageView, type MapSymbolsPageControl } from "./mapSymbolsPage";
 import { northLinesPageView } from "./northLinesPage";
+import { sheetsPageView } from "./sheetsPage";
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson, GridReferenceJson } from "./wasmTypes";
 
@@ -43,6 +44,9 @@ const LEFT_WITH_WORKERS_KEY = "omstr-editor-left-with-workers";
 
 export class Editor {
   readonly view = new MapView();
+  private readonly viewports = new Map<boolean, { centre: MapPoint; pointsPerMm: number }>();
+  private shownPaper = false;
+  private fittedPaper: string | null = null;
   readonly chrome = new EditorChrome(this);
   readonly menu = new EditorMenu(this);
   private readonly pointer = new PointerInput(this);
@@ -150,6 +154,29 @@ export class Editor {
         setPurpleSide: (side) => this.change((session) => session.set_drawn_purple_side(side)),
         setColor: (color) => this.change((session) => session.set_drawn_color(color)),
         stopDrawingHidden: () => this.look((session) => session.toggle_draws_hidden_symbols()),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
+      sheets: sheetsPageView({
+        addSheet: () => this.change((session) => session.add_sheet()),
+        openSheet: (id) => this.look((session) => session.open_sheet_row(id)),
+        runSheetAction: (id, index) => this.change((session) => session.run_sheet_action(id, index)),
+        renameSheet: (name) => this.change((session) => session.rename_open_sheet(name)),
+        setPaper: (size, orientation) => this.change((session) => session.set_sheet_paper(size, orientation)),
+        setDrawsTitle: (draws) => this.change((session) => session.set_sheet_draws_title(draws)),
+        setDrawsCutLines: (draws) => this.change((session) => session.set_sheet_draws_cut_lines(draws)),
+        addWindow: () => this.change((session) => session.add_window_to_open_sheet()),
+        selectWindow: (id) => this.look((session) => session.select_window_row(id ?? undefined)),
+        runWindowAction: (id, index) => this.change((session) => session.run_window_action(id, index)),
+        setCourse: (course) => this.change((session) => session.set_window_course(course)),
+        setRange: (range) => this.change((session) => session.set_window_range(range)),
+        setShape: (shape) => this.change((session) => session.set_window_shape(shape)),
+        setSizing: (sizing) => this.change((session) => session.set_window_sizing(sizing)),
+        resize: (which, text) => this.change((session) => session.resize_window_from_text(which, text)),
+        rotate: (text) => this.change((session) => session.rotate_window_from_text(text)),
+        northUp: () => this.change((session) => session.turn_window_north_up()),
+        move: (axis, text) => this.change((session) => session.move_window_from_text(axis, text)),
+        setOmitsNorthLines: (omits) => this.change((session) => session.set_window_course_omits_north_lines(omits)),
+        openNorthLines: () => this.look((session) => session.open_north_line_page_of_window()),
         toggleInfo: (topic) => this.toggleInfo(topic),
       }),
       controls: controlsPageView(coursePages),
@@ -442,6 +469,7 @@ export class Editor {
 
   refresh(): void {
     this.state = this.costs.measure("state", () => this.document.state());
+    this.followCanvasMode();
     rememberPlace(this.project.id, { stage: this.state.stage, course: this.state.course });
     this.costs.measure("chrome.render", () => this.chrome.render());
     this.costs.measure("card", () => this.card.render(this.state.card, this.state.revision));
@@ -452,6 +480,23 @@ export class Editor {
         this.requestFrame();
       }),
     );
+  }
+
+  private followCanvasMode(): void {
+    const { paper, paperFit } = this.state;
+    if (paper !== this.shownPaper) {
+      this.viewports.set(this.shownPaper, { centre: { ...this.view.centre }, pointsPerMm: this.view.pointsPerMm });
+      this.shownPaper = paper;
+      const saved = this.viewports.get(paper);
+      if (!(paper && paperFit !== this.fittedPaper) && saved) {
+        this.view.setViewport(saved.centre, saved.pointsPerMm);
+        return;
+      }
+    }
+    if (paper && paperFit !== this.fittedPaper) {
+      this.fittedPaper = paperFit;
+      this.fitAll();
+    }
   }
 
   showUnderlayText(): void {

@@ -56,6 +56,7 @@ export class MapMenu {
     title.className = "title";
     title.dataset.testid = "map-menu-title";
     title.textContent = menu.title;
+    title.hidden = menu.title === "";
     this.element.replaceChildren(title, ...menu.entries.flatMap((entry) => entryElements(entry, choose)));
     this.element.style.left = `${at.x}px`;
     this.element.style.top = `${at.y}px`;

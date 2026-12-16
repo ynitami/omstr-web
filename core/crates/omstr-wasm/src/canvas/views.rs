@@ -180,6 +180,7 @@ pub struct EditorStateView {
     pub underlays: Vec<UnderlayRowView>,
     pub map_scale: MapScaleView,
     pub selected_window: Option<String>,
+    pub paper_fit: Option<String>,
     pub card: Option<CardView>,
     pub controls: ControlsPageView,
     pub course_settings: Option<CourseSettingsView>,
@@ -192,6 +193,7 @@ pub struct EditorStateView {
     pub white: Option<WhitePageView>,
     pub hidden_symbols_badge: Option<HiddenSymbolsBadgeView>,
     pub north_lines: Option<NorthLinesPageView>,
+    pub sheets: Option<SheetsPageView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -541,6 +543,141 @@ pub struct NorthLinesPageView {
     pub course: Option<CourseNorthLinesView>,
     pub underlays: Vec<NorthLineUnderlayView>,
     pub drawn: DrawnNorthLinesView,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OptionChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct OptionChoiceView {
+    pub value: String,
+    pub title: String,
+    pub enabled: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RowActionJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct RowActionView {
+    pub title: &'static str,
+    pub destructive: bool,
+    pub enabled: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SheetSettingsJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SheetSettingsView {
+    pub size: &'static str,
+    pub sizes: Vec<ChoiceView>,
+    pub orientation: &'static str,
+    pub orientations: Vec<ChoiceView>,
+    pub draws_title: bool,
+    pub draws_cut_lines: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SheetRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SheetRowView {
+    pub id: String,
+    pub name: String,
+    pub summary: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub notices: usize,
+    pub actions: Vec<RowActionView>,
+    pub settings: Option<SheetSettingsView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WindowRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct WindowRowView {
+    pub id: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub number: usize,
+    pub name: String,
+    pub detail: Option<String>,
+    pub size: Option<String>,
+    pub degrees: String,
+    pub noticed: bool,
+    pub selected: bool,
+    pub actions: Vec<RowActionView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WindowSizeJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum WindowSizeView {
+    Fitted { text: String },
+    Diameter { value: String },
+    WidthHeight { width: String, height: String },
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WindowNorthLineJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum WindowNorthLineView {
+    Notice { title: String, changed: String },
+    Omitting { text: String },
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SelectedWindowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SelectedWindowView {
+    pub id: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub number: usize,
+    pub actions: Vec<RowActionView>,
+    pub course: String,
+    pub courses: Vec<OptionChoiceView>,
+    pub range: String,
+    pub ranges: Vec<ChoiceView>,
+    pub range_help: Option<&'static str>,
+    pub shape: &'static str,
+    pub shapes: Vec<ChoiceView>,
+    pub sizing: &'static str,
+    pub sizings: Vec<OptionChoiceView>,
+    pub sizing_help: Option<String>,
+    pub size: WindowSizeView,
+    pub rotation: String,
+    pub north_up_enabled: bool,
+    pub x: String,
+    pub y: String,
+    pub scale: String,
+    pub north_line: Option<WindowNorthLineView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SheetNoticeRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SheetNoticeRowView {
+    pub tag: &'static str,
+    pub message: String,
+    pub window: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OpenSheetJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct OpenSheetView {
+    pub id: String,
+    pub title: String,
+    pub add_title: String,
+    pub add_help: String,
+    pub can_add: bool,
+    pub windows: Vec<WindowRowView>,
+    pub selected: Option<SelectedWindowView>,
+    pub notices: Vec<SheetNoticeRowView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SheetsPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SheetsPageView {
+    pub rows: Vec<SheetRowView>,
+    pub course_windows_line: Option<String>,
+    pub open: Option<OpenSheetView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -1507,6 +1644,17 @@ mod generated_typescript {
             MapScaleView::decl(&config),
             PaperMapQuestionView::decl(&config),
             PaperMapChoiceView::decl(&config),
+            OptionChoiceView::decl(&config),
+            RowActionView::decl(&config),
+            SheetSettingsView::decl(&config),
+            SheetRowView::decl(&config),
+            WindowRowView::decl(&config),
+            WindowSizeView::decl(&config),
+            WindowNorthLineView::decl(&config),
+            SelectedWindowView::decl(&config),
+            SheetNoticeRowView::decl(&config),
+            OpenSheetView::decl(&config),
+            SheetsPageView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

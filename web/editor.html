@@ -247,6 +247,24 @@
       .class-rows, .assignment-table { display: flex; flex-direction: column; gap: 4px; }
       .class-row-line input[type=text] { flex: 1; min-width: 0; }
       .class-opener { padding: 0 4px; border: 0; background: none; color: inherit; }
+      .sheet-row { display: flex; flex-direction: column; gap: 6px; }
+      .sheet-row-line { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+      .sheet-row-button { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 2px 0; border: 0; background: none; color: inherit; text-align: left; }
+      .sheet-row[data-open="true"] .sheet-row-name { font-weight: 600; }
+      .sheet-row-button .muted, .window-row .muted, .window-north-line-notice .muted { font-size: 12px; color: var(--muted); }
+      .notice-tag { font-size: 12px; font-weight: 600; color: var(--notice); }
+      .window-list { display: flex; flex-direction: column; max-height: 216px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+      .window-row { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; text-align: left; font-variant-numeric: tabular-nums; }
+      .window-row:last-child { border-bottom: 0; }
+      .window-row[aria-selected="true"] { background: rgb(10 132 255 / 0.15); }
+      .window-row-number { width: 18px; text-align: right; flex: none; }
+      .window-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .window-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .window-north-line-notice { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--notice); border-radius: 6px; }
+      .window-north-line-notice p { margin: 0; font-size: 12px; }
+      .window-north-line-notice .notice-title { color: var(--notice); }
+      .sheet-notice { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; font-size: 12px; }
+      .segmented-pair { display: flex; gap: 6px; flex-wrap: wrap; }
       .assignment-text { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
       .assignment-refusal { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 16px; padding-top: 1px; padding-bottom: 1px; }
       .row-menu-caption { font-size: 11px; padding: 2px 4px; }

@@ -24,10 +24,10 @@ const REFERENCES: [(NorthAngleReference, &str); 2] = [(NorthAngleReference::MapU
 const PURPLE_SIDES: [(PurpleSide, &str); 2] = [(PurpleSide::BelowPurple, "紫の下"), (PurpleSide::AbovePurple, "紫の上")];
 const MODES: [(&str, &str); 3] = [("automatic", "自動"), ("chosen", "記号を選ぶ"), ("none", "なし")];
 
-struct LoadedFacts {
-    underlay: Underlay,
-    codes: Option<HashSet<String>>,
-    labels: HashMap<String, String>,
+pub(crate) struct LoadedFacts {
+    pub(crate) underlay: Underlay,
+    pub(crate) codes: Option<HashSet<String>>,
+    pub(crate) labels: HashMap<String, String>,
     options: Vec<NorthLineOption>,
 }
 
@@ -104,7 +104,7 @@ fn drawn_view(drawn: &DrawnNorthLines, omitted: Option<String>) -> DrawnNorthLin
 }
 
 impl CanvasSession {
-    fn north_line_facts(&self) -> Vec<LoadedFacts> {
+    pub(crate) fn north_line_facts(&self) -> Vec<LoadedFacts> {
         self.state
             .event()
             .underlays

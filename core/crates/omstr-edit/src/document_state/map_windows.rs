@@ -119,6 +119,11 @@ impl DocumentState {
         self.stage == Stage::Output && !self.is_paper() && self.course_id.is_some()
     }
 
+    pub fn has_windows_of_course(&self) -> bool {
+        let Some(course) = self.course_id.as_ref() else { return false };
+        self.event.sheets.iter().any(|sheet| sheet.windows.iter().any(|window| &window.course == course))
+    }
+
     pub(super) fn map_window_marks(&self) -> Vec<MapWindowMark> {
         let Some(course) = self.course_id.as_ref().filter(|_| self.shows_map_windows()) else { return Vec::new() };
         self.event

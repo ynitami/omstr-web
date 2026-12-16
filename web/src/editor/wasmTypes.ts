@@ -98,7 +98,7 @@ export type LegCardJson = { title: string, metres: number | null, alongPath: boo
 
 export type CardPointsJson = { anchor: [number, number] | null, keepsVisible: Array<[number, number]>, keepsVisibleFirst: Array<[number, number]>, };
 
-export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, dockWhite: DockWhiteJson | null, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, mapScale: MapScaleJson, selectedWindow: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, white: WhitePageJson | null, hiddenSymbolsBadge: HiddenSymbolsBadgeJson | null, northLines: NorthLinesPageJson | null, };
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, dockWhite: DockWhiteJson | null, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, mapScale: MapScaleJson, selectedWindow: string | null, paperFit: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, white: WhitePageJson | null, hiddenSymbolsBadge: HiddenSymbolsBadgeJson | null, northLines: NorthLinesPageJson | null, sheets: SheetsPageJson | null, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 
@@ -239,3 +239,25 @@ export type MapScaleJson = { scale: number, disagreement: MapScaleDisagreementJs
 export type PaperMapQuestionJson = { title: string, explanation: string, refusal: string, scale: string, dotsPerInch: string | null, };
 
 export type PaperMapChoiceJson = { mapScale: number, pixelsPerMillimetre: number | null, };
+
+export type OptionChoiceJson = { value: string, title: string, enabled: boolean, };
+
+export type RowActionJson = { title: string, destructive: boolean, enabled: boolean, };
+
+export type SheetSettingsJson = { size: string, sizes: Array<ChoiceJson>, orientation: string, orientations: Array<ChoiceJson>, drawsTitle: boolean, drawsCutLines: boolean, };
+
+export type SheetRowJson = { id: string, name: string, summary: string, notices: number, actions: Array<RowActionJson>, settings: SheetSettingsJson | null, };
+
+export type WindowRowJson = { id: string, number: number, name: string, detail: string | null, size: string | null, degrees: string, noticed: boolean, selected: boolean, actions: Array<RowActionJson>, };
+
+export type WindowSizeJson = { "kind": "fitted", text: string, } | { "kind": "diameter", value: string, } | { "kind": "widthHeight", width: string, height: string, };
+
+export type WindowNorthLineJson = { "kind": "notice", title: string, changed: string, } | { "kind": "omitting", text: string, };
+
+export type SelectedWindowJson = { id: string, number: number, actions: Array<RowActionJson>, course: string, courses: Array<OptionChoiceJson>, range: string, ranges: Array<ChoiceJson>, rangeHelp: string | null, shape: string, shapes: Array<ChoiceJson>, sizing: string, sizings: Array<OptionChoiceJson>, sizingHelp: string | null, size: WindowSizeJson, rotation: string, northUpEnabled: boolean, x: string, y: string, scale: string, northLine: WindowNorthLineJson | null, };
+
+export type SheetNoticeRowJson = { tag: string, message: string, window: string | null, };
+
+export type OpenSheetJson = { id: string, title: string, addTitle: string, addHelp: string, canAdd: boolean, windows: Array<WindowRowJson>, selected: SelectedWindowJson | null, notices: Array<SheetNoticeRowJson>, };
+
+export type SheetsPageJson = { rows: Array<SheetRowJson>, courseWindowsLine: string | null, open: OpenSheetJson | null, };

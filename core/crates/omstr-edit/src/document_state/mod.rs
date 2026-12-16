@@ -18,6 +18,7 @@ pub mod mask_list;
 pub mod pages;
 pub mod paper_press;
 pub mod sheet_rows;
+pub mod sheet_texts;
 pub mod sheets;
 pub mod splits;
 pub mod symbol_hiding;
@@ -107,6 +108,7 @@ pub struct DocumentState {
     focused_fork: Option<ForkID>,
     pending_press: Option<PendingPress>,
     gesture: Option<Gesture>,
+    paper_pressing: Option<paper_press::PaperPressing>,
     open_sheet_id: Option<SheetID>,
     canvas_mode: CanvasMode,
     selected_window: Option<SheetWindowID>,
@@ -173,6 +175,7 @@ impl DocumentState {
             focused_fork: None,
             pending_press: None,
             gesture: None,
+            paper_pressing: None,
             open_sheet_id: None,
             canvas_mode: CanvasMode::Map,
             selected_window: None,

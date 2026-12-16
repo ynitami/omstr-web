@@ -65,6 +65,10 @@ export function editorTesting(editor: Editor) {
           const ends = part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [{ x: command[1], y: command[2] }] : []));
           return part.anchor && ends.length >= 2 ? [{ anchor: { x: part.anchor[0], y: part.anchor[1] }, from: ends[0], to: ends.at(-1)! }] : [];
         })),
+    overlayPoints: (kind: string) =>
+      editor.overlayItems
+        .filter((item) => item.kind === kind)
+        .flatMap((item) => item.parts.flatMap((part) => (part.anchor ? [] : part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [{ x: command[1], y: command[2] }] : []))))),
     show: (course: string | null, overview: boolean) => {
       editor.document.look((session) => session.show(course ?? undefined, overview));
       editor.refresh();
