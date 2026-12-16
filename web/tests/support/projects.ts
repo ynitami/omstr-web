@@ -71,32 +71,58 @@ export async function launchProjects(playwright: BrowserTypes, browserName: stri
   return window;
 }
 
-async function emptyOpfsOfThisOrigin(page: Page): Promise<boolean> {
-  return page.evaluate(async () => {
-    const root = await navigator.storage?.getDirectory?.().catch(() => null);
-    if (!root) return false;
-    const namesIn = async () => {
-      const names: string[] = [];
-      for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) names.push(name);
-      return names;
-    };
-    const names = await namesIn();
-    for (const name of names) await root.removeEntry(name, { recursive: true });
-    const left = await namesIn();
-    if (left.length > 0) throw new Error(`OPFS still holds ${left.join(", ")}`);
-    return names.length > 0;
-  });
+const closedPageLockWaitMs = 10_000;
+const removeTriesWhileAHandleCloses = 5;
+
+async function emptyOpfsOfThisOrigin(page: Page, closedPages: "waitForTheirLocks" | "none"): Promise<boolean> {
+  return page.evaluate(
+    async ({ lockWaitMs, removeTries, waitsForLocks }) => {
+      const root = await navigator.storage?.getDirectory?.().catch(() => null);
+      if (!root) return false;
+      const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const locksOfClosedPages = async () => {
+        const state = await navigator.locks.query();
+        return [...(state.held ?? []), ...(state.pending ?? [])].map((lock) => lock.name ?? "");
+      };
+      const waitingSince = Date.now();
+      while (waitsForLocks && (await locksOfClosedPages()).length > 0) {
+        if (Date.now() - waitingSince > lockWaitMs) throw new Error(`closed pages still hold ${(await locksOfClosedPages()).join(", ")}`);
+        await pause(20);
+      }
+      const namesIn = async () => {
+        const names: string[] = [];
+        for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) names.push(name);
+        return names;
+      };
+      const removeLettingGoHandlesClose = async (name: string) => {
+        for (let tried = 1; ; tried++) {
+          try {
+            return await root.removeEntry(name, { recursive: true });
+          } catch (error) {
+            if ((error as Error).name !== "NoModificationAllowedError" || tried >= removeTries) throw error;
+            await pause(100);
+          }
+        }
+      };
+      const names = await namesIn();
+      for (const name of names) await removeLettingGoHandlesClose(name);
+      const left = await namesIn();
+      if (left.length > 0) throw new Error(`OPFS still holds ${left.join(", ")}`);
+      return names.length > 0;
+    },
+    { lockWaitMs: closedPageLockWaitMs, removeTries: removeTriesWhileAHandleCloses, waitsForLocks: closedPages === "waitForTheirLocks" },
+  );
 }
 
 async function leaveOpfsEmptyForTheNextServerOnThisPort(context: BrowserContext, projectsUrl: string): Promise<void> {
   const page = await context.newPage();
   for (const other of context.pages()) if (other !== page) await other.close();
   await page.goto(new URL("/favicon.png", projectsUrl).href);
-  await emptyOpfsOfThisOrigin(page);
+  await emptyOpfsOfThisOrigin(page, "waitForTheirLocks");
 }
 
 async function emptyOpfsLeftFromEarlierRuns(page: Page): Promise<void> {
-  if (!(await emptyOpfsOfThisOrigin(page))) return;
+  if (!(await emptyOpfsOfThisOrigin(page, "none"))) return;
   await page.reload();
   await waitReady(page);
 }
