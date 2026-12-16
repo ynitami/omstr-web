@@ -31,8 +31,9 @@ fn ocd() -> Vec<u8> {
 const SHIFT_M: (f64, f64) = (70.0, 0.0);
 const MISSED: &str = "63";
 const MISSED_INDEX: usize = 3;
-const MISSED_DETOUR: (f64, f64) = (1640.0, 240.0);
+const MISSED_DETOUR: (f64, f64) = (1700.0, 260.0);
 const PASSAGE_TOLERANCE_S: f64 = 1.0;
+const PICK_NEIGHBOURS: usize = 3;
 
 fn stopping_runner() -> synth::Runner {
     synth::mapped_runners().into_iter().nth(STOPPING_RUNNER).expect("止まる走りがある")
@@ -1307,6 +1308,23 @@ fn the_missed_run_misses_one_control_and_keeps_the_times_of_the_legs_away_from_i
     assert_eq!(timed_legs(&json), keys.iter().filter(|key| !untimed.contains(key)).cloned().collect::<Vec<_>>());
 }
 
+#[test]
+fn a_passage_picked_at_the_closest_point_to_the_missed_control_leaves_the_other_passages_found_and_not_suspect() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame()).gpx;
+    let before = judged_answer(&session, &sequenced(&session), &missed);
+    let control = &before["passages"][MISSED_INDEX]["at"];
+    let control = MapPointView { x: control["x"].as_f64().unwrap(), y: control["y"].as_f64().unwrap() };
+    let window = window_of(&judged_answer(&session, &with_window(sequenced(&session), MISSED_INDEX), &missed));
+    let closest = (0..window.points.len()).min_by(|a, b| distance_mm(window.points[*a].at, control).total_cmp(&distance_mm(window.points[*b].at, control))).unwrap();
+    for point in &window.points[closest - PICK_NEIGHBOURS..=closest + PICK_NEIGHBOURS] {
+        let json = judged_answer(&session, &with_passage(sequenced(&session), MISSED_INDEX, &point.time), &missed);
+        let states: Vec<(Value, Value)> = json["passages"].as_array().unwrap().iter().map(|p| (p["source"].clone(), p["suspect"].clone())).collect();
+        let expected_states: Vec<(Value, Value)> = (0..states.len()).map(|index| (json!(if index == MISSED_INDEX { "manual" } else { "detected" }), json!(false))).collect();
+        assert_eq!(states, expected_states, "{} の通過を {} にしたとき", MISSED, point.time);
+        assert_eq!(timed_legs(&json), leg_keys_of(&json));
+    }
+}
 
 fn leg_keys_of(json: &Value) -> Vec<String> {
     json["legs"].as_array().unwrap().iter().map(|leg| leg["legKey"].as_str().unwrap().to_string()).collect()
