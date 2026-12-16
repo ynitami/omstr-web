@@ -6,17 +6,31 @@ import { paintOverlay } from "../canvas/overlayPainter";
 import { HeavyTaskError } from "../heavy/runInWorker";
 import { STORAGE_MESSAGES } from "../storage/messages";
 import type { ProjectSession } from "../storage/projectSession";
-import { runNameOf, type ProjectRuns, type RunId, type RunListing, type StoredRun } from "../storage/runStore";
+import { runNameOf, type ProjectRuns, type RunId, type RunListing, type RunOffset, type StoredRun } from "../storage/runStore";
 import { StorageProblem } from "../storage/storageProblem";
-import { analysisOverlay, CANDIDATE_COLORS, cssColorOf, paintLabels, type AnalysisScene, type MapLabel, type PlannedLine } from "./analysisOverlay";
+import { analysisOverlay, CANDIDATE_COLORS, cssColorOf, paintLabels, type AnalysisScene, type MapLabel, type PlannedLine, type ShiftedTrack } from "./analysisOverlay";
 import { elements } from "./analysisElements";
-import { controlLabel, elapsedText, legName, metresText, secondsRangeText } from "./analysisText";
+import {
+  controlLabel,
+  elapsedText,
+  legName,
+  legTimeText,
+  metresText,
+  offsetAmountText,
+  offsetText,
+  passageNotice,
+  passageText,
+  secondsRangeText,
+  type PassageState,
+} from "./analysisText";
 import { ShapeEditing, type EditedLeg } from "./planShapeEditing";
 import { AnswerProblem, choosePlanCandidate, confirmedSequenceOf, decidePlanLeg, fitPlanShape, importPlanFile, planLegsOf, planShapeOfLeg, storedSequenceOf } from "./trackAnswers";
 import type {
+  AlignmentJson,
   CandidateJson,
   CandidateKindName,
   CandidateLegJson,
+  JudgedLegJson,
   MistakeJson,
   MistakeKindName,
   PlanControlJson,
@@ -24,7 +38,10 @@ import type {
   PlanShapeHitJson,
   PlanShapeJson,
   PlanWhenName,
+  PassageJson,
+  PassageWindowJson,
   ProposedControlJson,
+  TrackJudgeRequestJson,
   TrackJudgmentAnswerJson,
   TrackMapJson,
   TrackOverviewJson,
@@ -55,10 +72,16 @@ type LegRow = {
   lineLabel: string | null;
   when: PlanWhenName | null;
   whenLabel: string | null;
+  fromPassage: PassageState | null;
+  toPassage: PassageState | null;
 };
+type OffsetEditing = { start: AlignmentJson; metresPerMm: number; legs: JudgedLegJson[]; dragMm: MapPoint };
+type PassageEditing = { index: number; code: string; at: MapPoint; window: PassageWindowJson; legKeys: string[] };
+type JudgeOverrides = Partial<Pick<TrackJudgeRequestJson, "offset" | "passageWindow">>;
 type PlanMessage = { kind: "done" | "problem"; text: string };
 type Gesture =
   | { kind: "pan" }
+  | { kind: "track"; grabbed: MapPoint }
   | { kind: "bend"; index: number; bendAt: MapPoint; base: PlanShapeJson; grabbed: MapPoint }
   | { kind: "handle"; segment: number; end: "start" | "end"; handleAt: MapPoint; base: PlanShapeJson; grabbed: MapPoint }
   | { kind: "line"; base: PlanShapeJson; grabbed: MapPoint }
@@ -99,6 +122,18 @@ function distanceToSegment(point: MapPoint, from: MapPoint, to: MapPoint): numbe
   const lengthSquared = dx * dx + dy * dy;
   const along = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared));
   return Math.hypot(point.x - (from.x + along * dx), point.y - (from.y + along * dy));
+}
+
+function distanceToPolyline(point: MapPoint, points: MapPoint[]): number {
+  let nearest = Infinity;
+  for (let index = 1; index < points.length; index++) nearest = Math.min(nearest, distanceToSegment(point, points[index - 1], points[index]));
+  return nearest;
+}
+
+function passageStateOf(passage: PassageJson | undefined): PassageState | null {
+  if (!passage) return null;
+  if (passage.source === "detected") return passage.suspect ? "suspect" : "detected";
+  return passage.source;
 }
 
 function isChained(legs: LegRow[]): boolean {
@@ -177,6 +212,10 @@ export class AnalysisPage {
   private planning: string | null = null;
   private planLegs: PlanLegJson[] = [];
   private planMessage: PlanMessage | null = null;
+  private offsetEditing: OffsetEditing | null = null;
+  private passageEditing: PassageEditing | null = null;
+  private selectedControl: number | null = null;
+  private reviewing = false;
 
   constructor(private readonly context: AnalysisContext) {}
 
@@ -190,6 +229,19 @@ export class AnalysisPage {
 
   get editing(): ShapeEditing | null {
     return this.editingShape;
+  }
+
+  get offsetCorrection() {
+    const editing = this.offsetEditing;
+    if (!editing) return null;
+    const tracks = this.shiftedTracks(editing).map((track) => ({ legKey: track.legKey, count: track.points.length, grab: track.points[Math.floor(track.points.length / 2)] }));
+    return { start: { ...editing.start }, dragMm: { ...editing.dragMm }, metresPerMm: editing.metresPerMm, tracks };
+  }
+
+  get passageCorrection() {
+    const editing = this.passageEditing;
+    if (!editing) return null;
+    return { index: editing.index, code: editing.code, legKeys: [...editing.legKeys], points: editing.window.points.map(({ at, time }) => ({ x: at.x, y: at.y, time })) };
   }
 
   start(): void {
@@ -215,6 +267,10 @@ export class AnalysisPage {
       if (run) void this.work(() => this.openRun(run));
     });
     confirmSequence.addEventListener("click", () => void this.work(() => this.confirmSequence()));
+    elements.cancelReview.addEventListener("click", () => this.cancelReview());
+    elements.editOffset.addEventListener("click", () => void this.work(() => this.startOffsetEditing()));
+    elements.reviewSequence.addEventListener("click", () => void this.work(() => this.startReview()));
+    elements.resetOffset.addEventListener("click", () => void this.work(() => this.automaticOffset()));
     startPlan.addEventListener("click", () => void this.work(() => this.startPlanning(planCourse.value)));
     planFile.addEventListener("change", () => {
       const file = planFile.files?.[0];
@@ -250,6 +306,12 @@ export class AnalysisPage {
 
   private pressed(event: PointerEvent): void {
     const at: ScreenPoint = { x: event.clientX, y: event.clientY };
+    if (this.offsetEditing) {
+      const grabbed = this.mapPointOf(event);
+      const gesture: Gesture = this.grabsTrack(this.offsetEditing, grabbed) ? { kind: "track", grabbed } : { kind: "pan" };
+      this.press = { downAt: at, last: at, moved: false, hit: null, gesture };
+      return;
+    }
     const editing = this.editingShape;
     if (!editing) {
       this.press = { downAt: at, last: at, moved: false, hit: null, gesture: { kind: "pan" } };
@@ -283,6 +345,12 @@ export class AnalysisPage {
     if (!press.moved && Math.hypot(at.x - press.downAt.x, at.y - press.downAt.y) < CLICK_SLOP_PX) return;
     press.moved = true;
     const gesture = press.gesture;
+    if (gesture.kind === "track") {
+      this.dragTrack(gesture, this.mapPointOf(event));
+      press.last = at;
+      this.render();
+      return;
+    }
     const editing = this.editingShape;
     if (gesture.kind === "pan" || !editing) {
       this.view.panByScreen(at.x - press.last.x, at.y - press.last.y);
@@ -304,6 +372,11 @@ export class AnalysisPage {
     const press = this.press;
     this.press = null;
     if (!press) return;
+    if (this.offsetEditing) return;
+    if (this.passageEditing) {
+      if (!press.moved) this.pickPassage(this.passageEditing, this.mapPointOf(event));
+      return;
+    }
     const editing = this.editingShape;
     if (!editing) {
       if (!press.moved) this.pickLeg(this.mapPointOf(event));
@@ -381,6 +454,10 @@ export class AnalysisPage {
     this.press = null;
     this.planning = null;
     this.planLegs = [];
+    this.offsetEditing = null;
+    this.passageEditing = null;
+    this.selectedControl = null;
+    this.reviewing = false;
   }
 
   private async startPlanning(courseId: string): Promise<void> {
@@ -503,16 +580,44 @@ export class AnalysisPage {
     const confirmed = await this.context.runs.confirmSequence(this.run.id, storedSequenceOf(sequence));
     this.listing = await this.context.runs.list();
     this.run = confirmed;
+    this.reviewing = false;
     await this.loadLegs(confirmed, sequence);
   }
 
-  private async loadLegs(run: StoredRun, sequence: PlanControlJson[]): Promise<void> {
+  private async startReview(): Promise<void> {
+    const run = this.run;
+    if (!run || confirmedSequenceOf(run) === null) return;
+    const gpx = await this.context.runs.readTrack(run.id);
+    await this.propose(run, gpx);
+    if (this.run?.id !== run.id) return;
+    this.endCorrections();
+    this.selectedLeg = null;
+    this.choosing = false;
+    this.editingShape = null;
+    this.reviewing = true;
+    this.fitCourse();
+  }
+
+  private cancelReview(): void {
+    this.reviewing = false;
+    this.proposal = null;
+    this.fitCourse();
+    this.render();
+  }
+
+  private judgeRequestOf(run: StoredRun, sequence: PlanControlJson[], overrides: JudgeOverrides = {}): TrackJudgeRequestJson {
+    return { courseId: run.info.courseId, runName: run.info.name, sequence, offset: run.info.offset, passages: run.info.passages, passageWindow: null, ...overrides };
+  }
+
+  private async judgeWith(run: StoredRun, sequence: PlanControlJson[], overrides: JudgeOverrides = {}): Promise<TrackJudgmentAnswerJson> {
     const { runs, sources } = this.context;
     const [gpx, plan] = await Promise.all([runs.readTrack(run.id), runs.readPlan()]);
-    const [candidates, judgment] = await Promise.all([
-      candidatesFor(sources, { courseId: run.info.courseId, sequence }),
-      judgeRun(sources, { courseId: run.info.courseId, runName: run.info.name, sequence }, gpx, plan),
-    ]);
+    return judgeRun(sources, this.judgeRequestOf(run, sequence, overrides), gpx, plan);
+  }
+
+  private async loadLegs(run: StoredRun, sequence: PlanControlJson[]): Promise<void> {
+    const { sources } = this.context;
+    const [candidates, judgment] = await Promise.all([candidatesFor(sources, { courseId: run.info.courseId, sequence }), this.judgeWith(run, sequence)]);
     if (this.run?.id !== run.id) return;
     this.proposal = null;
     this.fitCourse();
@@ -535,16 +640,161 @@ export class AnalysisPage {
     const run = this.run;
     const sequence = run && confirmedSequenceOf(run);
     if (!run || !sequence) return;
-    const { runs, sources } = this.context;
-    const [gpx, plan] = await Promise.all([runs.readTrack(run.id), runs.readPlan()]);
-    const judgment = await judgeRun(sources, { courseId: run.info.courseId, runName: run.info.name, sequence }, gpx, plan);
+    const judgment = await this.judgeWith(run, sequence);
     if (this.run?.id === run.id) this.acceptJudgment(judgment);
+  }
+
+  private async savedRun(saving: Promise<StoredRun>): Promise<void> {
+    const saved = await saving;
+    this.listing = await this.context.runs.list();
+    if (this.run?.id === saved.id) this.run = saved;
+  }
+
+  private endCorrections(): void {
+    this.offsetEditing = null;
+    this.passageEditing = null;
+    this.selectedControl = null;
+    this.press = null;
+  }
+
+  private hasPlannedLeg(): boolean {
+    return this.judgment?.legs.some((leg) => leg.planned) ?? false;
+  }
+
+  private async startOffsetEditing(): Promise<void> {
+    const run = this.run;
+    const sequence = run && confirmedSequenceOf(run);
+    if (!run || !sequence || !this.hasPlannedLeg()) return;
+    const answer = await this.judgeWith(run, sequence, { offset: null });
+    if (this.run?.id !== run.id) return;
+    if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
+    if (!answer.legs.some((leg) => leg.planned)) return;
+    this.endCorrections();
+    this.selectedLeg = null;
+    this.choosing = false;
+    this.editingShape = null;
+    this.offsetEditing = { start: answer.alignment, metresPerMm: answer.metresPerMm, legs: answer.legs, dragMm: { x: 0, y: 0 } };
+    this.fitCourse();
+  }
+
+  private shiftedTracks(editing: OffsetEditing): ShiftedTrack[] {
+    const { x, y } = editing.dragMm;
+    return editing.legs.filter((leg) => leg.planned && leg.track.length >= 2).map((leg) => ({ legKey: leg.legKey, points: leg.track.map((point) => ({ x: point.x + x, y: point.y + y })) }));
+  }
+
+  private grabsTrack(editing: OffsetEditing, at: MapPoint): boolean {
+    const tolerance = HIT_TOLERANCE_PX / this.view.canvasView.pointsPerMm;
+    return this.shiftedTracks(editing).some((track) => distanceToPolyline(at, track.points) <= tolerance);
+  }
+
+  private dragTrack(gesture: Extract<Gesture, { kind: "track" }>, current: MapPoint): void {
+    const editing = this.offsetEditing;
+    if (!editing) return;
+    editing.dragMm = { x: editing.dragMm.x + current.x - gesture.grabbed.x, y: editing.dragMm.y + current.y - gesture.grabbed.y };
+    gesture.grabbed = current;
+  }
+
+  private offsetNow(editing: OffsetEditing): RunOffset {
+    return { rightM: editing.start.rightM + editing.dragMm.x * editing.metresPerMm, upM: editing.start.upM + editing.dragMm.y * editing.metresPerMm };
+  }
+
+  private async decideOffset(): Promise<void> {
+    const editing = this.offsetEditing;
+    const run = this.run;
+    if (!editing || !run) return;
+    await this.savedRun(this.context.runs.setOffset(run.id, this.offsetNow(editing)));
+    this.offsetEditing = null;
+    await this.rejudge();
+  }
+
+  private async automaticOffset(): Promise<void> {
+    const run = this.run;
+    if (!run || run.info.offset === null) return;
+    await this.savedRun(this.context.runs.setOffset(run.id, null));
+    this.offsetEditing = null;
+    await this.rejudge();
+  }
+
+  private cancelOffset(): void {
+    this.offsetEditing = null;
+    this.press = null;
+    this.render();
+  }
+
+  private async startPassageEditing(index: number): Promise<void> {
+    const run = this.run;
+    const sequence = run && confirmedSequenceOf(run);
+    if (!run || !sequence) return;
+    const answer = await this.judgeWith(run, sequence, { passageWindow: index });
+    if (this.run?.id !== run.id) return;
+    this.acceptJudgment(answer);
+    if (answer.kind !== "judged" || !answer.passageWindow) return;
+    const passage = answer.passages[index];
+    const legKeys = [answer.legs[index - 1], answer.legs[index]].filter((leg): leg is JudgedLegJson => leg !== undefined).map((leg) => leg.legKey);
+    this.editingShape = null;
+    this.press = null;
+    this.passageEditing = { index, code: passage.code, at: passage.at, window: answer.passageWindow, legKeys };
+    this.view.fit(rectAround([passage.at, ...answer.passageWindow.points.map((point) => point.at)]), NO_OBSTRUCTIONS);
+  }
+
+  private pickPassage(editing: PassageEditing, at: MapPoint): void {
+    let nearest = HIT_TOLERANCE_PX / this.view.canvasView.pointsPerMm;
+    let time: string | null = null;
+    for (const point of editing.window.points) {
+      const distance = Math.hypot(point.at.x - at.x, point.at.y - at.y);
+      if (distance <= nearest) {
+        nearest = distance;
+        time = point.time;
+      }
+    }
+    if (time !== null) void this.work(() => this.savePassage(editing.index, time));
+  }
+
+  private async savePassage(index: number, time: string | null): Promise<void> {
+    const run = this.run;
+    if (!run) return;
+    await this.savedRun(this.context.runs.setPassage(run.id, index, time));
+    this.finishPassage();
+    await this.rejudge();
+  }
+
+  private finishPassage(): void {
+    this.passageEditing = null;
+    this.press = null;
+    if (this.selectedLeg !== null) this.fitLeg(this.selectedLeg);
+    else this.fitCourse();
+    this.render();
+  }
+
+  private passageAtOf(editing: PassageEditing): MapPoint | null {
+    const time = this.judgment?.passages[editing.index]?.time;
+    return editing.window.points.find((point) => point.time === time)?.at ?? null;
+  }
+
+  private selectControl(index: number): void {
+    this.editingShape = null;
+    this.press = null;
+    this.selectedControl = index;
+    this.render();
+  }
+
+  private controlAt(at: MapPoint): number | null {
+    let nearest = LEG_HIT_TOLERANCE_PX / this.view.canvasView.pointsPerMm;
+    let found: number | null = null;
+    for (const passage of this.judgment?.passages ?? []) {
+      const distance = Math.hypot(passage.at.x - at.x, passage.at.y - at.y);
+      if (distance <= nearest) {
+        nearest = distance;
+        found = passage.index;
+      }
+    }
+    return found;
   }
 
   private selectLeg(legKey: string): void {
     const planned = this.legRows().find((leg) => leg.legKey === legKey)?.planned ?? false;
     this.editingShape = null;
-    this.press = null;
+    this.endCorrections();
     this.selectedLeg = legKey;
     this.choosing = !planned;
     this.fitLeg(legKey);
@@ -652,26 +902,31 @@ export class AnalysisPage {
   private get phase(): Phase {
     if (this.planning !== null) return "plan";
     if (!this.run) return "noRun";
+    if (this.reviewing) return "sequence";
     return confirmedSequenceOf(this.run) === null ? "sequence" : "legs";
   }
 
   private scene(): AnalysisScene {
     if (this.phase === "sequence" && this.proposal) return { kind: "proposal", controls: this.proposal, kept: this.kept };
     if (this.phase !== "legs" && this.phase !== "plan") return { kind: "empty" };
+    if (this.offsetEditing) return { kind: "offset", tracks: this.shiftedTracks(this.offsetEditing) };
+    const passage = this.passageEditing;
+    if (passage) return { kind: "passage", legKeys: passage.legKeys, points: passage.window.points.map((point) => point.at), controlAt: passage.at, passageAt: this.passageAtOf(passage) };
     const editing = this.editingShape;
     if (editing) return { kind: "shape", fromAt: editing.leg.fromAt, toAt: editing.leg.toAt, shaped: editing.shaped, selectedBend: editing.selectedBend };
     const candidateLeg = this.candidateLegs?.find((leg) => leg.legKey === this.selectedLeg);
     if (this.selectedLeg !== null && this.choosing) return candidateLeg ? { kind: "candidates", leg: candidateLeg } : { kind: "empty" };
     if (this.phase === "plan") return { kind: "planned", lines: this.plannedLines(), selected: this.selectedLeg };
     if (!this.judgment) return { kind: "empty" };
-    return { kind: "judged", legs: this.judgment.legs, mistakes: this.judgment.mistakes, selected: this.selectedLeg };
+    const control = this.selectedLeg === null && this.selectedControl !== null ? (this.judgment.passages[this.selectedControl]?.at ?? null) : null;
+    return { kind: "judged", legs: this.judgment.legs, mistakes: this.judgment.mistakes, selected: this.selectedLeg, control };
   }
 
   render(): void {
     const { root, status, runProblem } = elements;
     root.dataset.phase = this.phase;
     root.dataset.busy = String(this.busy > 0);
-    root.dataset.editing = this.editingShape?.mode ?? "";
+    root.dataset.editing = this.offsetEditing ? "offset" : this.passageEditing ? "passage" : (this.editingShape?.mode ?? "");
     status.hidden = this.busy === 0;
     status.textContent = this.busy > 0 ? "計算しています…" : "";
     runProblem.textContent = this.problem ?? "";
@@ -735,6 +990,7 @@ export class AnalysisPage {
       sequenceList.replaceChildren(...(proposal ?? []).map((control, index) => this.sequenceRow(control, index)));
     }
     confirmSequence.disabled = this.busy > 0 || this.keptSequence().length < 2;
+    elements.cancelReview.hidden = !this.reviewing;
   }
 
   private sequenceRow(control: ProposedControlJson, index: number): HTMLLIElement {
@@ -765,7 +1021,15 @@ export class AnalysisPage {
   }
 
   private orderedLegRows(): LegRow[] {
-    if (this.judgment) return this.judgment.legs.map((leg, index) => ({ ...leg, order: index + 1 }));
+    const judgment = this.judgment;
+    if (judgment) {
+      return judgment.legs.map((leg, index) => ({
+        ...leg,
+        order: index + 1,
+        fromPassage: passageStateOf(judgment.passages[index]),
+        toPassage: passageStateOf(judgment.passages[index + 1]),
+      }));
+    }
     return (this.candidateLegs ?? []).map((leg, index) => {
       const planned = this.phase === "plan" ? this.planLegOf(leg.from, leg.to) : undefined;
       return {
@@ -780,6 +1044,8 @@ export class AnalysisPage {
         lineLabel: planned?.lineLabel ?? null,
         when: planned?.when ?? null,
         whenLabel: planned?.whenLabel ?? null,
+        fromPassage: null,
+        toPassage: null,
       };
     });
   }
@@ -812,14 +1078,16 @@ export class AnalysisPage {
 
   private pickLeg(at: MapPoint): void {
     if (this.phase !== "legs" && this.phase !== "plan") return;
-    if (this.selectedLeg !== null) return;
+    if (this.selectedLeg !== null || this.selectedControl !== null) return;
+    const control = this.phase === "legs" ? this.controlAt(at) : null;
+    if (control !== null) return this.selectControl(control);
     const legKey = this.legAt(at);
     if (legKey !== null) this.selectLeg(legKey);
   }
 
   private showOverview(): void {
     this.editingShape = null;
-    this.press = null;
+    this.endCorrections();
     this.selectedLeg = null;
     this.choosing = false;
     this.fitCourse();
@@ -831,12 +1099,99 @@ export class AnalysisPage {
     legs.hidden = this.phase !== "legs" && this.phase !== "plan";
     const rows = legs.hidden ? [] : this.legRows();
     const selected = rows.find((leg) => leg.legKey === this.selectedLeg);
-    legOverview.hidden = legs.hidden || selected !== undefined;
-    legDetail.hidden = legs.hidden || selected === undefined;
+    const correcting = this.offsetEditing !== null || this.passageEditing !== null || (selected === undefined && this.selectedControl !== null);
+    legOverview.hidden = legs.hidden || selected !== undefined || correcting;
+    legDetail.hidden = legs.hidden || selected === undefined || correcting;
+    elements.correction.hidden = legs.hidden || !correcting;
     if (legOverview.hidden) legList.replaceChildren();
     else this.renderOverview(rows);
-    if (selected) this.renderLegDetail(selected);
+    if (selected && !correcting) this.renderLegDetail(selected);
     else legDetail.replaceChildren();
+    if (correcting && !legs.hidden) this.renderCorrection(rows);
+    else elements.correction.replaceChildren();
+  }
+
+  private renderOffsetState(): void {
+    const { offsetRow, offsetState, editOffset, offsetNote, reviewSequence } = elements;
+    const shown = this.phase === "legs";
+    const judgment = this.judgment;
+    const stored = this.run?.info.offset ?? null;
+    offsetRow.hidden = !shown || (judgment === null && stored === null);
+    reviewSequence.hidden = !shown;
+    reviewSequence.disabled = this.busy > 0;
+    offsetState.textContent = judgment ? offsetText(judgment.alignment.source, judgment.alignment.rightM, judgment.alignment.upM) : stored ? offsetText("manual", stored.rightM, stored.upM) : "";
+    const planned = this.hasPlannedLeg();
+    editOffset.disabled = this.busy > 0 || !planned;
+    elements.resetOffset.hidden = !shown || judgment !== null || stored === null;
+    elements.resetOffset.disabled = this.busy > 0;
+    offsetNote.hidden = !shown || judgment === null || planned;
+  }
+
+  private renderCorrection(rows: LegRow[]): void {
+    const { correction } = elements;
+    if (this.offsetEditing) correction.replaceChildren(...this.offsetParts(this.offsetEditing));
+    else if (this.passageEditing) correction.replaceChildren(...this.passageEditingParts(this.passageEditing));
+    else if (this.selectedControl !== null) correction.replaceChildren(...this.controlParts(this.selectedControl, rows));
+    else correction.replaceChildren();
+  }
+
+  private offsetParts(editing: OffsetEditing): HTMLElement[] {
+    const now = this.offsetNow(editing);
+    const current = textElement("p", `今のずれ: ${offsetAmountText(now.rightM, now.upM)}`, "note");
+    current.dataset.testid = "offset-current";
+    const decide = button("decide-offset", "決める", () => void this.work(() => this.decideOffset()));
+    decide.disabled = this.busy > 0;
+    const automatic = button("automatic-offset", "自動に戻す", () => void this.work(() => this.automaticOffset()));
+    automatic.disabled = this.busy > 0 || this.run?.info.offset == null;
+    const actions = document.createElement("div");
+    actions.className = "names";
+    actions.append(decide, automatic, button("cancel-offset", "やめる", () => this.cancelOffset()));
+    const start = editing.start.source === "none" ? "自動で推定できなかったので 0 m から始めます。" : "自動の値から始めます。";
+    return [
+      textElement("h3", "ずれを直す"),
+      textElement("p", `線を決めた区間の軌跡だけを描きます。軌跡をドラッグすると軌跡全体が動きます。軌跡の外をドラッグすると地図が動きます。${start}`, "note"),
+      current,
+      actions,
+    ];
+  }
+
+  private passageEditingParts(editing: PassageEditing): HTMLElement[] {
+    const state = passageStateOf(this.judgment?.passages[editing.index]);
+    const status = textElement("p", state ? passageText(editing.code, state) : "", "note");
+    status.dataset.testid = "passage-state";
+    const automatic = button("automatic-passage", "自動に戻す", () => void this.work(() => this.savePassage(editing.index, null)));
+    automatic.disabled = this.busy > 0 || !(this.run?.info.passages.some((passage) => passage.index === editing.index) ?? false);
+    const actions = document.createElement("div");
+    actions.className = "names";
+    actions.append(automatic, button("cancel-passage", "やめる", () => this.finishPassage()));
+    return [
+      textElement("h3", `${editing.code} の通過を直す`),
+      textElement("p", "軌跡の上を押すと、押した所にいちばん近い軌跡の点の時刻を通過にします。ドラッグすると地図が動きます。", "note"),
+      status,
+      actions,
+    ];
+  }
+
+  private controlParts(index: number, rows: LegRow[]): HTMLElement[] {
+    const passage = this.judgment?.passages[index];
+    if (!passage) return [button("back-to-overview", "全体へ戻る", () => this.showOverview())];
+    const heading = textElement("h2", `${passage.code} の通過`);
+    heading.dataset.testid = "control-heading";
+    const state = passageStateOf(passage);
+    const status = textElement("p", state ? passageText(passage.code, state) : "", "note");
+    status.dataset.testid = "passage-state";
+    return [button("back-to-overview", "全体へ戻る", () => this.showOverview()), heading, status, ...this.passageEditButton(index, passage.code, rows)];
+  }
+
+  private passageEditButton(index: number, code: string, rows: LegRow[]): HTMLElement[] {
+    const name = (leg: LegRow | undefined) => (leg ? legName(leg.order, leg.from, leg.to) : null);
+    const notice = textElement("p", passageNotice(name(rows[index - 1]), name(rows[index])), "note");
+    notice.dataset.testid = "passage-notice";
+    notice.dataset.index = String(index);
+    const edit = button("edit-passage", `${code} の通過を直す`, () => void this.work(() => this.startPassageEditing(index)));
+    edit.dataset.index = String(index);
+    edit.disabled = this.busy > 0;
+    return [notice, edit];
   }
 
   private renderOverview(rows: LegRow[]): void {
@@ -844,6 +1199,7 @@ export class AnalysisPage {
     const judgment = this.phase === "legs" ? this.judgment : null;
     totalTime.hidden = judgment?.totalS == null;
     totalTime.textContent = judgment?.totalS != null ? `全体のタイム ${elapsedText(judgment.totalS)}` : "";
+    this.renderOffsetState();
     legList.replaceChildren(...rows.map((leg) => this.legRow(leg)));
     planWarnings.replaceChildren(...(judgment?.warnings.map((text) => textElement("li", text)) ?? []));
   }
@@ -856,9 +1212,18 @@ export class AnalysisPage {
     row.dataset.planned = String(leg.planned);
     row.dataset.when = leg.when ?? "";
     row.dataset.timeS = leg.timeS === null ? "" : String(leg.timeS);
+    row.dataset.fromPassage = leg.fromPassage ?? "";
+    row.dataset.toPassage = leg.toPassage ?? "";
     row.append(textElement("span", legName(leg.order, leg.from, leg.to), "key"));
-    if (this.phase === "legs") row.append(textElement("span", elapsedText(leg.timeS), "time"));
+    if (this.phase === "legs") row.append(textElement("span", legTimeText(leg.timeS, [leg.fromPassage, leg.toPassage]), "time"));
     row.append(textElement("span", leg.planned ? "線を決めた" : "線はまだ", "state"));
+    for (const [code, state] of [[leg.from, leg.fromPassage], [leg.to, leg.toPassage]] as const) {
+      if (state === null || state === "detected") continue;
+      const mark = textElement("span", passageText(code, state), "passage-mark");
+      mark.dataset.testid = "passage-mark";
+      mark.dataset.state = state;
+      row.append(mark);
+    }
     return row;
   }
 
@@ -867,9 +1232,16 @@ export class AnalysisPage {
     const heading = textElement("h2", legName(selected.order, selected.from, selected.to));
     heading.dataset.testid = "leg-heading";
     if (this.phase !== "legs") return [back, heading];
-    const time = textElement("p", `区間タイム ${elapsedText(selected.timeS)}`, "note");
+    const time = textElement("p", `区間タイム ${legTimeText(selected.timeS, [selected.fromPassage, selected.toPassage])}`, "note");
     time.dataset.testid = "leg-time";
     return [back, heading, time];
+  }
+
+  private legPassageParts(selected: LegRow): HTMLElement[] {
+    if (this.phase !== "legs" || !this.judgment || selected.order === null) return [];
+    const rows = this.legRows();
+    const fromIndex = selected.order - 1;
+    return [...this.passageEditButton(fromIndex, selected.from, rows), ...this.passageEditButton(fromIndex + 1, selected.to, rows)];
   }
 
   private renderLegDetail(selected: LegRow): void {
@@ -889,6 +1261,7 @@ export class AnalysisPage {
       actions.append(editLine, button("rechoose", "選び直す", () => this.startChoosing()));
       parts.push(textElement("p", `決めた線: ${selected.lineLabel ?? "—"}${when}`, "note"), actions);
       if (this.phase === "legs") parts.push(...this.mistakeParts(selected));
+      parts.push(...this.legPassageParts(selected));
       legDetail.replaceChildren(...parts);
       return;
     }
@@ -900,6 +1273,7 @@ export class AnalysisPage {
     draw.disabled = this.busy > 0;
     parts.push(draw);
     if (selected.planned) parts.push(button("cancel-choosing", "やめる", () => this.stopChoosing()));
+    parts.push(...this.legPassageParts(selected));
     legDetail.replaceChildren(...parts);
   }
 

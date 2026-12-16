@@ -60,6 +60,9 @@
       .leg-row .key { font-weight: bold; min-width: 5.5em; }
       .leg-row .time { font-variant-numeric: tabular-nums; }
       .leg-row .state { margin-left: auto; font-size: 12px; }
+      .leg-row .passage-mark { font-size: 12px; color: var(--notice); }
+      .offset-row { display: flex; align-items: center; gap: 8px; }
+      .names { display: flex; flex-wrap: wrap; gap: 4px; }
       .leg-row[data-planned="false"] .state { color: var(--muted); }
       .leg-detail { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
       .leg-detail > * { align-self: stretch; }
@@ -125,18 +128,29 @@
             <h2>回った並びを確かめる</h2>
             <p class="note">外す点のチェックを外してから「この並びで決める」を押してください。</p>
             <ul class="rows" data-testid="sequence-list"></ul>
-            <button type="button" data-testid="confirm-sequence">この並びで決める</button>
+            <div class="names">
+              <button type="button" data-testid="confirm-sequence">この並びで決める</button>
+              <button type="button" data-testid="cancel-review" hidden>やめる</button>
+            </div>
           </section>
 
           <section data-testid="legs" hidden>
             <div data-testid="leg-overview">
               <h2>区間</h2>
               <p class="note" data-testid="total-time"></p>
+              <div class="offset-row" data-testid="offset-row">
+                <span data-testid="offset-state"></span>
+                <button type="button" data-testid="edit-offset">ずれを直す</button>
+                <button type="button" data-testid="reset-offset" hidden>ずれを自動に戻す</button>
+              </div>
+              <p class="note" data-testid="offset-note" hidden>線を 1 つ決めると、ずれを直せます。</p>
               <p class="note">区間を押すと、その区間に寄って候補のルートを出します。地図の区間を押しても選べます。</p>
               <div data-testid="leg-list"></div>
               <ul class="notices" data-testid="plan-warnings"></ul>
+              <button type="button" data-testid="review-sequence">並びを確かめ直す</button>
             </div>
             <div class="leg-detail" data-testid="leg-detail"></div>
+            <div class="leg-detail" data-testid="correction" hidden></div>
           </section>
         </aside>
         <div class="map-area" data-testid="map-area">

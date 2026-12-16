@@ -7,11 +7,15 @@ export const TRACK_KIND = "track";
 
 export type PlannedLine = { legKey: string; fromAt: MapPointJson; toAt: MapPointJson; points: MapPointJson[] };
 
+export type ShiftedTrack = { legKey: string; points: MapPointJson[] };
+
 export type AnalysisScene =
   | { kind: "empty" }
   | { kind: "proposal"; controls: ProposedControlJson[]; kept: boolean[] }
   | { kind: "candidates"; leg: CandidateLegJson }
-  | { kind: "judged"; legs: JudgedLegJson[]; mistakes: MistakeJson[]; selected: string | null }
+  | { kind: "judged"; legs: JudgedLegJson[]; mistakes: MistakeJson[]; selected: string | null; control: MapPointJson | null }
+  | { kind: "offset"; tracks: ShiftedTrack[] }
+  | { kind: "passage"; legKeys: string[]; points: MapPointJson[]; controlAt: MapPointJson; passageAt: MapPointJson | null }
   | { kind: "planned"; lines: PlannedLine[]; selected: string | null }
   | { kind: "shape"; fromAt: MapPointJson; toAt: MapPointJson; shaped: ShapedAnswer; selectedBend: number | null };
 
@@ -33,6 +37,7 @@ const END_COLOR: OverlayRgba = [0.42, 0.09, 0.66, 0.95];
 const SHAPE_COLOR: OverlayRgba = [0.12, 0.42, 0.86, 0.95];
 const HANDLE_COLOR: OverlayRgba = [0.35, 0.35, 0.4, 0.9];
 const SELECTED_BEND_COLOR: OverlayRgba = [0.95, 0.5, 0.0, 0.95];
+const PASSAGE_COLOR: OverlayRgba = [0.0, 0.45, 0.3, 0.95];
 const CIRCLE_BEZIER = 0.5523;
 const LABEL_COLOR: OverlayRgba = [0.55, 0.05, 0.75, 1];
 const LABEL_HALO: OverlayRgba = [1, 1, 1, 0.9];
@@ -116,13 +121,25 @@ function shapeItems(fromAt: MapPointJson, toAt: MapPointJson, shaped: ShapedAnsw
   return [line, ...handleLines, ...handleEnds, ...bends, ...legEnds(fromAt, toAt)];
 }
 
-function judgedItems(legs: JudgedLegJson[], mistakes: MistakeJson[], selected: string | null): AnalysisOverlay {
+function offsetItems(tracks: ShiftedTrack[]): AnalysisOverlay {
+  const drawn = tracks.filter((track) => track.points.length >= 2);
+  return { items: drawn.flatMap((track) => polyline(TRACK_KIND, track.points, TRACK_COLOR, 2.5)), trackLegs: drawn.map((track) => track.legKey) };
+}
+
+function passageItems(legKeys: string[], points: MapPointJson[], controlAt: MapPointJson, passageAt: MapPointJson | null): AnalysisOverlay {
+  const items = [...polyline(TRACK_KIND, points, TRACK_COLOR, 2.5), ring("analysis-passage-control", controlAt, 11, END_COLOR)];
+  if (passageAt) items.push(dot("analysis-passage", passageAt, 5, PASSAGE_COLOR));
+  return { items, trackLegs: points.length >= 2 ? legKeys : [] };
+}
+
+function judgedItems(legs: JudgedLegJson[], mistakes: MistakeJson[], selected: string | null, control: MapPointJson | null): AnalysisOverlay {
   const shown = legs.filter((leg) => leg.planned && (selected === null || leg.legKey === selected));
   const items = shown.flatMap((leg) => [...polyline("analysis-plan-line", leg.planLine, PLAN_COLOR, 3, [6, 4]), ...polyline(TRACK_KIND, leg.track, TRACK_COLOR, 2.5)]);
   const shownKeys = new Set(shown.map((leg) => leg.legKey));
   items.push(...mistakes.filter((mistake) => shownKeys.has(mistake.legKey)).map((mistake) => dot("analysis-mistake", mistake.at, 5, MISTAKE_COLOR)));
   const selectedLeg = legs.find((leg) => leg.legKey === selected);
   if (selectedLeg) items.push(...legEnds(selectedLeg.fromAt, selectedLeg.toAt));
+  if (control) items.push(ring("analysis-selected-control", control, 11, END_COLOR));
   return { items, trackLegs: shown.filter((leg) => leg.track.length >= 2).map((leg) => leg.legKey) };
 }
 
@@ -143,7 +160,11 @@ export function analysisOverlay(scene: AnalysisScene): AnalysisOverlay {
     case "candidates":
       return { items: candidateItems(scene.leg), trackLegs: [] };
     case "judged":
-      return judgedItems(scene.legs, scene.mistakes, scene.selected);
+      return judgedItems(scene.legs, scene.mistakes, scene.selected, scene.control);
+    case "offset":
+      return offsetItems(scene.tracks);
+    case "passage":
+      return passageItems(scene.legKeys, scene.points, scene.controlAt, scene.passageAt);
     case "planned":
       return { items: plannedItems(scene.lines, scene.selected), trackLegs: [] };
     case "shape":

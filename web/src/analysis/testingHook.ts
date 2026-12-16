@@ -21,6 +21,13 @@ export function analysisTesting(page: AnalysisPage) {
       page.judged?.legs.map(({ legKey, planned, candidate, how, when, lineLabel, timeS, expectedS, delayS }) => ({ legKey, planned, candidate, how, when, lineLabel, timeS, expectedS, delayS })) ?? null,
     judgedMistakes: () => page.judged?.mistakes.map(({ legKey, kind, detail, fromS, toS, estimatedLossS }) => ({ legKey, kind, detail, fromS, toS, estimatedLossS })) ?? null,
     pendingLegs: () => page.judged?.pending.map(({ legKey, timeS, expectedS, delayS }) => ({ legKey, timeS, expectedS, delayS })) ?? null,
+    alignment: () => {
+      const judged = page.judged;
+      return judged ? { source: judged.alignment.source, rightM: judged.alignment.rightM, upM: judged.alignment.upM, metresPerMm: judged.metresPerMm } : null;
+    },
+    judgedPassages: () => page.judged?.passages.map(({ index, code, at, time, source, suspect }) => ({ index, code, at: { x: at.x, y: at.y }, time, source, suspect })) ?? null,
+    offsetCorrection: () => page.offsetCorrection,
+    passageCorrection: () => page.passageCorrection,
     judgedTrackPoints: () => page.judged?.legs.map((leg) => ({ legKey: leg.legKey, planned: leg.planned, track: leg.track.length, planLine: leg.planLine.length })) ?? null,
     editingShape: () => {
       const editing = page.editing;
