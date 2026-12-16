@@ -202,15 +202,22 @@ final class GoldenSheetPDFTests: XCTestCase {
                 project.event.courses[index].descriptionPlacement = DescriptionPlacement(topLeft: MapPoint(x: 5, y: -5), cellSize: 5)
             }
         })
-        scenes.append(Scene(name: "pdf-underlay-page-2", groups: ["pdf-underlay-page-2"], bases: [.pdfPageTwo], output: .course("A")))
-        scenes.append(Scene(name: "pdf-underlay-rotated", groups: ["pdf-underlay-rotate"], bases: [.pdfRotated], output: .course("A")))
+        scenes.append(Scene(name: "pdf-underlay-page-2", groups: ["pdf-underlay-page-2"], bases: [.pdfPageTwo], output: .course("A")) { project in
+            framedAroundTheirCentres(&project.event, a4Portrait)
+        })
+        scenes.append(Scene(name: "pdf-underlay-rotated", groups: ["pdf-underlay-rotate"], bases: [.pdfRotated], output: .course("A")) { project in
+            framedAroundTheirCentres(&project.event, a4Portrait)
+        })
         scenes.append(Scene(name: "pdf-underlay-gray", groups: ["pdf-underlay-gray"], bases: [.pdfPageTwo], output: .course("A")) { project in
+            framedAroundTheirCentres(&project.event, a4Portrait)
             display(&project.event, pdfUnderlayID, UnderlayDisplay(dimPercent: 0, grayscale: true))
         })
         scenes.append(Scene(name: "pdf-underlay-dim", groups: ["pdf-underlay-dim"], bases: [.pdfPageTwo], output: .course("A")) { project in
+            framedAroundTheirCentres(&project.event, a4Portrait)
             display(&project.event, pdfUnderlayID, UnderlayDisplay(dimPercent: 40, grayscale: false))
         })
         scenes.append(Scene(name: "pdf-underlay-gray-over-image", groups: ["pdf-underlay-gray-over-colour"], bases: [.image, .pdfPageTwo], output: .course("A")) { project in
+            framedAroundTheirCentres(&project.event, a4Portrait)
             display(&project.event, pdfUnderlayID, UnderlayDisplay(dimPercent: 0, grayscale: true))
         })
         scenes.append(sheet("pdf-underlay-sheet", ["pdf-underlay-sheet", "turned-window"], .pdfPageTwo) { _ in

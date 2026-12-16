@@ -364,10 +364,10 @@
         "name" : "A",
         "omitsNorthLines" : false,
         "printArea" : {
-          "maxX" : 120,
-          "maxY" : 0,
-          "minX" : 0,
-          "minY" : -120
+          "maxX" : 165,
+          "maxY" : 88.5,
+          "minX" : -45,
+          "minY" : -208.5
         },
         "printScale" : 10000,
         "symbolHiding" : [
@@ -468,10 +468,10 @@
         "name" : "RA",
         "omitsNorthLines" : false,
         "printArea" : {
-          "maxX" : 120,
-          "maxY" : 0,
-          "minX" : 0,
-          "minY" : -120
+          "maxX" : 165,
+          "maxY" : 88.5,
+          "minX" : -45,
+          "minY" : -208.5
         },
         "printScale" : 10000,
         "symbolHiding" : [
@@ -539,10 +539,10 @@
         "name" : "RB",
         "omitsNorthLines" : false,
         "printArea" : {
-          "maxX" : 120,
-          "maxY" : 0,
-          "minX" : 0,
-          "minY" : -120
+          "maxX" : 165,
+          "maxY" : 88.5,
+          "minX" : -45,
+          "minY" : -208.5
         },
         "printScale" : 10000,
         "symbolHiding" : [
