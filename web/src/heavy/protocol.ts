@@ -85,6 +85,10 @@ export type TrackProposalWork = TrackWork & { request: string; gpx: Uint8Array }
 export type TrackCandidatesWork = TrackWork & { request: string };
 export type TrackJudgmentWork = TrackWork & { request: string; gpx: Uint8Array; plan: string | null };
 
+export type PdfUnderlaySource = { id: string; kind: "ocad" | "image"; bytes: Uint8Array };
+export type CoursePdfRequest = { projectJson: Uint8Array; fonts: { regular: Uint8Array; bold: Uint8Array } | null; underlays: PdfUnderlaySource[]; target: { kind: "course"; course: string } | { kind: "everyCourse"; name: string } };
+export type WrittenCoursePdf = { bytes: Uint8Array; name: string; notice: string | null };
+
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
   openUnderlay: { input: UnderlayRasterRequest; output: OpenedUnderlay };
@@ -97,6 +101,7 @@ export type HeavyTasks = {
   proposeTrackSequence: { input: TrackProposalWork; output: string };
   trackCandidates: { input: TrackCandidatesWork; output: string };
   judgeTrack: { input: TrackJudgmentWork; output: string };
+  writeCoursePdf: { input: CoursePdfRequest; output: WrittenCoursePdf };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;

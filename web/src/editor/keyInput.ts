@@ -104,6 +104,12 @@ export class KeyInput {
       case "save":
         void editor.saveNow();
         return true;
+      case "exportCourse":
+        void editor.exportCoursePdf(false);
+        return true;
+      case "exportEveryCourse":
+        void editor.exportCoursePdf(true);
+        return true;
       case "find":
         return editor.document.look((session) => session.can_search_symbols()) === true && editor.mapSymbols.focusSearch();
       case "zoom":

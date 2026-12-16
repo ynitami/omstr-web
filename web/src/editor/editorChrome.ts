@@ -22,6 +22,14 @@ export class EditorChrome {
       elements.saveMenu.open = false;
       void editor.saveNow();
     });
+    elements.exportCoursePdfButton.addEventListener("click", () => {
+      elements.exportMenu.open = false;
+      void editor.exportCoursePdf(false);
+    });
+    elements.exportEveryCoursePdfButton.addEventListener("click", () => {
+      elements.exportMenu.open = false;
+      void editor.exportCoursePdf(true);
+    });
     revertButton.addEventListener("click", () => {
       elements.saveMenu.open = false;
       void editor.revert();

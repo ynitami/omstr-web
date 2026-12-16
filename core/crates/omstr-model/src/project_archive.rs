@@ -136,10 +136,10 @@ fn is_safe_name(name: &str) -> bool {
     !name.starts_with('/') && name.split('/').all(is_safe_component)
 }
 
-struct ZipWriter;
+pub struct ZipWriter;
 
 impl ZipWriter {
-    fn write(entries: &[(String, &[u8])]) -> Option<Vec<u8>> {
+    pub fn write(entries: &[(String, &[u8])]) -> Option<Vec<u8>> {
         let mut out = Vec::new();
         let mut central = Vec::new();
         for (name, data) in entries {

@@ -17,6 +17,7 @@ import type { PaperMapChoiceJson } from "./wasmTypes";
 import { EditorMenu } from "./editorMenu";
 import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts } from "./everyCourseCheck";
+import { exportCoursePdf, NO_COURSE_TO_EXPORT } from "./coursePdfExport";
 import { controlsPageView, courseSettingsPageView, type CoursePageActions } from "./coursePages";
 import { georeferencePageView } from "./georeferencePage";
 import { findingsPageView } from "./findingsPage";
@@ -433,6 +434,21 @@ export class Editor {
     const projectJson = this.session.committed_project();
     const needsJapanese = this.session.characters_needing_japanese() > 0 && this.missingCharacters === 0;
     void this.checkFonts(needsJapanese).then((fonts) => this.check.request(projectJson, fonts, checkSourcesOf(this.sources)));
+  }
+
+  async exportCoursePdf(every: boolean): Promise<void> {
+    const course = this.state.course;
+    if (!every && course === null) {
+      this.document.look((session) => session.show_failure(NO_COURSE_TO_EXPORT));
+      this.refresh();
+      return;
+    }
+    const loaded = new Set(this.state.underlays.filter((underlay) => underlay.status.kind === "loaded").map((underlay) => underlay.id));
+    const sources = { session: this.session, readMap: (id: string) => this.project.readMap(id), isLoaded: (id: string) => loaded.has(id), fonts: () => this.checkFonts(true) };
+    const outcome = await exportCoursePdf(sources, course === null || every ? { kind: "everyCourse", name: this.project.meta.name } : { kind: "course", course });
+    if (outcome.kind === "failed") this.document.look((session) => session.show_failure(outcome.text));
+    else if (outcome.notice !== null) this.document.look((session) => session.show_info(outcome.notice!));
+    this.refresh();
   }
 
   private async checkFonts(needsJapanese: boolean): Promise<CheckFonts> {

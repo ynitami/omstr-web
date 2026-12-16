@@ -98,6 +98,10 @@ impl<'f> GrayRaster<'f> {
         }
     }
 
+    pub fn gray_at(&self, column: usize, row: usize) -> f64 {
+        self.gray[row * self.width + column]
+    }
+
     pub fn ink_grid(&self) -> InkGrid {
         let ink: Vec<f64> = self.gray.iter().map(|gray| 1.0 - gray).collect();
         InkGrid::new(self.width, self.height, self.pixels_per_millimetre, &ink)

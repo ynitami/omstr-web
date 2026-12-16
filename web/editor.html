@@ -377,6 +377,13 @@
         <button type="button" data-testid="toggle-outline" title="目次を隠す・出す（⌃⌘S）">目次を隠す</button>
         <span class="spacer"></span>
         <span class="badge" data-testid="read-only" hidden>読むだけ</span>
+        <details class="row-menu export-menu" data-testid="export-menu">
+          <summary data-testid="export-menu-open">書き出す ▾</summary>
+          <div class="row-menu-items" role="menu">
+            <button type="button" role="menuitem" data-testid="export-course-pdf">このコースを PDF に書き出す…（⌘E）</button>
+            <button type="button" role="menuitem" data-testid="export-every-course-pdf">全コースを PDF に書き出す…（⇧⌘E）</button>
+          </div>
+        </details>
         <details class="row-menu save-menu" data-testid="save-menu">
           <summary data-testid="save-menu-open" aria-label="保存のメニュー"><span data-testid="save-state">保存済み</span> ▾</summary>
           <div class="row-menu-items" role="menu">

@@ -189,3 +189,46 @@ export function framePixels(rect: PaperRect, pageHeightMm: number): PixelRect {
   const minY = Math.round((pageHeightMm - y - height) * PIXELS_PER_MM);
   return { minX, minY, maxX: minX + Math.round(width * PIXELS_PER_MM), maxY: minY + Math.round(height * PIXELS_PER_MM) };
 }
+
+export type SwiftPageJudgement = { scene: string; page: number; judgement: PdfJudgement; mediaBox: number[]; expectedMediaBox: number[]; webTexts: TextItem[]; swiftTexts: TextItem[] };
+
+export function expectedMediaBoxPoints(record: SceneRecord, pageRecord: PageRecord): number[] {
+  const [width, height] = isA5(record) ? [record.frame.width, record.frame.height] : pageRecord.paperSize;
+  return [0, 0, width * POINTS_PER_MM, height * POINTS_PER_MM];
+}
+
+export function shiftedTexts(items: TextItem[], origin: [number, number]): TextItem[] {
+  return items.map((item) => {
+    const [a, b, c, d, e, f] = item.transform;
+    return { ...item, transform: [a, b, c, d, e - origin[0] * POINTS_PER_MM, f - origin[1] * POINTS_PER_MM] };
+  });
+}
+
+export async function judgeAgainstSwift(page: Page, name: string, web: Uint8Array): Promise<SwiftPageJudgement[]> {
+  const record = sceneRecord(name);
+  const swift = swiftPdf(name);
+  const webPages = await page.evaluate((data) => window.omstrPdfCheck.pages(data), Buffer.from(web).toString("base64"));
+  const webText = await textOf(page, web);
+  const swiftText = await textOf(page, swift);
+  const judged: SwiftPageJudgement[] = [];
+  expect(webPages.length, name).toBe(record.pages.length);
+  for (const [index, pageRecord] of record.pages.entries()) {
+    const a5 = isA5(record) ? frameOnPaper(record, pageRecord) : undefined;
+    const origin: [number, number] = a5 ? [a5[0], a5[1]] : [0, 0];
+    const heightMm = a5 ? record.frame.height : pageRecord.paperSize[1];
+    const reference = await rasterize(page, swift, index + 1, a5);
+    const picture = await rasterize(page, web, index + 1);
+    const area = paperRectToPixels(a5 ? [0, 0, record.frame.width, record.frame.height] : pageRecord.printAreaOnPaper, heightMm);
+    const webTexts = webText.filter((item) => item.page === index + 1);
+    const swiftTexts = shiftedTexts(
+      swiftText.filter((item) => item.page === index + 1),
+      origin,
+    );
+    const pageHeightPoints = heightMm * POINTS_PER_MM;
+    const excluded = [...webTexts, ...swiftTexts].map((item) => textRectOnPage(item, pageHeightPoints, TEXT_GROW_PIXELS));
+    for (const number of pageRecord.numbers) excluded.push(paperRectToPixels([number.box[0] - origin[0], number.box[1] - origin[1], number.box[2], number.box[3]], heightMm, [0, 0], TEXT_GROW_PIXELS));
+    expect([picture.width, picture.height], `${name} ${index + 1}`).toEqual([reference.width, reference.height]);
+    judged.push({ scene: name, page: index + 1, judgement: judgeWithin(reference, picture, area, excluded), mediaBox: webPages[index].view, expectedMediaBox: expectedMediaBoxPoints(record, pageRecord), webTexts, swiftTexts });
+  }
+  return judged;
+}

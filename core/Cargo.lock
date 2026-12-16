@@ -284,6 +284,7 @@ dependencies = [
  "omstr-model",
  "omstr-ocad",
  "omstr-path",
+ "omstr-pdf",
  "omstr-rules",
  "omstr-symbolize",
  "omstr-text",

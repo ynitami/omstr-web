@@ -57,7 +57,7 @@ flowchart TD
   omstr_text --> omstr_path
   omstr_track --> omstr_rules
   omstr_underlay --> omstr_model
-  omstr_wasm --> omstr_export
+  omstr_wasm --> omstr_pdf
   omstr_wasm --> omstr_track
 ```
 
