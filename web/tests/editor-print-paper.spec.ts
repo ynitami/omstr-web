@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { screensDir } from "./support/environment.ts";
-import { drawn, dragMap, launchWithProject, mapState, pageOf } from "./support/mapPage.ts";
+import { drawn, dragMap, enterStage, launchWithProject, mapState, pageOf } from "./support/mapPage.ts";
 import { openFindingsPage } from "./support/findingsScenes.ts";
 import { PAPER_COURSES } from "./support/sheetPage.ts";
 import { areaAround, centreOf, choosePaper, drawnFrame, openPrintAreaPage, PAPERS, printAreaProject, sizeOf, storedArea, titleAnchor, undoCount, useFrameTool, type Area } from "./support/printArea.ts";
@@ -11,6 +11,10 @@ const CENTRE = { x: 30, y: -30 };
 function expectArea(actual: Area | undefined, expected: Area): void {
   expect(actual).toBeDefined();
   for (const side of ["minX", "minY", "maxX", "maxY"] as const) expect(actual![side], side).toBeCloseTo(expected[side], 6);
+}
+
+async function titleText(pane: Page): Promise<unknown> {
+  return pane.evaluate(() => window.omstrEditorTesting!.overlayMarks("print-title-text").map((mark) => [mark.from, mark.to]));
 }
 
 async function title(pane: Page): Promise<string> {
@@ -173,6 +177,41 @@ test.describe("印刷範囲の用紙", () => {
       expect(sizeOf(moved!)[1]).toBeCloseTo(210, 6);
       expect(centreOf(moved!).x).toBeCloseTo(CENTRE.x + 10, 0);
       await expect(pane.getByTestId("print-area-note")).toHaveCount(0);
+    } finally {
+      await projects.close();
+    }
+  });
+  test("DraggingAControlKeepsTheFirstFrameUntilItIsReleased", async ({ playwright, browserName }) => {
+    const { window: projects, pane } = await launchWithProject(playwright, browserName, "print-paper-first-drag", printAreaProject());
+    try {
+      await openPrintAreaPage(pane);
+      expect(await title(pane)).toBe("A4 縦・1:10000");
+      await enterStage(pane, 2);
+      await pane.evaluate(() => window.omstrEditorTesting!.setViewport({ x: 130, y: -30 }, 2));
+      await drawn(pane);
+      const before = await drawnFrame(pane);
+      expect(sizeOf(before)[0]).toBeCloseTo(210, 6);
+      const nameBefore = await titleText(pane);
+      expect(nameBefore).not.toEqual([]);
+      const start = await pageOf(pane, { x: 47, y: -26 });
+      const end = await pageOf(pane, { x: 260, y: -26 });
+      await pane.mouse.move(start.x, start.y);
+      await pane.mouse.down();
+      await pane.mouse.move(end.x, end.y, { steps: 8 });
+      await drawn(pane);
+      expect((await mapState(pane)).previewing).toBe(true);
+      expectArea(await drawnFrame(pane), before);
+      expect(await titleText(pane)).toEqual(nameBefore);
+
+      await pane.mouse.up();
+      await drawn(pane);
+      const after = await drawnFrame(pane);
+      expect(sizeOf(after)[0]).toBeCloseTo(297, 6);
+      expect(sizeOf(after)[1]).toBeCloseTo(210, 6);
+      expect(await titleText(pane)).not.toEqual(nameBefore);
+      expect(await storedArea(pane)).toBeUndefined();
+      await openPrintAreaPage(pane);
+      expect(await title(pane)).toBe("A4 横・1:10000");
     } finally {
       await projects.close();
     }

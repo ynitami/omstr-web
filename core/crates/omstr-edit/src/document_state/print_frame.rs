@@ -30,7 +30,10 @@ pub struct PrintFrameTexts {
 impl DocumentState {
     pub fn paper_frame(&self) -> Option<PaperFrame> {
         let course = self.course()?;
-        self.layouts.paper_frame(&self.event, course)
+        match &self.first_frame_while_dragging {
+            Some(kept) if course.print_area.is_none() => Some(*kept),
+            _ => self.layouts.paper_frame(&self.event, course),
+        }
     }
 
     pub fn choose_print_paper(&mut self, paper: FramePaper) {

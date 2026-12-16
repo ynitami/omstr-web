@@ -41,6 +41,7 @@ use std::collections::HashMap;
 
 use omstr_model::custom_objects::CustomObjectID;
 use omstr_model::event::{Course, CourseID, Event};
+use omstr_model::paper_frame::{PaperFrame, PaperFrameSource};
 use omstr_model::print_page::PrintPage;
 use omstr_model::forking::ForkID;
 use omstr_model::course_mask::{MaskEditID, MaskSectionID};
@@ -76,6 +77,7 @@ pub struct DocumentState {
     history: UndoHistory,
     random_bytes: RandomBytes,
     drag_origin: Option<Event>,
+    first_frame_while_dragging: Option<PaperFrame>,
     course_id: Option<CourseID>,
     preferred_variation: Option<Variation>,
     insertion_target: Option<InsertionAnchor>,
@@ -143,6 +145,7 @@ impl DocumentState {
             history: UndoHistory::new(),
             random_bytes,
             drag_origin: None,
+            first_frame_while_dragging: None,
             course_id,
             preferred_variation: None,
             insertion_target: None,
@@ -511,6 +514,7 @@ impl DocumentState {
     }
 
     pub fn begin_preview(&mut self) {
+        self.first_frame_while_dragging = self.paper_frame().filter(|frame| frame.source == PaperFrameSource::First);
         self.drag_origin = Some(self.event.clone());
     }
 
@@ -524,6 +528,7 @@ impl DocumentState {
 
     pub fn commit_preview(&mut self, name: &str) {
         let Some(origin) = self.drag_origin.take() else { return };
+        self.first_frame_while_dragging = None;
         if origin != self.event {
             self.revision += 1;
             self.history.record(origin, name);
