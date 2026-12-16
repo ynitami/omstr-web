@@ -2,6 +2,7 @@
 #[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない物がある")]
 mod iof_relay_sample;
 #[path = "support/pdf_facts.rs"]
+#[allow(dead_code, reason = "共有のテスト部品のうち、このテストが使わない物がある")]
 mod pdf_facts;
 
 use std::collections::HashSet;
