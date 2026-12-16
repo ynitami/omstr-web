@@ -547,7 +547,7 @@ export class AnalysisPage {
   }
 
   private async propose(run: StoredRun, gpx: Uint8Array): Promise<void> {
-    const answer = await proposeSequence(this.context.sources, { courseId: run.info.courseId, runName: run.info.name }, gpx);
+    const answer = await proposeSequence(this.context.sources, { courseId: run.info.courseId, runName: run.info.name, offset: run.info.offset }, gpx);
     if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
     this.answeredMap = answer.map;
     this.proposal = answer.controls;
@@ -560,7 +560,7 @@ export class AnalysisPage {
     await this.work(async () => {
       const gpx = new Uint8Array(await file.arrayBuffer());
       const name = runNameOf(file.name);
-      const answer = await proposeSequence(this.context.sources, { courseId, runName: name }, gpx);
+      const answer = await proposeSequence(this.context.sources, { courseId, runName: name, offset: null }, gpx);
       if (answer.kind === "problem") throw new AnswerProblem(answer.problem);
       const stored = await this.context.runs.add({ name, courseId, gpx });
       this.listing = await this.context.runs.list();
@@ -743,10 +743,12 @@ export class AnalysisPage {
     this.acceptJudgment(answer);
     if (answer.kind !== "judged" || !answer.passageWindow) return;
     const passage = answer.passages[index];
+    const { legKeys } = answer.passageWindow;
     this.editingShape = null;
     this.press = null;
-    this.passageEditing = { index, code: passage.code, at: passage.at, window: answer.passageWindow, legKeys: answer.passageWindow.legKeys };
+    this.passageEditing = { index, code: passage.code, at: passage.at, window: answer.passageWindow, legKeys };
     this.view.fit(rectAround([passage.at, ...answer.passageWindow.points.map((point) => point.at)]), NO_OBSTRUCTIONS);
+    if (legKeys.some((legKey) => !run.info.trackSeenLegs.includes(legKey))) await this.savedRun(this.context.runs.addTrackSeenLegs(run.id, legKeys));
   }
 
   private pickPassage(editing: PassageEditing, at: MapPoint): void {
@@ -827,6 +829,7 @@ export class AnalysisPage {
   private trackSeenOf(leg: EditedLeg | CandidateLegJson): boolean {
     if (this.shownTracks.has(pairKey(leg.from, leg.to))) return true;
     if (this.phase === "plan") return false;
+    if (this.run?.info.trackSeenLegs.includes(leg.legKey)) return true;
     return this.judgment?.legs.some((judged) => judged.legKey === leg.legKey && judged.planned && judged.track.length > 0) ?? false;
   }
 
@@ -1010,6 +1013,7 @@ export class AnalysisPage {
     row.dataset.testid = "sequence-row";
     row.dataset.code = control.code;
     row.dataset.how = control.how;
+    row.dataset.elapsedS = String(control.elapsedS);
     row.dataset.kept = String(this.kept[index]);
     const keep = document.createElement("input");
     keep.type = "checkbox";
@@ -1213,8 +1217,27 @@ export class AnalysisPage {
     totalTime.hidden = judgment?.totalS == null;
     totalTime.textContent = judgment?.totalS != null ? `全体のタイム ${elapsedText(judgment.totalS)}` : "";
     this.renderOffsetState();
+    this.renderUntimed(judgment);
     legList.replaceChildren(...rows.map((leg) => this.legRow(leg)));
     planWarnings.replaceChildren(...(judgment?.warnings.map((text) => textElement("li", text)) ?? []));
+  }
+
+  private renderUntimed(judgment: Judged | null): void {
+    const { untimedNotice, passageList } = elements;
+    const untimed = judgment !== null && judgment.legs.every((leg) => leg.timeS === null);
+    untimedNotice.hidden = !untimed;
+    passageList.hidden = !untimed;
+    passageList.replaceChildren(...(untimed ? judgment.passages.map((passage) => this.passageRow(passage)) : []));
+  }
+
+  private passageRow(passage: PassageJson): HTMLButtonElement {
+    const state = passageStateOf(passage) ?? "missing";
+    const row = button("passage-row", passageText(passage.code, state), () => this.selectControl(passage.index));
+    row.className = "leg-row";
+    row.dataset.index = String(passage.index);
+    row.dataset.state = state;
+    row.disabled = this.busy > 0;
+    return row;
   }
 
   private legRow(leg: LegRow): HTMLButtonElement {

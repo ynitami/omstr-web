@@ -37,6 +37,8 @@ export const elements = {
   resetOffset: element<HTMLButtonElement>("reset-offset"),
   offsetNote: element<HTMLParagraphElement>("offset-note"),
   reviewSequence: element<HTMLButtonElement>("review-sequence"),
+  untimedNotice: element<HTMLParagraphElement>("untimed-notice"),
+  passageList: element<HTMLDivElement>("passage-list"),
   legList: element<HTMLDivElement>("leg-list"),
   planWarnings: element<HTMLUListElement>("plan-warnings"),
   legDetail: element<HTMLDivElement>("leg-detail"),
