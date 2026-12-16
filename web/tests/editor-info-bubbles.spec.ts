@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { screenOf } from "./support/screens.ts";
+import { takeScreen } from "./support/screens.ts";
 import { drawn, enterStage, launchWithProject } from "./support/mapPage.ts";
 import { launchOcad, openPage } from "./support/mapSymbolsPage.ts";
 import { openSheetOnPaper, paperProject } from "./support/sheetPage.ts";
@@ -27,7 +27,7 @@ async function everyBubbleStaysInside(page: Page, where: string, screen?: string
     const box = await boxOf(page, '[data-testid="info-note"]');
     expect(box.left, `${where} の ${topic} の左端`).toBeGreaterThanOrEqual(sidebar.left - 0.5);
     expect(box.right, `${where} の ${topic} の右端`).toBeLessThanOrEqual(sidebar.right + 0.5);
-    if (screen && topic === topics[0]) await screenOf(page, screen, note);
+    if (screen && topic === topics[0]) await takeScreen(page, screen, note);
     await page.getByTestId(topic).click();
     await drawn(page);
     await expect(note).toHaveCount(0);

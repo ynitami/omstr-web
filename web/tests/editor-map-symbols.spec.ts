@@ -6,7 +6,7 @@ import { launchProjects, samplePhoto, sampleProjectPath } from "./support/projec
 import { lineEvent } from "./support/whitePage.ts";
 import { chooseCourse, hiddenEverywhere, hiddenInWhite, launchOcad, OCAD_UNDERLAY, ocadProject, openPage, savedCourses, withoutMask, type OcadEvent } from "./support/mapSymbolsPage.ts";
 import { screensDir } from "./support/environment.ts";
-import { screenOf } from "./support/screens.ts";
+import { takeScreen } from "./support/screens.ts";
 
 const VEGETATION = "植生 4xx";
 const BELOW = `underlay-${OCAD_UNDERLAY}-below`;
@@ -192,7 +192,7 @@ test.describe("地図の記号のページ", () => {
       await pane.getByTestId("symbol-hiding-copy").click();
       await expect(pane.getByTestId("copy-hiding-confirm")).toBeDisabled();
       await pane.getByTestId("copy-target-RB").check();
-      await screenOf(pane, `${browserName}-editor-map-symbols-copy`, pane.getByTestId("copy-hiding"));
+      await takeScreen(pane, `${browserName}-editor-map-symbols-copy`, pane.getByTestId("copy-hiding"));
       await pane.getByTestId("copy-hiding-confirm").click();
       await drawn(pane);
       expect(await hiddenEverywhere(pane, "RB")).toEqual(["406.0"]);

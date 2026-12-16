@@ -1,5 +1,5 @@
 import { expect, test, type BrowserType, type Page } from "@playwright/test";
-import { screenOf } from "./support/screens.ts";
+import { takeScreen } from "./support/screens.ts";
 import { drawn } from "./support/mapPage.ts";
 import { launchOcad, savedCourses } from "./support/mapSymbolsPage.ts";
 import { northLineSheetProject as project, showNorthLineWindow as showWindow, type NorthLineScene as Scene } from "./support/northLineSheets.ts";
@@ -47,7 +47,7 @@ test.describe("磁北線のシートの知らせ", () => {
       await expect(pane.getByTestId("window-omits-north-lines")).toHaveCount(0);
       await expect(pane.getByTestId("changed-windows")).toHaveText("変わる窓: 窓 1〜2（北が上の窓 1 も）");
       await pane.getByTestId("window-north-line-notice").scrollIntoViewIfNeeded();
-      await screenOf(pane, `${browserName}-sheet-north-line-notice`, pane.getByTestId("window-north-line-notice"));
+      await takeScreen(pane, `${browserName}-sheet-north-line-notice`, pane.getByTestId("window-north-line-notice"));
       await pane.getByTestId("window-row-1").click();
       await drawn(pane);
       await expect(pane.getByTestId("window-north-line-notice")).toHaveCount(0);

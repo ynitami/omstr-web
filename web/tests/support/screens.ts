@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { screensDir } from "./environment.ts";
 
-export async function screenOf(page: Page, name: string, ...shown: Locator[]): Promise<void> {
+export async function takeScreen(page: Page, name: string, ...shown: Locator[]): Promise<void> {
   const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
   for (const locator of shown) {
     const box = await locator.boundingBox();
