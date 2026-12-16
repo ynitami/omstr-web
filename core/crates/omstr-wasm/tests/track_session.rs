@@ -1161,6 +1161,7 @@ fn a_request_without_an_offset_or_passages_is_judged_with_the_estimated_offset_a
     let course = CliPath::of(&synth::event()).course;
     let passages = json["passages"].as_array().unwrap();
     assert_eq!(passages.len(), run.passages.len());
+    assert!(passages.iter().all(|passage| passage["source"] == json!("detected") && passage["suspect"] == json!(false)));
     for (shown, reported) in passages.iter().zip(&run.passages) {
         let at = course.controls.iter().find(|control| control.code == reported.code).unwrap().map;
         assert_eq!(shown, &json!({"index": reported.index, "code": reported.code, "at": {"x": at.x, "y": at.y}, "time": reported.time, "source": reported.source, "suspect": reported.suspect}));
@@ -1282,6 +1283,7 @@ fn the_missed_run_misses_one_control_and_keeps_the_times_of_the_legs_away_from_i
     let sources: Vec<Value> = json["passages"].as_array().unwrap().iter().map(|p| p["source"].clone()).collect();
     let expected_sources: Vec<Value> = (0..sources.len()).map(|index| json!(if index == MISSED_INDEX { "missing" } else { "detected" })).collect();
     assert_eq!(sources, expected_sources);
+    assert!(json["passages"].as_array().unwrap().iter().all(|p| p["suspect"] == json!(false)));
     assert_eq!(json["passages"][MISSED_INDEX]["code"], json!(MISSED));
     let keys: Vec<String> = json["legs"].as_array().unwrap().iter().map(|leg| leg["legKey"].as_str().unwrap().to_string()).collect();
     let untimed = [keys[MISSED_INDEX - 1].clone(), keys[MISSED_INDEX].clone()];

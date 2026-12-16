@@ -16,6 +16,9 @@ export type ExpectedCandidates = { legKey: string; kinds: { kind: string; sameAs
 
 export type MapPoint = { x: number; y: number };
 
+export type ExpectedPassage = { index: number; code: string; time: string };
+export type OffsetM = { rightM: number; upM: number };
+
 export type AnalysisExpectation = {
   courseId: string;
   runName: string;
@@ -26,7 +29,20 @@ export type AnalysisExpectation = {
   oneLeg: { from: string; to: string; candidate: string; result: ExpectedResult };
   everyLeg: { candidate: string; result: ExpectedResult };
   drawnLeg: { from: string; to: string; placed: MapPoint[]; result: ExpectedResult };
+  runPassages: { offsetM: OffsetM; passages: ExpectedPassage[] };
+  shifted: { gpx: string; shiftM: OffsetM; punches: ExpectedPassage[] };
+  missed: { gpx: string; code: string; index: number; punches: ExpectedPassage[] };
 };
+
+export type JudgedPassage = { index: number; code: string; at: MapPoint; time: string | null; source: "detected" | "manual" | "missing"; suspect: boolean };
+export type Alignment = { source: "estimated" | "manual" | "none"; rightM: number; upM: number; metresPerMm: number };
+export type OffsetCorrection = {
+  start: { source: "estimated" | "manual" | "none"; rightM: number; upM: number };
+  dragMm: MapPoint;
+  metresPerMm: number;
+  tracks: { legKey: string; count: number; grab: MapPoint }[];
+};
+export type PassageCorrection = { index: number; code: string; legKeys: string[]; points: { x: number; y: number; time: string }[] };
 
 export type EditingShape = {
   legKey: string;
@@ -41,6 +57,8 @@ export type EditingShape = {
 
 export const expected = JSON.parse(readFileSync(resolve(analysisFixtures, "expected.json"), "utf8")) as AnalysisExpectation;
 export const runGpx = new Uint8Array(readFileSync(resolve(analysisFixtures, "run.gpx")));
+export const shiftedGpx = new Uint8Array(readFileSync(resolve(analysisFixtures, expected.shifted.gpx)));
+export const missedGpx = new Uint8Array(readFileSync(resolve(analysisFixtures, expected.missed.gpx)));
 export const syntheticOcd = new Uint8Array(readFileSync(resolve(repositoryRoot, "fixtures/track/mapped/synthetic.ocd")));
 
 export type FixtureProject = { event: Record<string, unknown> & { underlays: Record<string, unknown>[] }; formatVersion: number };
@@ -341,7 +359,17 @@ export async function storedRunIds(page: Page, projectId: string): Promise<strin
     .sort();
 }
 
-export async function storedRunJson(page: Page, projectId: string, runId: string): Promise<{ name: string; courseId: string; sequence: { code: string; map: unknown; how: unknown }[] | null }> {
+export type StoredRunJson = {
+  runVersion: number;
+  name: string;
+  courseId: string;
+  addedAt: string;
+  sequence: { code: string; map: unknown; how: unknown }[] | null;
+  offset?: OffsetM | null;
+  passages?: { index: number; time: string }[];
+};
+
+export async function storedRunJson(page: Page, projectId: string, runId: string): Promise<StoredRunJson> {
   return JSON.parse(new TextDecoder().decode((await readOpfsFile(page, `omstr/projects/${projectId}/runs/${runId}/run.json`))!));
 }
 
@@ -367,7 +395,43 @@ declare global {
       candidatePointCount(legKey: string, kind: string): number | null;
       candidatePoints(legKey: string, kind: string): { x: number; y: number }[] | null;
       editingShape(): EditingShape | null;
+      alignment(): Alignment | null;
+      judgedPassages(): JudgedPassage[] | null;
+      offsetCorrection(): OffsetCorrection | null;
+      passageCorrection(): PassageCorrection | null;
       drawn(): Promise<number>;
     };
   }
+}
+
+export async function judgedPassages(page: Page): Promise<JudgedPassage[]> {
+  return (await page.evaluate(() => window.omstrAnalysisTesting!.judgedPassages())) ?? [];
+}
+
+export async function judgedAlignment(page: Page): Promise<Alignment | null> {
+  return page.evaluate(() => window.omstrAnalysisTesting!.alignment());
+}
+
+export async function offsetCorrection(page: Page): Promise<OffsetCorrection | null> {
+  return page.evaluate(() => window.omstrAnalysisTesting!.offsetCorrection());
+}
+
+export async function passageCorrection(page: Page): Promise<PassageCorrection | null> {
+  return page.evaluate(() => window.omstrAnalysisTesting!.passageCorrection());
+}
+
+const ZOOM_IN_STEPS = 12;
+
+export async function zoomInAt(page: Page, point: MapPoint, minimumPointsPerMm: number): Promise<void> {
+  for (let step = 0; step < ZOOM_IN_STEPS; step++) {
+    const { pointsPerMm } = await page.evaluate(() => window.omstrAnalysisTesting!.view());
+    if (pointsPerMm >= minimumPointsPerMm) return;
+    await showOnMap(page, [point]);
+    const at = await pagePoint(page, point);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.wheel(0, -200);
+    await analysisDrawn(page);
+  }
+  const { pointsPerMm } = await page.evaluate(() => window.omstrAnalysisTesting!.view());
+  expect(pointsPerMm, "地図を寄せる").toBeGreaterThanOrEqual(minimumPointsPerMm);
 }
