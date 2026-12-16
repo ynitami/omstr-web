@@ -265,6 +265,18 @@
       .window-north-line-notice .notice-title { color: var(--notice); }
       .sheet-notice { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; font-size: 12px; }
       .segmented-pair { display: flex; gap: 6px; flex-wrap: wrap; }
+      .split-range-tag { display: inline-block; padding: 1px 6px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 600; }
+      .split-range-head { display: flex; gap: 6px; align-items: baseline; }
+      .split-range-head .length { margin-left: auto; color: var(--muted, #666); font-size: 11px; }
+      .split-targets { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; padding-left: 4px; }
+      .split-targets .label { color: var(--muted, #666); }
+      .split-targets .unplaced { font-weight: 700; }
+      .split-range hr { border: 0; border-top: 1px solid; opacity: 0.6; }
+      .split-choice { display: flex; flex-direction: column; gap: 2px; }
+      .split-choice button[aria-pressed="true"] { font-weight: 600; }
+      .split-divider { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; }
+      .split-divider::after { content: ""; flex: 1; height: 2px; background: currentColor; }
+      .card-split { padding: 6px 8px; border-radius: 6px; }
       .assignment-text { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
       .assignment-refusal { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 16px; padding-top: 1px; padding-bottom: 1px; }
       .row-menu-caption { font-size: 11px; padding: 2px 4px; }

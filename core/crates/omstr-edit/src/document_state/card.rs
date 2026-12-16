@@ -79,7 +79,10 @@ impl DocumentState {
                 format!("カスタム {}", symbol.map(|symbol| symbol.name.as_str()).unwrap_or(""))
             }
             CardSubject::Selection(picked) => match picked {
-                Selection::Control(id) | Selection::Number(id) => format!("{} {}", self.kind_title(self.view().control_id_of(id).as_ref()), self.label_of(id)),
+                Selection::Control(id) | Selection::Number(id) => {
+                    let occurrence = self.occurrence_note(id).map(|note| format!("（{note}）")).unwrap_or_default();
+                    format!("{} {}{occurrence}", self.kind_title(self.view().control_id_of(id).as_ref()), self.label_of(id))
+                }
                 Selection::PoolControl(id) => {
                     format!("{} {}（このコースに無い）", self.kind_title(Some(id)), self.event.control(id).map(|control| control.code.as_str()).unwrap_or(""))
                 }

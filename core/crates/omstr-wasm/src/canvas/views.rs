@@ -195,6 +195,7 @@ pub struct EditorStateView {
     pub north_lines: Option<NorthLinesPageView>,
     pub sheets: Option<SheetsPageView>,
     pub print_area: Option<PrintAreaPageView>,
+    pub splits: Option<SplitsPageView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -909,6 +910,7 @@ pub struct ControlRowView {
     pub selected: bool,
     pub warns: bool,
     pub insertion_after: bool,
+    pub split_after: Option<SplitRangeMarkView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -967,6 +969,99 @@ pub struct CardView {
     pub description: Option<CardDescriptionView>,
     pub trace: Option<TraceCardView>,
     pub section: Option<SectionCardView>,
+    pub split: Option<SplitCardView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitRangeMarkJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitRangeMarkView {
+    pub number: usize,
+    pub color: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitCardJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitCardView {
+    pub checked: bool,
+    pub refusal: Option<&'static str>,
+    pub note: Option<String>,
+    pub explanation: Option<String>,
+    pub range: Option<SplitRangeMarkView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitPrintTargetJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitPrintTargetView {
+    pub index: usize,
+    pub title: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitRangeRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitRangeRowView {
+    pub mark: SplitRangeMarkView,
+    pub ends: String,
+    pub length: String,
+    pub targets: Vec<SplitPrintTargetView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitChoiceView {
+    pub title: String,
+    pub selected: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitMoveJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitMoveView {
+    pub direction: &'static str,
+    pub title: String,
+    pub enabled: bool,
+    pub help: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitPointJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitPointView {
+    pub range: usize,
+    pub title: String,
+    pub marks: Vec<SplitChoiceView>,
+    pub end_note: String,
+    pub numberings: Vec<SplitChoiceView>,
+    pub numbering_note: String,
+    pub moves: Vec<SplitMoveView>,
+    pub menu: Vec<RowActionView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitsPageJson"))]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum SplitsPageView {
+    Forked { reason: &'static str },
+    Empty,
+    Ranges(SplitRangesView),
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitRangesJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitRangesView {
+    pub summary: String,
+    pub ranges: Vec<SplitRangeRowView>,
+    pub unplaced_color: &'static str,
+    pub arrange_title: &'static str,
+    pub arrange_enabled: bool,
+    pub arrange_help: &'static str,
+    pub to_stage_four: bool,
+    pub points: Vec<SplitPointView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -1693,6 +1788,15 @@ mod generated_typescript {
             PrintFrameView::decl(&config),
             DescriptionTableView::decl(&config),
             PrintAreaPageView::decl(&config),
+            SplitRangeMarkView::decl(&config),
+            SplitCardView::decl(&config),
+            SplitPrintTargetView::decl(&config),
+            SplitRangeRowView::decl(&config),
+            SplitChoiceView::decl(&config),
+            SplitMoveView::decl(&config),
+            SplitPointView::decl(&config),
+            SplitRangesView::decl(&config),
+            SplitsPageView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

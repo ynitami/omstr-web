@@ -261,6 +261,7 @@ declare global {
       setViewport(centre: Point, pointsPerMm: number): void;
       labelWidth(label: string): number;
       fitRect(): number[];
+      windowTags(): { text: string; selected: boolean }[];
       frames(): number;
       drawn(): Promise<number>;
       report(): CheckReport | null;

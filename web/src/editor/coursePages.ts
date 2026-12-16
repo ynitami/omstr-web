@@ -1,7 +1,7 @@
 import { descriptionGrid } from "./descriptionGrid";
 import { button, checkbox, formRow, infoButton, numberField, pageBox, sectionCaption, textField } from "./pageForm";
 import type { PageView } from "./sidebar";
-import type { ControlRowJson, DescriptionCellJson, DescriptionGridJson, EditorStateJson } from "./wasmTypes";
+import type { ControlRowJson, DescriptionCellJson, DescriptionGridJson, EditorStateJson, SplitRangeMarkJson } from "./wasmTypes";
 
 export type CoursePageActions = {
   selectControlRow(id: string): void;
@@ -75,6 +75,13 @@ function insertionMark(title: string): HTMLElement {
   return mark;
 }
 
+function splitDivider(mark: SplitRangeMarkJson): HTMLElement {
+  const divider = Object.assign(document.createElement("div"), { className: "split-divider", textContent: `分割範囲 ${mark.number}` });
+  divider.style.color = mark.color;
+  divider.dataset.testid = `control-list-split-${mark.number}`;
+  return divider;
+}
+
 function listHeader(): HTMLElement {
   const header = document.createElement("div");
   header.className = "control-list-header";
@@ -111,6 +118,7 @@ export function controlsPageView(actions: CoursePageActions): PageView {
       if (page.insertionBeforeFirst) list.append(insertionMark(page.insertionTitle));
       for (const row of page.rows) {
         list.append(controlRow(row, actions));
+        if (row.splitAfter) list.append(splitDivider(row.splitAfter));
         if (row.insertionAfter) list.append(insertionMark(page.insertionTitle));
       }
     }

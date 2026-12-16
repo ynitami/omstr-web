@@ -3,7 +3,7 @@ import { cardFrame, revealShift, sampled, type CardSurroundings, type Offset, ty
 import { descriptionCell } from "./coursePages";
 import { descriptionGrid } from "./descriptionGrid";
 import { button } from "./pageForm";
-import type { CardDescriptionJson, CardJson, CardPointsJson, DescriptionCellJson, DescriptionGridJson, LegCardJson, SectionCardJson, TraceCardJson } from "./wasmTypes";
+import type { CardDescriptionJson, CardJson, CardPointsJson, DescriptionCellJson, DescriptionGridJson, LegCardJson, SectionCardJson, SplitCardJson, TraceCardJson } from "./wasmTypes";
 
 export const CARD_WIDTH = 300;
 export const MAP_INSET = 12;
@@ -18,6 +18,8 @@ export type CardActions = {
   deleteSubject(): void;
   goToStage(): void;
   applySection(): void;
+  toggleSplit(): void;
+  openSplits(): void;
   setAlongPath(which: "subject" | "previous", along: boolean): void;
   setMarked(which: "subject" | "previous", marked: boolean): void;
   straighten(): void;
@@ -275,6 +277,34 @@ function sectionBody(section: SectionCardJson, actions: CardActions): HTMLElemen
   return parts;
 }
 
+function splitSection(split: SplitCardJson, actions: CardActions): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "card-split";
+  box.dataset.testid = "card-split-section";
+  const toggle = document.createElement("input");
+  toggle.type = "checkbox";
+  toggle.checked = split.checked;
+  toggle.disabled = split.refusal !== null;
+  toggle.dataset.testid = "card-split";
+  toggle.addEventListener("change", () => actions.toggleSplit());
+  const label = document.createElement("label");
+  label.title = split.refusal ?? "";
+  label.append(toggle, " ここでコースを分ける");
+  box.append(row(label));
+  if (split.range !== null) {
+    box.style.border = `1px solid ${split.range.color}`;
+    box.style.background = `color-mix(in srgb, ${split.range.color} 10%, transparent)`;
+  }
+  if (split.explanation !== null) box.append(line(split.explanation, "card-note", "card-split-explanation"));
+  if (split.note !== null) box.append(line(split.note, "card-note", "card-split-note"));
+  if (split.checked) {
+    const detail = button("分割範囲を開く →", "card-split-detail", () => actions.openSplits());
+    detail.className = "link";
+    box.append(row(detail));
+  }
+  return box;
+}
+
 function cardBody(card: CardJson, actions: CardActions): HTMLElement[] {
   if (card.kind === "trace") return card.trace ? traceBody(card.trace, actions) : [];
   if (card.kind === "otherStage") {
@@ -293,6 +323,7 @@ function cardBody(card: CardJson, actions: CardActions): HTMLElement[] {
       const parts: HTMLElement[] = [];
       if (card.description) parts.push(descriptionSection(card.description, actions));
       parts.push(...controlDetails(card, actions));
+      if (card.split) parts.push(splitSection(card.split, actions));
       parts.push(row(finish), row(button("このコースから外す", "card-remove-from-course", () => actions.removeFromCourse())));
       return parts;
     }

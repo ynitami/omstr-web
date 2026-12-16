@@ -44,6 +44,16 @@ use wasm_bindgen::JsCast;
 use crate::canvas_scenes::{area_triangles, hidden_kind_name, whole_scene_name};
 use crate::dock::DockChoices;
 
+macro_rules! sheet_context {
+    ($session:expr) => {
+        omstr_edit::sheet_notices::SheetNoticeContext {
+            library: &$session.fonts,
+            measures: &omstr_model::sheet_title::TitleMeasures::BUNDLED,
+            catalog: omstr_model::symbology::CourseSymbolCatalog::isom2017_2(),
+        }
+    };
+}
+
 pub mod card;
 pub mod course_pages;
 pub mod custom_page;
@@ -61,6 +71,7 @@ pub mod map_scale;
 pub mod north_lines_page;
 pub mod print_area_page;
 pub mod sheets_page;
+pub mod splits_page;
 mod overlay_json;
 mod probe;
 pub mod status;

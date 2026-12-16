@@ -5,12 +5,11 @@ use omstr_edit::document_state::sheets::{shown_sheet_notices, CanvasMode};
 use omstr_edit::mask_texts::swift_g;
 use omstr_edit::north_line_texts::{NorthLineTexts, UnderlayNorthLineFacts};
 use omstr_edit::sheet_editing::{layout_in, SheetEditError};
-use omstr_edit::sheet_notices::{SheetNotice, SheetNoticeContext};
+use omstr_edit::sheet_notices::SheetNotice;
 use omstr_model::course_splits::SplitRangeReference;
 use omstr_model::event::CourseID;
 use omstr_model::sheet::{PaperOrientation, PaperPoint, PaperSize, PrintSheet, SheetID, SheetPaper, SheetWindowID, WindowShape};
 use omstr_model::sheet_layout::{SheetMeasure, SheetSize, SheetWindowLayout, WindowSizing};
-use omstr_model::sheet_title::TitleMeasures;
 use omstr_model::symbology::CourseSymbolCatalog;
 use wasm_bindgen::prelude::*;
 
@@ -235,12 +234,6 @@ impl CanvasSession {
         change(self, &sheet, layout);
         self.after_change();
     }
-}
-
-macro_rules! sheet_context {
-    ($session:expr) => {
-        SheetNoticeContext { library: &$session.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() }
-    };
 }
 
 #[wasm_bindgen]

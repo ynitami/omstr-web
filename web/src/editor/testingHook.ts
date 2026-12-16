@@ -7,7 +7,7 @@ import type { FrameCosts } from "./frameCosts";
 import { elements } from "./editorElements";
 import { naturalLabelWidth } from "./pageForm";
 import type { CheckHold } from "./everyCourseCheck";
-import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt, traceBendCounts, whiteOf, mapSymbolsPageOf } from "./sessionAnswers";
+import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt, traceBendCounts, whiteOf, mapSymbolsPageOf, windowTagsOf } from "./sessionAnswers";
 
 function mapStrip(editor: Editor, centre: MapPoint, width: number, height: number): number[][] {
   const target = new OffscreenTarget(editor.renderer.gl, width, height);
@@ -49,6 +49,7 @@ export function editorTesting(editor: Editor) {
     mapStrip: (centre: MapPoint, width: number, height: number) => mapStrip(editor, centre, width, height),
     labelWidth: (label: string) => naturalLabelWidth(label),
     fitRect: () => Array.from(editor.session.fit_rect()),
+    windowTags: () => windowTagsOf(editor.session, editor.view.canvasView.pointsPerMm),
     frames: () => Number(document.body.dataset.frames ?? "0"),
     report: () => editor.report,
     saveNow: () => editor.saveNow(),

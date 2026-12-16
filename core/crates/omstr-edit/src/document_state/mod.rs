@@ -21,6 +21,7 @@ pub mod sheet_rows;
 pub mod print_frame;
 pub mod sheet_texts;
 pub mod sheets;
+pub mod split_page;
 pub mod splits;
 pub mod symbol_hiding;
 pub mod underlays;

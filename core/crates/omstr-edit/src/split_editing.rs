@@ -182,7 +182,7 @@ pub enum SplitMoveDirection {
 }
 
 impl SplitMoveDirection {
-    fn step(self, index: usize) -> Option<usize> {
+    pub(crate) fn step(self, index: usize) -> Option<usize> {
         match self {
             SplitMoveDirection::Backward => index.checked_sub(1),
             SplitMoveDirection::Forward => Some(index + 1),

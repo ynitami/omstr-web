@@ -50,7 +50,7 @@ export type DescriptionGroupJson = { id: string, shortName: string, heading: str
 
 export type DescriptionSymbolJson = { id: string, name: string, help: string, label: string, };
 
-export type ControlRowJson = { id: string, control: string, kind: string, kindTitle: string, mark: string, code: string, legMetres: number | null, cells: Array<DescriptionCellJson>, instruction: DescriptionCellJson | null, selected: boolean, warns: boolean, insertionAfter: boolean, };
+export type ControlRowJson = { id: string, control: string, kind: string, kindTitle: string, mark: string, code: string, legMetres: number | null, cells: Array<DescriptionCellJson>, instruction: DescriptionCellJson | null, selected: boolean, warns: boolean, insertionAfter: boolean, splitAfter: SplitRangeMarkJson | null, };
 
 export type ControlsPageJson = { rows: Array<ControlRowJson>, summary: string | null, insertionBeforeFirst: boolean, insertionTitle: string, showsPoolControls: boolean, };
 
@@ -82,7 +82,7 @@ export type CourseSettingsJson = { name: string, printScale: number, printScales
 
 export type CardKindJson = "selection" | "group" | "otherStage" | "section" | "trace";
 
-export type CardJson = { kind: CardKindJson, title: string, subject: CardSubjectJson, lines: Array<string>, ownerStage: number | null, finishRefusal: string | null, canAddToCourse: boolean, deleteQuestion: string | null, leg: LegCardJson | null, onlyCurrentCourse: boolean | null, description: CardDescriptionJson | null, trace: TraceCardJson | null, section: SectionCardJson | null, };
+export type CardJson = { kind: CardKindJson, title: string, subject: CardSubjectJson, lines: Array<string>, ownerStage: number | null, finishRefusal: string | null, canAddToCourse: boolean, deleteQuestion: string | null, leg: LegCardJson | null, onlyCurrentCourse: boolean | null, description: CardDescriptionJson | null, trace: TraceCardJson | null, section: SectionCardJson | null, split: SplitCardJson | null, };
 
 export type TraceCardJson = { tolerances: Array<TraceToleranceJson>, summary: string, notice: string | null, noticeDetail: string | null, };
 
@@ -98,7 +98,7 @@ export type LegCardJson = { title: string, metres: number | null, alongPath: boo
 
 export type CardPointsJson = { anchor: [number, number] | null, keepsVisible: Array<[number, number]>, keepsVisibleFirst: Array<[number, number]>, };
 
-export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, dockWhite: DockWhiteJson | null, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, mapScale: MapScaleJson, selectedWindow: string | null, paperFit: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, white: WhitePageJson | null, hiddenSymbolsBadge: HiddenSymbolsBadgeJson | null, northLines: NorthLinesPageJson | null, sheets: SheetsPageJson | null, printArea: PrintAreaPageJson | null, };
+export type EditorStateJson = { stage: number, stages: Array<StageRowJson>, tool: ToolJson, pinnedSlot: string | null, paper: boolean, canShowPaper: boolean, course: string | null, overview: boolean, courses: Array<CourseRowJson>, undo: HistoryStepJson, redo: HistoryStepJson, selection: SelectionJson | null, group: Array<SelectionJson>, escapeStep: string, pendingPoints: number, lightensWhite: boolean, previewing: boolean, revision: number, registering: boolean, pressNote: string | null, message: PageMessageJson | null, dock: Array<DockSlotJson>, dockWhite: DockWhiteJson | null, georeferenced: boolean, menuOpen: boolean, status: CanvasStatusJson, page: PageJson, underlays: Array<UnderlayRowJson>, mapScale: MapScaleJson, selectedWindow: string | null, paperFit: string | null, card: CardJson | null, controls: ControlsPageJson, courseSettings: CourseSettingsJson | null, georeference: GeoreferencePageJson, custom: CustomPageJson | null, legend: Array<LegendItemJson>, tracing: boolean, findings: FindingsJson, forks: ForksPageJson | null, white: WhitePageJson | null, hiddenSymbolsBadge: HiddenSymbolsBadgeJson | null, northLines: NorthLinesPageJson | null, sheets: SheetsPageJson | null, printArea: PrintAreaPageJson | null, splits: SplitsPageJson | null, };
 
 export type HitKind = "windowTag" | "splitTag" | "control" | "other" | "empty";
 
@@ -267,3 +267,21 @@ export type PrintFrameJson = { size: string, sizes: Array<ChoiceJson>, orientati
 export type DescriptionTableJson = { placed: boolean, summary: string, cell: string | null, canShrink: boolean, canGrow: boolean, };
 
 export type PrintAreaPageJson = { frame: PrintFrameJson | null, description: DescriptionTableJson, };
+
+export type SplitRangeMarkJson = { number: number, color: string, };
+
+export type SplitCardJson = { checked: boolean, refusal: string | null, note: string | null, explanation: string | null, range: SplitRangeMarkJson | null, };
+
+export type SplitPrintTargetJson = { index: number, title: string, };
+
+export type SplitRangeRowJson = { mark: SplitRangeMarkJson, ends: string, length: string, targets: Array<SplitPrintTargetJson>, };
+
+export type SplitChoiceJson = { title: string, selected: boolean, };
+
+export type SplitMoveJson = { direction: string, title: string, enabled: boolean, help: string, };
+
+export type SplitPointJson = { range: number, title: string, marks: Array<SplitChoiceJson>, endNote: string, numberings: Array<SplitChoiceJson>, numberingNote: string, moves: Array<SplitMoveJson>, menu: Array<RowActionJson>, };
+
+export type SplitRangesJson = { summary: string, ranges: Array<SplitRangeRowJson>, unplacedColor: string, arrangeTitle: string, arrangeEnabled: boolean, arrangeHelp: string, toStageFour: boolean, points: Array<SplitPointJson>, };
+
+export type SplitsPageJson = { "kind": "forked", reason: string, } | { "kind": "empty" } | { "kind": "ranges" } & SplitRangesJson;

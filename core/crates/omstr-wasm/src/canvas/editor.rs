@@ -259,6 +259,7 @@ impl CanvasSession {
             north_lines: self.north_lines_view(),
             sheets: self.sheets_view(),
             print_area: self.print_area_view(),
+            splits: self.splits_view(),
             georeferenced: is_georeferenced(state),
             menu_open: self.menu.is_some(),
             status: self.status_view(),

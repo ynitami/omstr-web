@@ -137,6 +137,10 @@ impl CanvasSession {
                 }),
                 MapCard::Selection | MapCard::Group | MapCard::OtherStage(..) | MapCard::Trace => None,
             },
+            split: match picked {
+                Some(Selection::Control(id) | Selection::Number(id)) => self.split_card_view(id),
+                _ => None,
+            },
         })
     }
 
@@ -211,6 +215,13 @@ impl CanvasSession {
     pub fn card_delete(&mut self) {
         self.state.delete_selection();
         self.state.close_card();
+        self.after_change();
+    }
+
+    pub fn card_toggle_split(&mut self) {
+        if let Some(CardSubject::Selection(Selection::Control(id) | Selection::Number(id))) = self.state.card_subject() {
+            self.state.toggle_split(&id);
+        }
         self.after_change();
     }
 

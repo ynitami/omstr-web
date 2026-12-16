@@ -83,11 +83,12 @@ impl CanvasSession {
                     selected: state.is_control_list_row_selected(row),
                     warns: self.missing_descriptions.contains(&row.control_id),
                     insertion_after: state.inserts_after_row(row),
+                    split_after: state.split_divider_after(row).map(super::splits_page::range_mark),
                 })
                 .collect(),
             summary,
             insertion_before_first: state.inserts_before_first_row(),
-            insertion_title: state.insertion_target_title(),
+            insertion_title: state.insertion_mark_title(),
             shows_pool_controls: state.shows_pool_controls(),
         }
     }

@@ -37,6 +37,7 @@ import { whitePageView } from "./whitePage";
 import { mapSymbolsPageView, type MapSymbolsPageControl } from "./mapSymbolsPage";
 import { northLinesPageView } from "./northLinesPage";
 import { printAreaPageView } from "./printAreaPage";
+import { splitsPageView } from "./splitsPage";
 import { sheetsPageView } from "./sheetsPage";
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson, GridReferenceJson } from "./wasmTypes";
@@ -187,6 +188,16 @@ export class Editor {
         stepCell: (larger) => this.change((session) => session.step_description_cell(larger)),
         removeDescriptions: () => this.change((session) => session.remove_descriptions()),
       }),
+      splits: splitsPageView({
+        openForks: () => this.showPage("forks"),
+        setMark: (range, index) => this.change((session) => session.set_split_point_mark(range, index)),
+        setNumbering: (range, index) => this.change((session) => session.set_split_point_numbering(range, index)),
+        move: (range, direction) => this.change((session) => session.move_split_point(range, direction)),
+        stop: (range) => this.change((session) => session.stop_split_point(range)),
+        openTarget: (range, index) => this.change((session) => session.open_split_print_target(range, index)),
+        arrange: () => this.change((session) => session.arrange_unplaced_split_ranges()),
+        showSheets: () => this.change((session) => session.show_sheets_of_stage_four()),
+      }),
       controls: controlsPageView(coursePages),
       courseSettings: courseSettingsPageView(coursePages),
       georeference: georeferencePageView({
@@ -321,6 +332,8 @@ export class Editor {
         deleteSubject: () => this.change((session) => session.card_delete()),
         goToStage: () => this.look((session) => session.card_go_to_stage()),
         applySection: () => this.change((session) => session.card_apply_section()),
+        toggleSplit: () => this.change((session) => session.card_toggle_split()),
+        openSplits: () => this.showPage("splits"),
         setAlongPath: (which, along) => this.change((session) => session.set_card_leg_along_path(which, along)),
         setMarked: (which, marked) => this.change((session) => session.set_card_leg_marked(which, marked)),
         straighten: () => this.change((session) => session.card_straighten_leg()),
