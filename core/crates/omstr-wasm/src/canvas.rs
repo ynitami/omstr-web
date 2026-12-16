@@ -364,7 +364,7 @@ impl CanvasSession {
 
     fn sheet_notices(&self) -> Vec<SheetNotice> {
         let context = SheetNoticeContext { library: &self.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
-        sheet_notices(self.state.event(), None, &context)
+        sheet_notices(self.state.event(), Some(&self.underlay_north_line_symbols()), &context)
     }
 
     pub(crate) fn hit_report(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {

@@ -6,6 +6,7 @@ import { launchProjects, samplePhoto, sampleProjectPath } from "./support/projec
 import { lineEvent } from "./support/whitePage.ts";
 import { launchOcad, OCAD_UNDERLAY, ocadProject, openPage, savedCourses } from "./support/mapSymbolsPage.ts";
 import { screensDir } from "./support/environment.ts";
+import { northLineSheetProject, showNorthLineWindow } from "./support/northLineSheets.ts";
 
 async function omits(pane: Page): Promise<boolean | undefined> {
   return (await savedCourses(pane)).find((course) => course.name === "A")?.omitsNorthLines;
@@ -77,17 +78,19 @@ test.describe("磁北線のページ", () => {
   });
 
   test("TheNorthLinePageLinkGoesToStageThreeWithTheCourse", async ({ playwright, browserName }) => {
-    const { window, pane } = await launchOcad(playwright, browserName, "north-link");
+    const { window, pane } = await launchOcad(playwright, browserName, "north-link", northLineSheetProject({ rotations: [135], omits: true }));
     try {
       await enterStage(pane, 4);
-      await pane.getByTestId("course-picker").selectOption({ label: "RA" });
+      await pane.getByTestId("course-picker").selectOption({ label: "RB" });
       await drawn(pane);
-      await pane.getByTestId("page-menu").selectOption("northLines");
+      await showNorthLineWindow(pane, 1);
+      await expect(pane.getByTestId("window-omits-north-lines")).toBeVisible();
+      await pane.getByTestId("open-north-line-page").click();
       await drawn(pane);
       const state = await mapState(pane);
       expect(state.stage).toBe(3);
       expect(state.page.name).toBe("northLines");
-      expect(state.course).toBe("RA");
+      expect(state.course).toBe("A");
       await expect(pane.getByTestId("course-north-line-box")).toBeVisible();
     } finally {
       await window.close();
