@@ -17,7 +17,8 @@ import type { PaperMapChoiceJson } from "./wasmTypes";
 import { EditorMenu } from "./editorMenu";
 import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts } from "./everyCourseCheck";
-import { exportCoursePdf, NO_COURSE_TO_EXPORT } from "./coursePdfExport";
+import { exportCoursePdf, NO_COURSE_TO_EXPORT, NO_SHEET_TO_EXPORT } from "./coursePdfExport";
+import type { PdfTarget } from "../heavy/protocol";
 import { controlsPageView, courseSettingsPageView, type CoursePageActions } from "./coursePages";
 import { georeferencePageView } from "./georeferencePage";
 import { findingsPageView } from "./findingsPage";
@@ -306,6 +307,7 @@ export class Editor {
         setLeg: (id, leg, course) => this.change((session) => session.set_relay_leg(id, leg, course ?? undefined)),
         buildAssignments: (id, entrants) => this.change((session) => session.build_assignments(id, entrants)),
         moveEntrant: (entrant, toClass) => this.change((session) => session.move_entrant(entrant, toClass)),
+        exportAssignmentPdf: (id) => void this.exportPdf({ kind: "assignment", competitionClass: id }),
       }),
       underlays: underlaysPageView({
         addFile: (file) => void this.addUnderlayFile(file).catch(unreadable),
@@ -443,9 +445,34 @@ export class Editor {
       this.refresh();
       return;
     }
+    await this.exportPdf(course === null || every ? { kind: "everyCourse", name: this.project.meta.name } : { kind: "course", course });
+  }
+
+  async exportSheetPdf(every: boolean): Promise<void> {
+    const sheets = this.state.sheets;
+    const open = sheets?.open?.id ?? null;
+    if (!every && open === null) {
+      this.document.look((session) => session.show_failure(NO_SHEET_TO_EXPORT));
+      this.refresh();
+      return;
+    }
+    const ids = (sheets?.rows ?? []).map((row) => row.id);
+    if (every && ids.length === 0) {
+      this.document.look((session) => session.show_failure(NO_SHEET_TO_EXPORT));
+      this.refresh();
+      return;
+    }
+    await this.exportPdf(every ? { kind: "sheets", sheets: ids, name: `${this.project.meta.name} 紙` } : { kind: "sheet", sheet: open! });
+  }
+
+  async exportDescriptionsPdf(): Promise<void> {
+    await this.exportPdf({ kind: "descriptions" });
+  }
+
+  private async exportPdf(target: PdfTarget): Promise<void> {
     const loaded = new Set(this.state.underlays.filter((underlay) => underlay.status.kind === "loaded").map((underlay) => underlay.id));
     const sources = { session: this.session, readMap: (id: string) => this.project.readMap(id), isLoaded: (id: string) => loaded.has(id), fonts: () => this.checkFonts(true) };
-    const outcome = await exportCoursePdf(sources, course === null || every ? { kind: "everyCourse", name: this.project.meta.name } : { kind: "course", course });
+    const outcome = await exportCoursePdf(sources, target);
     if (outcome.kind === "failed") this.document.look((session) => session.show_failure(outcome.text));
     else if (outcome.notice !== null) this.document.look((session) => session.show_info(outcome.notice!));
     this.refresh();

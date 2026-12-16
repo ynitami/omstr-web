@@ -56,6 +56,39 @@ async function raster(request: RasterRequest): Promise<Raster> {
   });
 }
 
+function withoutGlyphs(context: OffscreenCanvasRenderingContext2D): OffscreenCanvasRenderingContext2D {
+  const skipped = new Set<PropertyKey>(["fillText", "strokeText"]);
+  return new Proxy(context, {
+    get(target, key) {
+      if (skipped.has(key)) return () => undefined;
+      const value = Reflect.get(target, key, target) as unknown;
+      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    },
+    set(target, key, value) {
+      return Reflect.set(target, key, value, target);
+    },
+  });
+}
+
+async function rasterWithoutText(request: RasterRequest): Promise<Raster> {
+  return withPdf(request.pdf, async (pdfDocument) => {
+    const page = await pdfDocument.getPage(request.page);
+    const [, , pageWidth, pageHeight] = page.view;
+    const scale = request.pixelsPerMm / POINTS_PER_MM;
+    const [x, y, width, height] = request.paper ?? [0, 0, pageWidth / POINTS_PER_MM, pageHeight / POINTS_PER_MM];
+    const pixelWidth = Math.round(width * request.pixelsPerMm);
+    const pixelHeight = Math.round(height * request.pixelsPerMm);
+    const viewport = page.getViewport({ scale, offsetX: -x * request.pixelsPerMm, offsetY: -(pageHeight / POINTS_PER_MM - y - height) * request.pixelsPerMm });
+    const canvas = new OffscreenCanvas(pixelWidth, pixelHeight);
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, pixelWidth, pixelHeight);
+    await page.render({ canvas: null, canvasContext: withoutGlyphs(context) as unknown as CanvasRenderingContext2D, viewport, background: "#ffffff" }).promise;
+    const data = context.getImageData(0, 0, pixelWidth, pixelHeight).data;
+    return { width: pixelWidth, height: pixelHeight, pixels: toBase64(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)) };
+  });
+}
+
 async function text(pdf: string): Promise<TextItem[]> {
   return withPdf(pdf, async (pdfDocument) => {
     const items: TextItem[] = [];
@@ -65,6 +98,23 @@ async function text(pdf: string): Promise<TextItem[]> {
       for (const item of content.items) {
         if (!("str" in item) || item.str.trim() === "") continue;
         items.push({ page: index, text: item.str, transform: item.transform as number[], width: item.width, height: item.height, font: content.styles[item.fontName]?.fontFamily ?? item.fontName });
+      }
+    }
+    return items;
+  });
+}
+
+async function textWithFonts(pdf: string): Promise<TextItem[]> {
+  return withPdf(pdf, async (pdfDocument) => {
+    const items: TextItem[] = [];
+    for (let index = 1; index <= pdfDocument.numPages; index += 1) {
+      const page = await pdfDocument.getPage(index);
+      await page.getOperatorList();
+      const content = await page.getTextContent();
+      for (const item of content.items) {
+        if (!("str" in item) || item.str.trim() === "") continue;
+        const loaded = page.commonObjs.has(item.fontName) ? (page.commonObjs.get(item.fontName) as { name?: string }) : undefined;
+        items.push({ page: index, text: item.str, transform: item.transform as number[], width: item.width, height: item.height, font: loaded?.name ?? item.fontName });
       }
     }
     return items;
@@ -134,12 +184,76 @@ async function drawing(pdf: string): Promise<Drawing[]> {
   });
 }
 
+type Matrix = [number, number, number, number, number, number];
+type DrawnPath = { paint: "fill" | "stroke" | "fillStroke"; points: number; bbox: [number, number, number, number]; lineWidth: number };
+
+function multiply(m: Matrix, n: Matrix): Matrix {
+  return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+}
+
+function pathPoints(data: ArrayLike<number>): [number, number][] {
+  const points: [number, number][] = [];
+  let at = 0;
+  while (at < data.length) {
+    const op = data[at];
+    at += 1;
+    const count = op === 0 || op === 1 ? 1 : op === 2 ? 3 : op === 3 ? 2 : 0;
+    for (let index = 0; index < count; index += 1) {
+      points.push([data[at], data[at + 1]]);
+      at += 2;
+    }
+  }
+  return points;
+}
+
+async function paths(pdf: string): Promise<DrawnPath[][]> {
+  return withPdf(pdf, async (pdfDocument) => {
+    const pages: DrawnPath[][] = [];
+    for (let index = 1; index <= pdfDocument.numPages; index += 1) {
+      const list = await (await pdfDocument.getPage(index)).getOperatorList();
+      const drawn: DrawnPath[] = [];
+      const stack: { matrix: Matrix; lineWidth: number }[] = [];
+      let matrix: Matrix = [1, 0, 0, 1, 0, 0];
+      let lineWidth = 1;
+      list.fnArray.forEach((fn, at) => {
+        const args = list.argsArray[at] as unknown[];
+        if (fn === OPS.save || fn === OPS.paintFormXObjectBegin) {
+          stack.push({ matrix, lineWidth });
+          if (fn === OPS.paintFormXObjectBegin && args[0]) matrix = multiply(matrix, Array.from(args[0] as ArrayLike<number>) as Matrix);
+        } else if (fn === OPS.restore || fn === OPS.paintFormXObjectEnd) {
+          const top = stack.pop();
+          if (top) ({ matrix, lineWidth } = top);
+        } else if (fn === OPS.transform) matrix = multiply(matrix, args as Matrix);
+        else if (fn === OPS.setLineWidth) lineWidth = args[0] as number;
+        else if (fn === OPS.setGState) {
+          const width = (args[0] as [string, unknown][]).find(([key]) => key === "LW");
+          if (width) lineWidth = width[1] as number;
+        } else if (fn === OPS.constructPath) {
+          const paint = args[0] as number;
+          const filling = FILLING.has(paint);
+          const stroking = STROKING.has(paint);
+          if (!filling && !stroking) return;
+          const data = (args[1] as ArrayLike<number>[])[0];
+          const points = pathPoints(data).map(([x, y]) => [(matrix[0] * x + matrix[2] * y + matrix[4]) / POINTS_PER_MM, (matrix[1] * x + matrix[3] * y + matrix[5]) / POINTS_PER_MM]);
+          if (points.length === 0) return;
+          const xs = points.map(([x]) => x);
+          const ys = points.map(([, y]) => y);
+          const scale = Math.sqrt(Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2])) / POINTS_PER_MM;
+          drawn.push({ paint: filling && stroking ? "fillStroke" : filling ? "fill" : "stroke", points: points.length, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], lineWidth: lineWidth * scale });
+        }
+      });
+      pages.push(drawn);
+    }
+    return pages;
+  });
+}
+
 declare global {
   interface Window {
-    omstrPdfCheck: { raster: typeof raster; text: typeof text; pages: typeof pages; drawing: typeof drawing };
+    omstrPdfCheck: { raster: typeof raster; rasterWithoutText: typeof rasterWithoutText; text: typeof text; textWithFonts: typeof textWithFonts; paths: typeof paths; pages: typeof pages; drawing: typeof drawing };
   }
 }
 
-window.omstrPdfCheck = { raster, text, pages, drawing };
+window.omstrPdfCheck = { raster, rasterWithoutText, text, textWithFonts, paths, pages, drawing };
 status.textContent = "準備ができました";
 status.dataset.ready = "true";

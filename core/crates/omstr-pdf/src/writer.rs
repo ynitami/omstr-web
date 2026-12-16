@@ -5,7 +5,9 @@ use miniz_oxide::deflate::compress_to_vec_zlib;
 use omstr_path::{AffineTransform, LineCap, LineJoin, Path, PathElement, Point, Rect};
 use omstr_text::{BundledFace, FontLibrary};
 use pdf_writer::types::{BlendMode, CidFontType, FontFlags, LineCapStyle, LineJoinStyle, SystemInfo, UnicodeCmap};
-use pdf_writer::{Content, Filter, Finish, Name, Pdf, Ref, Str, TextStr};
+use pdf_writer::{Content, Filter, Finish, Name, Obj, Pdf, Ref, Str, TextStr};
+
+use crate::pdf_import::{ImportedPage, PdfObject};
 use subsetter::GlyphRemapper;
 
 pub const POINTS_PER_MILLIMETRE: f64 = 72.0 / 25.4;
@@ -96,6 +98,7 @@ struct Resources {
     states: Vec<StateKey>,
     images: Vec<Arc<RgbImage>>,
     forms: Vec<(Rect, Vec<u8>)>,
+    imported: Vec<Arc<ImportedPage>>,
     fonts: BTreeMap<BundledFace, FontUse>,
 }
 
@@ -262,6 +265,20 @@ impl Canvas<'_> {
         self.content.restore_state();
     }
 
+    pub fn imported_page(&mut self, page: &Arc<ImportedPage>) {
+        let index = match self.resources.imported.iter().position(|known| Arc::ptr_eq(known, page)) {
+            Some(index) => index,
+            None => {
+                self.resources.imported.push(Arc::clone(page));
+                self.resources.imported.len() - 1
+            }
+        };
+        let name = format!("Pg{index}");
+        self.content.save_state();
+        self.content.x_object(Name(name.as_bytes()));
+        self.content.restore_state();
+    }
+
     pub fn group(&mut self, bounds: Rect, alpha: f64, body: impl FnOnce(&mut Canvas<'_>)) {
         let mut inner = Canvas { content: Content::new(), resources: &mut *self.resources, fonts: self.fonts };
         body(&mut inner);
@@ -368,6 +385,8 @@ impl<'f> PdfDocument<'f> {
         let state_refs: Vec<Ref> = resources.states.iter().map(|_| alloc()).collect();
         let image_refs: Vec<(Ref, Option<Ref>)> = resources.images.iter().map(|image| (alloc(), image.alpha.as_ref().map(|_| alloc()))).collect();
         let form_refs: Vec<Ref> = resources.forms.iter().map(|_| alloc()).collect();
+        let imported_refs: Vec<(Ref, Renumbering)> =
+            resources.imported.iter().map(|page| (alloc(), page.objects.keys().map(|key| (*key, alloc())).collect())).collect();
         let font_refs: Vec<(BundledFace, [Ref; 5])> = resources.fonts.keys().map(|face| (*face, [alloc(), alloc(), alloc(), alloc(), alloc()])).collect();
         let page_refs: Vec<(Ref, Ref)> = pages.iter().map(|_| (alloc(), alloc())).collect();
 
@@ -389,6 +408,9 @@ impl<'f> PdfDocument<'f> {
                 }
                 for (index, reference) in form_refs.iter().enumerate() {
                     objects.pair(Name(format!("Fm{index}").as_bytes()), *reference);
+                }
+                for (index, (reference, _)) in imported_refs.iter().enumerate() {
+                    objects.pair(Name(format!("Pg{index}").as_bytes()), *reference);
                 }
             }
             let mut font_dict = resources_dict.fonts();
@@ -456,6 +478,30 @@ impl<'f> PdfDocument<'f> {
             write_resources(&mut form.resources());
         }
 
+        for (page, (reference, renumbered)) in resources.imported.iter().zip(&imported_refs) {
+            let compressed = compress_to_vec_zlib(&page.content, COMPRESSION_LEVEL);
+            let mut form = pdf.stream(*reference, &compressed);
+            form.filter(Filter::FlateDecode);
+            form.pair(Name(b"Type"), Name(b"XObject"));
+            form.pair(Name(b"Subtype"), Name(b"Form"));
+            let [x0, y0, x1, y1] = page.media_box;
+            form.pair(Name(b"BBox"), pdf_writer::Rect::new(x0 as f32, y0 as f32, x1 as f32, y1 as f32));
+            write_imported(form.insert(Name(b"Resources")), &page.resources, renumbered);
+            drop(form);
+            for (key, object) in &page.objects {
+                let Some(target) = renumbered.get(key) else { continue };
+                match object {
+                    PdfObject::Stream { dictionary, data } => {
+                        let mut stream = pdf.stream(*target, data);
+                        for (name, value) in dictionary.iter().filter(|(name, _)| name.as_slice() != b"Length") {
+                            write_imported(stream.insert(Name(name)), value, renumbered);
+                        }
+                    }
+                    other => write_imported(pdf.indirect(*target), other, renumbered),
+                }
+            }
+        }
+
         for (face, refs) in &font_refs {
             let Some(use_of) = resources.fonts.get(face) else { continue };
             let Some(data) = fonts.font(*face) else { continue };
@@ -463,6 +509,35 @@ impl<'f> PdfDocument<'f> {
         }
 
         pdf.finish()
+    }
+}
+
+type Renumbering = BTreeMap<(u32, u16), Ref>;
+
+fn write_imported(obj: Obj<'_>, object: &PdfObject, renumbered: &Renumbering) {
+    match object {
+        PdfObject::Null | PdfObject::Stream { .. } => obj.primitive(pdf_writer::Null),
+        PdfObject::Bool(value) => obj.primitive(*value),
+        PdfObject::Integer(value) => obj.primitive(i32::try_from(*value).unwrap_or(if *value < 0 { i32::MIN } else { i32::MAX })),
+        PdfObject::Real(value) => obj.primitive(*value as f32),
+        PdfObject::String(bytes) => obj.primitive(Str(bytes)),
+        PdfObject::Name(bytes) => obj.primitive(Name(bytes)),
+        PdfObject::Reference(number, generation) => match renumbered.get(&(*number, *generation)) {
+            Some(target) => obj.primitive(*target),
+            None => obj.primitive(pdf_writer::Null),
+        },
+        PdfObject::Array(items) => {
+            let mut array = obj.array();
+            for item in items {
+                write_imported(array.push(), item, renumbered);
+            }
+        }
+        PdfObject::Dictionary(pairs) => {
+            let mut dict = obj.dict();
+            for (name, value) in pairs {
+                write_imported(dict.insert(Name(name)), value, renumbered);
+            }
+        }
     }
 }
 

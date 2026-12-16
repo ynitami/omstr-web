@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use omstr_path::{AffineTransform, Path, Rect};
 
+use crate::pdf_import::ImportedPage;
 use crate::writer::{Blend, Canvas, FillRule, GlyphRun, Rgb, RgbImage, Stroke};
 
 pub trait Surface {
@@ -17,9 +18,16 @@ pub trait Surface {
     fn image(&mut self, image: &Arc<RgbImage>, bounds: Rect);
     fn group(&mut self, bounds: Rect, alpha: f64, body: &mut dyn FnMut(&mut dyn Surface));
     fn text(&mut self, run: &GlyphRun, placement: &AffineTransform, color: Rgb);
+    fn imported_page(&mut self, page: &Arc<ImportedPage>) {
+        crate::pdf_replay::replay(page, self);
+    }
 }
 
 impl Surface for Canvas<'_> {
+    fn imported_page(&mut self, page: &Arc<ImportedPage>) {
+        Canvas::imported_page(self, page);
+    }
+
     fn save(&mut self) {
         Canvas::save(self);
     }

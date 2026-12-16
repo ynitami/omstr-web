@@ -25,8 +25,10 @@ use omstr_symbolize::map_scene::{DrawOp, GlyphShape, MapScene};
 use omstr_text::{BundledFace, FontLibrary};
 use omstr_underlay::geometry::{native_bounds, NativeSize};
 
+use crate::description::PastedDescriptions;
 use crate::geometry::PageGeometry;
 use crate::ink_raster::GrayRaster;
+use crate::pdf_import::{import_page, ImportedPage, PdfImportError};
 use crate::sheets::MapSheet;
 use crate::surface::Surface;
 use crate::writer::{Blend, FillRule, GlyphRun, PdfDocument, PlacedGlyph, Rgb, RgbImage, Stroke};
@@ -39,6 +41,8 @@ const RASTER_GRAYSCALE: f64 = 0.5;
 pub enum UnderlayContent {
     Ocad { file: Box<OcadFile>, scene: Box<MapScene> },
     Image(Arc<RgbImage>),
+    Pdf(Arc<ImportedPage>),
+    PdfRaster { image: Arc<RgbImage>, media_box: [f64; 4] },
 }
 
 pub struct PdfUnderlay {
@@ -51,6 +55,7 @@ pub struct PdfUnderlay {
 pub enum UnderlayReadError {
     Ocad(String),
     Png(crate::png::PngError),
+    Pdf(PdfImportError),
     NotSupported,
 }
 
@@ -69,6 +74,19 @@ impl PdfUnderlay {
         PdfUnderlay { underlay: underlay.clone(), loaded: LoadedUnderlay::raster(underlay, reference, 0), content: UnderlayContent::Image(Arc::new(image)) }
     }
 
+    pub fn pdf(underlay: &Underlay, bytes: &[u8]) -> Result<PdfUnderlay, UnderlayReadError> {
+        let index = usize::try_from(underlay.pdf_page.unwrap_or(0)).map_err(|_| UnderlayReadError::Pdf(PdfImportError::NoSuchPage))?;
+        let page = import_page(bytes, index).map_err(UnderlayReadError::Pdf)?;
+        let bounds = media_box_millimetres(page.media_box);
+        let reference = rect_applying(bounds, &underlay.to_reference.affine_transform());
+        Ok(PdfUnderlay { underlay: underlay.clone(), loaded: LoadedUnderlay::raster(underlay, reference, 0), content: UnderlayContent::Pdf(Arc::new(page)) })
+    }
+
+    pub fn pdf_raster(underlay: &Underlay, image: RgbImage, media_box: [f64; 4]) -> PdfUnderlay {
+        let reference = rect_applying(media_box_millimetres(media_box), &underlay.to_reference.affine_transform());
+        PdfUnderlay { underlay: underlay.clone(), loaded: LoadedUnderlay::raster(underlay, reference, 0), content: UnderlayContent::PdfRaster { image: Arc::new(image), media_box } }
+    }
+
     pub fn png(underlay: &Underlay, bytes: &[u8]) -> Result<PdfUnderlay, UnderlayReadError> {
         Ok(PdfUnderlay::image(underlay, crate::png::decode_png(bytes).map_err(UnderlayReadError::Png)?))
     }
@@ -80,6 +98,8 @@ impl PdfUnderlay {
                 let bounds = native_bounds(NativeSize::Image { width: image.width, height: image.height }, self.underlay.pixels_per_millimetre);
                 Rect::new(bounds.min_x, bounds.min_y, bounds.width(), bounds.height())
             }
+            UnderlayContent::Pdf(page) => media_box_millimetres(page.media_box),
+            UnderlayContent::PdfRaster { media_box, .. } => media_box_millimetres(*media_box),
         }
     }
 
@@ -101,32 +121,50 @@ impl PdfUnderlay {
                 let positions = positions.unwrap_or(0..adjusted.color_count());
                 draw_scene(surface, &adjusted, positions, native_visible);
             }
-            UnderlayContent::Image(image) => {
-                let bounds = self.native_bounds();
-                surface.image(image, bounds);
-                if self.underlay.display.grayscale {
-                    surface.save();
-                    surface.set_state(Blend::Saturation, 1.0);
-                    surface.fill_rect(bounds, Rgb::new(RASTER_GRAYSCALE, RASTER_GRAYSCALE, RASTER_GRAYSCALE));
-                    surface.restore();
-                }
-                if self.underlay.display.dim_percent > 0.0 {
-                    surface.save();
-                    surface.set_state(Blend::Normal, (self.underlay.display.dim_percent / 100.0).min(1.0));
-                    surface.fill_rect(bounds, Rgb::WHITE);
-                    surface.restore();
-                }
+            UnderlayContent::Pdf(page) => {
+                surface.save();
+                surface.concat(&AffineTransform::scale(MILLIMETRES_PER_POINT, MILLIMETRES_PER_POINT));
+                surface.imported_page(page);
+                surface.restore();
+                self.apply_raster_display(surface);
+            }
+            UnderlayContent::Image(image) | UnderlayContent::PdfRaster { image, .. } => {
+                surface.image(image, self.native_bounds());
+                self.apply_raster_display(surface);
             }
         }
         surface.restore();
     }
 
+    fn apply_raster_display(&self, surface: &mut dyn Surface) {
+        let bounds = self.native_bounds();
+        if self.underlay.display.grayscale {
+            surface.save();
+            surface.set_state(Blend::Saturation, 1.0);
+            surface.fill_rect(bounds, Rgb::new(RASTER_GRAYSCALE, RASTER_GRAYSCALE, RASTER_GRAYSCALE));
+            surface.restore();
+        }
+        if self.underlay.display.dim_percent > 0.0 {
+            surface.save();
+            surface.set_state(Blend::Normal, (self.underlay.display.dim_percent / 100.0).min(1.0));
+            surface.fill_rect(bounds, Rgb::WHITE);
+            surface.restore();
+        }
+    }
+
     fn file(&self) -> Option<&OcadFile> {
         match &self.content {
             UnderlayContent::Ocad { file, .. } => Some(file),
-            UnderlayContent::Image(_) => None,
+            UnderlayContent::Image(_) | UnderlayContent::Pdf(_) | UnderlayContent::PdfRaster { .. } => None,
         }
     }
+}
+
+const MILLIMETRES_PER_POINT: f64 = 25.4 / 72.0;
+
+fn media_box_millimetres(media_box: [f64; 4]) -> Rect {
+    let [x0, y0, x1, y1] = media_box;
+    Rect::new(x0 * MILLIMETRES_PER_POINT, y0 * MILLIMETRES_PER_POINT, (x1 - x0) * MILLIMETRES_PER_POINT, (y1 - y0) * MILLIMETRES_PER_POINT)
 }
 
 pub fn pdf_underlays_have_north_lines(underlays: &[PdfUnderlay]) -> bool {
@@ -230,7 +268,7 @@ fn draw_custom(surface: &mut dyn Surface, custom: &CustomObjectPainting, tier: L
     }
 }
 
-fn runs(glyphs: &[omstr_text::PlacedGlyph], size: f64) -> Vec<GlyphRun> {
+pub fn runs(glyphs: &[omstr_text::PlacedGlyph], size: f64) -> Vec<GlyphRun> {
     let mut runs: Vec<GlyphRun> = Vec::new();
     for glyph in glyphs {
         match runs.last_mut() {
@@ -349,49 +387,83 @@ impl CourseMapComposer<'_> {
     }
 
     pub fn draw(&self, surface: &mut dyn Surface, visible: Rect) {
+        self.draw_in_steps(surface, visible, &mut WholePageSteps);
+    }
+
+    pub fn draw_in_steps(&self, surface: &mut dyn Surface, visible: Rect, steps: &mut dyn ComposerSteps) {
         match self.purple_mode() {
             PurpleMode::Insert { split } => {
                 let inserted: Vec<&PdfUnderlay> = self.underlays.iter().filter(|underlay| underlay.loaded.supports_purple_insertion()).collect();
-                self.custom(surface, LayerTier::BelowUnderlay);
-                for underlay in self.underlays.iter().filter(|underlay| !underlay.loaded.supports_purple_insertion()) {
-                    self.draw_underlay(surface, underlay, visible, None);
-                }
-                for underlay in &inserted {
-                    let range = below_purple_positions(split, underlay.loaded.color_table_count);
-                    self.draw_underlay(surface, underlay, visible, Some(range.start as usize..range.end as usize));
-                }
-                self.north_lines(surface, PurpleSide::BelowPurple);
-                self.custom(surface, LayerTier::BetweenUnderlayBands);
+                steps.map(surface, &mut |surface| {
+                    self.custom(surface, LayerTier::BelowUnderlay);
+                    for underlay in self.underlays.iter().filter(|underlay| !underlay.loaded.supports_purple_insertion()) {
+                        self.draw_underlay(surface, underlay, visible, None);
+                    }
+                    for underlay in &inserted {
+                        let range = below_purple_positions(split, underlay.loaded.color_table_count);
+                        self.draw_underlay(surface, underlay, visible, Some(range.start as usize..range.end as usize));
+                    }
+                    self.north_lines(surface, PurpleSide::BelowPurple);
+                    self.custom(surface, LayerTier::BetweenUnderlayBands);
+                });
                 if let Some(layout) = self.layout {
-                    draw_course(surface, &layout.items_in(PurpleLayer::Lower), Blend::Normal);
+                    steps.course(surface, &layout.items_in(PurpleLayer::Lower), Blend::Normal);
                 }
-                for underlay in &inserted {
-                    let range = above_purple_positions(split, underlay.loaded.color_table_count);
-                    self.draw_underlay(surface, underlay, visible, Some(range.start as usize..range.end as usize));
-                }
-                self.custom(surface, LayerTier::AboveUnderlayBelowUpperPurple);
+                steps.map(surface, &mut |surface| {
+                    for underlay in &inserted {
+                        let range = above_purple_positions(split, underlay.loaded.color_table_count);
+                        self.draw_underlay(surface, underlay, visible, Some(range.start as usize..range.end as usize));
+                    }
+                    self.custom(surface, LayerTier::AboveUnderlayBelowUpperPurple);
+                });
+                steps.frame(surface);
                 if let Some(layout) = self.layout {
-                    draw_course(surface, &layout.items_in(PurpleLayer::Upper), Blend::Normal);
+                    steps.course(surface, &layout.items_in(PurpleLayer::Upper), Blend::Normal);
                 }
             }
             PurpleMode::MultiplyOnTop => {
-                self.custom(surface, LayerTier::BelowUnderlay);
-                for underlay in self.underlays {
-                    self.draw_underlay(surface, underlay, visible, None);
-                }
-                self.north_lines(surface, PurpleSide::BelowPurple);
-                self.custom(surface, LayerTier::BetweenUnderlayBands);
-                self.custom(surface, LayerTier::AboveUnderlayBelowUpperPurple);
+                steps.map(surface, &mut |surface| {
+                    self.custom(surface, LayerTier::BelowUnderlay);
+                    for underlay in self.underlays {
+                        self.draw_underlay(surface, underlay, visible, None);
+                    }
+                    self.north_lines(surface, PurpleSide::BelowPurple);
+                    self.custom(surface, LayerTier::BetweenUnderlayBands);
+                    self.custom(surface, LayerTier::AboveUnderlayBelowUpperPurple);
+                });
+                steps.frame(surface);
                 if let Some(layout) = self.layout {
                     let mut items = layout.items_in(PurpleLayer::Lower);
                     items.extend(layout.items_in(PurpleLayer::Upper));
-                    draw_course(surface, &items, Blend::Multiply);
+                    steps.course(surface, &items, Blend::Multiply);
                 }
             }
         }
-        self.north_lines(surface, PurpleSide::AbovePurple);
-        self.custom(surface, LayerTier::Top);
+        steps.map(surface, &mut |surface| {
+            self.north_lines(surface, PurpleSide::AbovePurple);
+            self.custom(surface, LayerTier::Top);
+        });
     }
+}
+
+pub trait ComposerSteps {
+    fn map(&mut self, surface: &mut dyn Surface, body: &mut dyn FnMut(&mut dyn Surface));
+    fn course(&mut self, surface: &mut dyn Surface, items: &[&LayoutItem], blend: Blend);
+    fn frame(&mut self, surface: &mut dyn Surface);
+}
+
+pub struct WholePageSteps;
+
+impl ComposerSteps for WholePageSteps {
+    fn map(&mut self, surface: &mut dyn Surface, body: &mut dyn FnMut(&mut dyn Surface)) {
+        body(surface);
+    }
+
+    fn course(&mut self, surface: &mut dyn Surface, items: &[&LayoutItem], blend: Blend) {
+        draw_course(surface, items, blend);
+    }
+
+    fn frame(&mut self, _surface: &mut dyn Surface) {}
 }
 
 type HiddenSceneSlot = (UnderlayID, HiddenSceneKind, Vec<String>);
@@ -505,6 +577,44 @@ pub fn draw_label(surface: &mut dyn Surface, label: &ClassLabel, fonts: &FontLib
     surface.restore();
 }
 
+pub struct PrintedPage {
+    pub geometry: PageGeometry,
+    pub label: Option<ClassLabel>,
+    pub descriptions: Option<PastedDescriptions>,
+}
+
+impl PrintedPage {
+    pub fn make(sheet: &MapSheet, event: &Event, geometry: PageGeometry, underlays: &[PdfUnderlay], hiding: &HiddenSceneCache, fonts: &FontLibrary) -> PrintedPage {
+        let course = &sheet.layout.course;
+        let descriptions = PastedDescriptions::make(event, course, &geometry);
+        let reserved = descriptions.as_ref().and_then(PastedDescriptions::frame);
+        let label = sheet.label.as_ref().map(|text| {
+            let mut label_scenes: HashMap<UnderlayID, MapScene> = HashMap::new();
+            for (id, codes) in &hiding.hidden_everywhere(course) {
+                if codes.is_empty() {
+                    continue;
+                }
+                if let Some(scene) = hiding.scene(id, HiddenSceneKind::Outside, &codes.iter().cloned().collect()) {
+                    label_scenes.insert(id.clone(), scene);
+                }
+            }
+            let grid = label_ink(&geometry, &sheet.layout, underlays, &label_scenes).ink_grid();
+            let ink = |rect: Rect| grid.ink(Some(rect));
+            class_label::make(text, &sheet.layout.items, &geometry.label_page(), Some(&ink), reserved, fonts)
+        });
+        PrintedPage { geometry, label, descriptions }
+    }
+
+    pub fn draw_over_map(&self, surface: &mut dyn Surface, fonts: &FontLibrary) {
+        if let Some(descriptions) = &self.descriptions {
+            descriptions.draw(surface, fonts);
+        }
+        if let Some(label) = &self.label {
+            draw_label(surface, label, fonts);
+        }
+    }
+}
+
 pub fn write_sheets(sheets: &[MapSheet], event: &Event, underlays: &[PdfUnderlay], title: &str, fonts: &FontLibrary) -> Vec<u8> {
     let hiding = HiddenSceneCache::new(underlays);
     let have_north_lines = pdf_underlays_have_north_lines(underlays);
@@ -521,21 +631,7 @@ pub fn write_sheets(sheets: &[MapSheet], event: &Event, underlays: &[PdfUnderlay
                 page
             }
         };
-        let hidden = hiding.hidden_everywhere(course);
-        let mut label_scenes: HashMap<UnderlayID, MapScene> = HashMap::new();
-        for (id, codes) in &hidden {
-            if codes.is_empty() {
-                continue;
-            }
-            if let Some(scene) = hiding.scene(id, HiddenSceneKind::Outside, &codes.iter().cloned().collect()) {
-                label_scenes.insert(id.clone(), scene);
-            }
-        }
-        let label = sheet.label.as_ref().map(|text| {
-            let grid = label_ink(&page, &sheet.layout, underlays, &label_scenes).ink_grid();
-            let ink = |rect: Rect| grid.ink(Some(rect));
-            class_label::make(text, &sheet.layout.items, &page.label_page(), Some(&ink), None, fonts)
-        });
+        let printed = PrintedPage::make(sheet, event, page, underlays, &hiding, fonts);
         let whitens = course.mask.as_ref().is_some_and(|mask| mask.whitens());
         let painting = hiding.painting(course, whitens);
         let mask = MaskPainting::make(event, course, page.print_area, None).map(|mut painting_mask| {
@@ -562,9 +658,7 @@ pub fn write_sheets(sheets: &[MapSheet], event: &Event, underlays: &[PdfUnderlay
             canvas.clip_rect(page.print_area);
             composer.draw(canvas, page.print_area);
             canvas.restore();
-            if let Some(label) = &label {
-                draw_label(canvas, label, fonts);
-            }
+            printed.draw_over_map(canvas, fonts);
         });
     }
     document.finish()

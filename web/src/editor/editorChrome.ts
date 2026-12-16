@@ -30,6 +30,18 @@ export class EditorChrome {
       elements.exportMenu.open = false;
       void editor.exportCoursePdf(true);
     });
+    elements.exportSheetPdfButton.addEventListener("click", () => {
+      elements.exportMenu.open = false;
+      void editor.exportSheetPdf(false);
+    });
+    elements.exportEverySheetPdfButton.addEventListener("click", () => {
+      elements.exportMenu.open = false;
+      void editor.exportSheetPdf(true);
+    });
+    elements.exportDescriptionsPdfButton.addEventListener("click", () => {
+      elements.exportMenu.open = false;
+      void editor.exportDescriptionsPdf();
+    });
     revertButton.addEventListener("click", () => {
       elements.saveMenu.open = false;
       void editor.revert();

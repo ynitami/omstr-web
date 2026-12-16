@@ -236,3 +236,25 @@ impl ExportPaths {
         format!("relay/{}/{number:03}_{}-{}.pdf", file_name(&relay.name), page.team.number, page.leg)
     }
 }
+
+pub struct AssignmentSheets {
+    pub sheets: Vec<MapSheet>,
+    pub notices: Vec<String>,
+}
+
+pub fn assignment_sheets(event: &Event, class_id: &CompetitionClassID) -> Result<AssignmentSheets, SheetError> {
+    let Some(class) = event.competition_class(class_id) else { return Ok(AssignmentSheets { sheets: Vec::new(), notices: Vec::new() }) };
+    if class.is_relay() {
+        let result = team_leg_pages(event, class_id)?;
+        return Ok(AssignmentSheets { sheets: result.pages.into_iter().map(|page| page.sheet).collect(), notices: result.notices.iter().map(MapSheetNotice::message).collect() });
+    }
+    let Some(course) = class.course_id.as_ref().and_then(|id| event.course(id)) else {
+        return Ok(AssignmentSheets { sheets: Vec::new(), notices: vec![omstr_model::individual::IndividualProblem::NoCourse.message()] });
+    };
+    if !course.has_forking_elements() {
+        return Ok(AssignmentSheets { sheets: vec![course_sheet(event, course)?], notices: Vec::new() });
+    }
+    let used: std::collections::HashSet<String> = event.variation_counts(class_id).iter().map(|(variation, _)| event.variation_name(course, variation)).collect();
+    let result = variation_sheets(event, course)?;
+    Ok(AssignmentSheets { sheets: result.sheets.into_iter().filter(|sheet| used.contains(&sheet.title)).collect(), notices: result.notices.iter().map(MapSheetNotice::message).collect() })
+}
