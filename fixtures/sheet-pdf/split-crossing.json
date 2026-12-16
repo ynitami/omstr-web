@@ -1,0 +1,202 @@
+{
+  "groups" : [
+    "split-ranges"
+  ],
+  "output" : {
+    "kind" : "sheet",
+    "sheet" : "id-4"
+  },
+  "pages" : [
+    {
+      "fonts" : [
+
+      ],
+      "mediaBox" : [
+        0,
+        0,
+        1190.5509999999999,
+        841.88980000000004
+      ],
+      "png" : "swift-1.png"
+    }
+  ],
+  "scene" : "split-crossing",
+  "title" : [
+
+  ],
+  "underlays" : [
+    {
+      "file" : "synthetic.ocd",
+      "kind" : "ocad-insert",
+      "sha256" : "8237c6345deacfc76de060a0ed963f47d358bfb382d7dc60cd81da114a775f92"
+    }
+  ],
+  "windows" : [
+    {
+      "badge" : [
+        43.030151519016499,
+        86.530151519016499
+      ],
+      "course" : "A",
+      "discs" : [
+        {
+          "centre" : [
+            85,
+            188.5
+          ],
+          "owner" : "control 31@8",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            105,
+            173.5
+          ],
+          "owner" : "control 33@9",
+          "radius" : 3.75
+        }
+      ],
+      "mapCenter" : [
+        60,
+        -60
+      ],
+      "number" : 1,
+      "numbers" : [
+        {
+          "box" : [
+            89.855697311885422,
+            193.63674988236741,
+            2.162883845126828,
+            5.8958611481975822
+          ],
+          "owner" : "number 31@8"
+        },
+        {
+          "box" : [
+            109.21019664432868,
+            178.63674988236741,
+            3.8818157543391294,
+            5.8958611481975822
+          ],
+          "owner" : "number 33@9"
+        }
+      ],
+      "outline" : {
+        "kind" : "rectangle",
+        "rect" : [
+          46,
+          89.5,
+          118,
+          118
+        ]
+      },
+      "paperCenter" : [
+        105,
+        148.5
+      ],
+      "paperFromMap" : [
+        1,
+        0,
+        0,
+        1,
+        45,
+        208.5
+      ],
+      "paperFromRotatedMap" : [
+        1,
+        0,
+        0,
+        1,
+        45,
+        208.5
+      ],
+      "range" : 1,
+      "rotationDegrees" : 0,
+      "sizing" : "manual",
+      "symbolsFit" : true
+    },
+    {
+      "badge" : [
+        253.0301515190165,
+        86.530151519016499
+      ],
+      "course" : "A",
+      "discs" : [
+        {
+          "centre" : [
+            335,
+            138.5
+          ],
+          "owner" : "control 36@10",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            305,
+            181
+          ],
+          "owner" : "control 32@11",
+          "radius" : 3.75
+        }
+      ],
+      "mapCenter" : [
+        60,
+        -60
+      ],
+      "number" : 2,
+      "numbers" : [
+        {
+          "box" : [
+            339.30696566969584,
+            143.53261103056502,
+            3.8451268357810591,
+            6
+          ],
+          "owner" : "number 36@10"
+        },
+        {
+          "box" : [
+            309.06664524245951,
+            186.13674988236741,
+            4.0614152202937248,
+            5.8718291054739495
+          ],
+          "owner" : "number 32@11"
+        }
+      ],
+      "outline" : {
+        "kind" : "rectangle",
+        "rect" : [
+          256,
+          89.5,
+          118,
+          118
+        ]
+      },
+      "paperCenter" : [
+        315,
+        148.5
+      ],
+      "paperFromMap" : [
+        1,
+        0,
+        0,
+        1,
+        255,
+        208.5
+      ],
+      "paperFromRotatedMap" : [
+        1,
+        0,
+        0,
+        1,
+        255,
+        208.5
+      ],
+      "range" : 2,
+      "rotationDegrees" : 0,
+      "sizing" : "manual",
+      "symbolsFit" : true
+    }
+  ]
+}

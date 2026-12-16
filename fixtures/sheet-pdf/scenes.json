@@ -1,0 +1,225 @@
+{
+  "groups" : {
+    "assignment" : [
+      "assignment-relay"
+    ],
+    "cell-not-default" : [
+      "descriptions",
+      "map-table-a5-landscape"
+    ],
+    "course-baseline" : [
+      "baseline-ocad-insert-hidden-A",
+      "baseline-ocad-insert-reduced-white-A",
+      "baseline-ocad-insert-custom-tiers-A",
+      "baseline-ocad-insert-whole-map-north-A",
+      "baseline-ocad-multiply-hidden-A",
+      "baseline-ocad-multiply-reduced-white-A",
+      "baseline-ocad-multiply-custom-tiers-A",
+      "baseline-ocad-multiply-whole-map-north-A"
+    ],
+    "description-symbols" : [
+      "description-symbols"
+    ],
+    "descriptions" : [
+      "descriptions"
+    ],
+    "descriptions-japanese" : [
+      "descriptions-japanese"
+    ],
+    "far-special" : [
+      "sheet-far-special"
+    ],
+    "forked-window" : [
+      "sheet-forked"
+    ],
+    "frame-a3-landscape" : [
+      "map-table-a3-landscape"
+    ],
+    "frame-a3-portrait" : [
+      "map-table-a3-portrait"
+    ],
+    "frame-a4-landscape" : [
+      "map-table-a4-landscape"
+    ],
+    "frame-a4-portrait" : [
+      "map-table-a4-portrait"
+    ],
+    "frame-a5-landscape" : [
+      "map-table-a5-landscape"
+    ],
+    "frame-a5-portrait" : [
+      "map-table-a5-portrait"
+    ],
+    "label-avoids-table" : [
+      "map-table-a4-portrait"
+    ],
+    "map-table" : [
+      "map-table-a5-portrait",
+      "map-table-a5-landscape",
+      "map-table-a4-portrait",
+      "map-table-a4-landscape",
+      "map-table-a3-portrait",
+      "map-table-a3-landscape",
+      "map-table-team"
+    ],
+    "off-paper-window" : [
+      "sheet-off-paper"
+    ],
+    "overflowing-symbols" : [
+      "sheet-overflow"
+    ],
+    "paper-badges" : [
+      "sheet-dressed",
+      "sheet-two-windows"
+    ],
+    "pdf-underlay-dim" : [
+      "pdf-underlay-dim"
+    ],
+    "pdf-underlay-gray" : [
+      "pdf-underlay-gray"
+    ],
+    "pdf-underlay-gray-over-colour" : [
+      "pdf-underlay-gray-over-image"
+    ],
+    "pdf-underlay-page-2" : [
+      "pdf-underlay-page-2"
+    ],
+    "pdf-underlay-rotate" : [
+      "pdf-underlay-rotated"
+    ],
+    "pdf-underlay-sheet" : [
+      "pdf-underlay-sheet"
+    ],
+    "several-windows" : [
+      "sheet-two-windows",
+      "whole-window-ocad-insert-turned-and-hand-set",
+      "whole-window-ocad-multiply-turned-and-hand-set"
+    ],
+    "sheet-a3-landscape" : [
+      "whole-window-ocad-insert-turned-and-hand-set",
+      "whole-window-ocad-multiply-turned-and-hand-set"
+    ],
+    "sheet-a3-portrait" : [
+      "sheet-turned-90-fitted",
+      "sheet-turned-90-hand",
+      "sheet-turned-135-fitted",
+      "sheet-turned-135-hand"
+    ],
+    "sheet-a4-landscape" : [
+      "sheet-circle-insert"
+    ],
+    "sheet-a4-portrait" : [
+      "sheet-a4-portrait"
+    ],
+    "sheet-circles-0" : [
+      "sheet-circles-0"
+    ],
+    "sheet-circles-turned" : [
+      "sheet-circles-30"
+    ],
+    "sheet-pdf-tests" : [
+      "sheet-circle-insert",
+      "sheet-circle-multiply",
+      "sheet-turned-90-fitted",
+      "sheet-turned-90-hand",
+      "sheet-turned-135-fitted",
+      "sheet-turned-135-hand",
+      "sheet-quarter-rectangle",
+      "sheet-overflow",
+      "sheet-hidden",
+      "sheet-white",
+      "sheet-dressed",
+      "sheet-forked",
+      "sheet-two-windows"
+    ],
+    "split-export" : [
+      "split-export-three-ranges"
+    ],
+    "split-ranges" : [
+      "split-ranges",
+      "split-mark-map-exchange",
+      "split-turned-90",
+      "split-white",
+      "split-crossing",
+      "split-export-three-ranges"
+    ],
+    "turned-window" : [
+      "sheet-turned-90-fitted",
+      "sheet-turned-90-hand",
+      "sheet-turned-135-fitted",
+      "sheet-turned-135-hand",
+      "sheet-quarter-rectangle",
+      "sheet-two-windows",
+      "whole-window-ocad-insert-turned-and-hand-set",
+      "whole-window-ocad-multiply-turned-and-hand-set",
+      "split-turned-90",
+      "pdf-underlay-sheet"
+    ],
+    "whole-window-sheets" : [
+      "whole-window-ocad-insert-turned-and-hand-set",
+      "whole-window-ocad-insert-white",
+      "whole-window-ocad-insert-hidden",
+      "whole-window-ocad-multiply-turned-and-hand-set",
+      "whole-window-ocad-multiply-white",
+      "whole-window-ocad-multiply-hidden"
+    ]
+  },
+  "pixelsPerMillimetre" : 7.8740157480314963,
+  "scenes" : [
+    "descriptions",
+    "descriptions-japanese",
+    "description-symbols",
+    "sheet-circle-insert",
+    "sheet-circle-multiply",
+    "sheet-far-special",
+    "sheet-turned-90-fitted",
+    "sheet-turned-90-hand",
+    "sheet-turned-135-fitted",
+    "sheet-turned-135-hand",
+    "sheet-quarter-rectangle",
+    "sheet-overflow",
+    "sheet-hidden",
+    "sheet-white",
+    "sheet-dressed",
+    "sheet-forked",
+    "sheet-two-windows",
+    "sheet-off-paper",
+    "sheet-a4-portrait",
+    "whole-window-ocad-insert-turned-and-hand-set",
+    "whole-window-ocad-insert-white",
+    "whole-window-ocad-insert-hidden",
+    "whole-window-ocad-multiply-turned-and-hand-set",
+    "whole-window-ocad-multiply-white",
+    "whole-window-ocad-multiply-hidden",
+    "split-ranges",
+    "split-mark-map-exchange",
+    "split-turned-90",
+    "split-white",
+    "split-crossing",
+    "split-export-three-ranges",
+    "sheet-circles-0",
+    "sheet-circles-30",
+    "baseline-ocad-insert-hidden-A",
+    "baseline-ocad-insert-reduced-white-A",
+    "baseline-ocad-insert-custom-tiers-A",
+    "baseline-ocad-insert-whole-map-north-A",
+    "baseline-ocad-multiply-hidden-A",
+    "baseline-ocad-multiply-reduced-white-A",
+    "baseline-ocad-multiply-custom-tiers-A",
+    "baseline-ocad-multiply-whole-map-north-A",
+    "map-table-a5-portrait",
+    "map-table-a5-landscape",
+    "map-table-a4-portrait",
+    "map-table-a4-landscape",
+    "map-table-a3-portrait",
+    "map-table-a3-landscape",
+    "map-table-team",
+    "pdf-underlay-page-2",
+    "pdf-underlay-rotated",
+    "pdf-underlay-gray",
+    "pdf-underlay-dim",
+    "pdf-underlay-gray-over-image",
+    "pdf-underlay-sheet",
+    "assignment-relay"
+  ]
+}

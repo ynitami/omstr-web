@@ -1,0 +1,203 @@
+{
+  "groups" : [
+    "forked-window",
+    "sheet-pdf-tests"
+  ],
+  "output" : {
+    "kind" : "sheet",
+    "sheet" : "id-4"
+  },
+  "pages" : [
+    {
+      "fonts" : [
+
+      ],
+      "mediaBox" : [
+        0,
+        0,
+        841.88980000000004,
+        595.27560000000005
+      ],
+      "png" : "swift-1.png"
+    }
+  ],
+  "scene" : "sheet-forked",
+  "title" : [
+
+  ],
+  "underlays" : [
+    {
+      "file" : "synthetic.ocd",
+      "kind" : "ocad-insert",
+      "sha256" : "8237c6345deacfc76de060a0ed963f47d358bfb382d7dc60cd81da114a775f92"
+    }
+  ],
+  "windows" : [
+    {
+      "badge" : [
+        105.3108514290102,
+        60.310851429010192
+      ],
+      "course" : "RA",
+      "discs" : [
+        {
+          "centre" : [
+            130,
+            145
+          ],
+          "owner" : "control 31@14",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            150,
+            130
+          ],
+          "owner" : "control 33@1",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            170,
+            95
+          ],
+          "owner" : "control 36@15",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            145,
+            85
+          ],
+          "owner" : "control 37@4",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            125,
+            70
+          ],
+          "owner" : "control 38@5",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            145,
+            85
+          ],
+          "owner" : "control 37@4#2",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            160,
+            65
+          ],
+          "owner" : "control 39@6",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            145,
+            85
+          ],
+          "owner" : "control 37@4#3",
+          "radius" : 3.75
+        }
+      ],
+      "mapCenter" : [
+        60,
+        -60
+      ],
+      "number" : 1,
+      "numbers" : [
+        {
+          "box" : [
+            134.85569731188542,
+            150.13674988236741,
+            2.162883845126828,
+            5.8958611481975822
+          ],
+          "owner" : "number 31@14"
+        },
+        {
+          "box" : [
+            154.21019664432868,
+            135.13674988236741,
+            3.8818157543391294,
+            5.8958611481975822
+          ],
+          "owner" : "number 33@1"
+        },
+        {
+          "box" : [
+            174.30696566969584,
+            100.03261103056501,
+            3.8451268357810591,
+            6
+          ],
+          "owner" : "number 36@15"
+        },
+        {
+          "box" : [
+            120.47592589687454,
+            86.0547000829947,
+            17.779706275033362,
+            6.0720961281708838
+          ],
+          "owner" : "number 37@4"
+        },
+        {
+          "box" : [
+            116.81586477089164,
+            58.763116606284129,
+            3.893190921228296,
+            5.8918558077436529
+          ],
+          "owner" : "number 38@5"
+        },
+        {
+          "box" : [
+            151.8639288563389,
+            53.863250117632589,
+            3.8010680907877088,
+            5.7957276368491364
+          ],
+          "owner" : "number 39@6"
+        }
+      ],
+      "outline" : {
+        "centre" : [
+          150,
+          105
+        ],
+        "kind" : "circle",
+        "radius" : 59
+      },
+      "paperCenter" : [
+        150,
+        105
+      ],
+      "paperFromMap" : [
+        1,
+        0,
+        0,
+        1,
+        90,
+        165
+      ],
+      "paperFromRotatedMap" : [
+        1,
+        0,
+        0,
+        1,
+        90,
+        165
+      ],
+      "range" : null,
+      "rotationDegrees" : 0,
+      "sizing" : "manual",
+      "symbolsFit" : false
+    }
+  ]
+}

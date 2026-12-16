@@ -28,8 +28,10 @@ usage() {
 
 正解を作る:
   Swift 版を <SHA> で clone し（tmp/swift/swift-goldens.* の使い捨てのコピー）、--revert を渡した順に git revert する。
-  goldens/swift/<ターゲット>/Golden*.swift をコピーの同じ名前のテストターゲットへ写し、
-  swift build --build-tests と swift test --skip-build --filter <ターゲット>.Golden で書き出す。
+  goldens/swift/<ターゲット>/Golden*.swift をコピーのテストターゲットへ写し、
+  swift build --build-tests と swift test --skip-build --filter <テストターゲット>.(<クラス>|…) で書き出す。
+  テストターゲットはふつうフォルダと同じ名前で、test_target_of の一覧にあるフォルダだけ別のターゲットに写す。
+  クラスは Golden*.swift のファイル名で、同じ名前のクラスを持たなければ止まる。
   書き出しのテストは OMSTR_GOLDEN_OUT の下の自分のフォルダに書く。フォルダに render.json があれば、
   コピーの ocad-render でそのとおりに描き、書いてある条件を確かめる。
   終わったら --out へ写し、作った元の記録 goldens-source.json を --out の根に書く。
@@ -169,6 +171,13 @@ fi
 [ -n "$out" ] || { usage >&2; fail "--out is required"; }
 case "$out" in /*) ;; *) fail "--out must be an absolute path: $out" ;; esac
 
+test_target_of() {
+  case "$1" in
+    ExportSheetTests) echo ExportTests ;;
+    *) echo "$1" ;;
+  esac
+}
+
 is_skipped() {
   grep -qxF "$1" <<< "$skips"
 }
@@ -212,15 +221,19 @@ for dir in "$goldens"/*/; do
     echo "swift-goldens: skipping $target"
     continue
   fi
-  [ -d "$copy/Tests/$target" ] || fail "no test target Tests/$target in the copy"
-  found=0
+  test_target=$(test_target_of "$target")
+  [ -d "$copy/Tests/$test_target" ] || fail "no test target Tests/$test_target in the copy"
+  classes=""
   for file in "$dir"Golden*.swift; do
     [ -f "$file" ] || continue
-    cp "$file" "$copy/Tests/$target/"
-    found=1
+    class=$(basename "$file" .swift)
+    grep -qE "class $class\b" "$file" || fail "$file does not define the class $class"
+    [ ! -e "$copy/Tests/$test_target/$class.swift" ] || fail "$class.swift is already in Tests/$test_target"
+    cp "$file" "$copy/Tests/$test_target/"
+    classes="${classes:+$classes|}$class"
   done
-  [ "$found" -eq 1 ] || fail "no Golden*.swift in $dir"
-  targets="$targets$target"$'\n'
+  [ -n "$classes" ] || fail "no Golden*.swift in $dir"
+  targets="$targets$target"$'\t'"$test_target.($classes)"$'\n'
 done
 [ -n "$targets" ] || fail "no target to write"
 
@@ -235,11 +248,11 @@ echo "swift-goldens: building $commit_full with -j $jobs"
 (cd "$copy" && timeout "$build_timeout" swift build --build-tests -j "$jobs") || fail "swift build failed or timed out"
 bin=$(cd "$copy" && swift build --show-bin-path)
 
-while IFS= read -r target; do
+while IFS=$'\t' read -r target filter; do
   [ -n "$target" ] || continue
   relative_files "$staging" > "$work/before"
-  echo "swift-goldens: writing $target"
-  (cd "$copy" && SWIFT_DETERMINISTIC_HASHING=1 OMSTR_GOLDEN_OUT="$staging" timeout "$target_timeout" swift test --skip-build --filter "$target.Golden") \
+  echo "swift-goldens: writing $target with --filter $filter"
+  (cd "$copy" && SWIFT_DETERMINISTIC_HASHING=1 OMSTR_GOLDEN_OUT="$staging" timeout "$target_timeout" swift test --skip-build --filter "$filter") \
     || fail "$target failed or timed out"
   relative_files "$staging" | LC_ALL=C comm -13 "$work/before" - > "$lists/$target"
   [ -s "$lists/$target" ] || fail "$target wrote no file"
