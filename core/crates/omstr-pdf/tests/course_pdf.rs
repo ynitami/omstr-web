@@ -87,3 +87,20 @@ fn the_pdf_label_avoids_an_inked_band_of_the_underlay() {
     assert!(ink(upper) < upper.width * upper.height * 0.1);
     assert!(ink(label.frame()) < 1.0, "{:?}", label.frame());
 }
+
+#[test]
+fn the_purple_over_a_half_black_image_is_written_for_the_course_pdf_spec() {
+    let Some(root) = std::env::var_os("OMSTR_TEST_OUT") else { return };
+    let (event, underlay) = image_event(100.0);
+    let underlays = [PdfUnderlay::image(&underlay, black_bottom_half(100, 100, 100.0))];
+    let sheet = course_sheet(&event, &event.courses[0]).expect("a sheet");
+    let page = PageGeometry::of(&event, &event.courses[0]).expect("a page");
+    let on_white = page.paper_point(omstr_path::Point::new(50.0, -50.0 + 3.75));
+    let on_black = page.paper_point(omstr_path::Point::new(50.0, -50.0 - 3.75));
+    let pdf = write_sheets(&[sheet], &event, &underlays, "A", &FontLibrary::latin_only());
+    let out = std::path::PathBuf::from(root).join("course-pdf/probes");
+    std::fs::create_dir_all(&out).expect("the output folder");
+    std::fs::write(out.join("purple-over-half-black.pdf"), pdf).expect("written");
+    let points = format!("{{\"paper\":[{},{}],\"onWhite\":[{},{}],\"onBlack\":[{},{}]}}\n", page.paper_size.0, page.paper_size.1, on_white.x, on_white.y, on_black.x, on_black.y);
+    std::fs::write(out.join("purple-over-half-black.json"), points).expect("written");
+}

@@ -500,7 +500,7 @@ pub fn draw_label(surface: &mut dyn Surface, label: &ClassLabel, fonts: &FontLib
     surface.fill_rect(Rect::new(label.origin.x, label.origin.y, label.size.width, label.size.height), Rgb::WHITE);
     let placement = AffineTransform::translation(label.origin.x + CLASS_LABEL_PADDING, label.origin.y + CLASS_LABEL_PADDING + descent);
     for run in runs(&line.glyphs, line.size) {
-        surface.text(&run, &placement, Rgb::new(0.0, 0.0, 0.0));
+        surface.text(&run, &placement, paint(purple()));
     }
     surface.restore();
 }

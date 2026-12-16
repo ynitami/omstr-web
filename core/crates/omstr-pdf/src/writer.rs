@@ -421,7 +421,7 @@ impl<'f> PdfDocument<'f> {
             }
             if key.alpha_millis != 1000 {
                 let alpha = key.alpha_millis as f32 / 1000.0;
-                state.non_stroking_alpha(alpha).stroking_alpha(alpha);
+                state.non_stroking_alpha(alpha);
             }
         }
 
@@ -459,7 +459,7 @@ impl<'f> PdfDocument<'f> {
         for (face, refs) in &font_refs {
             let Some(use_of) = resources.fonts.get(face) else { continue };
             let Some(data) = fonts.font(*face) else { continue };
-            write_font(&mut pdf, data, use_of, *refs);
+            write_font(&mut pdf, *face, data, use_of, *refs);
         }
 
         pdf.finish()
@@ -480,21 +480,18 @@ fn subset_tag(face_name: &str, glyphs: &[u16]) -> String {
         .collect()
 }
 
-fn postscript_name(face: &ttf_parser::Face<'_>) -> String {
-    face.names()
-        .into_iter()
-        .filter(|name| name.name_id == ttf_parser::name_id::POST_SCRIPT_NAME)
-        .find_map(|name| name.to_string())
-        .unwrap_or_else(|| "Font".to_owned())
+fn base_font_name(face: BundledFace) -> String {
+    face.file_name().trim_end_matches(".ttf").to_owned()
 }
 
-fn write_font(pdf: &mut Pdf, data: &omstr_text::FontData, use_of: &FontUse, refs: [Ref; 5]) {
+fn write_font(pdf: &mut Pdf, bundled: BundledFace, data: &omstr_text::FontData, use_of: &FontUse, refs: [Ref; 5]) {
     let [type0, cid, descriptor, file, to_unicode] = refs;
     let face = data.face();
     let units = data.units_per_em();
     let scale = |value: f64| (value * 1000.0 / units) as f32;
     let old_glyphs: Vec<u16> = use_of.remapper.remapped_gids().collect();
-    let name = format!("{}+{}", subset_tag(&postscript_name(&face), &old_glyphs), postscript_name(&face));
+    let base = base_font_name(bundled);
+    let name = format!("{}+{}", subset_tag(&base, &old_glyphs), base);
     let subset = subsetter::subset(data.bytes(), 0, &use_of.remapper).unwrap_or_else(|_| data.bytes().to_vec());
 
     pdf.type0_font(type0)

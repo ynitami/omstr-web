@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { urls } from "./environment.ts";
+import { testOutDir, urls } from "./environment.ts";
 import { BLOCK, blockDiffers, EDGE_FREE_THRESHOLD, BLOCK_THRESHOLD, isFlatAround, pixelDiffers, type Judgement } from "./pixelJudge.ts";
 import { decodePng, type RgbaImage } from "./png.ts";
 
@@ -40,7 +40,10 @@ export type SceneRecord = {
 export type TextItem = { page: number; text: string; transform: number[]; width: number; height: number; font: string };
 export type PixelRect = { minX: number; minY: number; maxX: number; maxY: number };
 
+export type Drawing = { page: number; textFills: string[]; fills: string[]; strokes: string[]; states: string[]; images: number; filledPaths: number; strokedPaths: number; forms: number };
+
 type PdfCheckApi = {
+  drawing(pdf: string): Promise<Drawing[]>;
   raster(request: { pdf: string; page: number; pixelsPerMm: number; paper?: PaperRect }): Promise<{ width: number; height: number; pixels: string }>;
   text(pdf: string): Promise<TextItem[]>;
   pages(pdf: string): Promise<{ page: number; view: number[] }[]>;
@@ -232,3 +235,14 @@ export async function judgeAgainstSwift(page: Page, name: string, web: Uint8Arra
   }
   return judged;
 }
+
+export async function drawingOf(page: Page, pdf: Uint8Array): Promise<Drawing[]> {
+  return page.evaluate((data) => window.omstrPdfCheck.drawing(data), Buffer.from(pdf).toString("base64"));
+}
+
+export function webPdf(name: string): Uint8Array {
+  const path = resolve(testOutDir, "course-pdf/web", `${name}.pdf`);
+  if (!existsSync(path)) throw new Error(`${path} がありません。先に OMSTR_TEST_OUT を同じにして cargo test -p omstr-pdf --test golden_pdfs を流してください`);
+  return new Uint8Array(readFileSync(path));
+}
+

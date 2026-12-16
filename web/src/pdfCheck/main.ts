@@ -1,4 +1,4 @@
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from "pdfjs-dist";
+import { getDocument, GlobalWorkerOptions, OPS, type PDFDocumentProxy } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -8,6 +8,7 @@ type RasterRequest = { pdf: string; page: number; pixelsPerMm: number; paper?: P
 type Raster = { width: number; height: number; pixels: string };
 type TextItem = { page: number; text: string; transform: number[]; width: number; height: number; font: string };
 type PageBox = { page: number; view: number[] };
+type Drawing = { page: number; textFills: string[]; fills: string[]; strokes: string[]; states: string[]; images: number; filledPaths: number; strokedPaths: number; forms: number };
 
 const POINTS_PER_MM = 72 / 25.4;
 const CMAP_URL = "/node_modules/pdfjs-dist/cmaps/";
@@ -78,12 +79,67 @@ async function pages(pdf: string): Promise<PageBox[]> {
   });
 }
 
+function colorKey(color: unknown): string {
+  if (typeof color === "string") return color.toLowerCase();
+  if (isNumberList(color)) return `#${Array.from(color, (value) => Math.round(Number(value)).toString(16).padStart(2, "0")).join("")}`;
+  return String(color);
+}
+
+function isNumberList(value: unknown): value is ArrayLike<number> {
+  return typeof value === "object" && value !== null && "length" in value;
+}
+
+const FILLING = new Set<number>([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+const STROKING = new Set<number>([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+const TEXTS = new Set<number>([OPS.showText, OPS.showSpacedText, OPS.nextLineShowText, OPS.nextLineSetSpacingShowText]);
+const IMAGES = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageXObjectRepeat, OPS.paintImageMaskXObject]);
+
+async function drawing(pdf: string): Promise<Drawing[]> {
+  return withPdf(pdf, async (pdfDocument) => {
+    const drawings: Drawing[] = [];
+    for (let index = 1; index <= pdfDocument.numPages; index += 1) {
+      const list = await (await pdfDocument.getPage(index)).getOperatorList();
+      const fills = new Set<string>();
+      const textFills = new Set<string>();
+      const strokes = new Set<string>();
+      const states = new Set<string>();
+      const counts = { images: 0, filledPaths: 0, strokedPaths: 0, forms: 0 };
+      let fill = "#000000";
+      let stroke = "#000000";
+      list.fnArray.forEach((fn, at) => {
+        const args = list.argsArray[at] as unknown[];
+        if (fn === OPS.setFillRGBColor) fill = colorKey(args.length === 1 ? args[0] : args);
+        else if (fn === OPS.setStrokeRGBColor) stroke = colorKey(args.length === 1 ? args[0] : args);
+        else if (fn === OPS.setGState) {
+          const entries = (args[0] as [string, unknown][]).filter(([key]) => key === "BM" || key === "ca" || key === "CA");
+          if (entries.length > 0) states.add(entries.map(([key, value]) => `${key}=${String(value)}`).sort().join(" "));
+        } else if (fn === OPS.paintFormXObjectBegin) counts.forms += 1;
+        else if (IMAGES.has(fn)) counts.images += 1;
+        else if (TEXTS.has(fn)) textFills.add(fill);
+        else if (fn === OPS.constructPath || FILLING.has(fn) || STROKING.has(fn)) {
+          const paint = fn === OPS.constructPath ? (args[0] as number) : fn;
+          if (FILLING.has(paint)) {
+            counts.filledPaths += 1;
+            fills.add(fill);
+          }
+          if (STROKING.has(paint)) {
+            counts.strokedPaths += 1;
+            strokes.add(stroke);
+          }
+        }
+      });
+      drawings.push({ page: index, textFills: [...textFills].sort(), fills: [...fills].sort(), strokes: [...strokes].sort(), states: [...states].sort(), ...counts });
+    }
+    return drawings;
+  });
+}
+
 declare global {
   interface Window {
-    omstrPdfCheck: { raster: typeof raster; text: typeof text; pages: typeof pages };
+    omstrPdfCheck: { raster: typeof raster; text: typeof text; pages: typeof pages; drawing: typeof drawing };
   }
 }
 
-window.omstrPdfCheck = { raster, text, pages };
+window.omstrPdfCheck = { raster, text, pages, drawing };
 status.textContent = "準備ができました";
 status.dataset.ready = "true";

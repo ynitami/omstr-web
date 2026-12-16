@@ -30,7 +30,16 @@ pub struct GrayRaster<'f> {
 }
 
 fn luminance(color: Rgb) -> f64 {
-    (0.299 * color.red + 0.587 * color.green + 0.114 * color.blue).clamp(0.0, 1.0)
+    let linear = 0.2126 * srgb_to_linear(color.red) + 0.7152 * srgb_to_linear(color.green) + 0.0722 * srgb_to_linear(color.blue);
+    linear_to_srgb(linear.clamp(0.0, 1.0))
+}
+
+fn srgb_to_linear(value: f64) -> f64 {
+    if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+}
+
+fn linear_to_srgb(value: f64) -> f64 {
+    if value <= 0.003_130_8 { value * 12.92 } else { 1.055 * value.powf(1.0 / 2.4) - 0.055 }
 }
 
 fn flatten(path: &Path, transform: &AffineTransform) -> Vec<Vec<Point>> {
