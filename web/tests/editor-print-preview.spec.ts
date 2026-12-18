@@ -5,6 +5,7 @@ import { judgeWithin, openPdfCheck, pdfFails, PIXELS_PER_MM, POINTS_PER_MM, rast
 import { drawn, enterStage, mapState, mapView } from "./support/mapPage.ts";
 import { farthestMm, mapOfPaper, PAPER_DISTANCE_MM, paperOfMap, type Page as PrintedPaper, type PaperRectMm } from "./support/pastedTable.ts";
 import { encodePng, type RgbaImage } from "./support/png.ts";
+import { overlayPixels } from "./support/overlayCanvas.ts";
 import { openPrintAreaPage } from "./support/printArea.ts";
 import { sheetSceneRecord, textWithFontsOf, webSheetPdf } from "./support/sheetPdf.ts";
 import { testOutDir } from "./support/environment.ts";
@@ -81,32 +82,7 @@ async function previewPixels(pane: Page, page: PrintedPaper, frame: PaperRectMm)
   expect((await mapView(pane)).pointsPerMm).toBeCloseTo(cssPerMap, 9);
   const width = Math.round((frame.maxX - frame.minX) * PIXELS_PER_MM);
   const height = Math.round((frame.maxY - frame.minY) * PIXELS_PER_MM);
-  const pixels = await pane.evaluate(
-    ({ left, top, width, height }) => {
-      const overlay = document.querySelector<HTMLCanvasElement>('[data-testid="map-overlay"]')!;
-      const ratio = overlay.width / overlay.getBoundingClientRect().width;
-      const backing = overlay.getContext("2d")!.getImageData(Math.round(left * ratio), Math.round(top * ratio), Math.round(width * ratio), Math.round(height * ratio)).data;
-      const step = Math.round(ratio);
-      const rowLength = Math.round(width * ratio);
-      const out: number[] = [];
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const sums = [0, 0, 0];
-          for (let dy = 0; dy < step; dy++) {
-            for (let dx = 0; dx < step; dx++) {
-              const offset = ((y * step + dy) * rowLength + x * step + dx) * 4;
-              const alpha = backing[offset + 3] / 255;
-              for (let channel = 0; channel < 3; channel++) sums[channel] += backing[offset + channel] * alpha + 255 * (1 - alpha);
-            }
-          }
-          out.push(...sums.map((sum) => Math.round(sum / (step * step))), 255);
-        }
-      }
-      return out;
-    },
-    { left: Math.round(corner.x), top: Math.round(corner.y), width, height },
-  );
-  return { width, height, data: Uint8Array.from(pixels) };
+  return overlayPixels(pane, { left: Math.round(corner.x), top: Math.round(corner.y), width, height }, "css");
 }
 
 async function writtenTable(pane: Page, pdf: Uint8Array, frame: PaperRectMm, paperHeight: number): Promise<{ picture: RgbaImage; texts: PixelRect[] }> {

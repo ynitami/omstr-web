@@ -2,6 +2,7 @@ import init, { build_underlay_scene, CheckUnderlays, core_version } from "../pkg
 import { openUnderlay } from "./underlayRaster";
 import { alignMapScale, readArchive, readSwiftProject, writeArchive } from "./projectFiles";
 import { writeCoursePdf } from "./coursePdf";
+import { paperPicture } from "./paperPicture";
 import { judgeTrack, proposeTrackSequence, trackCandidates } from "./trackTasks";
 import type { BuiltUnderlayScene, EveryCourseReport, EveryCourseRequest, HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, RectFields, UnderlaySceneRequest } from "../heavy/protocol";
 
@@ -60,6 +61,7 @@ const tasks: TaskTable = {
   trackCandidates,
   judgeTrack,
   writeCoursePdf,
+  paperPicture,
 };
 
 addEventListener(

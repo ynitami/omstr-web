@@ -1,9 +1,14 @@
 import type { HeavyRequest, HeavyResponse, HeavyTaskInput, HeavyTaskName, HeavyTaskOutput } from "./protocol";
 
 let liveWorkers = 0;
+const started = new Map<HeavyTaskName, number>();
 
 export function liveWorkerCount(): number {
   return liveWorkers;
+}
+
+export function startedWorkerTasks(task: HeavyTaskName): number {
+  return started.get(task) ?? 0;
 }
 
 export class HeavyTaskError extends Error {
@@ -27,6 +32,7 @@ export function runInWorker<T extends HeavyTaskName>(
     name: `omstr-heavy-${task}`,
   });
   liveWorkers += 1;
+  started.set(task, startedWorkerTasks(task) + 1);
 
   return new Promise<HeavyTaskOutput<T>>((resolve, reject) => {
     let settled = false;

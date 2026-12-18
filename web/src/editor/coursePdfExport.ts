@@ -35,14 +35,14 @@ function download(bytes: Uint8Array, name: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
+export async function coursePdfRequest<T extends CoursePdfRequest["target"]>(sources: CoursePdfSources, target: T): Promise<CoursePdfRequest & { target: T }> {
+  const projectJson = sources.session.committed_project();
+  return { projectJson, fonts: await sources.fonts(), underlays: await underlaySources(sources), target };
+}
+
 export async function exportCoursePdf(sources: CoursePdfSources, target: CoursePdfRequest["target"]): Promise<CoursePdfOutcome> {
   try {
-    const request: CoursePdfRequest = {
-      projectJson: sources.session.committed_project(),
-      fonts: await sources.fonts(),
-      underlays: await underlaySources(sources),
-      target,
-    };
+    const request = await coursePdfRequest(sources, target);
     const written = await runInWorker("writeCoursePdf", request);
     download(written.bytes, written.name, written.name.endsWith(".zip") ? "application/zip" : "application/pdf");
     return { kind: "written", notice: written.notice };

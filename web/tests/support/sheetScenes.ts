@@ -28,8 +28,8 @@ function projectIn(folder: string, replaceMap: (bytes: Uint8Array) => Uint8Array
   return { project, maps };
 }
 
-export async function openScene(playwright: Parameters<typeof launchProjects>[0], browserName: string, label: string, scene: Scene) {
-  const window = await launchProjects(playwright, browserName, label);
+export async function openScene(playwright: Parameters<typeof launchProjects>[0], browserName: string, label: string, scene: Scene, screen: { deviceScaleFactor?: number } = {}) {
+  const window = await launchProjects(playwright, browserName, label, screen);
   await importProject(window.page, label, scene.project, scene.maps);
   const pane = await openInEditor(window.page, 0);
   await expect.poll(async () => (await mapState(pane)).underlays.every((underlay: { status: { kind: string } }) => underlay.status.kind === "loaded")).toBe(true);

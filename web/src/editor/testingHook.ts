@@ -1,4 +1,5 @@
-import { liveWorkerCount } from "../heavy/runInWorker";
+import { liveWorkerCount, startedWorkerTasks } from "../heavy/runInWorker";
+import { CoursePdfWork } from "../pkg/omstr_wasm.js";
 import { OffscreenTarget } from "../canvas/compositor";
 import { pickTolerance, screenPoint, type MapPoint } from "../canvas/coordinates";
 import type { ProjectSession } from "../storage/projectSession";
@@ -18,7 +19,21 @@ function mapStrip(editor: Editor, centre: MapPoint, width: number, height: numbe
   return Array.from({ length: width * height }, (_, index) => [pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2]]);
 }
 
+const mainThreadPdfWrites = { count: 0 };
+
+function countMainThreadPdfWrites() {
+  const prototype = CoursePdfWork.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+  for (const name of ["course_pdf", "every_course_zip", "sheet_pdf", "sheets_zip", "descriptions_pdf", "assignment_pdf"]) {
+    const write = prototype[name];
+    prototype[name] = function (this: unknown, ...args: unknown[]) {
+      mainThreadPdfWrites.count += 1;
+      return write.apply(this, args);
+    };
+  }
+}
+
 export function editorTesting(editor: Editor) {
+  countMainThreadPdfWrites();
   return {
     state: () => editor.document.state(),
     view: () => editor.view.canvasView,
@@ -83,6 +98,14 @@ export function editorTesting(editor: Editor) {
     },
     holdNextCheck: (hold: CheckHold) => editor.check.holdNext(hold),
     liveWorkers: () => liveWorkerCount(),
+    startedWorkerTasks: (task: Parameters<typeof startedWorkerTasks>[0]) => startedWorkerTasks(task),
+    mainThreadPdfWrites: () => mainThreadPdfWrites.count,
+    paperPicture: () => {
+      const sheet = editor.document.state().sheets?.open?.id ?? null;
+      const shown = sheet === null ? null : editor.paperPictures.image(sheet);
+      return { shown: shown?.key ?? null, building: editor.paperPictures.isBuilding, built: editor.paperPictures.built.map((record) => ({ ...record })) };
+    },
+    holdNextPaperPicture: (ms: number) => editor.paperPictures.holdNext(ms),
     loadedUnderlays: () => editor.renderer.loadedUnderlays,
     drawn: async () => {
       await editor.relayering;

@@ -6,7 +6,7 @@ import { underlaysOf, type MapRenderer } from "../canvas/mapRenderer";
 import { MapView, type MapRect, type Obstructions } from "../canvas/mapView";
 import { loadUnderlay, openSession, type CheckSources, type JapaneseFontLoader } from "../canvas/openSession";
 import { contentHash, openUnderlay } from "../heavy/underlays";
-import { paintOverlay, type OverlayItem } from "../canvas/overlayPainter";
+import { paintOverlay, paperSizeOf, type OverlayItem } from "../canvas/overlayPainter";
 import type { ProjectSession } from "../storage/projectSession";
 import { analysisUrl, projectsUrl } from "../routes";
 import { EditorChrome } from "./editorChrome";
@@ -17,7 +17,9 @@ import type { PaperMapChoiceJson } from "./wasmTypes";
 import { EditorMenu } from "./editorMenu";
 import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts } from "./everyCourseCheck";
-import { exportCoursePdf, NO_COURSE_TO_EXPORT, NO_SHEET_TO_EXPORT } from "./coursePdfExport";
+import { coursePdfRequest, exportCoursePdf, NO_COURSE_TO_EXPORT, NO_SHEET_TO_EXPORT, type CoursePdfSources } from "./coursePdfExport";
+import { paperPictureLevel } from "./paperPictureLevel";
+import { PaperPictures, type PaperPictureKey } from "./paperPictures";
 import type { PdfTarget } from "../heavy/protocol";
 import { controlsPageView, courseSettingsPageView, type CoursePageActions } from "./coursePages";
 import { georeferencePageView } from "./georeferencePage";
@@ -98,6 +100,7 @@ export class Editor {
   readonly mapSymbols: MapSymbolsPageControl;
   private savedVersion: Uint8Array;
   readonly underlayWork = { loads: 0, relinks: 0 };
+  readonly paperPictures = new PaperPictures(() => this.requestFrame());
 
   constructor(
     readonly project: ProjectSession,
@@ -470,10 +473,32 @@ export class Editor {
     await this.exportPdf({ kind: "descriptions" });
   }
 
+  private pdfSources(): CoursePdfSources {
+    const loaded = new Set(this.loadedUnderlays());
+    return { session: this.session, readMap: (id: string) => this.project.readMap(id), isLoaded: (id: string) => loaded.has(id), fonts: () => this.checkFonts(true) };
+  }
+
+  private loadedUnderlays(): string[] {
+    return this.state.underlays.filter((underlay) => underlay.status.kind === "loaded").map((underlay) => underlay.id);
+  }
+
+  private paperPicture(view: CanvasView, ratio: number, items: OverlayItem[]): ImageBitmap | null {
+    const sheet = this.state.paper ? (this.state.sheets?.open?.id ?? null) : null;
+    const paper = paperSizeOf(items);
+    if (sheet === null || paper === null) return null;
+    const key: PaperPictureKey = {
+      document: this.session.revision(),
+      sheet,
+      pixelsPerMillimetre: paperPictureLevel(view.pointsPerMm * ratio, paper),
+      underlays: this.loadedUnderlays().map((id) => [id, Number(this.session.underlay_generation(id))]),
+    };
+    const sources = this.pdfSources();
+    this.paperPictures.request(key, () => coursePdfRequest(sources, { kind: "sheet", sheet }));
+    return this.paperPictures.image(sheet)?.picture.bitmap ?? null;
+  }
+
   private async exportPdf(target: PdfTarget): Promise<void> {
-    const loaded = new Set(this.state.underlays.filter((underlay) => underlay.status.kind === "loaded").map((underlay) => underlay.id));
-    const sources = { session: this.session, readMap: (id: string) => this.project.readMap(id), isLoaded: (id: string) => loaded.has(id), fonts: () => this.checkFonts(true) };
-    const outcome = await exportCoursePdf(sources, target);
+    const outcome = await exportCoursePdf(this.pdfSources(), target);
     if (outcome.kind === "failed") this.document.look((session) => session.show_failure(outcome.text));
     else if (outcome.notice !== null) this.document.look((session) => session.show_info(outcome.notice!));
     this.refresh();
@@ -612,7 +637,8 @@ export class Editor {
       overlayCanvas.width = backing.width;
       overlayCanvas.height = backing.height;
     }
-    this.costs.measure("paint", () => paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items));
+    const paperPicture = this.paperPicture(view, ratio, items);
+    this.costs.measure("paint", () => paintOverlay(overlayCanvas.getContext("2d")!, view, ratio, items, paperPicture));
     this.overlayItems = items;
     this.costs.drawn({ view, hoverAt, items });
     document.body.dataset.frames = String(Number(document.body.dataset.frames ?? "0") + 1);

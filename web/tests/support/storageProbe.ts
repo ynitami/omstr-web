@@ -40,9 +40,10 @@ export async function launchDesktopPersistentContext(
   browserType: BrowserType,
   browserName: string,
   userDataDir: string,
+  screen: { deviceScaleFactor?: number } = {},
 ): Promise<BrowserContext> {
   const { defaultBrowserType: _ignored, ...options } = desktopDeviceFor(browserName);
-  return browserType.launchPersistentContext(userDataDir, { ...options, acceptDownloads: true });
+  return browserType.launchPersistentContext(userDataDir, { ...options, ...screen, acceptDownloads: true });
 }
 
 export async function probeOpfs(page: Page): Promise<OpfsProbe> {

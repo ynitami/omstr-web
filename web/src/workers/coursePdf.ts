@@ -1,5 +1,5 @@
 import { CoursePdfWork, underlay_pdf_page_box } from "../pkg/omstr_wasm.js";
-import type { CoursePdfRequest, HeavyTaskResult, PdfTarget, PdfUnderlaySource, RectFields } from "../heavy/protocol";
+import type { CoursePdfRequest, HeavyTaskResult, PdfTarget, PdfUnderlaySource, RectFields, WrittenCoursePdf } from "../heavy/protocol";
 import { renderPdfTiles } from "./pdfPages";
 import { decodeImage } from "./underlayRaster";
 
@@ -71,18 +71,22 @@ async function addUnderlay(work: CoursePdfWork, source: PdfUnderlaySource): Prom
   work.add_rgba(source.id, width, height, rgba);
 }
 
-export async function writeCoursePdf(input: CoursePdfRequest): Promise<HeavyTaskResult<"writeCoursePdf">> {
+export async function writtenCoursePdf(input: CoursePdfRequest): Promise<WrittenCoursePdf> {
   const work = new CoursePdfWork(input.projectJson, input.fonts?.regular, input.fonts?.bold);
   try {
     for (const source of input.underlays) await addUnderlay(work, source);
     const written = write(work, input.target);
     try {
-      const output = { bytes: written.take_bytes(), name: written.name(), notice: written.notice() ?? null };
-      return { output, transfer: [output.bytes.buffer] };
+      return { bytes: written.take_bytes(), name: written.name(), notice: written.notice() ?? null };
     } finally {
       written.free();
     }
   } finally {
     work.free();
   }
+}
+
+export async function writeCoursePdf(input: CoursePdfRequest): Promise<HeavyTaskResult<"writeCoursePdf">> {
+  const output = await writtenCoursePdf(input);
+  return { output, transfer: [output.bytes.buffer] };
 }
