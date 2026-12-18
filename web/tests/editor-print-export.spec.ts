@@ -20,7 +20,12 @@ const DESCRIPTIONS_SCENE = "descriptions";
 const NO_SHEET_TO_EXPORT = "紙を開いてから書き出してください";
 const OMITTING_NOTICE_IN_SWIFT = "磁北線を描かないコース（A）を含めて書き出しました";
 const ONE_SHEET_WRITTEN_IN_SWIFT = "シートの PDF を 1 個書き出しました";
+const EVERY_SHEET_ZIP_NAME = "sheet-pdf-every 紙.zip";
 const RASTERIZED_NOTICE = "下絵の PDF をそのまま取り込めなかったので、12 px/mm の画像にして書き出しました（synthetic.pdf）";
+
+function namesTheBrowserMaySaveAs(name: string, browserName: string): string[] {
+  return browserName === "webkit" ? [name, name.replaceAll(" ", "_")] : [name];
+}
 
 type SceneEvent = { name: string; courses: { name: string; omitsNorthLines?: boolean }[]; sheets: { name: string }[]; underlays: { id: string; relativePath: string }[] };
 type Scene = { project: Record<string, unknown> & { event: SceneEvent }; maps: Record<string, Uint8Array> };
@@ -124,7 +129,7 @@ test.describe("紙・定義表・割り当ての PDF の書き出し", () => {
       await pane.getByTestId("export-sheet-pdf").click();
       await expect.poll(async () => (await mapState(pane)).message).toEqual({ kind: "failure", text: NO_SHEET_TO_EXPORT });
       const download = await exportFromMenu(pane, "export-every-sheet-pdf");
-      expect(download.suggestedFilename()).toBe("sheet-pdf-every 紙.zip");
+      expect(namesTheBrowserMaySaveAs(EVERY_SHEET_ZIP_NAME, browserName)).toContain(download.suggestedFilename());
       await expect.poll(async () => (await mapState(pane)).message).toEqual({ kind: "info", text: ONE_SHEET_WRITTEN_IN_SWIFT });
       const entries = zipEntries(await bytesOf(download));
       expect([...entries.keys()]).toEqual(scene.project.event.sheets.map((sheet) => `${sheet.name}.pdf`));
