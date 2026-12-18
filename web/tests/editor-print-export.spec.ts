@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { halveTheWindowSizesDdcd252Saves } from "./support/canvasScenes.ts";
 import { drawingOf, openPdfCheck, pdfFails } from "./support/coursePdf.ts";
 import { drawn, enterStage, importProject, mapState, openInEditor } from "./support/mapPage.ts";
+import { testOutDir } from "./support/environment.ts";
 import { launchProjects } from "./support/projects.ts";
 import { openSheetOnPaper, openSheetsPage } from "./support/sheetPage.ts";
 import { judgeSheetAgainstSwift, sheetPdf, sheetSceneRecord, textWithFontsOf, webSheetPdf } from "./support/sheetPdf.ts";
@@ -46,11 +47,28 @@ async function openScene(playwright: Parameters<typeof launchProjects>[0], brows
   return { window, pane };
 }
 
-async function exportFromMenu(pane: Page, item: "export-sheet-pdf" | "export-every-sheet-pdf" | "export-descriptions-pdf"): Promise<Download> {
-  await pane.getByTestId("export-menu-open").click();
-  const [download] = await Promise.all([pane.waitForEvent("download"), pane.getByTestId(item).click()]);
-  await expect.poll(() => pane.evaluate(() => window.omstrEditorTesting!.liveWorkers())).toBe(0);
+async function writtenInWorker(pane: Page, write: () => Promise<Download>): Promise<Download> {
+  const before = await pane.evaluate(() => window.omstrEditorTesting!.startedWorkerTasks("writeCoursePdf"));
+  const download = await write();
+  expect(await pane.evaluate(() => window.omstrEditorTesting!.startedWorkerTasks("writeCoursePdf")), "書き出しは Worker で作る").toBe(before + 1);
+  expect(await pane.evaluate(() => window.omstrEditorTesting!.mainThreadPdfWrites()), "主スレッドでは PDF を作らない").toBe(0);
   return download;
+}
+
+async function exportFromMenu(pane: Page, item: "export-sheet-pdf" | "export-every-sheet-pdf" | "export-descriptions-pdf"): Promise<Download> {
+  return writtenInWorker(pane, async () => {
+    await pane.getByTestId("export-menu-open").click();
+    const [download] = await Promise.all([pane.waitForEvent("download"), pane.getByTestId(item).click()]);
+    await expect.poll(() => pane.evaluate(() => window.omstrEditorTesting!.liveWorkers())).toBe(0);
+    return download;
+  });
+}
+
+const VOLATILE_PDF_ENTRIES = [/\/CreationDate\s*\([^)]*\)/g, /\/ModDate\s*\([^)]*\)/g, /\/ID\s*\[[^\]]*\]/g];
+
+function withoutDatesAndId(bytes: Uint8Array): Buffer {
+  const text = VOLATILE_PDF_ENTRIES.reduce((written, entry) => written.replace(entry, ""), Buffer.from(bytes).toString("latin1"));
+  return Buffer.from(text, "latin1");
 }
 
 async function bytesOf(download: Download): Promise<Uint8Array> {
@@ -140,6 +158,28 @@ test.describe("紙・定義表・割り当ての PDF の書き出し", () => {
     }
   });
 
+  test("EverySheetZipHoldsEachSheetPdfAsRustWritesIt", async ({ playwright, browserName }) => {
+    const written = resolve(testOutDir, "sheets-zip");
+    if (!existsSync(resolve(written, "project.json"))) throw new Error(`${written} がありません。先に OMSTR_TEST_OUT を同じにして cargo test -p omstr-pdf --test sheets_zip_entries を流してください`);
+    const project = JSON.parse(readFileSync(resolve(written, "project.json"), "utf8")) as Scene["project"];
+    const maps = Object.fromEntries(project.event.underlays.map((underlay) => [underlay.id, new Uint8Array(readFileSync(resolve(sheetPdf, DRESSED_SCENE, underlay.relativePath)))]));
+    const { window, pane } = await openScene(playwright, browserName, "sheet-pdf-two-sheets", { project, maps });
+    try {
+      await openSheetsPage(pane);
+      const download = await exportFromMenu(pane, "export-every-sheet-pdf");
+      const entries = zipEntries(await bytesOf(download));
+      const names = project.event.sheets.map((sheet) => `${sheet.name}.pdf`);
+      expect(names.length).toBeGreaterThanOrEqual(2);
+      expect([...entries.keys()]).toEqual(names);
+      for (const name of names) {
+        const rust = new Uint8Array(readFileSync(resolve(written, name)));
+        expect(withoutDatesAndId(entries.get(name)!).equals(withoutDatesAndId(rust)), `${name} が Rust の書いた PDF と同じ`).toBe(true);
+      }
+    } finally {
+      await window.close();
+    }
+  });
+
   test("ExportingTheDescriptionsDownloadsTheirPdf", async ({ playwright, browserName, page }) => {
     const { window, pane } = await openScene(playwright, browserName, "descriptions-pdf", sceneProject(DESCRIPTIONS_SCENE));
     try {
@@ -159,7 +199,7 @@ test.describe("紙・定義表・割り当ての PDF の書き出し", () => {
       await pane.getByTestId("outline-page-classes").click();
       await drawn(pane);
       await pane.getByTestId("assignment-class").selectOption("relay");
-      const [download] = await Promise.all([pane.waitForEvent("download"), pane.getByTestId("assignment-export-pdf").click()]);
+      const download = await writtenInWorker(pane, async () => (await Promise.all([pane.waitForEvent("download"), pane.getByTestId("assignment-export-pdf").click()]))[0]);
       expect(download.suggestedFilename()).toBe("Relay.pdf");
       const record = sheetSceneRecord(RELAY_SCENE);
       await expect.poll(async () => (await mapState(pane)).message).toEqual({ kind: "info", text: [...(record.notices ?? []), `地図 PDF に ${record.pages.length} ページを書き出しました`].join("\n") });
