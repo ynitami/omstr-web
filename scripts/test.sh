@@ -23,7 +23,7 @@ step() {
 }
 
 if [ "$part" != web ]; then
-  step "cargo test（並列 $jobs）"
+  step "cargo test（並列 ${jobs}）"
   cargo test --manifest-path "$root/core/Cargo.toml" --workspace --locked -j "$jobs" -- --test-threads="$jobs"
 
   step "cargo clippy（警告を失敗として扱う）"
@@ -87,7 +87,7 @@ else
 fi
 
 for project in ${OMSTR_BROWSERS:-webkit chromium}; do
-  step "Playwright $project（並列 $jobs）$only_specs"
+  step "Playwright ${project}（並列 ${jobs}）$only_specs"
   (cd "$root/web" && ./node_modules/.bin/playwright test --project="$project" --workers="$jobs" --pass-with-no-tests $specs)
   if [ "$project" = chromium ]; then
     step "Playwright chromium-timing（時間を測るテストを、ほかと重ねずに並列 1 で）$only_specs"

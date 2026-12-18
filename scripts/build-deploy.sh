@@ -66,14 +66,14 @@ ensure_wasm_bindgen() {
     target=${prebuilt% *}
     expected=${prebuilt#* }
     archive="wasm-bindgen-$wasm_bindgen_version-$target.tar.gz"
-    step "wasm-bindgen $wasm_bindgen_version（$target）を取得する"
+    step "wasm-bindgen ${wasm_bindgen_version}（${target}）を取得する"
     download="$tools/download"
     mkdir -p "$download"
     curl --proto '=https' --tlsv1.2 -sSfL -o "$download/$archive" \
       "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$wasm_bindgen_version/$archive"
     actual=$(sha256_of "$download/$archive")
     if [ "$actual" != "$expected" ]; then
-      echo "wasm-bindgen の SHA-256 が合わない: $actual（期待 $expected）" >&2
+      echo "wasm-bindgen の SHA-256 が合わない: ${actual}（期待 ${expected}）" >&2
       exit 1
     fi
     tar -xzf "$download/$archive" -C "$download"
@@ -96,7 +96,7 @@ export WASM_BINDGEN
 step "境界の crate の WebAssembly"
 "$root/scripts/build-wasm.sh"
 
-step "npm の依存（pnpm $pnpm_version）"
+step "npm の依存（pnpm ${pnpm_version}）"
 pnpm --dir "$root/web" install --frozen-lockfile
 
 step "型検査と web/dist のビルド"
