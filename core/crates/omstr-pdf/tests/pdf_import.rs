@@ -1,3 +1,5 @@
+use omstr_model::event::{Underlay, UnderlayID, UnderlayKind};
+use omstr_pdf::course_map::PdfUnderlay;
 use omstr_pdf::pdf_import::{import_page, page_count, PdfImportError, PdfObject};
 
 fn flate(data: &[u8]) -> Vec<u8> {
@@ -457,4 +459,24 @@ fn the_lexer_reads_escaped_names_strings_and_numbers_in_resources() {
             PdfObject::Null,
         ]))
     );
+}
+
+#[test]
+fn a_pdf_underlay_whose_media_box_does_not_start_at_zero_is_placed_at_its_own_origin() {
+    let bytes = PdfBuilder::new()
+        .object(1, "<< /Type /Catalog /Pages 2 0 R >>")
+        .object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .object(3, "<< /Type /Page /Parent 2 0 R /MediaBox [72 144 288 432] /Contents 4 0 R >>")
+        .stream(4, "", b"72 144 72 72 re f")
+        .xref_section(5, "/Root 1 0 R")
+        .bytes();
+    let underlay = Underlay::new(UnderlayID::new("shifted"), UnderlayKind::Pdf, "shifted.pdf");
+
+    let placed = PdfUnderlay::pdf(&underlay, &bytes).unwrap();
+
+    let bounds = placed.native_bounds();
+    let millimetres_per_point = 25.4 / 72.0;
+    for (found, expected) in [(bounds.min_x(), 72.0), (bounds.min_y(), 144.0), (bounds.max_x(), 288.0), (bounds.max_y(), 432.0)] {
+        assert!((found - expected * millimetres_per_point).abs() < 1e-9, "{bounds:?}");
+    }
 }

@@ -46,6 +46,18 @@ const OWN_SCOPE = ["定義表", "シート", "紙の絵", "PDF の下絵", "割�
 const DESTINATIONS = ["この段の流れ", "書き写した", "上流で済み", "後の段", "不要"];
 const EXPECTED_COUNTS = { rows: 35, methods: 35 };
 const REAL_MAPS = "environment_paths";
+const FIX_FLOWS = [
+  ["web/tests/editor-description-table.spec.ts", "PastingTheTableInACornerPutsItThereAndItIsDrawnOnlyWithTheTableTool"],
+  ["web/tests/editor-description-table.spec.ts", "DraggingTheTableOnTheMapMovesItAndFreesItsCorner"],
+  ["web/tests/editor-description-table.spec.ts", "AMovedTableShowsTheFreeCornerAndRepastingKeepsItsPlaceWithTheNewCellSize"],
+  ["web/tests/editor-description-table.spec.ts", "TheTableCoversTheCourseBelowIt"],
+  ["web/tests/editor-description-table.spec.ts", "TheTablePanelSaysWhichVariationItShows"],
+  ["web/tests/editor-print-preview.spec.ts", "ThePrintPreviewDrawsThePastedTableAndTheLabelAvoidsIt"],
+  ["web/tests/editor-print-preview.spec.ts", "AForkedCoursePreviewSaysThePdfIsTheOverview"],
+  ["web/tests/editor-paper-picture.spec.ts", "ThePaperPictureIsBuiltInAWorkerAndKeyedByTheSheet"],
+  ["web/tests/editor-paper-picture.spec.ts", "ThePaperPictureIsTheSheetPdfPage"],
+  ["web/tests/editor-description-grid.spec.ts", "EveryDescriptionSymbolPictureIsTheRustPainterOutput"],
+];
 
 function read(path) {
   if (!existsSync(path)) {
@@ -304,6 +316,13 @@ for (const row of flows) {
   for (const browser of ["chromium", "webkit"]) {
     const runs = results.filter((result) => result.project === browser && result.title === title && `web/tests/${result.file}` === file);
     if (runs.length === 0 || runs.some((result) => result.status !== "passed")) fail(`flow "${title}" did not pass on ${browser} (${runs.map((result) => result.status).join(",") || "not run"})`);
+  }
+}
+for (const [file, title] of FIX_FLOWS) {
+  if (!flows.some((row) => row["spec のファイル"] === file && row["Playwright のテスト名"] === title)) fail(`W5a-2-fix flow "${title}" of ${file} is not in the list`);
+  for (const browser of ["chromium", "webkit"]) {
+    const runs = results.filter((result) => result.project === browser && result.title === title && `web/tests/${result.file}` === file);
+    if (runs.length === 0 || runs.some((result) => result.status !== "passed")) fail(`W5a-2-fix flow "${title}" did not pass on ${browser} (${runs.map((result) => result.status).join(",") || "not run"})`);
   }
 }
 const skipped = new Set(results.filter((result) => result.project === "webkit" && result.status === "skipped").map((result) => `${basename(result.file)} ${result.title}`));
