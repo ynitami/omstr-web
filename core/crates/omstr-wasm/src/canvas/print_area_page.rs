@@ -1,5 +1,6 @@
 use omstr_edit::document_state::pages::SidebarPage;
 use omstr_edit::document_state::print_frame::DescriptionCell;
+use omstr_edit::document_state::map_windows::DescriptionCorner;
 use omstr_edit::tool::Tool;
 use omstr_model::paper_frame::{FramePaper, FramePaperSize, PaperFrameSource};
 use omstr_model::sheet::PaperOrientation;
@@ -7,6 +8,18 @@ use wasm_bindgen::prelude::*;
 
 use super::views::{ChoiceView, DescriptionTableView, PrintAreaPageView, PrintFrameView};
 use super::CanvasSession;
+
+const CORNER_NAMES: [(DescriptionCorner, &str); 5] = [
+    (DescriptionCorner::TopLeft, "topLeft"),
+    (DescriptionCorner::TopRight, "topRight"),
+    (DescriptionCorner::BottomLeft, "bottomLeft"),
+    (DescriptionCorner::BottomRight, "bottomRight"),
+    (DescriptionCorner::Free, "free"),
+];
+
+fn corner_name(corner: DescriptionCorner) -> &'static str {
+    CORNER_NAMES.iter().find(|(each, _)| *each == corner).map_or("topLeft", |(_, name)| name)
+}
 
 const ORIENTATIONS: [(PaperOrientation, &str); 2] = [(PaperOrientation::Portrait, "portrait"), (PaperOrientation::Landscape, "landscape")];
 
@@ -36,17 +49,43 @@ impl CanvasSession {
         })
     }
 
+    fn description_table_note(&self) -> Option<String> {
+        let course = self.state.course()?;
+        if !course.has_forking_elements() {
+            return None;
+        }
+        let name = self.state.shown_variation_name().unwrap_or_else(|| course.name.clone());
+        let title = if self.state.preferred_variation().is_none() { format!("代表のバリエーション「{name}」") } else { format!("選んだバリエーション「{name}」") };
+        Some(format!("{title}の定義表です。分岐のあるコースは、バリエーションとチーム×走順の PDF に、そのバリエーションの表を貼ります"))
+    }
+
     fn description_table_view(&self) -> DescriptionTableView {
         let placement = self.state.course().and_then(|course| course.description_placement);
+        let corner = self.placed_description_corner().unwrap_or(DescriptionCorner::TopLeft);
+        let choices = DescriptionCorner::CORNERS.into_iter().chain((corner == DescriptionCorner::Free).then_some(DescriptionCorner::Free));
+        let corners = choices.map(|each| ChoiceView { value: corner_name(each).to_owned(), title: each.title().to_owned() }).collect();
+        let shared = |placed: bool, summary: &str, cell: Option<String>, can_shrink: bool, can_grow: bool| DescriptionTableView {
+            placed,
+            summary: summary.to_string(),
+            cell,
+            can_shrink,
+            can_grow,
+            note: self.description_table_note(),
+            corner: corner_name(corner).to_owned(),
+            corners,
+            place_title: if placed { "貼り直す" } else { "貼る" }.to_string(),
+            free_note: (corner == DescriptionCorner::Free).then(|| "地図で動かした位置です。「貼り直す」は位置を保ったまま欄の大きさを替えます".to_string()),
+            picture: self.description_table_picture(),
+        };
         match placement {
-            Some(placement) => DescriptionTableView {
-                placed: true,
-                summary: "地図に貼ってあります。欄の大きさを替えても左上の位置は動きません".to_string(),
-                cell: Some(cell_text(placement.cell_size)),
-                can_shrink: placement.cell_size > DescriptionCell::SMALLEST_MILLIMETRES,
-                can_grow: placement.cell_size < DescriptionCell::LARGEST_MILLIMETRES,
-            },
-            None => DescriptionTableView { placed: false, summary: "地図に貼っていません".to_string(), cell: None, can_shrink: false, can_grow: false },
+            Some(placement) => shared(
+                true,
+                "地図に貼ってあります。欄の大きさを替えても左上の位置は動きません",
+                Some(cell_text(placement.cell_size)),
+                placement.cell_size > DescriptionCell::SMALLEST_MILLIMETRES,
+                placement.cell_size < DescriptionCell::LARGEST_MILLIMETRES,
+            ),
+            None => shared(false, "地図に貼っていません", None, false, false),
         }
     }
 
@@ -76,6 +115,15 @@ impl CanvasSession {
     pub fn step_description_cell(&mut self, larger: bool) {
         self.state.step_description_cell(larger);
         self.after_change();
+    }
+
+    pub fn place_descriptions(&mut self, corner: &str) -> Result<(), JsError> {
+        let corner = CORNER_NAMES.iter().find(|(_, name)| *name == corner).map(|(each, _)| *each).ok_or_else(|| JsError::new(&format!("角 {corner} は無い")))?;
+        let cell = self.state.course().and_then(|course| course.description_placement).map_or(DescriptionCell::DEFAULT_MILLIMETRES, |placement| placement.cell_size);
+        let page = self.description_page(cell);
+        self.state.place_description_table(Some(corner), cell, page.as_ref());
+        self.after_change();
+        Ok(())
     }
 
     pub fn remove_descriptions(&mut self) {

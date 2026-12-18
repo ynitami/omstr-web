@@ -1,3 +1,4 @@
+import { descriptionTablePicture } from "./descriptionSymbolPicture";
 import { button, formRow, infoButton, muted, noticeLine, pageBox, sectionCaption, segmented, type InfoState } from "./pageForm";
 import type { PageView } from "./sidebar";
 import type { DescriptionTableJson, EditorStateJson, PrintFrameJson } from "./wasmTypes";
@@ -8,6 +9,7 @@ export type PrintAreaActions = {
   reset(): void;
   stepCell(larger: boolean): void;
   removeDescriptions(): void;
+  placeDescriptions(corner: string): void;
   toggleInfo(topic: string): void;
 };
 
@@ -32,8 +34,26 @@ function framePanel(frame: PrintFrameJson, actions: PrintAreaActions): HTMLEleme
   return pageBox({ testid: "print-area-panel" }, ...parts);
 }
 
+const PANEL_TABLE_CELL = 24;
+
+function cornerPicker(description: DescriptionTableJson): HTMLSelectElement {
+  const picker = document.createElement("select");
+  picker.dataset.testid = "description-corner";
+  picker.append(...description.corners.map((choice) => Object.assign(document.createElement("option"), { value: choice.value, textContent: choice.title })));
+  picker.value = description.corner;
+  return picker;
+}
+
 function descriptionPanel(description: DescriptionTableJson, info: InfoState, actions: PrintAreaActions): HTMLElement {
   const parts: HTMLElement[] = [sectionCaption("定義表", infoButton("description-table", info, (topic) => actions.toggleInfo(topic))), muted(description.summary, "description-summary")];
+  if (description.note !== null) parts.push(muted(description.note, "description-note"));
+  const corner = cornerPicker(description);
+  const place = button(description.placeTitle, "description-place", () => actions.placeDescriptions(corner.value));
+  const placing = document.createElement("div");
+  placing.className = "button-row";
+  placing.append(corner, place);
+  parts.push(formRow("位置", placing));
+  if (description.freeNote !== null) parts.push(muted(description.freeNote, "description-free-note"));
   if (description.cell !== null) {
     const smaller = button("−", "description-cell-smaller", () => actions.stepCell(false));
     smaller.disabled = !description.canShrink;
@@ -47,6 +67,12 @@ function descriptionPanel(description: DescriptionTableJson, info: InfoState, ac
     stepper.className = "button-row";
     stepper.append(smaller, cell, larger);
     parts.push(formRow("欄の大きさ", stepper), formRow("", button("外す", "description-remove", () => actions.removeDescriptions())));
+  }
+  if (description.picture !== null) {
+    const frame = document.createElement("div");
+    frame.className = "description-table-frame";
+    frame.append(descriptionTablePicture(description.picture, PANEL_TABLE_CELL));
+    parts.push(frame);
   }
   return pageBox({ testid: "description-panel" }, ...parts);
 }

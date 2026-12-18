@@ -29,7 +29,7 @@ test.describe("カードの定義の欄", () => {
       expect(description.cells.map((cell) => cell.column)).toEqual(["C", "D", "E", "F", "G", "H"]);
       expect(await cellOf(pane, "D")).toEqual({ symbol: "1.7", text: null });
       expect(await cellOf(pane, "F")).toEqual({ symbol: null, text: "2|3" });
-      await expect(pane.getByTestId("description-column-D")).toContainText("1.7");
+      await expect(pane.getByTestId("description-column-D").locator('svg[data-symbol-picture="1.7"]')).toHaveCount(1);
       await expect(pane.getByTestId("description-column-F")).toContainText("2|3");
       await expect(pane.getByTestId("card-instruction")).toHaveCount(0);
       await expect(pane.getByTestId("card-collapsed-details")).toContainText("この後の指示");

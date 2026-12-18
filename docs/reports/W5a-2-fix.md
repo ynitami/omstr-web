@@ -2,6 +2,10 @@
 
 ## 引き継ぎ
 
-区切り 1（`scripts/*.sh` の直しと見張り）まで終わった。残りは、記号の絵、地図の上の定義表と印刷の下見、紙の絵、書き出しの流れの残り、優先 B。
+区切り 2（記号の絵）まで終わった。残りは、地図の上の定義表と印刷の下見、紙の絵、書き出しの流れの残り、優先 B。
 
 - 流し方は `docs/reports/W5a-2.md` の「引き継ぎ」と同じ。出力の置き場は `tmp/W5a-2-fix/`
+- 編集の画面の spec は、`scripts/test.sh` と同じく `VITE_OMSTR_TESTING=1` と `OMSTR_MAPS_DIR`（ダミーの .ocd）を付けて作った `web/dist` で流す。付けずに作ると、検査の口（`omstrEditorProbe`）を使う spec が落ちる
+- 記号の絵の正解は `cargo test -p omstr-pdf --test description_symbol_marks` が `$OMSTR_TEST_OUT/description-symbols/painter.json` に書く。`editor-description-grid.spec.ts` の前に流す
+- 定義の記号の絵は `omstr-wasm` の `CanvasSession.description_symbol_pictures()` の JSON を `sessionAnswers.ts` で読み、`descriptionSymbolPicture.ts` が SVG にする。定義表の欄には、Rust の `DescriptionRenderer` で描いた表の絵（Swift の欄と同じく 1 欄 24 pt）を出す。「start」の記号は Swift でもこの表の絵にしか出ない
+- 地図の上の定義表の矩形・印刷の下見の札と表・定義表の道具の枠は `omstr-wasm/src/canvas/printed_page.rs` が `PrintedPage::make` から作る（spec は区切り 3 で足す）

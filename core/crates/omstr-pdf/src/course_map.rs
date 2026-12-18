@@ -62,10 +62,14 @@ pub enum UnderlayReadError {
 impl PdfUnderlay {
     pub fn ocad(underlay: &Underlay, bytes: &[u8]) -> Result<PdfUnderlay, UnderlayReadError> {
         let file = OcadFile::parse(bytes).map_err(|error| UnderlayReadError::Ocad(format!("{error:?}")))?;
+        Ok(PdfUnderlay::ocad_file(underlay, file))
+    }
+
+    pub fn ocad_file(underlay: &Underlay, file: OcadFile) -> PdfUnderlay {
         let scene = omstr_symbolize::symbolizer::Symbolizer::scene(&file);
         let reference = rect_applying(scene.extent, &underlay.to_reference.affine_transform());
         let loaded = LoadedUnderlay::ocad(underlay, &file, reference, 0);
-        Ok(PdfUnderlay { underlay: underlay.clone(), loaded, content: UnderlayContent::Ocad { file: Box::new(file), scene: Box::new(scene) } })
+        PdfUnderlay { underlay: underlay.clone(), loaded, content: UnderlayContent::Ocad { file: Box::new(file), scene: Box::new(scene) } }
     }
 
     pub fn image(underlay: &Underlay, image: RgbImage) -> PdfUnderlay {

@@ -155,7 +155,7 @@ impl CanvasSession {
         let glyphs = |missing| JsError::new(&format!("字形の無い字: {missing:?}"));
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
-        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: self.description_table_area() };
         if self.state.press_note().is_some() {
             let target = hover_target(&mut self.state, &sources, point, tolerance).map_err(glyphs)?;
             return Ok(target.map(|target| Hover { target, action: None }));

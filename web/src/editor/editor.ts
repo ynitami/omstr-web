@@ -189,6 +189,7 @@ export class Editor {
         reset: () => this.change((session) => session.reset_print_area()),
         stepCell: (larger) => this.change((session) => session.step_description_cell(larger)),
         removeDescriptions: () => this.change((session) => session.remove_descriptions()),
+        placeDescriptions: (corner) => this.change((session) => session.place_descriptions(corner)),
         toggleInfo: (topic) => this.toggleInfo(topic),
       }),
       splits: splitsPageView({

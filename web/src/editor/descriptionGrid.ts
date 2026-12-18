@@ -1,3 +1,4 @@
+import { descriptionSymbolPicture } from "./descriptionSymbolPicture";
 import type { DescriptionGridJson, DescriptionSymbolJson } from "./wasmTypes";
 
 export const GRID_COLUMN_COUNT = 5;
@@ -18,7 +19,12 @@ function isTyping(event: KeyboardEvent): boolean {
   return event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey && event.key.trim() !== "";
 }
 
-function symbolButton(symbol: DescriptionSymbolJson, testid: string, current: string | null, className: string): HTMLButtonElement {
+const TILE_PICTURE = 30;
+const WIDE_TILE_PICTURE = 16;
+const RECENT_PICTURE = 22;
+const WIDE_RECENT_PICTURE = 12;
+
+function symbolButton(symbol: DescriptionSymbolJson, testid: string, current: string | null, className: string, picture: number): HTMLButtonElement {
   const press = document.createElement("button");
   press.type = "button";
   press.className = className;
@@ -27,9 +33,8 @@ function symbolButton(symbol: DescriptionSymbolJson, testid: string, current: st
   press.title = symbol.help;
   press.setAttribute("aria-label", symbol.label);
   press.setAttribute("aria-pressed", String(symbol.id === current));
-  const number = Object.assign(document.createElement("span"), { className: "symbol-number", textContent: symbol.id });
   const name = Object.assign(document.createElement("span"), { className: "symbol-name", textContent: symbol.name });
-  press.append(number, name);
+  press.append(descriptionSymbolPicture(symbol.id, picture) ?? Object.assign(document.createElement("span"), { className: "symbol-number", textContent: symbol.id }), name);
   return press;
 }
 
@@ -70,7 +75,7 @@ export function descriptionGrid(actions: DescriptionGridActions): HTMLElement {
     if (grid.recent.length > 0) {
       recent.append(Object.assign(document.createElement("span"), { className: "grid-caption", textContent: "最近使った" }));
       recent.append(...grid.recent.map((symbol) => {
-        const press = symbolButton(symbol, `description-recent-${symbol.id}`, current, "recent-symbol");
+        const press = symbolButton(symbol, `description-recent-${symbol.id}`, current, "recent-symbol", grid.wide ? WIDE_RECENT_PICTURE : RECENT_PICTURE);
         press.addEventListener("click", () => actions.choose(symbol.id));
         return press;
       }));
@@ -96,7 +101,7 @@ export function descriptionGrid(actions: DescriptionGridActions): HTMLElement {
       const tiles = document.createElement("div");
       tiles.className = grid.wide ? "grid-tiles wide" : "grid-tiles";
       tiles.append(...group.symbols.map((symbol) => {
-        const press = symbolButton(symbol, `description-symbol-${symbol.id}`, current, grid.wide ? "symbol-tile wide" : "symbol-tile");
+        const press = symbolButton(symbol, `description-symbol-${symbol.id}`, current, grid.wide ? "symbol-tile wide" : "symbol-tile", grid.wide ? WIDE_TILE_PICTURE : TILE_PICTURE);
         press.tabIndex = -1;
         press.addEventListener("click", () => actions.choose(symbol.id));
         return press;

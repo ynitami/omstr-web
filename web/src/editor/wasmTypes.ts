@@ -50,6 +50,10 @@ export type DescriptionGroupJson = { id: string, shortName: string, heading: str
 
 export type DescriptionSymbolJson = { id: string, name: string, help: string, label: string, };
 
+export type DescriptionSymbolPictureJson = { id: string, wide: boolean, marks: Array<DescriptionMarkJson>, };
+
+export type DescriptionMarkJson = { fill: boolean, d: string, width: number, cap: string, join: string, miterLimit: number, color: string, };
+
 export type ControlRowJson = { id: string, control: string, kind: string, kindTitle: string, mark: string, code: string, legMetres: number | null, cells: Array<DescriptionCellJson>, instruction: DescriptionCellJson | null, selected: boolean, warns: boolean, insertionAfter: boolean, splitAfter: SplitRangeMarkJson | null, };
 
 export type ControlsPageJson = { rows: Array<ControlRowJson>, summary: string | null, insertionBeforeFirst: boolean, insertionTitle: string, showsPoolControls: boolean, };
@@ -264,7 +268,9 @@ export type SheetsPageJson = { rows: Array<SheetRowJson>, courseWindowsLine: str
 
 export type PrintFrameJson = { size: string, sizes: Array<ChoiceJson>, orientation: string, orientations: Array<ChoiceJson>, title: string, note: string | null, warning: string | null, moving: boolean, canReset: boolean, };
 
-export type DescriptionTableJson = { placed: boolean, summary: string, cell: string | null, canShrink: boolean, canGrow: boolean, };
+export type DescriptionTableJson = { placed: boolean, summary: string, cell: string | null, canShrink: boolean, canGrow: boolean, note: string | null, corner: string, corners: Array<ChoiceJson>, placeTitle: string, freeNote: string | null, picture: DescriptionTablePictureJson | null, };
+
+export type DescriptionTablePictureJson = { columns: number, rows: number, marks: Array<DescriptionMarkJson>, };
 
 export type PrintAreaPageJson = { frame: PrintFrameJson | null, description: DescriptionTableJson, };
 
