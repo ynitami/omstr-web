@@ -60,7 +60,7 @@ export function analysisArchive(project: FixtureProject = fixtureProject(), with
 export async function importAnalysisProject(page: Page, project?: FixtureProject, withMap = true): Promise<string> {
   await acceptDialogs(page);
   const before = await projectIds(page);
-  await importArchive(page, { name: "分析.omstrz", buffer: analysisArchive(project, withMap) });
+  await importArchive(page, { name: "分析.omz", buffer: analysisArchive(project, withMap) });
   await expectImported(page);
   const added = (await projectIds(page)).filter((id) => !before.includes(id));
   expect(added).toHaveLength(1);

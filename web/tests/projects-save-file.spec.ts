@@ -18,17 +18,22 @@ import {
 } from "./support/projects.ts";
 import { zipEntries } from "./support/zipFiles.ts";
 
-const TARGET = "save-target/大会.omstrz";
+const TARGET = "save-target/大会.omz";
 
 async function pickOpfsTarget(page: Page) {
   await page.evaluate((path) => {
     const parts = path.split("/");
-    (window as unknown as { showSaveFilePicker: () => Promise<FileSystemFileHandle> }).showSaveFilePicker = async () => {
+    (window as unknown as { showSaveFilePicker: (options: unknown) => Promise<FileSystemFileHandle> }).showSaveFilePicker = async (options) => {
+      document.body.dataset.savePickerOptions = JSON.stringify(options);
       const root = await navigator.storage.getDirectory();
       const folder = await root.getDirectoryHandle(parts[0], { create: true });
       return folder.getFileHandle(parts[1], { create: true });
     };
   }, TARGET);
+}
+
+async function pickerOptions(page: Page, picker: "save" | "open") {
+  return JSON.parse((await page.locator("body").getAttribute(`data-${picker}-picker-options`))!);
 }
 
 async function refusePicker(page: Page) {
@@ -87,6 +92,7 @@ test.describe("元のファイルへの上書き保存", () => {
       await window.page.getByTestId("save-in-place").click();
       await expect(window.page.getByTestId("opened-status")).toContainText("に保存しました");
       expect(await targetEventName(window.page)).toBe("Sample event");
+      expect(await pickerOptions(window.page, "save")).toMatchObject({ suggestedName: "sample.omz", types: [{ accept: { "application/zip": [".omz"] } }] });
       const meta = await storedMeta(window.page, id);
       expect(meta.changedSinceExport).toBe(false);
       expect(meta.saveHandleKey).toEqual(expect.any(String));
@@ -109,6 +115,25 @@ test.describe("元のファイルへの上書き保存", () => {
       await expect(window.page.getByTestId("opened-status")).toContainText("書き込みが許されなかった");
       await expect(window.page.getByTestId("opened-status")).toContainText("書き出し（ダウンロード）");
       expect(await targetEventName(window.page)).toBe("開き直して変えた大会");
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("上書きできる形で開く窓は .omz と以前の .omstrz を選べる", async ({ playwright, browserName }) => {
+    test.skip(browserName !== "chromium", "File System Access の showOpenFilePicker は Chromium だけにある");
+    const window = await launchProjects(playwright, browserName, "open-types");
+    try {
+      await skipWithoutOpfs(window.page, browserName);
+      await window.page.evaluate(() => {
+        (window as unknown as { showOpenFilePicker: (options: unknown) => Promise<never> }).showOpenFilePicker = async (options) => {
+          document.body.dataset.openPickerOptions = JSON.stringify(options);
+          throw new DOMException("closed", "AbortError");
+        };
+      });
+      await window.page.getByTestId("open-archive-with-handle").click();
+      await expect(window.page.locator("body")).toHaveAttribute("data-open-picker-options", /omz/);
+      expect(await pickerOptions(window.page, "open")).toMatchObject({ types: [{ accept: { "application/zip": [".omz", ".omstrz"] } }] });
     } finally {
       await window.close();
     }
@@ -169,7 +194,7 @@ test.describe("元のファイルへの上書き保存", () => {
       await expect(window.page.getByTestId("save-as")).toBeHidden();
       await expect(window.page.getByTestId("open-archive-with-handle")).toBeHidden();
       const exported = await exportDownload(window.page);
-      expect(exported.name).toBe("sample.omstrz");
+      expect(exported.name).toBe("sample.omz");
       expect(zipEntries(exported.bytes).has("project.json")).toBe(true);
     } finally {
       await window.close();

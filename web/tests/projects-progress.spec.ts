@@ -35,7 +35,7 @@ test("取り込みの間は名前と段階と進み具合を一覧の上に出�
 
     await window.page.reload();
     await expect(window.page.locator("body")).toHaveAttribute("data-ready", "true");
-    await importArchive(window.page, { name: "sample.omstrz", buffer: storedZip([["project.json", "{}"]]) });
+    await importArchive(window.page, { name: "sample.omz", buffer: storedZip([["project.json", "{}"]]) });
     await expect(progress).toBeHidden();
     await expect(window.page.locator("body")).not.toHaveAttribute("aria-busy", "true");
   } finally {

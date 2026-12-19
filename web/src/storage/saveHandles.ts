@@ -4,8 +4,13 @@ import type { FileStamp } from "./projectStore";
 const DATABASE = "omstr-save-handles";
 const STORE = "handles";
 
-export const ARCHIVE_EXTENSION = ".omstrz";
-const ARCHIVE_TYPES = [{ description: "omstr のプロジェクト", accept: { "application/zip": [ARCHIVE_EXTENSION] } }];
+export const ARCHIVE_EXTENSION = ".omz";
+const EARLIER_ARCHIVE_EXTENSION = ".omstrz";
+
+type ArchiveTypes = { description: string; accept: Record<string, string[]> }[];
+const archiveTypes = (extensions: string[]): ArchiveTypes => [{ description: "omstr のプロジェクト", accept: { "application/zip": extensions } }];
+const SAVE_TYPES = archiveTypes([ARCHIVE_EXTENSION]);
+const OPEN_TYPES = archiveTypes([ARCHIVE_EXTENSION, EARLIER_ARCHIVE_EXTENSION]);
 
 type PermissionMode = { mode: "readwrite" };
 type PermissionedHandle = FileSystemFileHandle & {
@@ -14,8 +19,8 @@ type PermissionedHandle = FileSystemFileHandle & {
 };
 
 type PickerWindow = Window & {
-  showSaveFilePicker?: (options: { suggestedName: string; types: typeof ARCHIVE_TYPES }) => Promise<FileSystemFileHandle>;
-  showOpenFilePicker?: (options: { types: typeof ARCHIVE_TYPES; multiple: false }) => Promise<FileSystemFileHandle[]>;
+  showSaveFilePicker?: (options: { suggestedName: string; types: ArchiveTypes }) => Promise<FileSystemFileHandle>;
+  showOpenFilePicker?: (options: { types: ArchiveTypes; multiple: false }) => Promise<FileSystemFileHandle[]>;
 };
 
 const pickers = () => window as PickerWindow;
@@ -76,7 +81,7 @@ export async function pickSaveTarget(suggestedName: string): Promise<FileSystemF
   const picker = pickers().showSaveFilePicker;
   if (!picker) throw new StorageProblem("saveFileUnavailable");
   try {
-    return await picker({ suggestedName, types: ARCHIVE_TYPES });
+    return await picker({ suggestedName, types: SAVE_TYPES });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") return null;
     throw error;
@@ -87,7 +92,7 @@ export async function pickArchiveWithHandle(): Promise<FileSystemFileHandle | nu
   const picker = pickers().showOpenFilePicker;
   if (!picker) throw new StorageProblem("saveFileUnavailable");
   try {
-    const [handle] = await picker({ types: ARCHIVE_TYPES, multiple: false });
+    const [handle] = await picker({ types: OPEN_TYPES, multiple: false });
     return handle ?? null;
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") return null;

@@ -20,7 +20,7 @@ export const PROJECT_FILE_MESSAGES = {
   "project.forkStillReferenced": (problem) => `分岐 ${problem.detail} がまだほかから使われています。`,
   "project.forksNestedTooDeeply": (problem) =>
     `分岐の入れ子が深すぎます（${versionText(problem.found)} 段）。このアプリが読めるのは ${versionText(problem.supported)} 段までです。`,
-  "archive.notAZip": () => "zip のファイルではありません。.omstrz か、それを固め直した .zip を選んでください。",
+  "archive.notAZip": () => "zip のファイルではありません。.omz（以前の .omstrz も可）か、それを固め直した .zip を選んでください。",
   "archive.truncated": () => "ファイルが途中までしかありません。ダウンロードやコピーが終わってから取り込み直してください。",
   "archive.corrupt": () => "zip の中身が壊れていて解けません。書き出し直したファイルで取り込み直してください。",
   "archive.unsupported": (problem) => `この zip は読めない形で固めてあります（${problem.detail}）。omstr で書き出したファイルを選んでください。`,
