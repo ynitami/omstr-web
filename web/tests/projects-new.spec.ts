@@ -17,6 +17,10 @@ type NewEvent = {
   courses: unknown[];
 };
 
+function stored(projectJson: string): NewEvent {
+  return (JSON.parse(projectJson) as { event: NewEvent }).event;
+}
+
 function ocadAtScale(scale: number): Buffer {
   const bytes = Buffer.from(readFileSync(SYNTHETIC_OCD));
   const from = Buffer.from("\tm10000.000000");
@@ -37,13 +41,13 @@ test.describe("新しいプロジェクト", () => {
       await page.waitForURL(/\/editor/);
       await waitEditorReady(page);
 
-      const opened = JSON.parse(await committedProject(page)) as NewEvent;
+      const opened = stored(await committedProject(page));
       expect(opened.name).toBe("新しい大会");
       expect(opened.mapScale).toBe(10000);
       expect(opened.underlays).toEqual([]);
       expect(opened.controls).toEqual([]);
       expect(opened.courses).toEqual([]);
-      expect(opened.referenceUnderlayID).toBeUndefined();
+      expect(opened.referenceUnderlayID ?? null).toBeNull();
       const state = await mapState(page);
       expect(state.stage).toBe(1);
       expect(state.findings.ruleSetNotice).toBeNull();
@@ -51,7 +55,7 @@ test.describe("新しいプロジェクト", () => {
       await placeUnderlayFile(page, { name: "map.ocd", mimeType: "application/octet-stream", buffer: ocadAtScale(15000) });
       await expect.poll(async () => (await mapState(page)).underlays.map((underlay: { status: { kind: string } }) => underlay.status.kind)).toEqual(["loaded"]);
       await drawn(page);
-      const placed = JSON.parse(await committedProject(page)) as NewEvent;
+      const placed = stored(await committedProject(page));
       expect(placed.underlays).toHaveLength(1);
       expect(placed.referenceUnderlayID).toBe(placed.underlays[0].id);
       expect(placed.mapScale).toBe(15000);
