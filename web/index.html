@@ -5,59 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>omstr コース設定</title>
     <meta name="description" content="オリエンテーリングのコース設定アプリ" />
-    <meta name="theme-color" content="#a626ff" />
+    <meta name="theme-color" content="#131b2c" />
+    <link rel="icon" type="image/svg+xml" href="/icons/omstr.svg" />
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <style>
-      :root {
-        color-scheme: light dark;
-        --text: #1d1d1f;
-        --muted: #5f5f66;
-        --line: #d9d9de;
-        --background: #ffffff;
-        --accent: #8a1fd6;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --text: #f2f2f5;
-          --muted: #a8a8b0;
-          --line: #3a3a40;
-          --background: #18181b;
-          --accent: #c98bff;
-        }
-      }
-      html, body { margin: 0; background: var(--background); color: var(--text); }
-      body { font: 15px/1.6 -apple-system, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif; }
-      main { max-width: 640px; margin: 0 auto; padding: 48px 24px; }
-      h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: 0.02em; }
-      .lead { color: var(--muted); margin: 0 0 32px; }
-      dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0 0 32px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 8px; }
-      dt { color: var(--muted); }
-      dd { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-      footer { font-size: 13px; }
-      a { color: var(--accent); }
-    </style>
+    <script>
+      location.replace(`/projects.html${location.search}${location.hash}`);
+    </script>
   </head>
   <body>
-    <main>
-      <h1>omstr</h1>
-      <p class="lead">オリエンテーリングのコース設定アプリ（Web 版・準備中）</p>
-      <dl>
-        <dt>ビルド</dt>
-        <dd data-testid="build-mark">―</dd>
-        <dt>中核の版</dt>
-        <dd data-testid="core-version">読み込み中…</dd>
-        <dt>Worker での処理</dt>
-        <dd data-testid="worker-result">実行中…</dd>
-        <dt>動いている Worker</dt>
-        <dd data-testid="live-workers">―</dd>
-      </dl>
-      <p><a href="/projects.html" data-testid="projects-link">プロジェクトの一覧を開く</a></p>
-      <footer>
-        <a href="/third-party-notices.txt" data-testid="third-party-notices">第三者のライセンス</a>
-      </footer>
-    </main>
-    <script type="module" src="/src/app/main.ts"></script>
+    <p><a href="/projects.html">プロジェクトの一覧を開く</a></p>
   </body>
 </html>

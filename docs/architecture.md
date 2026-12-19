@@ -84,7 +84,6 @@ flowchart TD
 flowchart TD
   subgraph pages["画面"]
     analysis["analysis"]
-    app["app"]
     bench["bench"]
     canvasCheck["canvasCheck"]
     editor["editor"]
@@ -93,6 +92,7 @@ flowchart TD
     renderCheck["renderCheck"]
   end
   subgraph shared["共有の部品"]
+    app["app"]
     canvas["canvas"]
     fonts["fonts"]
     heavy["heavy"]
@@ -149,7 +149,7 @@ flowchart TD
 | 部品 | 役目 |
 | --- | --- |
 | analysis | GPX の走りを振り返る画面 |
-| app | 入口の画面と、Service Worker の登録 |
+| app | 「この版について」の表示と、Service Worker の登録 |
 | bench | 描画の速さを測る画面。地図を描く部品の一部もまだここにある |
 | canvas | 地図をキャンバスに描く部品 |
 | canvasCheck | 地図の窓を Swift 版と照らし合わせる画面 |
@@ -170,6 +170,4 @@ flowchart TD
 | 読み込み | いつまで |
 | --- | --- |
 | canvas → bench | bench の Camera と描画の部品を canvas へ移すまでの間 |
-| editor → app | Service Worker の登録を共有の部品へ移すまでの間 |
-| projects → app | Service Worker の登録を共有の部品へ移すまでの間 |
 | renderCheck → bench | bench の Camera と描画の部品を canvas へ移すまでの間 |
