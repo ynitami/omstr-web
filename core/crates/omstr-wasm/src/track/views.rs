@@ -105,6 +105,7 @@ pub enum ProposedHowName {
     OtherCourse,
     Stop,
     Turn,
+    Missed,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -116,7 +117,7 @@ pub struct ProposedControlView {
     pub how_label: String,
     pub maybe: bool,
     pub at: MapPointView,
-    pub elapsed_s: f64,
+    pub elapsed_s: Option<f64>,
     pub plan_control: PlanControlView,
 }
 
@@ -259,6 +260,87 @@ pub struct PendingLegView {
     pub delay_s: Option<f64>,
 }
 
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AlignmentSourceName"))]
+#[serde(rename_all = "camelCase")]
+pub enum AlignmentSourceName {
+    Estimated,
+    Manual,
+    None,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AlignmentJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct AlignmentView {
+    pub source: AlignmentSourceName,
+    pub right_m: f64,
+    pub up_m: f64,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PassageSourceName"))]
+#[serde(rename_all = "camelCase")]
+pub enum PassageSourceName {
+    Detected,
+    Manual,
+    Missing,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PassageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PassageView {
+    pub index: usize,
+    pub code: String,
+    pub at: MapPointView,
+    pub time: Option<String>,
+    pub source: PassageSourceName,
+    pub suspect: bool,
+    pub window_leg_keys: Vec<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TimedPointJson"))]
+pub struct TimedPointView {
+    pub at: MapPointView,
+    pub time: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PassageWindowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PassageWindowView {
+    pub index: usize,
+    pub leg_keys: Vec<String>,
+    pub points: Vec<TimedPointView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OffsetTrackJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct OffsetTrackView {
+    pub leg_key: String,
+    pub from: String,
+    pub to: String,
+    pub track: Vec<MapPointView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrackOffsetAnswerJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TrackOffsetAnswer {
+    #[serde(rename_all = "camelCase")]
+    Tracks {
+        alignment: AlignmentView,
+        metres_per_mm: f64,
+        legs: Vec<OffsetTrackView>,
+    },
+    Problem {
+        problem: TrackProblemView,
+    },
+}
+
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrackJudgmentAnswerJson"))]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -271,6 +353,10 @@ pub enum TrackJudgmentAnswer {
         mistakes: Vec<MistakeView>,
         pending: Vec<PendingLegView>,
         warnings: Vec<String>,
+        alignment: AlignmentView,
+        metres_per_mm: f64,
+        passages: Vec<PassageView>,
+        passage_window: Option<Box<PassageWindowView>>,
     },
     Problem {
         problem: TrackProblemView,
@@ -292,6 +378,8 @@ pub enum TrackPlanAnswer {
 pub struct TrackProposalRequest {
     pub course_id: String,
     pub run_name: String,
+    #[serde(default)]
+    pub offset: Option<OffsetView>,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -309,6 +397,27 @@ pub struct TrackJudgeRequest {
     pub course_id: String,
     pub run_name: String,
     pub sequence: Option<Vec<PlanControlView>>,
+    #[serde(default)]
+    pub offset: Option<OffsetView>,
+    #[serde(default)]
+    pub passages: Vec<PassageFixView>,
+    #[serde(default)]
+    pub passage_window: Option<usize>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OffsetJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct OffsetView {
+    pub right_m: f64,
+    pub up_m: f64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PassageFixJson"))]
+pub struct PassageFixView {
+    pub index: usize,
+    pub time: String,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -545,11 +654,21 @@ mod generated_typescript {
             JudgedLegView::decl(&config),
             MistakeView::decl(&config),
             PendingLegView::decl(&config),
+            AlignmentSourceName::decl(&config),
+            AlignmentView::decl(&config),
+            PassageSourceName::decl(&config),
+            PassageView::decl(&config),
+            TimedPointView::decl(&config),
+            PassageWindowView::decl(&config),
+            OffsetTrackView::decl(&config),
+            TrackOffsetAnswer::decl(&config),
             TrackJudgmentAnswer::decl(&config),
             TrackPlanAnswer::decl(&config),
             TrackProposalRequest::decl(&config),
             TrackCandidatesRequest::decl(&config),
             TrackJudgeRequest::decl(&config),
+            OffsetView::decl(&config),
+            PassageFixView::decl(&config),
             TrackChoiceRequest::decl(&config),
             PlanHowName::decl(&config),
             PlanWhenName::decl(&config),

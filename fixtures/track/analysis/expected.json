@@ -277,10 +277,91 @@
       "pending": []
     }
   },
+  "far": {
+    "gpx": "far.gpx",
+    "punches": [
+      {
+        "code": "S2",
+        "index": 0,
+        "time": "2026-11-12T01:18:59Z"
+      },
+      {
+        "code": "61",
+        "index": 1,
+        "time": "2026-11-12T01:21:34Z"
+      },
+      {
+        "code": "62",
+        "index": 2,
+        "time": "2026-11-12T01:23:39Z"
+      },
+      {
+        "code": "63",
+        "index": 3,
+        "time": "2026-11-12T01:25:07Z"
+      },
+      {
+        "code": "64",
+        "index": 4,
+        "time": "2026-11-12T01:27:05Z"
+      },
+      {
+        "code": "65",
+        "index": 5,
+        "time": "2026-11-12T01:28:58Z"
+      },
+      {
+        "code": "F2",
+        "index": 6,
+        "time": "2026-11-12T01:29:40Z"
+      }
+    ],
+    "shiftM": {
+      "rightM": 0.0,
+      "upM": -120.0
+    }
+  },
   "gpx": "run.gpx",
   "map": {
     "fixture": "../mapped/synthetic.ocd",
     "underlay": "map"
+  },
+  "missed": {
+    "code": "63",
+    "gpx": "missed.gpx",
+    "index": 3,
+    "punches": [
+      {
+        "code": "S2",
+        "index": 0,
+        "time": "2026-11-12T01:18:59Z"
+      },
+      {
+        "code": "61",
+        "index": 1,
+        "time": "2026-11-12T01:21:34Z"
+      },
+      {
+        "code": "62",
+        "index": 2,
+        "time": "2026-11-12T01:23:39Z"
+      },
+      {
+        "code": "64",
+        "index": 4,
+        "time": "2026-11-12T01:26:53Z"
+      },
+      {
+        "code": "65",
+        "index": 5,
+        "time": "2026-11-12T01:28:47Z"
+      },
+      {
+        "code": "F2",
+        "index": 6,
+        "time": "2026-11-12T01:29:28Z"
+      }
+    ]
   },
   "oneLeg": {
     "candidate": "easiest",
@@ -426,6 +507,49 @@
   ],
   "removed": "u1",
   "runName": "run",
+  "runPassages": {
+    "offsetM": {
+      "rightM": 8.8,
+      "upM": 6.9
+    },
+    "passages": [
+      {
+        "code": "S2",
+        "index": 0,
+        "time": "2026-11-12T01:18:59Z"
+      },
+      {
+        "code": "61",
+        "index": 1,
+        "time": "2026-11-12T01:21:34Z"
+      },
+      {
+        "code": "62",
+        "index": 2,
+        "time": "2026-11-12T01:23:39Z"
+      },
+      {
+        "code": "63",
+        "index": 3,
+        "time": "2026-11-12T01:25:07Z"
+      },
+      {
+        "code": "64",
+        "index": 4,
+        "time": "2026-11-12T01:27:05Z"
+      },
+      {
+        "code": "65",
+        "index": 5,
+        "time": "2026-11-12T01:28:58Z"
+      },
+      {
+        "code": "F2",
+        "index": 6,
+        "time": "2026-11-12T01:29:40Z"
+      }
+    ]
+  },
   "sequence": [
     "S2",
     "61",
@@ -434,5 +558,49 @@
     "64",
     "65",
     "F2"
-  ]
+  ],
+  "shifted": {
+    "gpx": "shifted.gpx",
+    "punches": [
+      {
+        "code": "S2",
+        "index": 0,
+        "time": "2026-11-12T01:18:59Z"
+      },
+      {
+        "code": "61",
+        "index": 1,
+        "time": "2026-11-12T01:21:34Z"
+      },
+      {
+        "code": "62",
+        "index": 2,
+        "time": "2026-11-12T01:23:39Z"
+      },
+      {
+        "code": "63",
+        "index": 3,
+        "time": "2026-11-12T01:25:07Z"
+      },
+      {
+        "code": "64",
+        "index": 4,
+        "time": "2026-11-12T01:27:05Z"
+      },
+      {
+        "code": "65",
+        "index": 5,
+        "time": "2026-11-12T01:28:58Z"
+      },
+      {
+        "code": "F2",
+        "index": 6,
+        "time": "2026-11-12T01:29:40Z"
+      }
+    ],
+    "shiftM": {
+      "rightM": 70.0,
+      "upM": 0.0
+    }
+  }
 }

@@ -2,15 +2,16 @@ use omstr_model::event::{CourseID, Event, UnderlayKind};
 use omstr_model::primitives::{AffineTransform2D, MapPoint};
 use omstr_model::project_format::ProjectFormat;
 use omstr_track::candidates::CandidateKind;
-use omstr_track::plan::{plan_from_candidates, with_sequence, PlacedHow, Plan, PlanControl, PlanHow, PlanWhen};
+use omstr_track::plan::{plan_from_candidates, with_sequence, PlacedHow, Plan, PlanControl, PlanHow, PlanWhen, PLAN_SCHEMA};
 use omstr_track::report::{CourseLegReport, MapMillimetres, ProposedControlReport, ProposedHowReport, Report};
 use omstr_track::synth;
 use omstr_track::{analyze_on_map, AnalysisSettings, MapFeatures, PublishedCourse, RunInput};
+use omstr_track::time::{format_iso8601, parse_iso8601};
 use omstr_wasm::track::{
     choose_candidate, decide_leg, drawn_shape, fitted_shape, import_plan, plan_leg_shape, plan_leg_views, plan_points, shape_view, CandidateKindName, CandidateLegView,
     MapPointView, PlanControlView, PlanHowName, PlanLegShapeRequest, PlanShapeDrawRequest, PlanShapeFitRequest, PlanShapeView, PlanStartView, PlanWhenName, ProposedControlView,
     TrackCandidatesAnswer, TrackCandidatesRequest, TrackChoiceRequest, TrackDecideRequest, TrackJudgeRequest, TrackJudgmentAnswer, TrackMapStateName, TrackProblemKind,
-    TrackProposalAnswer, TrackProposalRequest,
+    TrackProposalAnswer, TrackProposalRequest, AlignmentSourceName, ProposedHowName, ProposalEntry, with_missed_controls, OffsetView, PassageFixView, PassageSourceName, PassageWindowView, TrackOffsetAnswer,
 };
 use omstr_wasm::TrackSession;
 use serde_json::{json, Value};
@@ -27,9 +28,50 @@ fn ocd() -> Vec<u8> {
     std::fs::read(SYNTHETIC_OCD).expect("fixtures/track/mapped/synthetic.ocd を読む")
 }
 
+const SHIFT_M: (f64, f64) = (70.0, 0.0);
+const MISSED: &str = "63";
+const MISSED_INDEX: usize = 3;
+const MISSED_DETOUR: (f64, f64) = (1700.0, 260.0);
+const PASSAGE_TOLERANCE_S: f64 = 1.0;
+const PICK_NEIGHBOURS: usize = 3;
+
+fn stopping_runner() -> synth::Runner {
+    synth::mapped_runners().into_iter().nth(STOPPING_RUNNER).expect("止まる走りがある")
+}
+
 fn gpx() -> String {
-    let runner = synth::mapped_runners().into_iter().nth(STOPPING_RUNNER).expect("止まる走りがある");
-    synth::synthesize(&runner, &synth::frame()).gpx
+    synth::synthesize(&stopping_runner(), &synth::frame()).gpx
+}
+
+fn shifted_runner() -> synth::Runner {
+    let mut runner = stopping_runner();
+    runner.gps_offset = runner.gps_offset + synth_xy(SHIFT_M.0, SHIFT_M.1);
+    runner
+}
+
+const FAR_SHIFT_M: (f64, f64) = (0.0, -120.0);
+
+fn far_runner() -> synth::Runner {
+    let mut runner = stopping_runner();
+    runner.gps_offset = runner.gps_offset + synth_xy(FAR_SHIFT_M.0, FAR_SHIFT_M.1);
+    runner
+}
+
+fn missed_runner() -> synth::Runner {
+    let mut runner = stopping_runner();
+    let mut moves: Vec<synth::Move> = Vec::new();
+    for step in runner.moves {
+        match (moves.last(), &step) {
+            (Some(synth::Move::To(_, speed)), synth::Move::Punch(code)) if *code == MISSED => {
+                let speed = *speed;
+                moves.pop();
+                moves.push(synth::Move::To(synth_xy(MISSED_DETOUR.0, MISSED_DETOUR.1), speed));
+            }
+            _ => moves.push(step),
+        }
+    }
+    runner.moves = moves;
+    runner
 }
 
 fn project_json(event: &Event) -> Vec<u8> {
@@ -123,7 +165,7 @@ impl CliPath {
 }
 
 fn proposed(session: &TrackSession) -> Vec<ProposedControlView> {
-    match session.proposal(&TrackProposalRequest { course_id: COURSE.into(), run_name: RUN_NAME.into() }, &gpx()) {
+    match session.proposal(&TrackProposalRequest { course_id: COURSE.into(), run_name: RUN_NAME.into(), offset: None }, &gpx()) {
         TrackProposalAnswer::Proposed { controls, .. } => controls,
         TrackProposalAnswer::Problem { problem } => panic!("並びの案が出ない: {problem:?}"),
     }
@@ -158,7 +200,7 @@ fn easiest_plan(session: &TrackSession, only: Option<(&str, &str)>) -> String {
 }
 
 fn judge_request(sequence: Option<Vec<PlanControlView>>) -> TrackJudgeRequest {
-    TrackJudgeRequest { course_id: COURSE.into(), run_name: RUN_NAME.into(), sequence }
+    TrackJudgeRequest { course_id: COURSE.into(), run_name: RUN_NAME.into(), sequence, offset: None, passages: Vec::new(), passage_window: None }
 }
 
 fn without_track_hidden(mut report: Report) -> Report {
@@ -209,10 +251,10 @@ fn the_features_placed_by_the_underlay_match_the_features_placed_by_the_course_g
 fn the_proposal_is_the_one_the_cli_proposes() {
     let cli = CliPath::of(&synth::event()).proposal();
     let session = proposed(&session());
-    let summary = |code: &str, how: &str, x: f64, y: f64, elapsed: f64| (code.to_string(), how.to_string(), x, y, elapsed);
+    let summary = |code: &str, how: &str, x: f64, y: f64, elapsed: Option<f64>| (code.to_string(), how.to_string(), x, y, elapsed);
     let expected: Vec<_> = cli
         .iter()
-        .map(|c| summary(&c.code, &serde_json::to_value(c.how).unwrap().as_str().unwrap().replace("known", "course"), c.at.map.x, c.at.map.y, c.elapsed_s))
+        .map(|c| summary(&c.code, &serde_json::to_value(c.how).unwrap().as_str().unwrap().replace("known", "course"), c.at.map.x, c.at.map.y, Some(c.elapsed_s)))
         .collect();
     let actual: Vec<_> = session.iter().map(|c| summary(&c.code, serde_json::to_value(c.how).unwrap().as_str().unwrap(), c.at.x, c.at.y, c.elapsed_s)).collect();
     assert_eq!(actual, expected);
@@ -362,7 +404,7 @@ fn a_plan_of_another_schema_is_not_read() {
 }
 
 fn proposal_problem(session: &TrackSession, gpx: &str) -> TrackProblemKind {
-    match session.proposal(&TrackProposalRequest { course_id: COURSE.into(), run_name: RUN_NAME.into() }, gpx) {
+    match session.proposal(&TrackProposalRequest { course_id: COURSE.into(), run_name: RUN_NAME.into(), offset: None }, gpx) {
         TrackProposalAnswer::Problem { problem } => problem.kind,
         TrackProposalAnswer::Proposed { controls, .. } => panic!("案が出てしまった: {controls:?}"),
     }
@@ -457,7 +499,7 @@ fn synth_xy(x: f64, y: f64) -> omstr_track::geo::Xy {
 #[test]
 fn an_unknown_course_or_a_malformed_request_is_answered_by_kind() {
     let session = session();
-    let answer = session.proposal(&TrackProposalRequest { course_id: "nowhere".into(), run_name: RUN_NAME.into() }, &gpx());
+    let answer = session.proposal(&TrackProposalRequest { course_id: "nowhere".into(), run_name: RUN_NAME.into(), offset: None }, &gpx());
     assert!(matches!(answer, TrackProposalAnswer::Problem { problem } if problem.kind == TrackProblemKind::UnknownCourse));
     let json: Value = serde_json::from_str(&session.propose("{}", gpx().as_bytes())).unwrap();
     assert_eq!(json["problem"]["kind"], json!("badRequest"));
@@ -525,6 +567,8 @@ fn expected_json() -> Value {
         json!({"legs": legs, "mistakes": mistakes, "pending": pending})
     };
     let proposal = cli.proposal();
+    let original = cli.report_with(Plan { schema: PLAN_SCHEMA.to_string(), sequence: cli.sequence(), legs: Vec::new() });
+    let alignment = &original.runs[0].alignment;
     json!({
         "project": "project.json",
         "map": {"underlay": "map", "fixture": "../mapped/synthetic.ocd"},
@@ -547,7 +591,39 @@ fn expected_json() -> Value {
             "placed": DRAWN_PLACED.iter().map(|(x, y)| json!({"x": x, "y": y})).collect::<Vec<_>>(),
             "result": table(&cli.report_with(cli.drawn_plan())),
         },
+        "runPassages": {
+            "offsetM": {"rightM": alignment.right_m, "upM": alignment.up_m},
+            "passages": original.runs[0].passages.iter().map(|p| json!({"index": p.index, "code": p.code, "time": p.time})).collect::<Vec<_>>(),
+        },
+        "shifted": {
+            "gpx": "shifted.gpx",
+            "shiftM": {"rightM": SHIFT_M.0, "upM": SHIFT_M.1},
+            "punches": punches_json(&shifted_runner(), &cli.sequence()),
+        },
+        "far": {
+            "gpx": "far.gpx",
+            "shiftM": {"rightM": FAR_SHIFT_M.0, "upM": FAR_SHIFT_M.1},
+            "punches": punches_json(&far_runner(), &cli.sequence()),
+        },
+        "missed": {
+            "gpx": "missed.gpx",
+            "code": MISSED,
+            "index": MISSED_INDEX,
+            "punches": punches_json(&missed_runner(), &cli.sequence()),
+        },
     })
+}
+
+fn punches_json(runner: &synth::Runner, sequence: &[PlanControl]) -> Vec<Value> {
+    let punches = synth::synthesize(runner, &synth::frame()).punches;
+    sequence
+        .iter()
+        .enumerate()
+        .filter_map(|(index, control)| {
+            let (_, time) = punches.iter().find(|(code, _)| *code == control.code)?;
+            Some(json!({"index": index, "code": control.code, "time": format_iso8601(*time)}))
+        })
+        .collect()
 }
 
 fn pretty(value: &Value) -> Vec<u8> {
@@ -559,8 +635,15 @@ fn pretty(value: &Value) -> Vec<u8> {
 #[test]
 fn the_analysis_fixtures_are_written_by_the_cli_path_byte_for_byte() {
     let directory = std::path::Path::new(ANALYSIS_FIXTURES);
-    let files: [(&str, Vec<u8>); 3] =
-        [("project.json", project_json(&synth::event())), ("run.gpx", gpx().into_bytes()), ("expected.json", pretty(&expected_json()))];
+    let synthesized = |runner: &synth::Runner| synth::synthesize(runner, &synth::frame()).gpx.into_bytes();
+    let files: [(&str, Vec<u8>); 6] = [
+        ("project.json", project_json(&synth::event())),
+        ("run.gpx", gpx().into_bytes()),
+        ("shifted.gpx", synthesized(&shifted_runner())),
+        ("far.gpx", synthesized(&far_runner())),
+        ("missed.gpx", synthesized(&missed_runner())),
+        ("expected.json", pretty(&expected_json())),
+    ];
     if std::env::var_os("OMSTR_TRACK_BLESS").is_some() {
         std::fs::create_dir_all(directory).unwrap();
         for (name, bytes) in &files {
@@ -1020,4 +1103,490 @@ fn a_candidate_chosen_before_the_run_judges_the_run_within_a_second_of_the_same_
     assert_eq!((before_leg.how, before_leg.when, before_leg.track_hidden), (Some(PlanHowName::Chosen), Some(PlanWhenName::Before), Some(true)));
     let (before_s, after_s) = (before_leg.expected_s.unwrap(), after_leg.expected_s.unwrap());
     assert!((before_s - after_s).abs() <= BEFORE_RUN_CHOICE_TOLERANCE_S, "{before_s} と {after_s}");
+}
+
+fn judged_answer(session: &TrackSession, request: &TrackJudgeRequest, gpx: &str) -> Value {
+    let answer = session.judgment(request, gpx, None);
+    assert!(matches!(answer, TrackJudgmentAnswer::Judged { .. }), "判定できない: {answer:?}");
+    serde_json::to_value(&answer).unwrap()
+}
+
+fn sequenced(session: &TrackSession) -> TrackJudgeRequest {
+    judge_request(Some(kept(session)))
+}
+
+fn with_offset(mut request: TrackJudgeRequest, right_m: f64, up_m: f64) -> TrackJudgeRequest {
+    request.offset = Some(OffsetView { right_m, up_m });
+    request
+}
+
+fn with_passage(mut request: TrackJudgeRequest, index: usize, time: &str) -> TrackJudgeRequest {
+    request.passages.push(PassageFixView { index, time: time.to_string() });
+    request
+}
+
+fn with_window(mut request: TrackJudgeRequest, index: usize) -> TrackJudgeRequest {
+    request.passage_window = Some(index);
+    request
+}
+
+fn passage_seconds(json: &Value) -> Vec<Option<f64>> {
+    json["passages"].as_array().unwrap().iter().map(|p| p["time"].as_str().map(|time| parse_iso8601(time).unwrap())).collect()
+}
+
+fn timed_legs(json: &Value) -> Vec<String> {
+    json["legs"].as_array().unwrap().iter().filter(|leg| !leg["timeS"].is_null()).map(|leg| leg["legKey"].as_str().unwrap().to_string()).collect()
+}
+
+fn window_of(json: &Value) -> PassageWindowView {
+    let window = &json["passageWindow"];
+    PassageWindowView {
+        index: window["index"].as_u64().unwrap() as usize,
+        leg_keys: window["legKeys"].as_array().unwrap().iter().map(|key| key.as_str().unwrap().to_string()).collect(),
+        points: window["points"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|point| omstr_wasm::track::TimedPointView {
+                at: MapPointView { x: point["at"]["x"].as_f64().unwrap(), y: point["at"]["y"].as_f64().unwrap() },
+                time: point["time"].as_str().unwrap().to_string(),
+            })
+            .collect(),
+    }
+}
+
+fn cli_run_report(gpx: &str, offset: Option<(f64, f64)>, passages: &[(usize, &str)]) -> Report {
+    let cli = CliPath::of(&synth::event());
+    let mut input = RunInput::new(RUN_NAME, gpx);
+    input.plan = Some(Plan { schema: PLAN_SCHEMA.to_string(), sequence: cli.sequence(), legs: Vec::new() });
+    input.offset = offset.map(|(right_m, up_m)| omstr_track::OffsetInput { right_m, up_m });
+    input.passages = passages.iter().map(|(index, time)| omstr_track::PassageInput { index: *index, time: time.to_string() }).collect();
+    analyze_on_map(&cli.course, Some(&cli.map), &[input], &settings()).unwrap().report()
+}
+
+#[test]
+fn a_request_without_an_offset_or_passages_is_judged_with_the_estimated_offset_and_the_detected_passages() {
+    let session = session();
+    let request = json!({"courseId": COURSE, "runName": RUN_NAME, "sequence": kept(&session)}).to_string();
+    let json: Value = serde_json::from_str(&session.judge(&request, gpx().as_bytes(), None)).unwrap();
+    assert_eq!(json["kind"], json!("judged"));
+    let cli = cli_run_report(&gpx(), None, &[]);
+    let run = &cli.runs[0];
+    assert_eq!(json["alignment"], json!({"source": "estimated", "rightM": run.alignment.right_m, "upM": run.alignment.up_m}));
+    assert!(json["passageWindow"].is_null());
+    let course = CliPath::of(&synth::event()).course;
+    let passages = json["passages"].as_array().unwrap();
+    assert_eq!(passages.len(), run.passages.len());
+    assert!(passages.iter().all(|passage| passage["source"] == json!("detected") && passage["suspect"] == json!(false)));
+    for (shown, reported) in passages.iter().zip(&run.passages) {
+        let at = course.controls.iter().find(|control| control.code == reported.code).unwrap().map;
+        let mut shown = shown.clone();
+        assert!(shown.as_object_mut().unwrap().remove("windowLegKeys").is_some(), "窓の区間がある");
+        assert_eq!(shown, json!({"index": reported.index, "code": reported.code, "at": {"x": at.x, "y": at.y}, "time": reported.time, "source": reported.source, "suspect": reported.suspect}));
+    }
+}
+
+#[test]
+fn the_saved_offset_goes_to_the_analysis_as_a_manual_offset() {
+    let session = session();
+    let json = judged_answer(&session, &with_offset(sequenced(&session), -12.5, 7.0), &gpx());
+    assert_eq!(json["alignment"], json!({"source": "manual", "rightM": -12.5, "upM": 7.0}));
+    let cli = cli_run_report(&gpx(), Some((-12.5, 7.0)), &[]);
+    assert_eq!(json["passages"].as_array().unwrap().iter().map(|p| p["time"].clone()).collect::<Vec<_>>(), cli.runs[0].passages.iter().map(|p| json!(p.time)).collect::<Vec<_>>());
+    let report = session.report(&with_offset(sequenced(&session), -12.5, 7.0), &gpx(), None).unwrap();
+    assert_eq!(report.runs[0].alignment, cli.runs[0].alignment);
+    let zero = judged_answer(&session, &with_offset(sequenced(&session), 0.0, 0.0), &gpx());
+    assert_eq!(zero["alignment"], json!({"source": "manual", "rightM": 0.0, "upM": 0.0}));
+}
+
+#[test]
+fn the_saved_passages_go_to_the_analysis_as_manual_passages() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame()).gpx;
+    let before = judged_answer(&session, &sequenced(&session), &missed);
+    assert_eq!(before["passages"][MISSED_INDEX]["source"], json!(PassageSourceName::Missing));
+    let window = window_of(&judged_answer(&session, &with_window(sequenced(&session), MISSED_INDEX), &missed));
+    let chosen = &window.points[window.points.len() / 2].time;
+    let json = judged_answer(&session, &with_passage(sequenced(&session), MISSED_INDEX, chosen), &missed);
+    let passage = &json["passages"][MISSED_INDEX];
+    assert_eq!((passage["code"].clone(), passage["source"].clone(), passage["time"].clone()), (json!(MISSED), json!("manual"), json!(chosen)));
+    let cli = cli_run_report(&missed, None, &[(MISSED_INDEX, chosen)]);
+    let cli_timed: Vec<String> = cli.runs[0].legs.iter().filter(|leg| leg.summary.is_some()).map(|leg| leg.leg_key.clone()).collect();
+    assert_eq!(timed_legs(&json), cli_timed);
+    assert_eq!(timed_legs(&json).len(), json["legs"].as_array().unwrap().len());
+}
+
+#[test]
+fn a_drag_of_the_track_in_map_millimetres_moves_the_offset_by_the_metres_per_millimetre_of_the_answer() {
+    let session = session();
+    let start = judged_answer(&session, &with_window(with_offset(sequenced(&session), 3.0, -2.0), 2), &gpx());
+    let metres_per_mm = start["metresPerMm"].as_f64().unwrap();
+    assert!((metres_per_mm - synth::MAP_SCALE as f64 / 1000.0).abs() < 1e-9, "{metres_per_mm}");
+    let drag_mm = (1.7, -0.6);
+    let dragged = with_offset(sequenced(&session), 3.0 + drag_mm.0 * metres_per_mm, -2.0 + drag_mm.1 * metres_per_mm);
+    let moved = judged_answer(&session, &with_window(dragged, 2), &gpx());
+    let (before, after) = (window_of(&start), window_of(&moved));
+    let same_times: Vec<_> = before.points.iter().filter_map(|a| after.points.iter().find(|b| b.time == a.time).map(|b| (a, b))).collect();
+    assert!(same_times.len() * 10 >= before.points.len() * 9, "{} 点のうち {} 点", before.points.len(), same_times.len());
+    for (a, b) in same_times {
+        assert!((b.at.x - a.at.x - drag_mm.0).abs() < 0.011 && (b.at.y - a.at.y - drag_mm.1).abs() < 0.011, "{a:?} から {b:?}");
+    }
+}
+
+#[test]
+fn the_passage_window_runs_from_the_passage_before_to_the_passage_after_on_the_offset_track() {
+    let session = session();
+    let json = judged_answer(&session, &with_window(sequenced(&session), 3), &gpx());
+    let times = passage_seconds(&json);
+    let window = window_of(&json);
+    assert_eq!(window.index, 3);
+    let seconds: Vec<f64> = window.points.iter().map(|point| parse_iso8601(&point.time).unwrap()).collect();
+    assert!((seconds[0] - times[2].unwrap()).abs() <= 1.0, "{} と {:?}", seconds[0], times[2]);
+    assert!((seconds.last().unwrap() - times[4].unwrap()).abs() <= 1.0, "{:?} と {:?}", seconds.last(), times[4]);
+    assert!(seconds.windows(2).all(|pair| (pair[1] - pair[0] - 1.0).abs() < 1e-9), "1 秒ごとの点");
+    let analysis = session.analysis(&sequenced(&session), &gpx(), None).unwrap();
+    let run = analysis.runs[0].as_ref().unwrap();
+    for (point, second) in window.points.iter().zip(&seconds) {
+        let sample = run.track.samples.iter().find(|sample| (sample.time - second).abs() < 0.5).unwrap();
+        let paper = analysis.frame.to_paper(sample.position);
+        assert!((paper.x - point.at.x).abs() < 0.006 && (paper.y - point.at.y).abs() < 0.006, "{point:?}");
+        assert_eq!(point.time, format_iso8601(sample.time));
+    }
+    let first = window_of(&judged_answer(&session, &with_window(sequenced(&session), 0), &gpx()));
+    assert_eq!(parse_iso8601(&first.points[0].time).unwrap(), run.track.samples[0].time.round());
+    let last_index = times.len() - 1;
+    let last = window_of(&judged_answer(&session, &with_window(sequenced(&session), last_index), &gpx()));
+    assert_eq!(parse_iso8601(&last.points.last().unwrap().time).unwrap(), run.track.samples.last().unwrap().time.round());
+    assert!(judged_answer(&session, &with_window(sequenced(&session), last_index + 1), &gpx())["passageWindow"].is_null());
+}
+
+#[test]
+fn the_passage_window_reaches_past_a_missing_passage_to_the_next_passage_found() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame()).gpx;
+    let json = judged_answer(&session, &with_window(sequenced(&session), MISSED_INDEX - 1), &missed);
+    let times = passage_seconds(&json);
+    assert_eq!(times[MISSED_INDEX], None);
+    let window = window_of(&json);
+    let last = parse_iso8601(&window.points.last().unwrap().time).unwrap();
+    assert!((last - times[MISSED_INDEX + 1].unwrap()).abs() <= 1.0, "{last} と {:?}", times[MISSED_INDEX + 1]);
+}
+
+#[test]
+fn the_shifted_run_loses_its_passages_beyond_the_estimate_and_finds_them_again_with_the_offset_dragged_back() {
+    let session = session();
+    let shifted = synth::synthesize(&shifted_runner(), &synth::frame());
+    let truth: Vec<f64> = kept(&session).iter().map(|control| shifted.punches.iter().find(|(code, _)| *code == control.code).unwrap().1).collect();
+    let automatic = judged_answer(&session, &sequenced(&session), &shifted.gpx);
+    assert_eq!(automatic["alignment"]["source"], json!(AlignmentSourceName::Estimated));
+    let off = passage_seconds(&automatic).iter().zip(&truth).any(|(time, truth)| time.is_none_or(|time| (time - truth).abs() > PASSAGE_TOLERANCE_S));
+    assert!(off, "自動のずれでは通過が取れないか時刻が外れる: {:?}", passage_seconds(&automatic));
+    assert!(!timed_legs(&automatic).is_empty());
+    let original = judged_answer(&session, &sequenced(&session), &gpx());
+    let (right_m, up_m) = (original["alignment"]["rightM"].as_f64().unwrap() - SHIFT_M.0, original["alignment"]["upM"].as_f64().unwrap() - SHIFT_M.1);
+    let dragged = judged_answer(&session, &with_offset(sequenced(&session), right_m, up_m), &shifted.gpx);
+    for ((time, original), truth) in passage_seconds(&dragged).iter().zip(passage_seconds(&original)).zip(&truth) {
+        let (time, original) = (time.unwrap(), original.unwrap());
+        assert!((time - original).abs() <= PASSAGE_TOLERANCE_S, "{time} と元の {original}");
+        assert!((time - truth).abs() <= PASSAGE_TOLERANCE_S, "{time} と本当の {truth}");
+    }
+}
+
+#[test]
+fn the_missed_run_misses_one_control_and_keeps_the_times_of_the_legs_away_from_it() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame());
+    assert!(missed.punches.iter().all(|(code, _)| *code != MISSED));
+    let json = judged_answer(&session, &sequenced(&session), &missed.gpx);
+    let sources: Vec<Value> = json["passages"].as_array().unwrap().iter().map(|p| p["source"].clone()).collect();
+    let expected_sources: Vec<Value> = (0..sources.len()).map(|index| json!(if index == MISSED_INDEX { "missing" } else { "detected" })).collect();
+    assert_eq!(sources, expected_sources);
+    assert!(json["passages"].as_array().unwrap().iter().all(|p| p["suspect"] == json!(false)));
+    assert_eq!(json["passages"][MISSED_INDEX]["code"], json!(MISSED));
+    let keys: Vec<String> = json["legs"].as_array().unwrap().iter().map(|leg| leg["legKey"].as_str().unwrap().to_string()).collect();
+    let untimed = [keys[MISSED_INDEX - 1].clone(), keys[MISSED_INDEX].clone()];
+    assert_eq!(timed_legs(&json), keys.iter().filter(|key| !untimed.contains(key)).cloned().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_passage_picked_at_the_closest_point_to_the_missed_control_leaves_the_other_passages_found_and_not_suspect() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame()).gpx;
+    let before = judged_answer(&session, &sequenced(&session), &missed);
+    let control = &before["passages"][MISSED_INDEX]["at"];
+    let control = MapPointView { x: control["x"].as_f64().unwrap(), y: control["y"].as_f64().unwrap() };
+    let window = window_of(&judged_answer(&session, &with_window(sequenced(&session), MISSED_INDEX), &missed));
+    let closest = (0..window.points.len()).min_by(|a, b| distance_mm(window.points[*a].at, control).total_cmp(&distance_mm(window.points[*b].at, control))).unwrap();
+    for point in &window.points[closest - PICK_NEIGHBOURS..=closest + PICK_NEIGHBOURS] {
+        let json = judged_answer(&session, &with_passage(sequenced(&session), MISSED_INDEX, &point.time), &missed);
+        let states: Vec<(Value, Value)> = json["passages"].as_array().unwrap().iter().map(|p| (p["source"].clone(), p["suspect"].clone())).collect();
+        let expected_states: Vec<(Value, Value)> = (0..states.len()).map(|index| (json!(if index == MISSED_INDEX { "manual" } else { "detected" }), json!(false))).collect();
+        assert_eq!(states, expected_states, "{} の通過を {} にしたとき", MISSED, point.time);
+        assert_eq!(timed_legs(&json), leg_keys_of(&json));
+    }
+}
+
+fn leg_keys_of(json: &Value) -> Vec<String> {
+    json["legs"].as_array().unwrap().iter().map(|leg| leg["legKey"].as_str().unwrap().to_string()).collect()
+}
+
+fn window_leg_keys_of(json: &Value, index: usize) -> Vec<String> {
+    json["passages"][index]["windowLegKeys"].as_array().unwrap().iter().map(|key| key.as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn the_passage_window_names_the_legs_before_and_after_and_the_judgment_names_them_before_the_window_is_asked() {
+    let session = session();
+    let json = judged_answer(&session, &sequenced(&session), &gpx());
+    let keys = leg_keys_of(&json);
+    let last = keys.len();
+    let expected = |index: usize| -> Vec<String> {
+        match index {
+            0 => vec![keys[0].clone()],
+            index if index == last => vec![keys[last - 1].clone()],
+            index => vec![keys[index - 1].clone(), keys[index].clone()],
+        }
+    };
+    for index in 0..=last {
+        assert_eq!(window_leg_keys_of(&json, index), expected(index), "{index} の通過");
+        let window = window_of(&judged_answer(&session, &with_window(sequenced(&session), index), &gpx()));
+        assert_eq!(window.leg_keys, expected(index), "{index} の窓");
+    }
+}
+
+#[test]
+fn the_passage_window_next_to_a_missing_passage_names_every_leg_it_reaches_across() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame()).gpx;
+    let json = judged_answer(&session, &with_window(sequenced(&session), MISSED_INDEX - 1), &missed);
+    let keys = leg_keys_of(&json);
+    let reached: Vec<String> = keys[MISSED_INDEX - 2..=MISSED_INDEX].to_vec();
+    assert_eq!(reached.len(), 3);
+    assert_eq!(window_of(&json).leg_keys, reached);
+    assert_eq!(window_leg_keys_of(&json, MISSED_INDEX - 1), reached);
+    assert_eq!(window_leg_keys_of(&json, MISSED_INDEX + 1), keys[MISSED_INDEX - 1..=MISSED_INDEX + 1].to_vec());
+    assert_eq!(window_leg_keys_of(&json, MISSED_INDEX), keys[MISSED_INDEX - 1..=MISSED_INDEX].to_vec());
+}
+
+fn offset_tracks_of(session: &TrackSession, request: &TrackJudgeRequest, gpx: &str, plan: Option<&str>) -> (omstr_wasm::track::AlignmentView, f64, Vec<omstr_wasm::track::OffsetTrackView>) {
+    match session.offset_tracks(request, gpx, plan) {
+        TrackOffsetAnswer::Tracks { alignment, metres_per_mm, legs } => (alignment, metres_per_mm, legs),
+        TrackOffsetAnswer::Problem { problem } => panic!("ずれを直す軌跡が出ない: {problem:?}"),
+    }
+}
+
+fn distance_mm(a: MapPointView, b: MapPointView) -> f64 {
+    (a.x - b.x).hypot(a.y - b.y)
+}
+
+const CUT_END_TOLERANCE_MM: f64 = 1.0;
+
+#[test]
+fn the_offset_tracks_run_from_the_closest_approach_to_each_control_in_order_for_the_planned_legs_only() {
+    let session = session();
+    let every = easiest_plan(&session, None);
+    let (judged_legs, _) = judged(&session, Some(kept(&session)), Some(&every));
+    let request = with_offset(sequenced(&session), 30.0, -20.0);
+    let (alignment, metres_per_mm, legs) = offset_tracks_of(&session, &request, &gpx(), Some(&every));
+    let automatic = judged_answer(&session, &sequenced(&session), &gpx());
+    assert_eq!(serde_json::to_value(alignment).unwrap(), automatic["alignment"]);
+    assert_eq!(metres_per_mm, automatic["metresPerMm"].as_f64().unwrap());
+    assert_eq!(legs.iter().map(|leg| leg.leg_key.clone()).collect::<Vec<_>>(), judged_legs.iter().map(|leg| leg.leg_key.clone()).collect::<Vec<_>>());
+    for (cut, judged) in legs.iter().zip(&judged_legs) {
+        assert_eq!((&cut.from, &cut.to), (&judged.from, &judged.to));
+        let (first, last) = (cut.track[0], *cut.track.last().unwrap());
+        assert!(distance_mm(first, judged.track[0]) <= CUT_END_TOLERANCE_MM, "{} の始まり {first:?} と {:?}", cut.leg_key, judged.track[0]);
+        assert!(distance_mm(last, *judged.track.last().unwrap()) <= CUT_END_TOLERANCE_MM, "{} の終わり {last:?} と {:?}", cut.leg_key, judged.track.last());
+    }
+    for pair in legs.windows(2) {
+        assert_eq!(pair[0].track.last(), pair[1].track.first(), "{} と {} は続く", pair[0].leg_key, pair[1].leg_key);
+    }
+    let one = easiest_plan(&session, Some(ONE_LEG));
+    let (_, _, only) = offset_tracks_of(&session, &sequenced(&session), &gpx(), Some(&one));
+    assert_eq!(only.iter().map(|leg| (leg.from.as_str(), leg.to.as_str())).collect::<Vec<_>>(), vec![ONE_LEG]);
+    assert_eq!(only[0].track, legs[0].track);
+    let (_, _, none) = offset_tracks_of(&session, &sequenced(&session), &gpx(), None);
+    assert!(none.is_empty());
+}
+
+#[test]
+fn the_far_shifted_run_loses_the_passages_of_the_planned_leg_but_still_gives_its_offset_track_and_dragging_it_back_finds_them() {
+    let session = session();
+    let far = synth::synthesize(&far_runner(), &synth::frame());
+    let plan = easiest_plan(&session, Some(ONE_LEG));
+    let judgment = serde_json::to_value(session.judgment(&sequenced(&session), &far.gpx, Some(&plan))).unwrap();
+    assert_eq!(judgment["kind"], json!("judged"));
+    assert!(timed_legs(&judgment).is_empty());
+    assert!(matches!(session.proposal(&TrackProposalRequest { course_id: COURSE.into(), run_name: RUN_NAME.into(), offset: None }, &far.gpx), TrackProposalAnswer::Proposed { .. }));
+    let (start, metres_per_mm, legs) = offset_tracks_of(&session, &sequenced(&session), &far.gpx, Some(&plan));
+    assert_eq!(start.source, AlignmentSourceName::None);
+    assert_eq!((start.right_m, start.up_m), (0.0, 0.0));
+    assert_eq!(legs.len(), 1);
+    assert!(legs[0].track.len() >= 2, "線を決めた区間の軌跡がある");
+    let original = judged_answer(&session, &sequenced(&session), &gpx());
+    let target = (original["alignment"]["rightM"].as_f64().unwrap() - FAR_SHIFT_M.0, original["alignment"]["upM"].as_f64().unwrap() - FAR_SHIFT_M.1);
+    let drag_mm = ((target.0 - start.right_m) / metres_per_mm, (target.1 - start.up_m) / metres_per_mm);
+    let dragged = with_offset(sequenced(&session), start.right_m + drag_mm.0 * metres_per_mm, start.up_m + drag_mm.1 * metres_per_mm);
+    let found = judged_answer(&session, &dragged, &far.gpx);
+    for (time, original) in passage_seconds(&found).iter().zip(passage_seconds(&original)) {
+        let (time, original) = (time.unwrap(), original.unwrap());
+        assert!((time - original).abs() <= PASSAGE_TOLERANCE_S, "{time} と元の {original}");
+    }
+}
+
+#[test]
+fn the_closest_approaches_keep_the_order_of_the_controls_even_when_a_later_control_is_passed_closer_earlier() {
+    let at = |x: f64, y: f64| omstr_track::track::Sample { time: 0.0, position: synth_xy(x, y), elevation: None, heart_rate: None, cadence: None };
+    let samples = [at(10.0, 0.0), at(5.0, 5.0), at(0.0, 0.0), at(10.0, 1.0)];
+    let controls = [synth_xy(0.0, 0.0), synth_xy(10.0, 0.0)];
+    assert_eq!(omstr_wasm::track::closest_in_order(&controls, &samples), vec![2, 3]);
+    assert_eq!(omstr_wasm::track::closest_in_order(&controls, &[]), Vec::<usize>::new());
+}
+
+
+fn proposal_with(session: &TrackSession, gpx: &str, offset: Option<OffsetView>) -> Vec<ProposedControlView> {
+    match session.proposal(&TrackProposalRequest { course_id: COURSE.into(), run_name: RUN_NAME.into(), offset }, gpx) {
+        TrackProposalAnswer::Proposed { controls, .. } => controls,
+        TrackProposalAnswer::Problem { problem } => panic!("並びの案が出ない: {problem:?}"),
+    }
+}
+
+fn proposal_matches(proposal: &[ProposedControlView], wanted: &[ProposedControlView]) -> bool {
+    proposal.len() == wanted.len()
+        && proposal.iter().zip(wanted).all(|(a, b)| {
+            a.code == b.code && a.how == b.how && a.elapsed_s.zip(b.elapsed_s).is_some_and(|(a, b)| (a - b).abs() <= PASSAGE_TOLERANCE_S)
+        })
+}
+
+#[test]
+fn the_proposal_of_the_shifted_run_with_the_offset_dragged_back_is_the_proposal_of_the_run_it_was_shifted_from() {
+    let session = session();
+    let shifted = synth::synthesize(&shifted_runner(), &synth::frame()).gpx;
+    let original = proposal_with(&session, &gpx(), None);
+    let automatic = proposal_with(&session, &shifted, None);
+    assert!(!proposal_matches(&automatic, &original), "自動のずれでは案の時刻が外れる: {automatic:?}");
+    let judged = judged_answer(&session, &sequenced(&session), &gpx());
+    let back = OffsetView { right_m: judged["alignment"]["rightM"].as_f64().unwrap() - SHIFT_M.0, up_m: judged["alignment"]["upM"].as_f64().unwrap() - SHIFT_M.1 };
+    let corrected = proposal_with(&session, &shifted, Some(back));
+    assert!(proposal_matches(&corrected, &original), "{corrected:?} と {original:?}");
+    for (a, b) in corrected.iter().zip(&original) {
+        assert!(distance_mm(a.at, b.at) <= 0.1, "{} の位置 {:?} と {:?}", a.code, a.at, b.at);
+    }
+    let request = json!({"courseId": COURSE, "runName": RUN_NAME, "offset": {"rightM": back.right_m, "upM": back.up_m}}).to_string();
+    let answer: Value = serde_json::from_str(&session.propose(&request, shifted.as_bytes())).unwrap();
+    let elapsed: Vec<Value> = answer["controls"].as_array().unwrap().iter().map(|control| control["elapsedS"].clone()).collect();
+    assert_eq!(elapsed, corrected.iter().map(|control| json!(control.elapsed_s)).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_sequenced_run_without_any_timed_leg_is_still_judged_with_its_passages_and_their_windows_to_correct() {
+    let session = session();
+    let far = synth::synthesize(&far_runner(), &synth::frame()).gpx;
+    assert_eq!(judgment_problem(&session, &far), TrackProblemKind::TooFewControls);
+    let json = judged_answer(&session, &sequenced(&session), &far);
+    let keys = leg_keys_of(&json);
+    assert_eq!(keys.len(), kept(&session).len() - 1);
+    assert!(timed_legs(&json).is_empty());
+    assert!(json["totalS"].is_null());
+    let passages = json["passages"].as_array().unwrap();
+    assert_eq!(passages.iter().map(|p| p["code"].as_str().unwrap().to_string()).collect::<Vec<_>>(), kept(&session).iter().map(|c| c.code.clone()).collect::<Vec<_>>());
+    let analysis = session.analysis(&sequenced(&session), &far, None).unwrap();
+    let found = &analysis.runs[0].as_ref().unwrap().detection.passages;
+    for (index, passage) in passages.iter().enumerate() {
+        assert_eq!(passage["source"] == json!("missing"), found[index].is_none(), "{index} の通過");
+        assert_eq!(window_leg_keys_of(&json, index), keys[omstr_wasm::track::window_legs(found, index)].to_vec(), "{index} の窓の区間");
+    }
+    let middle = MISSED_INDEX;
+    let window = window_of(&judged_answer(&session, &with_window(sequenced(&session), middle), &far));
+    assert_eq!(window.leg_keys, window_leg_keys_of(&json, middle));
+    assert!(window.points.len() >= 2, "通過を直す軌跡の点がある");
+    let picked = &window.points[window.points.len() / 2].time;
+    let fixed = judged_answer(&session, &with_passage(sequenced(&session), middle, picked), &far);
+    assert_eq!((fixed["passages"][middle]["source"].clone(), fixed["passages"][middle]["time"].clone()), (json!("manual"), json!(picked)));
+}
+
+#[test]
+fn the_offset_tracks_skip_a_planned_line_whose_from_or_to_differs_from_the_leg() {
+    let session = session();
+    let one: Value = serde_json::from_str(&easiest_plan(&session, Some(ONE_LEG))).unwrap();
+    let (_, _, matching) = offset_tracks_of(&session, &sequenced(&session), &gpx(), Some(&one.to_string()));
+    assert_eq!(matching.len(), 1);
+    let codes: Vec<String> = kept(&session).iter().map(|control| control.code.clone()).collect();
+    let other = &codes[codes.iter().position(|code| code == ONE_LEG.1).unwrap() + 1];
+    for (from, to) in [(ONE_LEG.0, other.as_str()), (other.as_str(), ONE_LEG.1)] {
+        let mut plan = one.clone();
+        plan["legs"][0]["from"] = json!(from);
+        plan["legs"][0]["to"] = json!(to);
+        let (_, _, legs) = offset_tracks_of(&session, &sequenced(&session), &gpx(), Some(&plan.to_string()));
+        assert!(legs.is_empty(), "{from}→{to} の線で {:?}", legs.iter().map(|leg| &leg.leg_key).collect::<Vec<_>>());
+    }
+}
+
+fn course_control_at(code: &str) -> MapPointView {
+    let cli = CliPath::of(&synth::event());
+    let report = analyze_on_map(&cli.course, Some(&cli.map), &[RunInput::new(RUN_NAME, gpx())], &settings()).unwrap().report();
+    let control = report.course.controls.iter().find(|control| control.code == code).expect("コースのコントロール");
+    MapPointView { x: control.at.map.x, y: control.at.map.y }
+}
+
+#[test]
+fn the_proposal_of_the_missed_run_puts_the_missed_control_in_course_order_marked_as_missed_at_the_control() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame()).gpx;
+    let original = proposal_with(&session, &gpx(), None);
+    let proposal = proposal_with(&session, &missed, None);
+    let summary = |controls: &[ProposedControlView]| controls.iter().map(|control| (control.code.clone(), control.how)).collect::<Vec<_>>();
+    let wanted: Vec<_> = original.iter().map(|control| (control.code.clone(), if control.code == MISSED { ProposedHowName::Missed } else { control.how })).collect();
+    assert_eq!(summary(&proposal), wanted);
+    let control = proposal.iter().find(|control| control.code == MISSED).unwrap();
+    assert_eq!((control.how_label.as_str(), control.maybe, control.elapsed_s, control.at), ("取れなかった", false, None, course_control_at(MISSED)));
+    assert_eq!(serde_json::to_value(&control.plan_control).unwrap(), json!({"code": MISSED, "map": null, "how": null}));
+    let answer: Value = serde_json::from_str(&session.propose(&json!({"courseId": COURSE, "runName": RUN_NAME}).to_string(), missed.as_bytes())).unwrap();
+    let missed_json = &answer["controls"][MISSED_INDEX];
+    assert_eq!((missed_json["code"].clone(), missed_json["how"].clone(), missed_json["elapsedS"].clone()), (json!(MISSED), json!("missed"), Value::Null));
+}
+
+#[test]
+fn the_proposal_of_the_missed_run_kept_as_it_is_judges_the_missed_control_as_a_missing_passage() {
+    let session = session();
+    let missed = synth::synthesize(&missed_runner(), &synth::frame()).gpx;
+    let sequence: Vec<PlanControlView> = proposal_with(&session, &missed, None).into_iter().filter(|control| control.code != REMOVED).map(|control| control.plan_control).collect();
+    assert_eq!(sequence, kept(&session));
+    let json = judged_answer(&session, &judge_request(Some(sequence)), &missed);
+    let passage = &json["passages"][MISSED_INDEX];
+    assert_eq!((passage["code"].clone(), passage["source"].clone(), passage["time"].clone()), (json!(MISSED), json!("missing"), Value::Null));
+    let untimed: Vec<String> = leg_keys_of(&json).into_iter().filter(|key| !timed_legs(&json).contains(key)).collect();
+    let codes: Vec<String> = kept(&session).iter().map(|control| control.code.clone()).collect();
+    assert_eq!(untimed, vec![format!("{}-{MISSED}", codes[MISSED_INDEX - 1]), format!("{MISSED}-{}", codes[MISSED_INDEX + 1])]);
+}
+
+#[test]
+fn a_proposal_still_needs_two_course_controls_passed_before_the_missed_ones_are_added() {
+    let session = session();
+    let mut one = stopping_runner();
+    let start = one.moves.iter().position(|step| matches!(step, synth::Move::Punch(_))).expect("スタートで出る");
+    one.moves.truncate(start + 1);
+    one.moves.push(synth::Move::To(synth_xy(-3000.0, -3000.0), 3.0));
+    let gpx = synth::synthesize(&one, &synth::frame()).gpx;
+    assert_eq!(proposal_problem(&session, &gpx), TrackProblemKind::TooFewControls);
+}
+
+fn entries(proposed: &[Option<&str>], course: &[&str]) -> Vec<ProposalEntry> {
+    with_missed_controls(proposed, &course.iter().map(|code| code.to_string()).collect::<Vec<_>>())
+}
+
+#[test]
+fn the_missed_course_controls_go_in_course_order_before_the_next_control_passed_and_keep_the_other_points_where_they_were() {
+    use ProposalEntry::{Missed, Proposed};
+    assert_eq!(
+        entries(&[Some("S"), None, Some("2"), None, Some("F")], &["S", "1", "2", "3", "F"]),
+        vec![Proposed(0), Proposed(1), Missed(1), Proposed(2), Proposed(3), Missed(3), Proposed(4)]
+    );
+    assert_eq!(entries(&[Some("1"), Some("2")], &["S", "1", "2", "F"]), vec![Missed(0), Proposed(0), Proposed(1), Missed(3)]);
+    assert_eq!(
+        entries(&[Some("S"), Some("3"), Some("1"), Some("2"), Some("F")], &["S", "1", "2", "3", "F"]),
+        vec![Proposed(0), Proposed(1), Proposed(2), Proposed(3), Missed(3), Proposed(4)]
+    );
+    assert_eq!(entries(&[Some("S"), Some("1"), Some("F")], &["S", "1", "2", "1", "F"]), vec![Proposed(0), Proposed(1), Missed(2), Missed(3), Proposed(2)]);
+    assert_eq!(entries(&[Some("S"), Some("1"), Some("F")], &["S", "1", "F"]), vec![Proposed(0), Proposed(1), Proposed(2)]);
 }

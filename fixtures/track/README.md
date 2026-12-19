@@ -38,6 +38,9 @@ cargo test -p omstr-wasm --test track_session
 |---|---|
 | `analysis/project.json` | `synth::event()` を `ProjectFormat` で書いた企画。下絵 `map`（OCAD）の地図は写さず、zip を組むときに `mapped/synthetic.ocd` を `maps/map.ocd` として入れる |
 | `analysis/run.gpx` | `synth::mapped_runners()` の 4 本目。コース `mapped` を走り、64 と 65 の間で 25 秒止まる |
-| `analysis/expected.json` | 並びの案の記号と出どころ（`known`・`stop` は `Report` の語）、外す点（`u1`）、外したあとの並び、区間ごとの候補の種類、1 区間（S2-61）だけと全区間を `easiest` で選んだときの区間の表・ミスの行・プラン待ちの並び |
+| `analysis/shifted.gpx` | `run.gpx` の走りを GPS のずれごと右に 70 m 平行移動したもの。自動のずれの推定（上限 40 m）では通過が外れ、手でずれを直すと戻る |
+| `analysis/far.gpx` | `run.gpx` の走りを GPS のずれごと下に 120 m 平行移動したもの。自動のずれは推定できず、通過が外れて S2-61 を含むどの区間にも区間タイムが出ない（判定が「コントロールの近くを 2 つ以上通っていない」になる）。並びの案は出るので走りとして足せ、ずれを直す場面で戻すと通過が戻る |
+| `analysis/missed.gpx` | `run.gpx` の走りで、63 の円（30 m）に入らずに 40 m 手前の (1700, 260) m で折れて 64 へ向かうもの。63 の通過が取れず、62→63 と 63→64 に区間タイムが無い。いちばん近い点を 63 の通過に直すと、ほかの通過は疑わしくならずに取れたまま |
+| `analysis/expected.json` | 並びの案の記号と出どころ（`known`・`stop` は `Report` の語）、外す点（`u1`）、外したあとの並び、区間ごとの候補の種類、1 区間（S2-61）だけと全区間を `easiest` で選んだときの区間の表・ミスの行・プラン待ちの並び。`runPassages` は `run.gpx` を外したあとの並びで判定したときの自動のずれと通過の時刻、`shifted`・`far`・`missed` は 3 つの走りの本当の通過時刻（並びの番号と ISO 8601）と、足した平行移動の量（m）・外したコントロールの記号と番号 |
 
 区間の表の `expectedS` はプランの見込み（プランの無い区間は最も走りやすいルートの見込み）、`delayS` は区間タイムとの差を 0.1 秒に丸めたもの。

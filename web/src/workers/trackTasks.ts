@@ -23,3 +23,7 @@ export function trackCandidates(input: TrackCandidatesWork): HeavyTaskResult<"tr
 export function judgeTrack(input: TrackJudgmentWork): HeavyTaskResult<"judgeTrack"> {
   return { output: withTrackSession(input, (session) => session.judge(input.request, input.gpx, input.plan ?? undefined)) };
 }
+
+export function offsetTracks(input: TrackJudgmentWork): HeavyTaskResult<"offsetTracks"> {
+  return { output: withTrackSession(input, (session) => session.offset_tracks_of(input.request, input.gpx, input.plan ?? undefined)) };
+}

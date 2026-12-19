@@ -13,7 +13,20 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | { [key:
 
 export type RunId = string;
 
-export type RunInfo = { runVersion: number; name: string; courseId: string; addedAt: string; sequence: JsonValue[] | null };
+export type RunOffset = { rightM: number; upM: number };
+
+export type RunPassage = { index: number; time: string };
+
+export type RunInfo = {
+  runVersion: number;
+  name: string;
+  courseId: string;
+  addedAt: string;
+  sequence: JsonValue[] | null;
+  offset: RunOffset | null;
+  passages: RunPassage[];
+  trackSeenLegs: string[];
+};
 
 export type StoredRun = { id: RunId; info: RunInfo };
 
@@ -36,13 +49,59 @@ function isJsonValue(value: unknown): value is JsonValue {
   return false;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function offsetOf(value: unknown): RunOffset | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value) || !isFiniteNumber(value.rightM) || !isFiniteNumber(value.upM)) return undefined;
+  return { rightM: value.rightM, upM: value.upM };
+}
+
+function passagesOf(value: unknown): RunPassage[] | undefined {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) return undefined;
+  const passages: RunPassage[] = [];
+  for (const passage of value) {
+    if (!isRecord(passage) || !Number.isInteger(passage.index) || (passage.index as number) < 0 || typeof passage.time !== "string") return undefined;
+    passages.push({ index: passage.index as number, time: passage.time });
+  }
+  return passages;
+}
+
+function trackSeenLegsOf(value: unknown): string[] | undefined {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || !value.every((legKey) => typeof legKey === "string")) return undefined;
+  return [...value];
+}
+
 export function runInfoOf(value: Record<string, unknown>): RunInfo | null {
   const { runVersion, name, courseId, addedAt, sequence } = value;
   if (runVersion !== RUN_VERSION) return null;
   if (typeof name !== "string" || typeof courseId !== "string" || typeof addedAt !== "string") return null;
   const checkedSequence = sequence === null ? null : Array.isArray(sequence) && sequence.every(isJsonValue) ? sequence : undefined;
   if (checkedSequence === undefined) return null;
-  return { runVersion, name, courseId, addedAt, sequence: checkedSequence };
+  const offset = offsetOf(value.offset);
+  const passages = passagesOf(value.passages);
+  const trackSeenLegs = trackSeenLegsOf(value.trackSeenLegs);
+  if (offset === undefined || passages === undefined || trackSeenLegs === undefined) return null;
+  return { runVersion, name, courseId, addedAt, sequence: checkedSequence, offset, passages, trackSeenLegs };
+}
+
+export function roundedOffset(offset: RunOffset): RunOffset {
+  const tenth = (metres: number) => Math.round(metres * 10) / 10;
+  return { rightM: tenth(offset.rightM), upM: tenth(offset.upM) };
+}
+
+function withPassage(passages: RunPassage[], index: number, time: string | null): RunPassage[] {
+  const others = passages.filter((passage) => passage.index !== index);
+  const changed = time === null ? others : [...others, { index, time }];
+  return changed.sort((a, b) => a.index - b.index);
 }
 
 const isNotFound = (error: unknown) => error instanceof DOMException && error.name === "NotFoundError";
@@ -74,7 +133,10 @@ async function readRunInfo(folder: FileSystemDirectoryHandle, id: RunId): Promis
   return info;
 }
 
-const runJson = (info: RunInfo) => `${JSON.stringify(info, null, 2)}\n`;
+function runJson({ offset, passages, trackSeenLegs, ...rest }: RunInfo): string {
+  const written = { ...rest, ...(offset === null ? {} : { offset }), ...(passages.length === 0 ? {} : { passages }), ...(trackSeenLegs.length === 0 ? {} : { trackSeenLegs }) };
+  return `${JSON.stringify(written, null, 2)}\n`;
+}
 
 export class ProjectRuns {
   constructor(
@@ -108,7 +170,7 @@ export class ProjectRuns {
         const runs = await project.getDirectoryHandle(RUNS_FOLDER, { create: true });
         const id = crypto.randomUUID();
         const folder = await runs.getDirectoryHandle(id, { create: true });
-        const info: RunInfo = { runVersion: RUN_VERSION, name: run.name, courseId: run.courseId, addedAt: new Date().toISOString(), sequence: null };
+        const info: RunInfo = { runVersion: RUN_VERSION, name: run.name, courseId: run.courseId, addedAt: new Date().toISOString(), sequence: null, offset: null, passages: [], trackSeenLegs: [] };
         try {
           await writeFile(folder, TRACK_FILE, run.gpx);
           await writeFile(folder, RUN_FILE, runJson(info));
@@ -138,10 +200,26 @@ export class ProjectRuns {
   }
 
   confirmSequence(id: RunId, sequence: JsonValue[]): Promise<StoredRun> {
+    return this.changeRun(id, (info) => ({ ...info, sequence, passages: [], trackSeenLegs: [] }));
+  }
+
+  setOffset(id: RunId, offset: RunOffset | null): Promise<StoredRun> {
+    return this.changeRun(id, (info) => ({ ...info, offset: offset === null ? null : roundedOffset(offset) }));
+  }
+
+  setPassage(id: RunId, index: number, time: string | null): Promise<StoredRun> {
+    return this.changeRun(id, (info) => ({ ...info, passages: withPassage(info.passages, index, time) }));
+  }
+
+  addTrackSeenLegs(id: RunId, legKeys: string[]): Promise<StoredRun> {
+    return this.changeRun(id, (info) => ({ ...info, trackSeenLegs: [...new Set([...info.trackSeenLegs, ...legKeys])] }));
+  }
+
+  private changeRun(id: RunId, change: (info: RunInfo) => RunInfo): Promise<StoredRun> {
     return withRunsLock(this.projectId, () =>
       this.store.inProjectFolder(this.projectId, async (project) => {
         const folder = await runFolder(project, id);
-        const info: RunInfo = { ...(await readRunInfo(folder, id)), sequence };
+        const info = change(await readRunInfo(folder, id));
         await writeFile(folder, RUN_FILE, runJson(info));
         return { id, info };
       }),

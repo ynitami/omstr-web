@@ -4,14 +4,21 @@ mod views;
 pub use shape::*;
 pub use views::*;
 
+use std::ops::Range;
+
 use omstr_model::event::{CourseID, Event, UnderlayKind};
 use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
 use omstr_track::candidates::CandidateKind;
 use omstr_track::judge::{MistakeDetail, MistakeKind};
 use omstr_track::plan::{with_sequence, PlacedHow, Plan, PlanControl, PlanHow, PlanLeg, PlanSegment, PlanShape, PlanWhen, PLAN_SCHEMA};
-use omstr_track::report::{MapMillimetres, PendingReasonReport, ProposedHowReport, Report};
-use omstr_track::{analyze_on_map, analyze_sequence, Analysis, AnalysisSettings, MapFeatures, PublishedCourse, RunInput};
+use omstr_track::analysis::RunAnalysis;
+use omstr_track::geo::Xy;
+use omstr_track::passage::Passage;
+use omstr_track::track::Sample;
+use omstr_track::report::{AlignmentSource, MapMillimetres, PassageSourceReport, PendingReasonReport, ProposedControlReport, ProposedHowReport, Report};
+use omstr_track::time::format_iso8601;
+use omstr_track::{analyze_on_map, analyze_sequence, Analysis, AnalysisSettings, MapFeatures, OffsetInput, PassageInput, PublishedCourse, RunInput};
 use wasm_bindgen::prelude::*;
 
 use crate::canvas::editor::to_json;
@@ -126,6 +133,70 @@ fn proposed_how(how: ProposedHowReport) -> (ProposedHowName, &'static str, Optio
         ProposedHowReport::Stop => (ProposedHowName::Stop, "止まった所", Some(PlacedHowName::Stop)),
         ProposedHowReport::Turn => (ProposedHowName::Turn, "向きを変えた所", Some(PlacedHowName::Placed)),
     }
+}
+
+fn proposed_control(control: &ProposedControlReport) -> ProposedControlView {
+    let (how, label, placed) = proposed_how(control.how);
+    let at = point(control.at.map);
+    ProposedControlView {
+        code: control.code.clone(),
+        how,
+        how_label: label.to_string(),
+        maybe: matches!(how, ProposedHowName::Stop | ProposedHowName::Turn),
+        at,
+        elapsed_s: Some(control.elapsed_s),
+        plan_control: PlanControlView { code: control.code.clone(), map: placed.map(|_| at), how: placed },
+    }
+}
+
+fn missed_control(code: &str, at: MapPointView) -> ProposedControlView {
+    ProposedControlView {
+        code: code.to_string(),
+        how: ProposedHowName::Missed,
+        how_label: "取れなかった".to_string(),
+        maybe: false,
+        at,
+        elapsed_s: None,
+        plan_control: PlanControlView { code: code.to_string(), map: None, how: None },
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProposalEntry {
+    Proposed(usize),
+    Missed(usize),
+}
+
+pub fn with_missed_controls(proposed: &[Option<&str>], course: &[String]) -> Vec<ProposalEntry> {
+    let (rows, columns) = (proposed.len(), course.len());
+    let mut longest = vec![vec![0usize; columns + 1]; rows + 1];
+    for row in (0..rows).rev() {
+        for column in (0..columns).rev() {
+            longest[row][column] = if proposed[row] == Some(course[column].as_str()) {
+                longest[row + 1][column + 1] + 1
+            } else {
+                longest[row + 1][column].max(longest[row][column + 1])
+            };
+        }
+    }
+    let mut entries = Vec::with_capacity(rows + columns);
+    let (mut row, mut column) = (0, 0);
+    while row < rows && column < columns {
+        if proposed[row] == Some(course[column].as_str()) && longest[row][column] == longest[row + 1][column + 1] + 1 {
+            entries.push(ProposalEntry::Proposed(row));
+            row += 1;
+            column += 1;
+        } else if longest[row + 1][column] >= longest[row][column + 1] {
+            entries.push(ProposalEntry::Proposed(row));
+            row += 1;
+        } else {
+            entries.push(ProposalEntry::Missed(column));
+            column += 1;
+        }
+    }
+    entries.extend((row..rows).map(ProposalEntry::Proposed));
+    entries.extend((column..columns).map(ProposalEntry::Missed));
+    entries
 }
 
 pub fn plan_control(view: &PlanControlView) -> PlanControl {
@@ -615,7 +686,8 @@ impl TrackSession {
 
     pub fn proposal_report(&self, request: &TrackProposalRequest, gpx: &str) -> Result<Report, TrackProblemView> {
         let course = self.course(&request.course_id).map_err(Problem::view)?;
-        let run = RunInput::new(request.run_name.clone(), gpx);
+        let mut run = RunInput::new(request.run_name.clone(), gpx);
+        run.offset = request.offset.map(offset_input);
         let analysis = analyze_sequence(&course, self.map_features(), &[run], &AnalysisSettings::default())
             .map_err(|error| Problem(TrackProblemKind::Failed, sentence(&error.to_string())).view())?;
         let report = analysis.report();
@@ -630,23 +702,21 @@ impl TrackSession {
             Ok(report) => report,
             Err(problem) => return TrackProposalAnswer::Problem { problem },
         };
-        let proposal = &report.runs[0].sequence_proposal;
+        let run = &report.runs[0];
+        let proposal = &run.sequence_proposal;
         if proposal.iter().filter(|control| control.how == ProposedHowReport::Known).count() < 2 {
             return TrackProposalAnswer::Problem { problem: too_few_controls() };
         }
-        let controls = proposal
-            .iter()
-            .map(|control| {
-                let (how, label, placed) = proposed_how(control.how);
-                let at = point(control.at.map);
-                ProposedControlView {
-                    code: control.code.clone(),
-                    how,
-                    how_label: label.to_string(),
-                    maybe: matches!(how, ProposedHowName::Stop | ProposedHowName::Turn),
-                    at,
-                    elapsed_s: control.elapsed_s,
-                    plan_control: PlanControlView { code: control.code.clone(), map: placed.map(|_| at), how: placed },
+        let course_codes: &[String] = report.course.variations.iter().find(|variation| variation.code == run.variation).map_or(&[], |variation| &variation.controls);
+        let proposed_codes: Vec<Option<&str>> =
+            proposal.iter().map(|control| (control.how == ProposedHowReport::Known).then_some(control.code.as_str())).collect();
+        let controls = with_missed_controls(&proposed_codes, course_codes)
+            .into_iter()
+            .filter_map(|entry| match entry {
+                ProposalEntry::Proposed(index) => Some(proposed_control(&proposal[index])),
+                ProposalEntry::Missed(index) => {
+                    let code = &course_codes[index];
+                    report.course.controls.iter().find(|control| &control.code == code).map(|control| missed_control(code, point(control.at.map)))
                 }
             })
             .collect();
@@ -743,6 +813,8 @@ impl TrackSession {
     pub fn analysis(&self, request: &TrackJudgeRequest, gpx: &str, plan_json: Option<&str>) -> Result<Analysis, TrackProblemView> {
         let course = self.course(&request.course_id).map_err(Problem::view)?;
         let mut run = RunInput::new(request.run_name.clone(), gpx);
+        run.offset = request.offset.map(offset_input);
+        run.passages = request.passages.iter().map(|passage| PassageInput { index: passage.index, time: passage.time.clone() }).collect();
         if let Some(sequence) = &request.sequence {
             let (_, _, sequence) = self.sequenced_course(&request.course_id, sequence).map_err(Problem::view)?;
             let legs = match plan_json {
@@ -765,18 +837,53 @@ impl TrackSession {
 
     pub fn judgment(&self, request: &TrackJudgeRequest, gpx: &str, plan_json: Option<&str>) -> TrackJudgmentAnswer {
         match self.analysis(request, gpx, plan_json) {
-            Ok(analysis) => self.judged(&analysis),
+            Ok(analysis) => self.judged(&analysis, request.sequence.is_some(), request.passage_window),
             Err(problem) => TrackJudgmentAnswer::Problem { problem },
         }
     }
 
-    fn judged(&self, analysis: &Analysis) -> TrackJudgmentAnswer {
+    pub fn offset_tracks(&self, request: &TrackJudgeRequest, gpx: &str, plan_json: Option<&str>) -> TrackOffsetAnswer {
+        let automatic = TrackJudgeRequest { offset: None, passage_window: None, ..request.clone() };
+        let analysis = match self.analysis(&automatic, gpx, plan_json) {
+            Ok(analysis) => analysis,
+            Err(problem) => return TrackOffsetAnswer::Problem { problem },
+        };
+        let Some(Ok(run)) = analysis.runs.first() else {
+            return TrackOffsetAnswer::Problem { problem: Problem(TrackProblemKind::Failed, "走りを分析できませんでした。".to_string()).view() };
+        };
+        let alignment = analysis.report().runs[0].alignment.clone();
+        let course = &analysis.course;
+        let sequence = &course.variations[run.variation].sequence;
+        let controls: Vec<Xy> = sequence.iter().map(|control| analysis.frame.from_paper(course.controls[*control].map.point())).collect();
+        let picked = closest_in_order(&controls, &run.track.samples);
+        let plan_legs: &[PlanLeg] = run.plan.as_ref().map(|state| state.plan.legs.as_slice()).unwrap_or_default();
+        let keys = analysis.leg_keys(run);
+        let legs = sequence
+            .windows(2)
+            .enumerate()
+            .filter_map(|(index, pair)| {
+                let (from, to) = (&course.controls[pair[0]].code, &course.controls[pair[1]].code);
+                plan_legs.iter().any(|leg| &leg.from == from && &leg.to == to).then(|| {
+                    let (start, end) = (picked[index], picked[index + 1]);
+                    let track = if start < end { run.track.samples[start..=end].iter().map(|sample| paper_view(&analysis, sample.position)).collect() } else { Vec::new() };
+                    OffsetTrackView { leg_key: keys[index].clone(), from: from.clone(), to: to.clone(), track }
+                })
+            })
+            .collect();
+        TrackOffsetAnswer::Tracks {
+            alignment: AlignmentView { source: alignment_source(alignment.source), right_m: alignment.right_m, up_m: alignment.up_m },
+            metres_per_mm: analysis.frame.metres_per_millimetre(),
+            legs,
+        }
+    }
+
+    fn judged(&self, analysis: &Analysis, sequenced: bool, window: Option<usize>) -> TrackJudgmentAnswer {
         let report = analysis.report();
         let Some(Ok(run)) = analysis.runs.first() else {
             return TrackJudgmentAnswer::Problem { problem: Problem(TrackProblemKind::Failed, "走りを分析できませんでした。".to_string()).view() };
         };
         let run_report = &report.runs[0];
-        if run_report.legs.iter().all(|leg| leg.summary.is_none()) {
+        if !sequenced && run_report.legs.iter().all(|leg| leg.summary.is_none()) {
             return TrackJudgmentAnswer::Problem { problem: too_few_controls() };
         }
         let series = analysis.series(run);
@@ -866,6 +973,20 @@ impl TrackSession {
                 }
             })
             .collect();
+        let leg_keys: Vec<String> = run_report.legs.iter().map(|leg| leg.leg_key.clone()).collect();
+        let passages = run_report
+            .passages
+            .iter()
+            .map(|passage| PassageView {
+                index: passage.index,
+                code: passage.code.clone(),
+                at: at(passage.index),
+                time: passage.time.clone(),
+                source: passage_source(passage.source),
+                suspect: passage.suspect,
+                window_leg_keys: leg_keys[window_legs(&run.detection.passages, passage.index)].to_vec(),
+            })
+            .collect();
         TrackJudgmentAnswer::Judged {
             map: self.map_view(),
             total_s: run_report.total_s,
@@ -873,8 +994,96 @@ impl TrackSession {
             mistakes,
             pending,
             warnings: run_report.plan.as_ref().map(|plan| plan.warnings.clone()).unwrap_or_default(),
+            alignment: AlignmentView { source: alignment_source(run_report.alignment.source), right_m: run_report.alignment.right_m, up_m: run_report.alignment.up_m },
+            metres_per_mm: analysis.frame.metres_per_millimetre(),
+            passages,
+            passage_window: window.and_then(|index| passage_window(analysis, run, index, &leg_keys)).map(Box::new),
         }
     }
+}
+
+fn offset_input(offset: OffsetView) -> OffsetInput {
+    OffsetInput { right_m: offset.right_m, up_m: offset.up_m }
+}
+
+fn alignment_source(source: AlignmentSource) -> AlignmentSourceName {
+    match source {
+        AlignmentSource::Estimated => AlignmentSourceName::Estimated,
+        AlignmentSource::Manual => AlignmentSourceName::Manual,
+        AlignmentSource::None => AlignmentSourceName::None,
+    }
+}
+
+fn passage_source(source: PassageSourceReport) -> PassageSourceName {
+    match source {
+        PassageSourceReport::Detected => PassageSourceName::Detected,
+        PassageSourceReport::Manual => PassageSourceName::Manual,
+        PassageSourceReport::Missing => PassageSourceName::Missing,
+    }
+}
+
+fn paper_view(analysis: &Analysis, position: Xy) -> MapPointView {
+    let paper = analysis.frame.to_paper(position);
+    MapPointView { x: hundredths(paper.x), y: hundredths(paper.y) }
+}
+
+fn found_around(passages: &[Option<Passage>], index: usize) -> (Option<usize>, Option<usize>) {
+    let before = passages[..index].iter().rposition(Option::is_some);
+    let after = passages[index + 1..].iter().position(Option::is_some).map(|ahead| index + 1 + ahead);
+    (before, after)
+}
+
+pub fn window_legs(passages: &[Option<Passage>], index: usize) -> Range<usize> {
+    let (before, after) = found_around(passages, index);
+    before.unwrap_or(0)..after.unwrap_or(passages.len().saturating_sub(1))
+}
+
+pub fn passage_window(analysis: &Analysis, run: &RunAnalysis, index: usize, leg_keys: &[String]) -> Option<PassageWindowView> {
+    let passages = &run.detection.passages;
+    if index >= passages.len() {
+        return None;
+    }
+    let samples = &run.track.samples;
+    let (first, last) = (samples.first()?.time, samples.last()?.time);
+    let (before, after) = found_around(passages, index);
+    let time_of = |found: Option<usize>| found.and_then(|position| passages[position]).map(|passage| passage.time);
+    let (from, to) = (time_of(before).unwrap_or(first), time_of(after).unwrap_or(last));
+    let points = samples
+        .iter()
+        .filter(|sample| sample.time >= from && sample.time <= to)
+        .map(|sample| TimedPointView { at: paper_view(analysis, sample.position), time: format_iso8601(sample.time) })
+        .collect();
+    Some(PassageWindowView { index, leg_keys: leg_keys[window_legs(passages, index)].to_vec(), points })
+}
+
+pub fn closest_in_order(controls: &[Xy], samples: &[Sample]) -> Vec<usize> {
+    if samples.is_empty() {
+        return Vec::new();
+    }
+    let mut reached: Vec<f64> = vec![0.0; samples.len()];
+    let mut choices: Vec<Vec<usize>> = Vec::with_capacity(controls.len());
+    for control in controls {
+        let mut best_cost = f64::INFINITY;
+        let mut best_at = 0;
+        let mut chosen = Vec::with_capacity(samples.len());
+        for (index, sample) in samples.iter().enumerate() {
+            let cost = reached[index] + sample.position.distance(*control);
+            if cost < best_cost {
+                best_cost = cost;
+                best_at = index;
+            }
+            reached[index] = best_cost;
+            chosen.push(best_at);
+        }
+        choices.push(chosen);
+    }
+    let mut at = samples.len() - 1;
+    let mut picked = vec![0; controls.len()];
+    for (position, chosen) in choices.iter().enumerate().rev() {
+        at = chosen[at];
+        picked[position] = at;
+    }
+    picked
 }
 
 #[wasm_bindgen]
@@ -916,6 +1125,14 @@ impl TrackSession {
         let answer = match parse_request::<TrackJudgeRequest>(request) {
             Ok(request) => self.judgment(&request, &String::from_utf8_lossy(gpx), plan_json.as_deref()),
             Err(problem) => TrackJudgmentAnswer::Problem { problem: problem.view() },
+        };
+        to_json(&answer)
+    }
+
+    pub fn offset_tracks_of(&self, request: &str, gpx: &[u8], plan_json: Option<String>) -> String {
+        let answer = match parse_request::<TrackJudgeRequest>(request) {
+            Ok(request) => self.offset_tracks(&request, &String::from_utf8_lossy(gpx), plan_json.as_deref()),
+            Err(problem) => TrackOffsetAnswer::Problem { problem: problem.view() },
         };
         to_json(&answer)
     }

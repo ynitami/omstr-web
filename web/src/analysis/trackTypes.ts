@@ -18,9 +18,9 @@ export type PlacedHowName = "stop" | "placed";
 
 export type PlanControlJson = { code: string, map: MapPointJson | null, how: PlacedHowName | null, };
 
-export type ProposedHowName = "course" | "mapSymbol" | "otherCourse" | "stop" | "turn";
+export type ProposedHowName = "course" | "mapSymbol" | "otherCourse" | "stop" | "turn" | "missed";
 
-export type ProposedControlJson = { code: string, how: ProposedHowName, howLabel: string, maybe: boolean, at: MapPointJson, elapsedS: number, planControl: PlanControlJson, };
+export type ProposedControlJson = { code: string, how: ProposedHowName, howLabel: string, maybe: boolean, at: MapPointJson, elapsedS: number | null, planControl: PlanControlJson, };
 
 export type TrackProposalAnswerJson = { "kind": "proposed", map: TrackMapJson, controls: Array<ProposedControlJson>, } | { "kind": "problem", problem: TrackProblemJson, };
 
@@ -44,15 +44,35 @@ export type MistakeJson = { legKey: string, kind: MistakeKindName, kindLabel: st
 
 export type PendingLegJson = { legKey: string, from: string, to: string, reason: PendingReasonName, reasonLabel: string, timeS: number, expectedS: number | null, delayS: number | null, };
 
-export type TrackJudgmentAnswerJson = { "kind": "judged", map: TrackMapJson, totalS: number | null, legs: Array<JudgedLegJson>, mistakes: Array<MistakeJson>, pending: Array<PendingLegJson>, warnings: Array<string>, } | { "kind": "problem", problem: TrackProblemJson, };
+export type AlignmentSourceName = "estimated" | "manual" | "none";
+
+export type AlignmentJson = { source: AlignmentSourceName, rightM: number, upM: number, };
+
+export type PassageSourceName = "detected" | "manual" | "missing";
+
+export type PassageJson = { index: number, code: string, at: MapPointJson, time: string | null, source: PassageSourceName, suspect: boolean, windowLegKeys: Array<string>, };
+
+export type TimedPointJson = { at: MapPointJson, time: string, };
+
+export type PassageWindowJson = { index: number, legKeys: Array<string>, points: Array<TimedPointJson>, };
+
+export type OffsetTrackJson = { legKey: string, from: string, to: string, track: Array<MapPointJson>, };
+
+export type TrackOffsetAnswerJson = { "kind": "tracks", alignment: AlignmentJson, metresPerMm: number, legs: Array<OffsetTrackJson>, } | { "kind": "problem", problem: TrackProblemJson, };
+
+export type TrackJudgmentAnswerJson = { "kind": "judged", map: TrackMapJson, totalS: number | null, legs: Array<JudgedLegJson>, mistakes: Array<MistakeJson>, pending: Array<PendingLegJson>, warnings: Array<string>, alignment: AlignmentJson, metresPerMm: number, passages: Array<PassageJson>, passageWindow: PassageWindowJson | null, } | { "kind": "problem", problem: TrackProblemJson, };
 
 export type TrackPlanAnswerJson = { "kind": "chosen", planJson: string, } | { "kind": "problem", problem: TrackProblemJson, };
 
-export type TrackProposalRequestJson = { courseId: string, runName: string, };
+export type TrackProposalRequestJson = { courseId: string, runName: string, offset: OffsetJson | null, };
 
 export type TrackCandidatesRequestJson = { courseId: string, sequence: Array<PlanControlJson> | null, };
 
-export type TrackJudgeRequestJson = { courseId: string, runName: string, sequence: Array<PlanControlJson> | null, };
+export type TrackJudgeRequestJson = { courseId: string, runName: string, sequence: Array<PlanControlJson> | null, offset: OffsetJson | null, passages: Array<PassageFixJson>, passageWindow: number | null, };
+
+export type OffsetJson = { rightM: number, upM: number, };
+
+export type PassageFixJson = { index: number, time: string, };
 
 export type TrackChoiceRequestJson = { from: string, to: string, candidate: CandidateKindName, points: Array<MapPointJson>, trackSeen: boolean, };
 

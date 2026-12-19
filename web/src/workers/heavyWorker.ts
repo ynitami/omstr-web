@@ -2,7 +2,7 @@ import init, { build_underlay_scene, CheckUnderlays, core_version } from "../pkg
 import { openUnderlay } from "./underlayRaster";
 import { alignMapScale, readArchive, readSwiftProject, writeArchive } from "./projectFiles";
 import { writeCoursePdf } from "./coursePdf";
-import { judgeTrack, proposeTrackSequence, trackCandidates } from "./trackTasks";
+import { judgeTrack, offsetTracks, proposeTrackSequence, trackCandidates } from "./trackTasks";
 import type { BuiltUnderlayScene, EveryCourseReport, EveryCourseRequest, HeavyRequest, HeavyResponse, HeavyTaskName, HeavyTaskResult, HeavyTasks, RectFields, UnderlaySceneRequest } from "../heavy/protocol";
 
 type TaskTable = { [K in HeavyTaskName]: (input: HeavyTasks[K]["input"]) => HeavyTaskResult<K> | Promise<HeavyTaskResult<K>> };
@@ -59,6 +59,7 @@ const tasks: TaskTable = {
   proposeTrackSequence,
   trackCandidates,
   judgeTrack,
+  offsetTracks,
   writeCoursePdf,
 };
 
