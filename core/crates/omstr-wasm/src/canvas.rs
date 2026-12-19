@@ -17,7 +17,7 @@ use omstr_export::canvas_tags::{map_window_tags, split_tags, BundledTagFont};
 use omstr_edit::map_press::Gesture;
 use omstr_export::canvas_overlay::{canvas_overlay, FillRule, MovedGapEnd, OverlayInputs, OverlayItem, OverlayPart, OverlayStroke, Rgba, HIGHLIGHT, PRINT_AREA_BORDER, PRINT_AREA_DASH};
 use omstr_export::paper_notice_tags::paper_notice_tags;
-use omstr_edit::sheet_notices::{sheet_notices, SheetNotice, SheetNoticeContext};
+use omstr_edit::sheet_notices::{sheet_notices_with, SheetNotice, SheetNoticeContext};
 use omstr_model::sheet::{SheetID, SheetWindowID};
 use omstr_model::sheet_title::TitleMeasures;
 use omstr_model::symbology::CourseSymbolCatalog;
@@ -44,6 +44,16 @@ use wasm_bindgen::JsCast;
 use crate::canvas_scenes::{area_triangles, hidden_kind_name, whole_scene_name};
 use crate::dock::DockChoices;
 
+macro_rules! sheet_context {
+    ($session:expr) => {
+        omstr_edit::sheet_notices::SheetNoticeContext {
+            library: &$session.fonts,
+            measures: &omstr_model::sheet_title::TitleMeasures::BUNDLED,
+            catalog: omstr_model::symbology::CourseSymbolCatalog::isom2017_2(),
+        }
+    };
+}
+
 pub mod card;
 pub mod course_pages;
 pub mod custom_page;
@@ -59,6 +69,9 @@ pub mod white_page;
 pub mod map_symbols_page;
 pub mod map_scale;
 pub mod north_lines_page;
+pub mod print_area_page;
+pub mod sheets_page;
+pub mod splits_page;
 mod overlay_json;
 mod probe;
 pub mod status;
@@ -351,7 +364,7 @@ impl CanvasSession {
 
     fn sheet_notices(&self) -> Vec<SheetNotice> {
         let context = SheetNoticeContext { library: &self.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
-        sheet_notices(self.state.event(), None, &context)
+        sheet_notices_with(self.state.event(), Some(&self.underlay_north_line_symbols()), &context, &|sheet| self.state.window_layouts(sheet))
     }
 
     pub(crate) fn hit_report(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
@@ -636,7 +649,7 @@ impl CanvasSession {
         let glyphs = |missing| JsError::new(&format!("字形の無い字: {missing:?}"));
         let custom = custom_painting(&self.state, &self.fonts);
         let hover = match hover_at.as_slice() {
-            [x, y] => {
+            [x, y] if !self.state.is_paper() => {
                 let measure = BundledTagFont(&self.fonts);
                 let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
                 hover_target(&mut self.state, &sources, MapPoint::new(*x, *y), 4.0 / points_per_mm).map_err(glyphs)?

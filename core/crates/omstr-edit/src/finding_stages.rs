@@ -58,8 +58,7 @@ pub fn stage_of_split_kind(kind: SplitNoticeKind) -> Stage {
 
 pub fn stage_of_paper_kind(kind: PaperNoticeKind) -> Stage {
     match kind {
-        PaperNoticeKind::CourseDoesNotFitA3 => Stage::Output,
-        PaperNoticeKind::PrintAreaDoesNotFitA3 => Stage::Output,
+        PaperNoticeKind::CourseDoesNotFitPaper => Stage::Output,
     }
 }
 

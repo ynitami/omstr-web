@@ -87,9 +87,9 @@
       .paper-map-dialog .paper-map-title { font-weight: 700; }
       .paper-map-dialog input { width: 96px; }
       .paper-map-dialog .button-row { display: flex; justify-content: flex-end; gap: 8px; }
-      .info { position: relative; display: inline-flex; }
+      .info { display: inline-flex; }
       .info-button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 12px; }
-      .info-note { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: 260px; max-width: calc(100vw - 16px); padding: 12px; background: var(--background); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); font-size: 13px; color: var(--text); }
+      .info-note { position: absolute; left: 8px; right: 8px; margin-top: 22px; z-index: 6; pointer-events: none; box-sizing: border-box; padding: 12px; background: var(--background); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); font-size: 13px; color: var(--text); }
       .caption-note { font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
       .control-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
       .control-list-header, .control-row-line { display: flex; align-items: center; gap: 4px; padding: 0 4px; min-width: 0; }
@@ -247,6 +247,36 @@
       .class-rows, .assignment-table { display: flex; flex-direction: column; gap: 4px; }
       .class-row-line input[type=text] { flex: 1; min-width: 0; }
       .class-opener { padding: 0 4px; border: 0; background: none; color: inherit; }
+      .sheet-row { display: flex; flex-direction: column; gap: 6px; }
+      .sheet-row-line { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+      .sheet-row-button { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 2px 0; border: 0; background: none; color: inherit; text-align: left; }
+      .sheet-row[data-open="true"] .sheet-row-name { font-weight: 600; }
+      .sheet-row-button .muted, .window-row .muted, .window-north-line-notice .muted { font-size: 12px; color: var(--muted); }
+      .notice-tag { font-size: 12px; font-weight: 600; color: var(--notice); }
+      .window-list { display: flex; flex-direction: column; max-height: 216px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+      .window-row { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; text-align: left; font-variant-numeric: tabular-nums; }
+      .window-row:last-child { border-bottom: 0; }
+      .window-row[aria-selected="true"] { background: rgb(10 132 255 / 0.15); }
+      .window-row-number { width: 18px; text-align: right; flex: none; }
+      .window-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .window-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .window-north-line-notice { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--notice); border-radius: 6px; }
+      .window-north-line-notice p { margin: 0; font-size: 12px; }
+      .window-north-line-notice .notice-title { color: var(--notice); }
+      .sheet-notice { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; font-size: 12px; }
+      .segmented-pair { display: flex; gap: 6px; flex-wrap: wrap; }
+      .split-range-tag { display: inline-block; padding: 1px 6px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 600; }
+      .split-range-head { display: flex; gap: 6px; align-items: baseline; }
+      .split-range-head .length { margin-left: auto; color: var(--muted, #666); font-size: 11px; }
+      .split-targets { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; padding-left: 4px; }
+      .split-targets .label { color: var(--muted, #666); }
+      .split-targets .unplaced { font-weight: 700; }
+      .split-range hr { border: 0; border-top: 1px solid; opacity: 0.6; }
+      .split-choice { display: flex; flex-direction: column; gap: 2px; }
+      .split-choice button[aria-pressed="true"] { font-weight: 600; }
+      .split-divider { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; }
+      .split-divider::after { content: ""; flex: 1; height: 2px; background: currentColor; }
+      .card-split { padding: 6px 8px; border-radius: 6px; }
       .assignment-text { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
       .assignment-refusal { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 16px; padding-top: 1px; padding-bottom: 1px; }
       .row-menu-caption { font-size: 11px; padding: 2px 4px; }
@@ -258,7 +288,7 @@
       .page-header h2 { margin: 0; font-size: 15px; line-height: 44px; }
       .page-header .page-actions { margin-left: auto; align-self: center; }
       .page-header .reach { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .page-scroll { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+      .page-scroll { position: relative; flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
       .message { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 6px; border: 1px solid #d4d4d8; background: #f2f2f4; color: rgb(0 0 0 / 0.88); font-size: 12px; }
       .message[data-kind="failure"] { border-color: #f2b8b8; background: #fdecec; }
       .message p { margin: 0; flex: 1; }
@@ -347,6 +377,16 @@
         <button type="button" data-testid="toggle-outline" title="目次を隠す・出す（⌃⌘S）">目次を隠す</button>
         <span class="spacer"></span>
         <span class="badge" data-testid="read-only" hidden>読むだけ</span>
+        <details class="row-menu export-menu" data-testid="export-menu">
+          <summary data-testid="export-menu-open">書き出す ▾</summary>
+          <div class="row-menu-items" role="menu">
+            <button type="button" role="menuitem" data-testid="export-course-pdf">このコースを PDF に書き出す…（⌘E）</button>
+            <button type="button" role="menuitem" data-testid="export-every-course-pdf">全コースを PDF に書き出す…（⇧⌘E）</button>
+            <button type="button" role="menuitem" data-testid="export-sheet-pdf">開いている紙を PDF に書き出す…</button>
+            <button type="button" role="menuitem" data-testid="export-every-sheet-pdf">すべての紙を PDF に書き出す（zip）…</button>
+            <button type="button" role="menuitem" data-testid="export-descriptions-pdf">定義表を PDF に書き出す…</button>
+          </div>
+        </details>
         <details class="row-menu save-menu" data-testid="save-menu">
           <summary data-testid="save-menu-open" aria-label="保存のメニュー"><span data-testid="save-state">保存済み</span> ▾</summary>
           <div class="row-menu-items" role="menu">

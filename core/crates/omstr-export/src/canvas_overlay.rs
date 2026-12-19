@@ -4,7 +4,8 @@ use omstr_edit::map_press::MapCard;
 use omstr_edit::picking::{CourseView, Selection};
 use omstr_edit::press_rules::Stage;
 use omstr_edit::tool::Tool;
-use omstr_edit::document_state::map_windows::{map_point, paper_per_map_of};
+use omstr_edit::document_state::canvas_marks::map_from_paper;
+use omstr_edit::document_state::map_windows::{edge_handles, map_point, paper_per_map_of, symbol_outline};
 use omstr_model::course_layout::LayoutShape;
 use omstr_model::course_mask::MaskShape;
 use omstr_model::custom_objects::CustomGeometry;
@@ -17,10 +18,13 @@ use omstr_text::{BundledFace, FontLibrary, LineLayout};
 use omstr_edit::sheet_notices::SheetNotice;
 use omstr_model::sheet_layout::SheetGeometry;
 use omstr_model::sheet_title::TitleMeasures;
-use omstr_model::symbology::CourseSymbolCatalog;
 
 use crate::canvas_hits::print_frame;
-use crate::paper_notice_tags::paper_notice_tags;
+use crate::paper_notice_tags::{paper_notice_tags, tag_rect, PaperCanvas, SelectedWindowMarks};
+use omstr_edit::document_state::paper_press::DIAL_RADIUS_POINTS;
+use omstr_model::sheet::PrintSheet;
+use omstr_model::sheet_layout::{SheetWindowLayout, WindowOutline};
+use omstr_model::sheet_title::SheetTitle;
 use crate::canvas_tags::{map_window_tags, split_tags, BundledTagFont, MissingGlyphs, SPLIT_TAG_DOT_POINTS, TAG_FONT_POINTS};
 use crate::core_graphics_rect::intersects;
 use crate::custom_painting::CustomObjectPainting;
@@ -74,6 +78,7 @@ pub const PRINT_AREA_DASH: [f64; 2] = [6.0, 4.0];
 pub const ANCHOR_MARK: Rgba = SYSTEM_BLUE.with_alpha(0.45);
 pub const MAP_WINDOW_COLOR: Rgba = Rgba::bytes(0x3A, 0x3A, 0x40);
 pub const SELECTED_WINDOW_COLOR: Rgba = SYSTEM_BLUE;
+pub const MANUAL_WINDOW_SYMBOLS: Rgba = Rgba::new(0.5, 0.5, 0.5, 1.0);
 pub const SPLIT_RANGE_COLORS: [Rgba; 4] = [Rgba::bytes(0x0E, 0x74, 0x90), Rgba::bytes(0xBE, 0x18, 0x5D), Rgba::bytes(0x47, 0x55, 0x69), Rgba::bytes(0x43, 0x38, 0xCA)];
 pub const MASK_SECTION_OUTLINE: Rgba = SYSTEM_BLUE;
 pub const MASK_ROW_RING_DASH: [f64; 2] = [5.0, 3.0];
@@ -245,19 +250,8 @@ fn map_path_of(shape: &MaskShape) -> Path {
 }
 
 pub fn print_area_title(state: &DocumentState) -> Option<String> {
-    let course = state.course()?;
     state.view().layout.as_ref()?;
-    let page = state.print_page(course)?;
-    let kind = if course.print_area.is_none() { "印刷範囲（自動）" } else { "印刷範囲" };
-    let (width, height) = page.paper.millimetres();
-    let paper = if (width, height) == (210.0, 297.0) {
-        "A4 縦".to_string()
-    } else if (width, height) == (297.0, 210.0) {
-        "A4 横".to_string()
-    } else {
-        format!("{}×{} mm（A4 に入らない）", width.round() as i64, height.round() as i64)
-    };
-    Some(format!("{kind}・{paper}・1:{}", course.print_scale))
+    state.paper_frame().map(|frame| frame.paper.title())
 }
 
 struct Overlay<'a> {
@@ -434,13 +428,8 @@ impl<'a> Overlay<'a> {
     }
 
     fn print_preview(&mut self) -> Result<(), MissingGlyphs> {
-        let Some(course) = self.state.course() else { return Ok(()) };
         let Some(frame) = print_frame(self.state) else { return Ok(()) };
-        let Some(page) = self.state.print_page(course) else { return Ok(()) };
-        let mut shade = vec![OverlayPart::Map(rect_path(self.inputs.viewport))];
-        if let Some(printed) = page.printed_area {
-            shade.push(OverlayPart::Map(rect_path(printed)));
-        }
+        let shade = vec![OverlayPart::Map(rect_path(self.inputs.viewport)), OverlayPart::Map(rect_path(frame))];
         self.push(item("print-shade", shade, Some((OUTSIDE_PRINT_AREA, FillRule::EvenOdd)), None));
         self.push(item("print-frame", vec![OverlayPart::Map(rect_path(frame))], None, dashed(PRINT_AREA_BORDER, 1.5, &PRINT_AREA_DASH)));
         let title = print_area_title(self.state).unwrap_or_default();
@@ -481,6 +470,23 @@ impl<'a> Overlay<'a> {
             self.tag("window-tag", &tag.text, &tag.rect, tint, 4.0)?;
         }
         Ok(())
+    }
+
+    fn manual_window_handles(&mut self) {
+        const EDGE_HANDLE_RADIUS: f64 = 5.0;
+        const CROSS_ARM: f64 = 5.0;
+        let Some(mark) = self.state.shown_map_windows().into_iter().find(|mark| mark.selected && mark.is_manual()) else { return };
+        if let Some(symbols) = symbol_outline(&mark.layout) {
+            let path = symbols.path().transformed(&map_from_paper(&mark.layout));
+            self.push(item("window-symbol-outline-rim", vec![OverlayPart::Map(path.clone())], None, dashed(WHITE.with_alpha(0.9), 3.0, &[8.0, 5.0])));
+            self.push(item("window-symbol-outline", vec![OverlayPart::Map(path)], None, dashed(MANUAL_WINDOW_SYMBOLS, 1.0, &[8.0, 5.0])));
+        }
+        let edges = edge_handles(&mark.layout).into_iter().map(|(handle, _)| at(map_point(handle, &mark.layout), circle(Point::new(0.0, 0.0), EDGE_HANDLE_RADIUS))).collect();
+        self.push(item("window-edge-handle", edges, filled(WHITE), stroke(MAP_WINDOW_COLOR, 1.5)));
+        let center = mark.layout.map_center;
+        self.push(item("window-center-handle", vec![at(center, circle(Point::new(0.0, 0.0), DIAL_RADIUS_POINTS))], filled(WHITE), stroke(MAP_WINDOW_COLOR, 1.5)));
+        let cross = segments(&[Point::new(-CROSS_ARM, 0.0), Point::new(CROSS_ARM, 0.0), Point::new(0.0, -CROSS_ARM), Point::new(0.0, CROSS_ARM)]);
+        self.push(item("window-center-cross", vec![at(center, cross)], None, stroke(MAP_WINDOW_COLOR, 2.0)));
     }
 
     fn tag(&mut self, kind: &'static str, text: &str, rect: &Rect, color: Rgba, text_left: f64) -> Result<(), MissingGlyphs> {
@@ -786,7 +792,17 @@ pub fn canvas_overlay(state: &DocumentState, inputs: &OverlayInputs) -> Result<V
     overlay.pending_points();
     overlay.georeferencing();
     overlay.registration();
+    overlay.manual_window_handles();
     Ok(overlay.items)
+}
+
+pub fn paper_fit_rect(state: &DocumentState) -> Option<Rect> {
+    let sheet = state.open_sheet()?;
+    let geometry = SheetGeometry::new(sheet.paper);
+    let pdf_from_paper = geometry.pdf_from_paper();
+    let paper = Rect::new(0.0, 0.0, geometry.paper_size.width, geometry.paper_size.height);
+    let outlines = state.window_layouts(sheet).into_iter().filter_map(|layout| layout.outer_outline(sheet.draws_cut_lines).path().transformed(&pdf_from_paper).bounding_box());
+    Some(outlines.fold(paper, |rect, bounds| rect.union(&bounds)))
 }
 
 pub fn paper_overlay(state: &DocumentState, inputs: &OverlayInputs) -> Result<Vec<OverlayItem>, MissingGlyphs> {
@@ -799,7 +815,7 @@ pub fn paper_overlay(state: &DocumentState, inputs: &OverlayInputs) -> Result<Ve
         item("paper", vec![OverlayPart::Map(rect_path(paper))], filled(WHITE), None),
         item("clearance", vec![OverlayPart::Map(rect_path(geometry.clearance_rect()).transformed(&pdf_from_paper))], None, stroke(CLEARANCE_COLOR, 0.5)),
     ];
-    let layouts = state.event().window_layouts(sheet, CourseSymbolCatalog::isom2017_2());
+    let layouts = state.window_layouts(sheet);
     for layout in &layouts {
         let outer = layout.outer_outline(sheet.draws_cut_lines).path().transformed(&pdf_from_paper);
         let Some(bounds) = outer.bounding_box() else { continue };
@@ -829,5 +845,50 @@ pub fn paper_overlay(state: &DocumentState, inputs: &OverlayInputs) -> Result<Ve
         let outline = inputs.fonts.line_outline(&label.line, Point::new(4.0, 1.0 + label.descent));
         items.push(item("tag-text", vec![at(anchor, outline)], filled(NOTICE_COLOR), None));
     }
+    if let Some(layout) = layouts.iter().find(|layout| state.selected_window() == Some(&layout.window.id)) {
+        items.extend(selected_window_handles(layout, sheet, inputs)?);
+    }
+    if state.selects_title() && sheet.draws_title {
+        let bounds = SheetTitle::layout(state.event(), sheet, inputs.fonts, &TitleMeasures::BUNDLED).bounds;
+        let margin = 2.0 / scale;
+        let pdf = Rect::new(bounds.min_x() - margin, geometry.paper_size.height - bounds.max_y() - margin, bounds.width + margin * 2.0, bounds.height + margin * 2.0);
+        items.push(item("paper-title-frame", vec![OverlayPart::Map(rect_path(pdf))], None, stroke(SELECTED_WINDOW_COLOR, 2.0)));
+    }
+    Ok(items)
+}
+
+fn paper_tag(kind: &'static str, fonts: &FontLibrary, text: &str, rect: Rect, scale: f64, color: Rgba) -> Result<[OverlayItem; 2], MissingGlyphs> {
+    let anchor = MapPoint::new(rect.min_x() / scale, rect.min_y() / scale);
+    let label = screen_text(fonts, text, BundledFace::LatinBold, TAG_FONT_POINTS)?;
+    let outline = fonts.line_outline(&label.line, Point::new(4.0, 1.0 + label.descent));
+    Ok([
+        item(kind, vec![at(anchor, rounded_rect(Rect::new(0.0, 0.0, rect.width, rect.height), 3.0))], filled(WHITE), stroke(color, 1.0)),
+        item("tag-text", vec![at(anchor, outline)], filled(color), None),
+    ])
+}
+
+fn selected_window_handles(layout: &SheetWindowLayout, sheet: &PrintSheet, inputs: &OverlayInputs) -> Result<Vec<OverlayItem>, MissingGlyphs> {
+    let scale = inputs.points_per_mm;
+    let canvas = PaperCanvas::new(sheet, scale);
+    let marks = SelectedWindowMarks::of(layout, sheet, &canvas);
+    let measure = BundledTagFont(inputs.fonts);
+    let dial = MapPoint::new(marks.dial.x / scale, marks.dial.y / scale);
+    let north = screen_text(inputs.fonts, "N", BundledFace::LatinBold, TAG_FONT_POINTS)?;
+    let mut items = vec![
+        item("paper-north-dial", vec![at(dial, circle(Point::new(0.0, 0.0), DIAL_RADIUS_POINTS))], filled(WHITE), stroke(SELECTED_WINDOW_COLOR, 1.5)),
+        item("tag-text", vec![at(dial, inputs.fonts.line_outline(&north.line, Point::new(-north.width / 2.0, -north.height / 2.0 + north.descent)))], filled(SELECTED_WINDOW_COLOR), None),
+    ];
+    items.extend(paper_tag("paper-angle-tag", inputs.fonts, &marks.angle_text, tag_rect(&measure, &marks.angle_text, marks.angle_top_left)?, scale, SELECTED_WINDOW_COLOR)?);
+    items.extend(paper_tag("paper-size-tag", inputs.fonts, &marks.size_text, tag_rect(&measure, &marks.size_text, marks.size_top_left)?, scale, SELECTED_WINDOW_COLOR)?);
+    if layout.window.manual_frame.is_none() {
+        return Ok(items);
+    }
+    let rect = layout.outline().bounds();
+    let handles = match layout.outline() {
+        WindowOutline::Circle { .. } => vec![Point::new(rect.max_x(), rect.mid_y())],
+        WindowOutline::Rectangle(_) => vec![Point::new(rect.min_x(), rect.mid_y()), Point::new(rect.max_x(), rect.mid_y()), Point::new(rect.mid_x(), rect.min_y()), Point::new(rect.mid_x(), rect.max_y())],
+    };
+    let parts = handles.into_iter().map(|handle| at(MapPoint::new(handle.x, canvas.paper_height - handle.y), circle(Point::new(0.0, 0.0), 4.0))).collect();
+    items.push(item("paper-size-handle", parts, filled(WHITE), stroke(SELECTED_WINDOW_COLOR, 1.5)));
     Ok(items)
 }

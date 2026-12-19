@@ -16,6 +16,7 @@ export type ClassesActions = {
   setLeg(id: string, leg: number, course: string | null): void;
   buildAssignments(id: string, entrants: number): void;
   moveEntrant(entrant: string, toClass: string): void;
+  exportAssignmentPdf(id: string): void;
 };
 
 function picker(testid: string, empty: string, choices: { value: string; title: string }[], value: string | null, change: (value: string | null) => void): HTMLSelectElement {
@@ -156,7 +157,8 @@ function assignmentsPanel(page: ClassesPageJson, drafts: Map<string, string>, ac
       build.disabled = !(Number(text) > 0);
     });
     build.disabled = !(Number(draft) > 0);
-    parts.push(formRow(assignment.countLabel, count), formRow("", build));
+    const exportPdf = button("割り当ての PDF を書き出す…", "assignment-export-pdf", () => actions.exportAssignmentPdf(assignment.class));
+    parts.push(formRow(assignment.countLabel, count), formRow("", build), formRow("", exportPdf));
     if (assignment.refusal !== null) {
       const refusal = Object.assign(document.createElement("p"), { className: "assignment-refusal notice-line warning", textContent: assignment.refusal });
       refusal.dataset.testid = "assignment-reasons";

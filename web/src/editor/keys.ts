@@ -8,6 +8,8 @@ export type KeyAction =
   | { kind: "undo" }
   | { kind: "redo" }
   | { kind: "save" }
+  | { kind: "exportCourse" }
+  | { kind: "exportEveryCourse" }
   | { kind: "find" }
   | { kind: "zoom"; factor: number }
   | { kind: "actualSize" }
@@ -30,6 +32,7 @@ function commandAction(event: KeyboardEvent): KeyAction | null {
   const key = event.key.toLowerCase();
   if (key === "z") return event.shiftKey ? { kind: "redo" } : { kind: "undo" };
   if (key === "s" && !event.shiftKey) return { kind: "save" };
+  if (key === "e") return event.shiftKey ? { kind: "exportEveryCourse" } : { kind: "exportCourse" };
   if (key === "f" && !event.shiftKey) return { kind: "find" };
   if (key === "+" || key === "=" || key === ";") return { kind: "zoom", factor: 2 };
   if (key === "-") return { kind: "zoom", factor: 0.5 };

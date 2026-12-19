@@ -7,7 +7,7 @@ import type { FrameCosts } from "./frameCosts";
 import { elements } from "./editorElements";
 import { naturalLabelWidth } from "./pageForm";
 import type { CheckHold } from "./everyCourseCheck";
-import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt, traceBendCounts, whiteOf, mapSymbolsPageOf } from "./sessionAnswers";
+import { dockTableOf, hitTestAt, layersAgainstRebuilt, overlayWithoutKeptLayouts, plusesAgainstRebuilt, traceBendCounts, whiteOf, mapSymbolsPageOf, windowTagsOf } from "./sessionAnswers";
 
 function mapStrip(editor: Editor, centre: MapPoint, width: number, height: number): number[][] {
   const target = new OffscreenTarget(editor.renderer.gl, width, height);
@@ -65,6 +65,10 @@ export function editorTesting(editor: Editor) {
           const ends = part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [{ x: command[1], y: command[2] }] : []));
           return part.anchor && ends.length >= 2 ? [{ anchor: { x: part.anchor[0], y: part.anchor[1] }, from: ends[0], to: ends.at(-1)! }] : [];
         })),
+    overlayPoints: (kind: string) =>
+      editor.overlayItems
+        .filter((item) => item.kind === kind)
+        .flatMap((item) => item.parts.flatMap((part) => (part.anchor ? [] : part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [{ x: command[1], y: command[2] }] : []))))),
     show: (course: string | null, overview: boolean) => {
       editor.document.look((session) => session.show(course ?? undefined, overview));
       editor.refresh();
@@ -83,6 +87,7 @@ export function editorTesting(editor: Editor) {
 export function editorProbe(project: ProjectSession, editor: Editor, costs: FrameCosts) {
   return {
     frameCosts: () => costs.taken(),
+    windowTags: () => windowTagsOf(editor.session, editor.view.canvasView.pointsPerMm),
     frameWorks: () => costs.works(),
     resetFrameCosts: () => costs.reset(),
     paintedClips: () => costs.paintedClips(),

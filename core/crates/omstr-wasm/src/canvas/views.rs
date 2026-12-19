@@ -180,6 +180,7 @@ pub struct EditorStateView {
     pub underlays: Vec<UnderlayRowView>,
     pub map_scale: MapScaleView,
     pub selected_window: Option<String>,
+    pub paper_fit: Option<String>,
     pub card: Option<CardView>,
     pub controls: ControlsPageView,
     pub course_settings: Option<CourseSettingsView>,
@@ -192,6 +193,9 @@ pub struct EditorStateView {
     pub white: Option<WhitePageView>,
     pub hidden_symbols_badge: Option<HiddenSymbolsBadgeView>,
     pub north_lines: Option<NorthLinesPageView>,
+    pub sheets: Option<SheetsPageView>,
+    pub print_area: Option<PrintAreaPageView>,
+    pub splits: Option<SplitsPageView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -544,6 +548,175 @@ pub struct NorthLinesPageView {
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OptionChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct OptionChoiceView {
+    pub value: String,
+    pub title: String,
+    pub enabled: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RowActionJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct RowActionView {
+    pub title: &'static str,
+    pub destructive: bool,
+    pub enabled: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SheetSettingsJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SheetSettingsView {
+    pub size: &'static str,
+    pub sizes: Vec<ChoiceView>,
+    pub orientation: &'static str,
+    pub orientations: Vec<ChoiceView>,
+    pub draws_title: bool,
+    pub draws_cut_lines: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SheetRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SheetRowView {
+    pub id: String,
+    pub name: String,
+    pub summary: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub notices: usize,
+    pub actions: Vec<RowActionView>,
+    pub settings: Option<SheetSettingsView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WindowRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct WindowRowView {
+    pub id: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub number: usize,
+    pub name: String,
+    pub detail: Option<String>,
+    pub size: Option<String>,
+    pub degrees: String,
+    pub noticed: bool,
+    pub selected: bool,
+    pub actions: Vec<RowActionView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WindowSizeJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum WindowSizeView {
+    Fitted { text: String },
+    Diameter { value: String },
+    WidthHeight { width: String, height: String },
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WindowNorthLineJson"))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum WindowNorthLineView {
+    Notice { title: String, changed: String },
+    Omitting { text: String },
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SelectedWindowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SelectedWindowView {
+    pub id: String,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub number: usize,
+    pub actions: Vec<RowActionView>,
+    pub course: String,
+    pub courses: Vec<OptionChoiceView>,
+    pub range: String,
+    pub ranges: Vec<ChoiceView>,
+    pub range_help: Option<&'static str>,
+    pub shape: &'static str,
+    pub shapes: Vec<ChoiceView>,
+    pub sizing: &'static str,
+    pub sizings: Vec<OptionChoiceView>,
+    pub sizing_help: Option<String>,
+    pub size: WindowSizeView,
+    pub rotation: String,
+    pub north_up_enabled: bool,
+    pub x: String,
+    pub y: String,
+    pub scale: String,
+    pub north_line: Option<WindowNorthLineView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SheetNoticeRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SheetNoticeRowView {
+    pub tag: &'static str,
+    pub message: String,
+    pub window: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OpenSheetJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct OpenSheetView {
+    pub id: String,
+    pub title: String,
+    pub add_title: String,
+    pub add_help: String,
+    pub can_add: bool,
+    pub windows: Vec<WindowRowView>,
+    pub selected: Option<SelectedWindowView>,
+    pub notices: Vec<SheetNoticeRowView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SheetsPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SheetsPageView {
+    pub rows: Vec<SheetRowView>,
+    pub course_windows_line: Option<String>,
+    pub open: Option<OpenSheetView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PrintFrameJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PrintFrameView {
+    pub size: String,
+    pub sizes: Vec<ChoiceView>,
+    pub orientation: String,
+    pub orientations: Vec<ChoiceView>,
+    pub title: String,
+    pub note: Option<String>,
+    pub warning: Option<String>,
+    pub moving: bool,
+    pub can_reset: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionTableJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionTableView {
+    pub placed: bool,
+    pub summary: String,
+    pub cell: Option<String>,
+    pub can_shrink: bool,
+    pub can_grow: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PrintAreaPageJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct PrintAreaPageView {
+    pub frame: Option<PrintFrameView>,
+    pub description: DescriptionTableView,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HiddenSymbolsBadgeJson"))]
 #[serde(rename_all = "camelCase")]
 pub struct HiddenSymbolsBadgeView {
@@ -737,6 +910,7 @@ pub struct ControlRowView {
     pub selected: bool,
     pub warns: bool,
     pub insertion_after: bool,
+    pub split_after: Option<SplitRangeMarkView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -795,6 +969,99 @@ pub struct CardView {
     pub description: Option<CardDescriptionView>,
     pub trace: Option<TraceCardView>,
     pub section: Option<SectionCardView>,
+    pub split: Option<SplitCardView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitRangeMarkJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitRangeMarkView {
+    pub number: usize,
+    pub color: &'static str,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitCardJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitCardView {
+    pub checked: bool,
+    pub refusal: Option<&'static str>,
+    pub note: Option<String>,
+    pub explanation: Option<String>,
+    pub range: Option<SplitRangeMarkView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitPrintTargetJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitPrintTargetView {
+    pub index: usize,
+    pub title: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitRangeRowJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitRangeRowView {
+    pub mark: SplitRangeMarkView,
+    pub ends: String,
+    pub length: String,
+    pub targets: Vec<SplitPrintTargetView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitChoiceJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitChoiceView {
+    pub title: String,
+    pub selected: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitMoveJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitMoveView {
+    pub direction: &'static str,
+    pub title: String,
+    pub enabled: bool,
+    pub help: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitPointJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitPointView {
+    pub range: usize,
+    pub title: String,
+    pub marks: Vec<SplitChoiceView>,
+    pub end_note: String,
+    pub numberings: Vec<SplitChoiceView>,
+    pub numbering_note: String,
+    pub moves: Vec<SplitMoveView>,
+    pub menu: Vec<RowActionView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitsPageJson"))]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum SplitsPageView {
+    Forked { reason: &'static str },
+    Empty,
+    Ranges(SplitRangesView),
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SplitRangesJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct SplitRangesView {
+    pub summary: String,
+    pub ranges: Vec<SplitRangeRowView>,
+    pub unplaced_color: &'static str,
+    pub arrange_title: &'static str,
+    pub arrange_enabled: bool,
+    pub arrange_help: &'static str,
+    pub to_stage_four: bool,
+    pub points: Vec<SplitPointView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -1507,6 +1774,29 @@ mod generated_typescript {
             MapScaleView::decl(&config),
             PaperMapQuestionView::decl(&config),
             PaperMapChoiceView::decl(&config),
+            OptionChoiceView::decl(&config),
+            RowActionView::decl(&config),
+            SheetSettingsView::decl(&config),
+            SheetRowView::decl(&config),
+            WindowRowView::decl(&config),
+            WindowSizeView::decl(&config),
+            WindowNorthLineView::decl(&config),
+            SelectedWindowView::decl(&config),
+            SheetNoticeRowView::decl(&config),
+            OpenSheetView::decl(&config),
+            SheetsPageView::decl(&config),
+            PrintFrameView::decl(&config),
+            DescriptionTableView::decl(&config),
+            PrintAreaPageView::decl(&config),
+            SplitRangeMarkView::decl(&config),
+            SplitCardView::decl(&config),
+            SplitPrintTargetView::decl(&config),
+            SplitRangeRowView::decl(&config),
+            SplitChoiceView::decl(&config),
+            SplitMoveView::decl(&config),
+            SplitPointView::decl(&config),
+            SplitRangesView::decl(&config),
+            SplitsPageView::decl(&config),
         ]
         .iter()
         .map(|declaration| format!("export {declaration}\n"))

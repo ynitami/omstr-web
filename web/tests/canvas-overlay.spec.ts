@@ -85,7 +85,7 @@ test("TheMapWindowTagIsDrawnOnTheTopSideOfItsFrameOnTheScreen", async ({ page })
     expect(below.some((frame) => box.maxY < frame.minY)).toBe(true);
     if (box.minX < 0 || box.maxX > view.cssWidth || box.minY < 0 || box.maxY > view.cssHeight) continue;
     expect(alphaAt(painted, { x: box.minX + 2, y: (box.minY + box.maxY) / 2 })).toBe(255);
-    expect(alphaAt(painted, { x: box.minX + 2, y: box.maxY + (box.maxY - box.minY) })).not.toBe(255);
+    expect(alphaAt(painted, { x: (box.minX + box.maxX) / 2, y: box.maxY + (box.maxY - box.minY) })).not.toBe(255);
     checked++;
   }
   expect(checked).toBeGreaterThan(0);

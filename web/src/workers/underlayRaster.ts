@@ -84,9 +84,8 @@ function decodeTiff(bytes: ArrayBuffer): ImageData {
 
 const isTiff = (head: Uint8Array) => (head[0] === 0x49 && head[1] === 0x49) || (head[0] === 0x4d && head[1] === 0x4d);
 
-async function decodeImage(bytes: ArrayBuffer): Promise<ImageBitmap> {
+export async function decodeImage(bytes: ArrayBuffer, options: ImageBitmapOptions = { premultiplyAlpha: "premultiply" }): Promise<ImageBitmap> {
   const head = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
-  const options: ImageBitmapOptions = { premultiplyAlpha: "premultiply" };
   if (isTiff(head)) return createImageBitmap(decodeTiff(bytes), options);
   const upright = underlay_jpeg_without_orientation(new Uint8Array(bytes));
   return createImageBitmap(new Blob([upright as Uint8Array<ArrayBuffer>]), options);

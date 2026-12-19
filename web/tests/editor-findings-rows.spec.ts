@@ -88,7 +88,7 @@ test.describe("検査のページ", () => {
         expect(row.heading).toBe("注意・シート「題」");
         expect(row.destination).toBe("紙で見る →");
       }
-      expect(notices.at(-1)).toEqual({ heading: "注意・コースが A3 横に入りません（1:10000）", courses: `コース ${LONG_NAME} で`, message: "", destination: "印刷範囲を見る →" });
+      expect(notices.at(-1)).toEqual({ heading: "注意・コースが印刷範囲（A4 横）に入りません（1:10000）", courses: `コース ${LONG_NAME} で`, message: "", destination: "印刷範囲を見る →" });
       await expect(pane.getByTestId("findings-notice-group")).toHaveText(`注意 ${notices.length}`);
       await expect(pane.getByTestId("findings-warning-group")).toHaveText(`警告 ${rules.filter((row) => row.heading.startsWith("警告・")).length}`);
       const order = await pane.locator(".finding-rows > *").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.testid ?? item.querySelector("[data-testid]")?.getAttribute("data-testid")));

@@ -113,7 +113,7 @@ fn oversized_print_area_state() -> DocumentState {
 }
 
 #[test]
-fn the_shade_leaves_the_printed_part_open_and_the_frame_goes_round_the_whole_print_area() {
+fn the_shade_leaves_the_frame_of_the_paper_open_and_the_frame_is_drawn_round_it() {
     let mut state = oversized_print_area_state();
     state.enter(Stage::Output);
     let fonts = japanese_fonts();
@@ -125,12 +125,12 @@ fn the_shade_leaves_the_printed_part_open_and_the_frame_goes_round_the_whole_pri
     assert_eq!(map_bounds(&shade[0].parts[0]), viewport);
     assert_eq!(map_bounds(&shade[0].parts[1]), Rect::new(-210.0, -298.5, 420.0, 297.0));
     let frame = kinds(&items, "print-frame");
-    assert_eq!(map_bounds(&frame[0].parts[0]), Rect::new(-300.0, -400.0, 600.0, 500.0));
+    assert_eq!(map_bounds(&frame[0].parts[0]), Rect::new(-210.0, -298.5, 420.0, 297.0));
     let stroke = frame[0].stroke.as_ref().expect("a dashed frame");
     assert_eq!((stroke.width, stroke.dash.clone()), (1.5, vec![6.0, 4.0]));
     let title = kinds(&items, "print-title");
     let (anchor, title_box) = screen_bounds(&title[0].parts[0]);
-    assert_eq!(anchor, point(-300.0, 100.0));
+    assert_eq!(anchor, point(-210.0, -1.5));
     assert_eq!((title_box.min_x(), title_box.min_y()), (0.0, 0.0));
 }
 

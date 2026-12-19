@@ -72,7 +72,7 @@ export class PointerInput {
     const { screen, map } = editor.mapAt(event);
     const press: Press = { pointerId: event.pointerId, start: screen, origin: { ...editor.view.centre }, panning: editor.spaceHeld, inRust: false };
     this.press = press;
-    if (press.panning || editor.state.paper) return;
+    if (press.panning) return;
     const modifiers = (event.shiftKey ? PRESS_SHIFT : 0) | (event.altKey ? PRESS_OPTION : 0);
     const tolerance = pickTolerance(editor.view.canvasView);
     press.inRust = editor.document.edit((session) => {
@@ -89,7 +89,7 @@ export class PointerInput {
     if (!press) return this.hoverMoved(map);
     if (press.pointerId !== event.pointerId) return;
     if (!press.panning && press.inRust) {
-      press.panning = editor.costs.measure("drag_to", () => editor.document.edit((session) => session.drag_to(map.x, map.y))) ?? false;
+      press.panning = editor.costs.measure("drag_to", () => editor.document.edit((session) => session.drag_with(map.x, map.y, event.shiftKey ? PRESS_SHIFT : 0))) ?? false;
       editor.costs.measure("white_triangles", () => editor.renderer.refreshWhite(editor.session));
       if (!press.panning) {
         editor.refresh();
@@ -105,7 +105,6 @@ export class PointerInput {
 
   private hoverMoved(map: MapPoint): void {
     const { editor } = this;
-    if (editor.state.paper) return;
     editor.hoverAt = map;
     const tolerance = pickTolerance(editor.view.canvasView);
     editor.costs.measure("hover_moved", () => editor.document.look((session) => session.hover_moved(map.x, map.y, tolerance)));

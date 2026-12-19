@@ -119,13 +119,18 @@ impl DocumentState {
         self.stage == Stage::Output && !self.is_paper() && self.course_id.is_some()
     }
 
+    pub fn has_windows_of_course(&self) -> bool {
+        let Some(course) = self.course_id.as_ref() else { return false };
+        self.event.sheets.iter().any(|sheet| sheet.windows.iter().any(|window| &window.course == course))
+    }
+
     pub(super) fn map_window_marks(&self) -> Vec<MapWindowMark> {
         let Some(course) = self.course_id.as_ref().filter(|_| self.shows_map_windows()) else { return Vec::new() };
         self.event
             .sheets
             .iter()
             .flat_map(|sheet| {
-                self.event.window_layouts(sheet, catalog()).into_iter().filter(|layout| &layout.window.course == course).map(|layout| MapWindowMark {
+                self.window_layouts(sheet).into_iter().filter(|layout| &layout.window.course == course).map(|layout| MapWindowMark {
                     sheet: sheet.id.clone(),
                     selected: Some(&sheet.id) == self.open_sheet_id.as_ref() && Some(&layout.window.id) == self.selected_window.as_ref(),
                     layout,
@@ -221,17 +226,13 @@ impl DocumentState {
         printed_area
     }
 
-    pub fn print_area_hit(&self, point: MapPoint, tolerance: f64, printed_area: Option<MapRect>) -> Option<PrintAreaHit> {
+    pub fn print_area_hit(&self, point: MapPoint, _tolerance: f64, printed_area: Option<MapRect>) -> Option<PrintAreaHit> {
         if self.tool != Tool::PrintArea || self.is_drawing() {
             return None;
         }
         let area = self.editable_print_area(printed_area)?;
-        let handle_radius = tolerance * (PRINT_HANDLE_RADIUS_POINTS / PICK_TOLERANCE_POINTS);
-        let hit = PrintAreaHit::hit(point, &area, handle_radius, tolerance)?;
-        if hit == PrintAreaHit::Inside && self.course().is_some_and(|course| course.print_area.is_none()) {
-            return None;
-        }
-        Some(hit)
+        let inside = point.x >= area.min_x && point.x <= area.max_x && point.y >= area.min_y && point.y <= area.max_y;
+        inside.then_some(PrintAreaHit::Inside)
     }
 
     pub fn hits_description_table(&self, point: MapPoint, table_area: Option<MapRect>) -> bool {

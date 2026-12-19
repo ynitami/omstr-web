@@ -1,9 +1,14 @@
 use std::cell::RefCell;
+use std::ops::RangeInclusive;
 
 use omstr_model::course_layout::CourseLayout;
 use omstr_model::event::{ControlID, Course, CourseID, Event};
 use omstr_model::layout_reuse::LayoutReuse;
+use omstr_model::paper_frame::PaperFrame;
 use omstr_model::print_page::{layout_extent, PrintPage};
+use omstr_model::sheet::{PrintSheet, SheetID};
+use omstr_model::sheet_layout::{PivotLayoutRequest, SheetWindowLayout};
+use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_model::variations::Variation;
 
 use crate::leg_plus::{leg_pluses, LegPlus};
@@ -27,21 +32,54 @@ struct PlusKey {
     circles: Vec<ControlCircle>,
 }
 
+#[derive(PartialEq)]
+struct PivotKey {
+    course: CourseID,
+    rotation_bits: u64,
+    bounds: Option<RangeInclusive<usize>>,
+}
+
+struct KeptPivots {
+    unplaced: Event,
+    layouts: Vec<(PivotKey, Option<CourseLayout<'static>>)>,
+}
+
 struct KeptLayouts {
     event: Event,
     layouts: Vec<(Course, bool, Option<CourseLayout<'static>>)>,
     views: Vec<(ViewKey, CourseViewParts)>,
     print_pages: Vec<(Course, Option<PrintPage>)>,
     pluses: Vec<(PlusKey, Vec<LegPlus>)>,
+    windows: Vec<(SheetID, Vec<SheetWindowLayout<'static>>)>,
 }
 
 const KEPT_EVENTS: usize = 2;
 const KEPT_PLUSES: usize = 4;
+const KEPT_PIVOTS: usize = 16;
 
 #[derive(Default)]
 pub struct CourseLayouts {
     kept: RefCell<Vec<KeptLayouts>>,
+    pivots: RefCell<Option<KeptPivots>>,
     reuse: LayoutReuse,
+}
+
+fn placed_like(mut layout: CourseLayout<'static>, course: Option<&Course>) -> CourseLayout<'static> {
+    if let Some(course) = course {
+        layout.course.print_area = course.print_area;
+        layout.course.description_placement = course.description_placement;
+    }
+    layout
+}
+
+fn unplaced(event: &Event) -> Event {
+    let mut copy = event.clone();
+    copy.sheets.clear();
+    for course in &mut copy.courses {
+        course.print_area = None;
+        course.description_placement = None;
+    }
+    copy
 }
 
 impl CourseLayouts {
@@ -50,7 +88,7 @@ impl CourseLayouts {
         match kept.iter().position(|kept| &kept.event == event) {
             Some(index) => kept[..=index].rotate_right(1),
             None => {
-                kept.insert(0, KeptLayouts { event: event.clone(), layouts: Vec::new(), views: Vec::new(), print_pages: Vec::new(), pluses: Vec::new() });
+                kept.insert(0, KeptLayouts { event: event.clone(), layouts: Vec::new(), views: Vec::new(), print_pages: Vec::new(), pluses: Vec::new(), windows: Vec::new() });
                 kept.truncate(KEPT_EVENTS);
             }
         }
@@ -105,6 +143,42 @@ impl CourseLayouts {
             kept.pluses.truncate(KEPT_PLUSES);
         });
         pluses
+    }
+
+    pub fn window_layouts(&self, event: &Event, sheet: &PrintSheet) -> Vec<SheetWindowLayout<'static>> {
+        let known = self.kept_for(event, |kept| kept.windows.iter().find(|(id, _)| id == &sheet.id).map(|(_, layouts)| layouts.clone()));
+        if let Some(layouts) = known {
+            return layouts;
+        }
+        let unplaced = unplaced(event);
+        let layouts = event.window_layouts_reusing(sheet, CourseSymbolCatalog::isom2017_2(), &|request| self.pivot_layout(event, &unplaced, request));
+        self.kept_for(event, |kept| kept.windows.push((sheet.id.clone(), layouts.clone())));
+        layouts
+    }
+
+    fn pivot_layout(&self, event: &Event, unplaced: &Event, request: PivotLayoutRequest<'_, 'static>) -> Option<CourseLayout<'static>> {
+        let key = PivotKey { course: request.course.clone(), rotation_bits: request.rotation_degrees.to_bits(), bounds: request.range.map(|range| range.bounds.clone()) };
+        {
+            let mut pivots = self.pivots.borrow_mut();
+            if pivots.as_ref().is_none_or(|kept| &kept.unplaced != unplaced) {
+                *pivots = Some(KeptPivots { unplaced: unplaced.clone(), layouts: Vec::new() });
+            }
+            if let Some((_, layout)) = pivots.as_ref().and_then(|kept| kept.layouts.iter().find(|(known, _)| known == &key)) {
+                return layout.clone().map(|layout| placed_like(layout, event.course(request.course)));
+            }
+        }
+        let layout = (request.compute)();
+        if let Some(kept) = self.pivots.borrow_mut().as_mut() {
+            kept.layouts.insert(0, (key, layout.clone()));
+            kept.layouts.truncate(KEPT_PIVOTS);
+        }
+        layout
+    }
+
+    pub fn paper_frame(&self, event: &Event, course: &Course) -> Option<PaperFrame> {
+        let source = event.course(&course.id).unwrap_or(course);
+        let extent = self.layout(event, source, true).as_ref().and_then(layout_extent);
+        event.paper_frame(course, extent)
     }
 
     fn print_page_of(&self, event: &Event, course: &Course) -> Option<PrintPage> {

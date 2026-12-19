@@ -208,7 +208,7 @@ fn destination_targets_and_stage_keys_name_every_case_of_swifts_list() {
         FindingStageKey::MaskNotice(MaskNoticeKind::WhitensSectionRoute),
         FindingStageKey::SheetNotice(SheetNoticeKind::Overlap),
         FindingStageKey::SplitNotice(SplitNoticeKind::NotOnAnySheet),
-        FindingStageKey::PaperNotice(PaperNoticeKind::CourseDoesNotFitA3),
+        FindingStageKey::PaperNotice(PaperNoticeKind::CourseDoesNotFitPaper),
     ];
     names_match(keys.iter().map(key).collect(), &["rule", "maskNotice", "sheetNotice", "splitNotice", "paperNotice"], &[]);
 }
@@ -238,10 +238,9 @@ fn notice_kinds_rule_set_notices_and_forking_problems_name_every_case_of_swifts_
     names_match(SplitNoticeKind::ALL.iter().map(split).collect(), &["notOnAnySheet"], &[]);
 
     let paper = |kind: &PaperNoticeKind| match kind {
-        PaperNoticeKind::CourseDoesNotFitA3 => "courseDoesNotFitA3",
-        PaperNoticeKind::PrintAreaDoesNotFitA3 => "printAreaDoesNotFitA3",
+        PaperNoticeKind::CourseDoesNotFitPaper => "courseDoesNotFitPaper",
     };
-    names_match(PaperNoticeKind::ALL.iter().map(paper).collect(), &["courseDoesNotFitA3", "printAreaDoesNotFitA3"], &[]);
+    names_match(PaperNoticeKind::ALL.iter().map(paper).collect(), &["courseDoesNotFitPaper"], &[]);
 
     let reference = RuleSetReference { id: "x".to_string(), version: 1 };
     let rule_set = |notice: &RuleSetNotice| match notice {

@@ -39,8 +39,17 @@ pub fn canvas_cursor(state: &DocumentState, hover: Option<&Hover>) -> CanvasCurs
 
 const PAN: (&str, &str) = ("空いた所からドラッグ・2 本指", "地図を動かす");
 
+const SELECT_LEGEND: [(&str, &str); 3] = [PAN, ("⇧ ドラッグ", "囲んで選ぶ"), ("右クリック", "ほかの操作")];
+const PAPER_SELECT_LEGEND: [(&str, &str); 4] = [("窓を引く", "動かす"), ("N の丸を回す", "向き（⇧ 15°）"), ("矢印", "1 mm 動かす（⇧ 10 mm）"), ("空いた所を引く", "紙を動かす")];
+const PAPER_WINDOW_LEGEND: [(&str, &str); 2] = [("紙を押す", "窓を足す"), ("窓を押す", "選ぶ")];
+
 pub fn canvas_legend(state: &DocumentState) -> Vec<(&'static str, &'static str)> {
+    let without_windows = state.open_sheet().is_none_or(|sheet| sheet.windows.is_empty());
     match (state.is_paper(), state.stage(), state.tool()) {
+        (true, _, Tool::Window) => PAPER_WINDOW_LEGEND.to_vec(),
+        (true, _, Tool::Select) if without_windows => SELECT_LEGEND.to_vec(),
+        (true, _, _) => PAPER_SELECT_LEGEND.to_vec(),
+        (false, Stage::Output, Tool::Select) if state.has_windows_of_course() => SELECT_LEGEND.into_iter().chain([("窓の線か札を押す", "選ぶ")]).collect(),
         (false, Stage::Course, Tool::Curve) => vec![PAN, ("コントロールから引く", "レッグをなぞる"), ("レッグを引く", "曲げる"), ("＋ を押す・引く", "曲げ点を足す")],
         (false, Stage::WhiteAndSpecial, Tool::Select) => vec![PAN, ("⇧ ドラッグ", "囲んで選ぶ"), ("右クリック", "ほかの操作"), ("選んだレッグの曲げ点・＋ を引く", "曲げる")],
         _ => Vec::new(),
@@ -167,6 +176,9 @@ impl CanvasSession {
 #[wasm_bindgen]
 impl CanvasSession {
     pub fn hover_moved(&mut self, x: f64, y: f64, tolerance: f64) -> Result<bool, JsError> {
+        if self.state.is_paper() {
+            return Ok(self.hover.take().is_some());
+        }
         let found = self.found_hover_with_action(MapPoint::new(x, y), tolerance)?;
         let changed = found != self.hover;
         self.hover = found;

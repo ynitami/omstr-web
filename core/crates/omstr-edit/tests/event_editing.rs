@@ -90,6 +90,23 @@ fn only_supported_print_scales_are_accepted() {
 }
 
 #[test]
+fn a_new_print_scale_keeps_the_paper_orientation_and_centre_of_the_frame() {
+    let mut s = Subject::new();
+    set_print_area(&mut s.event, Some(MapRect { min_x: -55.0, min_y: -168.5, max_x: 155.0, max_y: 128.5 }), &s.course_id).unwrap();
+    set_print_scale(&mut s.event, 15000, &s.course_id).unwrap();
+    assert_eq!(s.course().print_area, Some(MapRect { min_x: 50.0 - 157.5, min_y: -20.0 - 222.75, max_x: 50.0 + 157.5, max_y: -20.0 + 222.75 }));
+}
+
+#[test]
+fn a_new_print_scale_leaves_an_area_that_matches_no_paper() {
+    let mut s = Subject::new();
+    let unmatched = MapRect { min_x: 0.0, min_y: 0.0, max_x: 100.0, max_y: 50.0 };
+    set_print_area(&mut s.event, Some(unmatched), &s.course_id).unwrap();
+    set_print_scale(&mut s.event, 15000, &s.course_id).unwrap();
+    assert_eq!(s.course().print_area, Some(unmatched));
+}
+
+#[test]
 fn the_symbol_size_percent_is_refused_outside_fifty_to_two_hundred() {
     let mut s = Subject::new();
     set_symbol_size_percent(&mut s.event, 150, &s.course_id).unwrap();

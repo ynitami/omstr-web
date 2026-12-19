@@ -94,16 +94,7 @@ pub struct SplitCanvasTag {
     pub number: usize,
 }
 
-pub fn number_list(numbers: &[usize]) -> String {
-    let (Some(first), Some(last)) = (numbers.first(), numbers.last()) else { return String::new() };
-    if numbers.len() == 1 {
-        return first.to_string();
-    }
-    if *last >= *first && numbers.iter().copied().eq(*first..=*last) {
-        return format!("{first}〜{last}");
-    }
-    numbers.iter().map(usize::to_string).collect::<Vec<_>>().join("・")
-}
+pub use omstr_edit::document_state::sheet_texts::number_list;
 
 pub fn overlapping_clusters(tags: &[MapWindowTag]) -> Vec<Vec<MapWindowTag>> {
     let mut clusters: Vec<Vec<usize>> = Vec::new();

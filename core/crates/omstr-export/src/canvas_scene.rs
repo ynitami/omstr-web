@@ -9,6 +9,7 @@ use omstr_edit::swift_text::canonical;
 use omstr_edit::symbol_hiding_editing::{plan, StagePlanInput};
 use omstr_model::course_layout::{CourseLayout, LayoutItem};
 use omstr_model::custom_objects::LayerTier;
+use omstr_model::paper_frame::PaperFrameSource;
 use omstr_model::event::{Course, Event, UnderlayID};
 use omstr_model::north_line_omission::DrawnNorthLineRules;
 use omstr_model::north_lines::{DrawnNorthLineExtent, NorthLineSymbols, PurpleSide};
@@ -127,7 +128,10 @@ pub fn canvas_mask_course(state: &DocumentState) -> Option<Course> {
 
 pub fn canvas_print_area(state: &DocumentState) -> Option<Option<Rect>> {
     let course = state.course()?;
-    Some(state.print_page(course).and_then(|page| page.printed_area))
+    Some(match state.paper_frame() {
+        Some(frame) if frame.source != PaperFrameSource::Unmatched => Some(frame.rect),
+        _ => state.print_page(course).and_then(|page| page.printed_area),
+    })
 }
 
 pub fn canvas_hiding_course(state: &DocumentState) -> Option<Course> {

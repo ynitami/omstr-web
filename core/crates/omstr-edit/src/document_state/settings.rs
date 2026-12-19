@@ -98,7 +98,7 @@ impl DocumentState {
 
     pub fn clear_print_area(&mut self) {
         let Some(id) = self.course_id.clone() else { return };
-        self.perform("印刷範囲を自動にする", move |event, _| set_print_area(event, None, &id));
+        self.perform("印刷範囲を最初の枠に戻す", move |event, _| set_print_area(event, None, &id));
     }
 
     pub fn edit_selected_leg(

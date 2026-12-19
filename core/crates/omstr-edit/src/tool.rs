@@ -221,7 +221,7 @@ impl Tool {
         match self {
             Tool::Select | Tool::Curve | Tool::Gap | Tool::MarkedRoute | Tool::Register => self.label(),
             Tool::Add(_) | Tool::Special(_) | Tool::GeoreferencePoint | Tool::Custom(_, _) => format!("{}を置く", self.label()),
-            Tool::PrintArea => "印刷範囲を描く".to_string(),
+            Tool::PrintArea => "印刷範囲を動かす".to_string(),
             Tool::DescriptionTable => "定義表を動かす".to_string(),
             Tool::MaskEdit(_, _) => format!("{}を描く", self.label()),
             Tool::Window => "窓を足す".to_string(),
@@ -237,7 +237,7 @@ impl Tool {
             Tool::MarkedRoute => "レッグをクリックして、マークトルートにするか外すかを切り替えます",
             Tool::Special(symbol) if SpecialSymbols::is_point(*symbol) => "地図をクリックして置きます",
             Tool::Special(_) => "頂点をクリックし、ダブルクリックか Return で確定します",
-            Tool::PrintArea => "枠の辺や丸いつまみを引くと大きさが、枠の中を引くと位置が変わります。枠の外からドラッグすると描き直します",
+            Tool::PrintArea => "用紙の枠の中を引くと枠が動きます。大きさは印刷範囲のページの用紙と向きで決まります",
             Tool::DescriptionTable => "地図の上の定義表をドラッグして動かします",
             Tool::Register => "下絵の点、基準の地図の同じ点の順にクリックします",
             Tool::GeoreferencePoint => "地図の点をクリックし、サイドバーに緯度経度を貼り付けます",

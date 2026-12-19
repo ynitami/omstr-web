@@ -16,6 +16,7 @@ const crateLayers = [
   ["omstr-rules", "omstr-symbolize", "omstr-underlay"],
   ["omstr-edit", "omstr-track"],
   ["omstr-export"],
+  ["omstr-pdf"],
   ["omstr-wasm"],
 ];
 
@@ -30,6 +31,7 @@ const webParts = {
   heavy: "重い計算を Worker に頼む口",
   pkg: "omstr-wasm から作られる、Rust を呼ぶ境目",
   projects: "プロジェクトの一覧の画面",
+  pdfCheck: "PDF を Swift 版と照らし合わせる画面",
   renderCheck: "描画を Swift 版と照らし合わせる画面",
   routes: "画面のアドレス",
   storage: "端末への保存",

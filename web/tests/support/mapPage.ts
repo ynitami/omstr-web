@@ -272,9 +272,11 @@ declare global {
       overlayKinds(): string[];
       overlayAnchors(kind: string): Point[];
       overlayMarks(kind: string): { anchor: Point; from: Point; to: Point }[];
+      overlayPoints(kind: string): Point[];
       show(course: string | null, overview: boolean): void;
     };
     omstrEditorProbe?: {
+      windowTags(): { text: string; selected: boolean }[];
       refusedWhileSourced(): string[];
       paintedClips(): number;
       frameCosts(): Record<string, number>;

@@ -47,6 +47,14 @@ impl NorthLineTexts<'_> {
         (!names.is_empty()).then(|| names.join("、"))
     }
 
+    pub fn omitting_window_text(&self) -> String {
+        let names: Vec<String> = self.remaining().into_iter().map(|underlay| underlay.name).collect();
+        if names.is_empty() {
+            return "このコースは磁北線を描きません".to_owned();
+        }
+        format!("このコースは磁北線を描きません（{}の磁北線は消せません）", names.join("、"))
+    }
+
     pub fn omitted_rows(&self) -> Vec<String> {
         let ocad: Vec<&UnderlayNorthLineFacts> = self.underlays.iter().filter(|facts| facts.underlay.kind == UnderlayKind::Ocad).collect();
         if ocad.is_empty() {

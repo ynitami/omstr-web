@@ -9,7 +9,6 @@ use omstr_edit::later_stage::Outcome;
 use omstr_edit::map_menu::MapMenuCommand;
 use omstr_edit::map_press::{MapWindowHit, PendingPress, PressInput, PrintAreaHit};
 use omstr_edit::picking::Selection;
-use omstr_edit::print_area_handles::{PrintAreaHandle, Side};
 use omstr_edit::press_rules::{PressAction, PressTarget, SectionCardAction, SectionCardButton, SectionCardRefusal, Stage};
 use omstr_edit::tool::Tool;
 use omstr_model::course_mask::MaskSectionID;
@@ -129,21 +128,18 @@ fn an_empty_press_in_the_output_stage_lets_go_of_the_selected_window() {
 }
 
 #[test]
-fn a_print_area_handle_reaches_two_and_a_half_times_the_pick_tolerance() {
+fn the_print_area_frame_answers_only_inside_and_only_to_the_print_area_tool() {
     let mut app = built();
     app.model.enter(Stage::Output);
     app.model.set_tool(Tool::PrintArea);
     let area = MapRect::new(5.0, -90.0, 90.0, -5.0);
     let tolerance = 1.0;
-    let at = |distance: f64| {
-        let step = distance / 2f64.sqrt();
-        point(5.0 - step, -90.0 - step)
-    };
-    let corner = Some(PrintAreaHit::Handle(PrintAreaHandle::new(Side::Low, Side::Low)));
-    assert_eq!(app.model.print_area_hit(at(1.5), tolerance, Some(area)), corner);
-    assert_eq!(app.model.print_area_hit(at(2.4), tolerance, Some(area)), corner);
-    assert_eq!(app.model.print_area_hit(at(2.6), tolerance, Some(area)), None);
-    assert_eq!(app.model.print_area_hit(point(5.0 - 0.9, -50.0), tolerance, Some(area)), Some(PrintAreaHit::Handle(PrintAreaHandle::new(Side::Low, Side::Middle))));
+    assert_eq!(app.model.print_area_hit(point(5.0, -90.0), tolerance, Some(area)), Some(PrintAreaHit::Inside));
+    assert_eq!(app.model.print_area_hit(point(50.0, -50.0), tolerance, Some(area)), Some(PrintAreaHit::Inside));
+    assert_eq!(app.model.print_area_hit(point(4.9, -50.0), tolerance, Some(area)), None);
+    assert_eq!(app.model.print_area_hit(point(5.0 - 1.5, -90.0 - 1.5), tolerance, Some(area)), None);
+    app.model.set_tool(Tool::Select);
+    assert_eq!(app.model.print_area_hit(point(50.0, -50.0), tolerance, Some(area)), None);
 }
 
 #[test]

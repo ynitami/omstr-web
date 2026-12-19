@@ -28,11 +28,15 @@ usage() {
 
 正解を作る:
   Swift 版を <SHA> で clone し（tmp/swift/swift-goldens.* の使い捨てのコピー）、--revert を渡した順に git revert する。
-  goldens/swift/<ターゲット>/Golden*.swift をコピーの同じ名前のテストターゲットへ写し、
-  swift build --build-tests と swift test --skip-build --filter <ターゲット>.Golden で書き出す。
+  goldens/swift/<ターゲット>/Golden*.swift をコピーのテストターゲットへ写し、
+  swift build --build-tests と swift test --skip-build --filter <テストターゲット>.(<クラス>|…) で書き出す。
+  テストターゲットはふつうフォルダと同じ名前で、test_target_of の一覧にあるフォルダだけ別のターゲットに写す。
+  クラスは Golden*.swift のファイル名で、同じ名前のクラスを持たなければ止まる。
   書き出しのテストは OMSTR_GOLDEN_OUT の下の自分のフォルダに書く。フォルダに render.json があれば、
   コピーの ocad-render でそのとおりに描き、書いてある条件を確かめる。
   終わったら --out へ写し、作った元の記録 goldens-source.json を --out の根に書く。
+  記録はターゲットごとに、書き出したコミット・戻したコミット・書いたファイルを持つ。
+  --skip したターゲットは、--out に前の記録があればその記録を引き継ぐ。
   --out に同じパスのファイルがあり、--compare と同じ規則で一致するなら上書きしない。
 
   --commit <SHA>   書き出す Swift 版のコミット
@@ -44,7 +48,10 @@ usage() {
 
 比べる:
   --compare <パス> 渡したフォルダと fixtures/ を比べる。一致すれば 0、違えば違いを出して 1。
-                   PNG は解いた画素で、ほかはバイトで比べる。
+                   PNG は解いた画素で、PDF は作成日・更新日・/ID を除いたバイトで、
+                   ほかはバイトで比べる。記録はターゲットごとに、
+                   コミット・戻したコミット・ファイルの一覧を比べる。どちらかが書かなかった
+                   ターゲット（記録の skipped）は比べない。
 EOF
 }
 
@@ -57,6 +64,10 @@ relative_files() {
   (cd "$1" && find . -type f ! -path '*/.*' | sed 's|^\./||' | LC_ALL=C sort)
 }
 
+without_pdf_dates() {
+  LC_ALL=C perl -0777 -pe 's{/(CreationDate|ModDate)\s*\(D:[^)]*\)}{}g; s{/ID\s*\[\s*<[0-9A-Fa-f]*>\s*<[0-9A-Fa-f]*>\s*\]}{}g' "$1"
+}
+
 files_match() {
   local rel=$1 first=$2 second=$3
   case "$rel" in
@@ -64,6 +75,9 @@ files_match() {
       local folder=${rel%%/*}
       set -- $(png_tolerance "$folder")
       /usr/bin/swift "$png_tool" same "$first" "$second" "$1" "$2"
+      ;;
+    *.pdf)
+      cmp <(without_pdf_dates "$first") <(without_pdf_dates "$second")
       ;;
     *)
       cmp "$first" "$second"
@@ -76,11 +90,12 @@ compare_records() {
     $given[0] as $g | $expected[0] as $e |
     (($g.skipped + $e.skipped) | unique) as $skip |
     def kept(r): r.targets | with_entries(select(.key as $k | $skip | index($k) | not));
-    (if $g.commit != $e.commit then "commit: \($g.commit) / fixtures \($e.commit)" else empty end),
-    (if $g.reverts != $e.reverts then "reverts: \($g.reverts) / fixtures \($e.reverts)" else empty end),
-    (kept($g) as $a | kept($e) as $b | ($a + $b | keys[]) as $t |
-      select($a[$t] != $b[$t]) |
-      "files of \($t): \(($a[$t] // []) - ($b[$t] // [])) only here, \(($b[$t] // []) - ($a[$t] // [])) only in fixtures")
+    kept($g) as $a | kept($e) as $b | ($a + $b | keys[]) as $t |
+    (if $a[$t].commit != $b[$t].commit then "commit of \($t): \($a[$t].commit) / fixtures \($b[$t].commit)" else empty end),
+    (if $a[$t].reverts != $b[$t].reverts then "reverts of \($t): \($a[$t].reverts) / fixtures \($b[$t].reverts)" else empty end),
+    (if $a[$t].files != $b[$t].files then
+      "files of \($t): \(($a[$t].files // []) - ($b[$t].files // [])) only here, \(($b[$t].files // []) - ($a[$t].files // [])) only in fixtures"
+    else empty end)
   '
 }
 
@@ -112,7 +127,7 @@ compare_with_fixtures() {
       fi
     done < <(jq -r --slurpfile given "$given_record" '
       ($given[0].skipped) as $skip |
-      .targets | to_entries[] | select(.key as $k | $skip | index($k) | not) | .value[]' "$expected_record")
+      .targets | to_entries[] | select(.key as $k | $skip | index($k) | not) | .value.files[]' "$expected_record")
     output=$(compare_records "$given_record" "$expected_record")
     if [ -n "$output" ]; then
       echo "$output" | sed "s|^|differs: $record_name: |"
@@ -155,6 +170,13 @@ fi
 [ -n "$commit" ] || { usage >&2; fail "--commit is required"; }
 [ -n "$out" ] || { usage >&2; fail "--out is required"; }
 case "$out" in /*) ;; *) fail "--out must be an absolute path: $out" ;; esac
+
+test_target_of() {
+  case "$1" in
+    ExportSheetTests) echo ExportTests ;;
+    *) echo "$1" ;;
+  esac
+}
 
 is_skipped() {
   grep -qxF "$1" <<< "$skips"
@@ -199,15 +221,19 @@ for dir in "$goldens"/*/; do
     echo "swift-goldens: skipping $target"
     continue
   fi
-  [ -d "$copy/Tests/$target" ] || fail "no test target Tests/$target in the copy"
-  found=0
+  test_target=$(test_target_of "$target")
+  [ -d "$copy/Tests/$test_target" ] || fail "no test target Tests/$test_target in the copy"
+  classes=""
   for file in "$dir"Golden*.swift; do
     [ -f "$file" ] || continue
-    cp "$file" "$copy/Tests/$target/"
-    found=1
+    class=$(basename "$file" .swift)
+    grep -qE "class $class\b" "$file" || fail "$file does not define the class $class"
+    [ ! -e "$copy/Tests/$test_target/$class.swift" ] || fail "$class.swift is already in Tests/$test_target"
+    cp "$file" "$copy/Tests/$test_target/"
+    classes="${classes:+$classes|}$class"
   done
-  [ "$found" -eq 1 ] || fail "no Golden*.swift in $dir"
-  targets="$targets$target"$'\n'
+  [ -n "$classes" ] || fail "no Golden*.swift in $dir"
+  targets="$targets$target"$'\t'"$test_target.($classes)"$'\n'
 done
 [ -n "$targets" ] || fail "no target to write"
 
@@ -222,11 +248,11 @@ echo "swift-goldens: building $commit_full with -j $jobs"
 (cd "$copy" && timeout "$build_timeout" swift build --build-tests -j "$jobs") || fail "swift build failed or timed out"
 bin=$(cd "$copy" && swift build --show-bin-path)
 
-while IFS= read -r target; do
+while IFS=$'\t' read -r target filter; do
   [ -n "$target" ] || continue
   relative_files "$staging" > "$work/before"
-  echo "swift-goldens: writing $target"
-  (cd "$copy" && SWIFT_DETERMINISTIC_HASHING=1 OMSTR_GOLDEN_OUT="$staging" timeout "$target_timeout" swift test --skip-build --filter "$target.Golden") \
+  echo "swift-goldens: writing $target with --filter $filter"
+  (cd "$copy" && SWIFT_DETERMINISTIC_HASHING=1 OMSTR_GOLDEN_OUT="$staging" timeout "$target_timeout" swift test --skip-build --filter "$filter") \
     || fail "$target failed or timed out"
   relative_files "$staging" | LC_ALL=C comm -13 "$work/before" - > "$lists/$target"
   [ -s "$lists/$target" ] || fail "$target wrote no file"
@@ -259,22 +285,23 @@ json_lines() {
   jq -R 'select(length > 0)' | jq -s .
 }
 
+reverts_json=$(printf '%s' "$reverts_full" | json_lines)
 target_map=$(for list in "$lists"/*; do
-  LC_ALL=C sort -u "$list" | json_lines | jq --arg t "$(basename "$list")" '{($t): .}'
+  LC_ALL=C sort -u "$list" | json_lines |
+    jq --arg t "$(basename "$list")" --arg commit "$commit_full" --argjson reverts "$reverts_json" \
+      '{($t): {commit: $commit, reverts: $reverts, files: .}}'
 done | jq -s 'add // {}')
 
+skip_json=$(printf '%s' "$skips" | LC_ALL=C sort -u | json_lines)
 carried='{}'
 if [ -n "$skips" ] && [ -f "$out/$record_name" ]; then
-  carried=$(jq --argjson skip "$(printf '%s' "$skips" | LC_ALL=C sort -u | json_lines)" \
-    '.targets | with_entries(select(.key as $k | $skip | index($k)))' "$out/$record_name")
+  carried=$(jq --argjson skip "$skip_json" '.targets | with_entries(select(.key as $k | $skip | index($k)))' "$out/$record_name")
 fi
 
 jq -n -S \
-  --arg commit "$commit_full" \
-  --argjson reverts "$(printf '%s' "$reverts_full" | json_lines)" \
-  --argjson skipped "$(printf '%s' "$skips" | LC_ALL=C sort -u | json_lines)" \
+  --argjson skipped "$(jq -n --argjson skip "$skip_json" --argjson carried "$carried" '$skip - ($carried | keys)')" \
   --argjson targets "$(jq -n --argjson carried "$carried" --argjson made "$target_map" '$carried + $made')" \
-  '{commit: $commit, reverts: $reverts, skipped: $skipped, targets: $targets}' > "$staging/$record_name"
+  '{skipped: $skipped, targets: $targets}' > "$staging/$record_name"
 
 mkdir -p "$out"
 while IFS= read -r rel; do

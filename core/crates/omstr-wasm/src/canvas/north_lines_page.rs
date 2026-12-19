@@ -6,6 +6,7 @@ use omstr_edit::north_line_texts::{NorthLineTexts, UnderlayNorthLineFacts};
 use omstr_export::north_line_choice::{north_line_codes, north_line_options, NorthLineOption};
 use omstr_model::course_mask::{LengthUnit, MapLength};
 use omstr_model::event::{Underlay, UnderlayID};
+use omstr_model::north_line_omission::UnderlayNorthLineSymbols;
 use omstr_model::north_lines::{DrawnNorthLineExtent, DrawnNorthLines, NorthAngleReference, NorthLineSymbols, PurpleSide, RGBColor};
 use omstr_model::symbology::CourseSymbolCatalog;
 use wasm_bindgen::prelude::*;
@@ -24,10 +25,10 @@ const REFERENCES: [(NorthAngleReference, &str); 2] = [(NorthAngleReference::MapU
 const PURPLE_SIDES: [(PurpleSide, &str); 2] = [(PurpleSide::BelowPurple, "紫の下"), (PurpleSide::AbovePurple, "紫の上")];
 const MODES: [(&str, &str); 3] = [("automatic", "自動"), ("chosen", "記号を選ぶ"), ("none", "なし")];
 
-struct LoadedFacts {
-    underlay: Underlay,
-    codes: Option<HashSet<String>>,
-    labels: HashMap<String, String>,
+pub(crate) struct LoadedFacts {
+    pub(crate) underlay: Underlay,
+    pub(crate) codes: Option<HashSet<String>>,
+    pub(crate) labels: HashMap<String, String>,
     options: Vec<NorthLineOption>,
 }
 
@@ -104,7 +105,7 @@ fn drawn_view(drawn: &DrawnNorthLines, omitted: Option<String>) -> DrawnNorthLin
 }
 
 impl CanvasSession {
-    fn north_line_facts(&self) -> Vec<LoadedFacts> {
+    pub(crate) fn north_line_facts(&self) -> Vec<LoadedFacts> {
         self.state
             .event()
             .underlays
@@ -120,6 +121,19 @@ impl CanvasSession {
                 }
             })
             .collect()
+    }
+
+    pub(crate) fn underlay_north_line_symbols(&self) -> UnderlayNorthLineSymbols {
+        let mut codes = HashMap::new();
+        let mut used_codes = HashMap::new();
+        for underlay in &self.state.event().underlays {
+            let Some(loaded) = self.underlays.iter().find(|loaded| loaded.id == underlay.id) else { continue };
+            let found = if loaded.is_ocad() { north_line_codes(&underlay.north_line_symbols, loaded) } else { HashSet::new() };
+            let shown: HashSet<String> = loaded.symbols.iter().filter(|symbol| symbol.is_used && !symbol.is_hidden_in_ocad).map(|symbol| symbol.code.clone()).collect();
+            used_codes.insert(underlay.id.clone(), found.intersection(&shown).cloned().collect());
+            codes.insert(underlay.id.clone(), found);
+        }
+        UnderlayNorthLineSymbols { codes, used_codes }
     }
 
     pub(crate) fn north_lines_view(&self) -> Option<NorthLinesPageView> {

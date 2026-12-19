@@ -1,0 +1,145 @@
+{
+  "groups" : {
+    "before-hiding" : [
+      "before-hiding-corridor-50-ocad-multiply"
+    ],
+    "custom" : [
+      "custom-ocad-insert",
+      "custom-image"
+    ],
+    "drawn-north-lines" : [
+      "drawn-whole-below-map-up",
+      "drawn-white-above-map-up",
+      "drawn-whole-above-true-north",
+      "drawn-white-below-true-north"
+    ],
+    "frame-a3-landscape" : [
+      "frame-a3-landscape"
+    ],
+    "frame-a3-portrait" : [
+      "frame-a3-portrait"
+    ],
+    "frame-a4-landscape" : [
+      "frame-a4-landscape"
+    ],
+    "frame-a4-portrait" : [
+      "frame-a4-portrait"
+    ],
+    "frame-a5-landscape" : [
+      "frame-a5-landscape"
+    ],
+    "frame-a5-portrait" : [
+      "frame-a5-portrait"
+    ],
+    "japanese-label" : [
+      "label-japanese"
+    ],
+    "masked" : [
+      "masked-window-100-ocad-insert",
+      "masked-window-50-ocad-insert",
+      "masked-corridor-50-image",
+      "masked-variations-RA"
+    ],
+    "north-line-omission" : [
+      "omit-north-lines-ocad-insert",
+      "keep-north-lines-ocad-insert"
+    ],
+    "print-scale" : [
+      "print-scale-4000"
+    ],
+    "symbol-hiding" : [
+      "hide-everywhere",
+      "hide-in-white",
+      "hide-reduced-map",
+      "hide-north-lines"
+    ],
+    "symbol-size" : [
+      "symbol-size-150"
+    ],
+    "unmasked-image-course-A" : [
+      "unmasked-image-course-A"
+    ],
+    "unmasked-image-overview-RA" : [
+      "unmasked-image-overview-RA"
+    ],
+    "unmasked-image-team-1" : [
+      "unmasked-image-team-1"
+    ],
+    "unmasked-image-variations-RA" : [
+      "unmasked-image-variations-RA"
+    ],
+    "unmasked-ocad-insert-course-A" : [
+      "unmasked-ocad-insert-course-A"
+    ],
+    "unmasked-ocad-insert-overview-RA" : [
+      "unmasked-ocad-insert-overview-RA"
+    ],
+    "unmasked-ocad-insert-team-1" : [
+      "unmasked-ocad-insert-team-1"
+    ],
+    "unmasked-ocad-insert-variations-RA" : [
+      "unmasked-ocad-insert-variations-RA"
+    ],
+    "unmasked-ocad-multiply-course-A" : [
+      "unmasked-ocad-multiply-course-A"
+    ],
+    "unmasked-ocad-multiply-overview-RA" : [
+      "unmasked-ocad-multiply-overview-RA"
+    ],
+    "unmasked-ocad-multiply-team-1" : [
+      "unmasked-ocad-multiply-team-1"
+    ],
+    "unmasked-ocad-multiply-variations-RA" : [
+      "unmasked-ocad-multiply-variations-RA"
+    ],
+    "whole-map-in-circles" : [
+      "circles-A",
+      "circles-white-A",
+      "circles-overview-RA"
+    ]
+  },
+  "pixelsPerMillimetre" : 7.8740157480314963,
+  "scenes" : [
+    "unmasked-image-course-A",
+    "unmasked-image-overview-RA",
+    "unmasked-image-variations-RA",
+    "unmasked-image-team-1",
+    "unmasked-ocad-insert-course-A",
+    "unmasked-ocad-insert-overview-RA",
+    "unmasked-ocad-insert-variations-RA",
+    "unmasked-ocad-insert-team-1",
+    "unmasked-ocad-multiply-course-A",
+    "unmasked-ocad-multiply-overview-RA",
+    "unmasked-ocad-multiply-variations-RA",
+    "unmasked-ocad-multiply-team-1",
+    "masked-window-100-ocad-insert",
+    "masked-window-50-ocad-insert",
+    "masked-corridor-50-image",
+    "masked-variations-RA",
+    "before-hiding-corridor-50-ocad-multiply",
+    "hide-everywhere",
+    "hide-in-white",
+    "hide-reduced-map",
+    "hide-north-lines",
+    "circles-A",
+    "circles-white-A",
+    "circles-overview-RA",
+    "custom-ocad-insert",
+    "custom-image",
+    "label-japanese",
+    "frame-a5-portrait",
+    "frame-a5-landscape",
+    "frame-a4-portrait",
+    "frame-a4-landscape",
+    "frame-a3-portrait",
+    "frame-a3-landscape",
+    "print-scale-4000",
+    "symbol-size-150",
+    "drawn-whole-below-map-up",
+    "drawn-white-above-map-up",
+    "drawn-whole-above-true-north",
+    "drawn-white-below-true-north",
+    "omit-north-lines-ocad-insert",
+    "keep-north-lines-ocad-insert"
+  ]
+}

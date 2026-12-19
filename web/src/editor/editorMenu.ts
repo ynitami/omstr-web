@@ -21,7 +21,6 @@ export class EditorMenu {
 
   async open(event: MouseEvent): Promise<void> {
     this.close();
-    if (this.editor.state.paper) return;
     const { map } = this.editor.mapAt(event);
     const tolerance = pickTolerance(this.editor.view.canvasView);
     const opened = this.editor.document.edit((session) => openMenuAt(session, map.x, map.y, tolerance));

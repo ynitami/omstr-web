@@ -28,7 +28,7 @@ fn mode_titles_and_hints_read_as_in_c066669() {
         (Tool::MarkedRoute, "マークトルート", "レッグをクリックして、マークトルートにするか外すかを切り替えます"),
         (Tool::Special(CourseSymbolID::RefreshmentPoint), "給水所を置く", "地図をクリックして置きます"),
         (Tool::Special(CourseSymbolID::OutOfBoundsBoundary), "立入禁止の境界を置く", "頂点をクリックし、ダブルクリックか Return で確定します"),
-        (Tool::PrintArea, "印刷範囲を描く", "枠の辺や丸いつまみを引くと大きさが、枠の中を引くと位置が変わります。枠の外からドラッグすると描き直します"),
+        (Tool::PrintArea, "印刷範囲を動かす", "用紙の枠の中を引くと枠が動きます。大きさは印刷範囲のページの用紙と向きで決まります"),
         (Tool::DescriptionTable, "定義表を動かす", "地図の上の定義表をドラッグして動かします"),
         (Tool::Register, "位置合わせ", "下絵の点、基準の地図の同じ点の順にクリックします"),
         (Tool::GeoreferencePoint, "緯度経度の点を置く", "地図の点をクリックし、サイドバーに緯度経度を貼り付けます"),

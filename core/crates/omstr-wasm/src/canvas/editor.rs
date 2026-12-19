@@ -1,16 +1,22 @@
 use omstr_edit::document_state::escape::EscapeStep;
+use omstr_edit::document_state::paper_press::{PaperMenuCommand, PaperMove};
 use omstr_edit::document_state::DocumentState;
 use omstr_edit::later_stage::{LaterCall, LaterWork, Outcome};
 use omstr_edit::leg_handles::HandleEnd;
 use omstr_edit::map_menu::{MapMenuCommand, MapMenuEntry, MapMenuItem};
-use omstr_edit::map_press::{CanvasHits, MapWindowHit, PageMessage, PressInput};
+use omstr_edit::map_press::{CanvasHits, MapWindowHit, PageMessage, PressInput, PICK_TOLERANCE_POINTS};
+use omstr_edit::sheet_notices::SheetNoticeContext;
+use omstr_model::sheet_title::TitleMeasures;
+use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_edit::picking::{CourseDisplay, Selection};
 use omstr_edit::press_rules::{PressModifiers, Stage};
 use omstr_edit::selection_group::SelectionGroup;
 use omstr_export::canvas_hits::{hover_target, later_stage_hits, CanvasHitSources};
 use omstr_export::canvas_scene::custom_painting;
+use omstr_export::canvas_overlay::paper_fit_rect;
 use omstr_export::canvas_tags::BundledTagFont;
 use omstr_model::event::{CourseControl, CourseControlID, CourseElement, CourseID, Event};
+use omstr_model::paper_frame::PaperFrameSource;
 use omstr_model::primitives::MapPoint;
 use omstr_model::project_format::ProjectFormat;
 use wasm_bindgen::prelude::*;
@@ -23,10 +29,9 @@ use super::views::{
 };
 use crate::dock::{self, DockSlot};
 
-pub struct OpenMenu {
-    picked: Selection,
-    members: SelectionGroup,
-    commands: Vec<MapMenuCommand>,
+pub enum OpenMenu {
+    Map { picked: Selection, members: SelectionGroup, commands: Vec<MapMenuCommand> },
+    Paper(Vec<PaperMenuCommand>),
 }
 
 pub fn stage_number(stage: Stage) -> u32 {
@@ -195,6 +200,21 @@ impl CanvasSession {
         later_stage_hits(&self.state, &sources, point, tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))
     }
 
+    fn open_paper_menu(&mut self, point: MapPoint, points_per_mm: f64) -> String {
+        let page = self.pages.page;
+        let context = SheetNoticeContext { library: &self.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
+        let items = self.state.paper_point_of(point).and_then(|paper| self.state.paper_menu(paper, points_per_mm, page, &context));
+        let Some(items) = items else { return to_json(&None::<MapMenuView>) };
+        let entries = items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| MenuEntryView::Item(MenuItemView { index, title: item.title.clone(), keys: None, enabled: item.is_enabled, checked: false, destructive: matches!(item.command, PaperMenuCommand::DeleteWindow(_)), help: None, confirm: None }))
+            .collect();
+        self.menu = Some(OpenMenu::Paper(items.into_iter().map(|item| item.command).collect()));
+        self.after_change();
+        to_json(&MapMenuView { title: String::new(), entries })
+    }
+
     pub(crate) fn after_change(&mut self) {
         self.follow_page();
         self.refresh_loaded_underlays();
@@ -237,6 +257,9 @@ impl CanvasSession {
             dock_white: self.dock_white_view(),
             hidden_symbols_badge: self.hidden_symbols_badge_view(),
             north_lines: self.north_lines_view(),
+            sheets: self.sheets_view(),
+            print_area: self.print_area_view(),
+            splits: self.splits_view(),
             georeferenced: is_georeferenced(state),
             menu_open: self.menu.is_some(),
             status: self.status_view(),
@@ -244,6 +267,10 @@ impl CanvasSession {
             underlays: self.underlay_rows(),
             map_scale: self.map_scale_view(),
             selected_window: state.selected_window().map(|id| id.raw_value().to_owned()),
+            paper_fit: state.is_paper().then(|| state.open_sheet()).flatten().map(|sheet| {
+                let (width, height) = sheet.paper.millimetres();
+                format!("{}:{width}x{height}", sheet.id.raw_value())
+            }),
             card: self.card_view(),
             controls: self.controls_page_view(),
             course_settings: self.course_settings_view(),
@@ -283,6 +310,13 @@ impl CanvasSession {
 
     pub fn press_with(&mut self, x: f64, y: f64, tolerance: f64, click_count: u32, modifiers: u8) -> Result<(), JsError> {
         let point = MapPoint::new(x, y);
+        self.menu = None;
+        if self.state.is_paper() {
+            let page = self.pages.page;
+            let context = SheetNoticeContext { library: &self.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
+            self.state.paper_press_down(point, PICK_TOLERANCE_POINTS / tolerance, page, &context);
+            return Ok(());
+        }
         let hits = self.sourced_hits(point, tolerance)?;
         let modifiers = PressModifiers::from_raw_value(modifiers);
         let input = PressInput::new(point, tolerance).clicks(click_count.max(1)).modifiers(modifiers).breaking_smooth(modifiers.contains(PressModifiers::OPTION)).hits(hits);
@@ -292,17 +326,36 @@ impl CanvasSession {
     }
 
     pub fn drag_to(&mut self, x: f64, y: f64) -> bool {
+        self.drag_with(x, y, 0)
+    }
+
+    pub fn drag_with(&mut self, x: f64, y: f64, modifiers: u8) -> bool {
+        if self.state.paper_pressing().is_some() {
+            let constrained = PressModifiers::from_raw_value(modifiers).contains(PressModifiers::SHIFT);
+            return self.state.paper_press_moved(MapPoint::new(x, y), constrained) == PaperMove::Pans;
+        }
         self.state.press_moved(MapPoint::new(x, y));
         self.cache.update_canvas_mask(&self.state);
         matches!(self.state.gesture(), Some(omstr_edit::map_press::Gesture::Pan))
     }
 
     pub fn release(&mut self) -> String {
+        if self.state.paper_pressing().is_some() {
+            let page = self.pages.page;
+            let context = SheetNoticeContext { library: &self.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
+            let request = self.state.paper_press_up(page, &context);
+            self.follow_request(request);
+            self.after_change();
+            return to_json(&outcome_view(&Outcome::Done));
+        }
         let pressed_at = self.state.pending_press().map(|press| press.point);
         let pressed_custom = self.state.pending_press().and_then(|press| press.custom_object.clone());
         let outcome = self.state.press_up();
         if let (Some(LaterCall { work: LaterWork::RegistrationClick, .. }), Some(point)) = (outcome.later(), pressed_at) {
             self.state.registration_click(point);
+        }
+        if let Outcome::Opened(request) = outcome {
+            self.follow_request(Some(request));
         }
         if pressed_custom.is_some() && self.state.selected_custom_object() == pressed_custom.as_ref() {
             self.show_entry(omstr_edit::document_state::pages::PageEntry::Canvas(omstr_edit::document_state::pages::CanvasPick::CustomObject));
@@ -312,7 +365,7 @@ impl CanvasSession {
     }
 
     pub fn is_pressing(&self) -> bool {
-        self.state.pending_press().is_some() || self.state.gesture().is_some()
+        self.state.pending_press().is_some() || self.state.gesture().is_some() || self.state.paper_pressing().is_some()
     }
 
     pub fn hit_test(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
@@ -454,6 +507,9 @@ impl CanvasSession {
     pub fn open_menu(&mut self, x: f64, y: f64, tolerance: f64) -> String {
         self.menu = None;
         let point = MapPoint::new(x, y);
+        if self.state.is_paper() {
+            return self.open_paper_menu(point, PICK_TOLERANCE_POINTS / tolerance);
+        }
         let Some(picked) = self.state.menu_target(point, tolerance) else { return to_json(&None::<MapMenuView>) };
         let members = self.state.prepare_menu(&picked);
         let entries = self.state.map_menu(&picked, &members, Some(point));
@@ -465,17 +521,24 @@ impl CanvasSession {
         };
         let entries = menu_entry_views(&entries, &mut commands, &question);
         let title = self.state.menu_title(&picked);
-        self.menu = Some(OpenMenu { picked, members, commands });
+        self.menu = Some(OpenMenu::Map { picked, members, commands });
         self.after_change();
         to_json(&MapMenuView { title, entries })
     }
 
     pub fn choose_menu(&mut self, index: u32) -> Result<String, JsError> {
-        let menu = self.menu.take().ok_or_else(|| JsError::new("開いたメニューが無い"))?;
-        let command = menu.commands.get(index as usize).cloned().ok_or_else(|| JsError::new(&format!("メニューの {index} 番は無い")))?;
-        let outcome = match command {
-            MapMenuCommand::DeleteControl(_) => self.state.run_menu(command, &menu.picked),
-            _ => self.state.run_menu_with_members(command, &menu.picked, &menu.members),
+        let missing = || JsError::new(&format!("メニューの {index} 番は無い"));
+        let outcome = match self.menu.take().ok_or_else(|| JsError::new("開いたメニューが無い"))? {
+            OpenMenu::Map { picked, members, commands } => match commands.get(index as usize).cloned().ok_or_else(missing)? {
+                command @ MapMenuCommand::DeleteControl(_) => self.state.run_menu(command, &picked),
+                command => self.state.run_menu_with_members(command, &picked, &members),
+            },
+            OpenMenu::Paper(commands) => {
+                let command = commands.get(index as usize).cloned().ok_or_else(missing)?;
+                let context = SheetNoticeContext { library: &self.fonts, measures: &TitleMeasures::BUNDLED, catalog: CourseSymbolCatalog::isom2017_2() };
+                self.state.run_paper_menu(&command, &context);
+                Outcome::Done
+            }
         };
         self.after_change();
         Ok(to_json(&outcome_view(&outcome)))
@@ -498,13 +561,17 @@ impl CanvasSession {
     }
 
     pub fn show_paper_view(&mut self) {
-        self.state.show_paper_view();
+        let request = self.state.show_paper_view();
+        self.follow_request(request);
         self.after_change();
     }
 
     pub fn fit_rect(&self) -> Vec<f64> {
-        if let Some(area) = self.state.course().and_then(|course| course.print_area) {
-            return vec![area.min_x, area.min_y, area.max_x, area.max_y];
+        if let Some(paper) = self.state.is_paper().then(|| paper_fit_rect(&self.state)).flatten() {
+            return vec![paper.min_x(), paper.min_y(), paper.max_x(), paper.max_y()];
+        }
+        if let Some(frame) = self.state.course().and(self.state.paper_frame()).filter(|frame| frame.source != PaperFrameSource::First) {
+            return vec![frame.rect.min_x(), frame.rect.min_y(), frame.rect.max_x(), frame.rect.max_y()];
         }
         let view = self.state.view();
         let layout = view.layout.iter().flat_map(|layout| layout.items.iter().filter_map(|item| item.bounding_box()));

@@ -1,0 +1,153 @@
+{
+  "groups" : [
+    "overflowing-symbols",
+    "sheet-pdf-tests"
+  ],
+  "output" : {
+    "kind" : "sheet",
+    "sheet" : "id-4"
+  },
+  "pages" : [
+    {
+      "fonts" : [
+
+      ],
+      "mediaBox" : [
+        0,
+        0,
+        841.88980000000004,
+        1190.5509999999999
+      ],
+      "png" : "swift-1.png"
+    }
+  ],
+  "scene" : "sheet-overflow",
+  "title" : [
+
+  ],
+  "underlays" : [
+    {
+      "file" : "synthetic.ocd",
+      "kind" : "ocad-insert",
+      "sha256" : "8237c6345deacfc76de060a0ed963f47d358bfb382d7dc60cd81da114a775f92"
+    }
+  ],
+  "windows" : [
+    {
+      "badge" : [
+        132.88801589528555,
+        87.888015895285548
+      ],
+      "course" : "A",
+      "discs" : [
+        {
+          "centre" : [
+            130,
+            355
+          ],
+          "owner" : "control 31@8",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            150,
+            340
+          ],
+          "owner" : "control 33@9",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            170,
+            305
+          ],
+          "owner" : "control 36@10",
+          "radius" : 3.75
+        },
+        {
+          "centre" : [
+            190,
+            287
+          ],
+          "owner" : "control 32@11",
+          "radius" : 3.75
+        }
+      ],
+      "mapCenter" : [
+        60,
+        -60
+      ],
+      "number" : 1,
+      "numbers" : [
+        {
+          "box" : [
+            134.85569731188542,
+            360.13674988236738,
+            2.162883845126828,
+            5.8958611481976391
+          ],
+          "owner" : "number 31@8"
+        },
+        {
+          "box" : [
+            154.21019664432868,
+            345.13674988236738,
+            3.8818157543391294,
+            5.8958611481976391
+          ],
+          "owner" : "number 33@9"
+        },
+        {
+          "box" : [
+            174.30696566969584,
+            310.03261103056502,
+            3.8451268357810591,
+            6
+          ],
+          "owner" : "number 36@10"
+        },
+        {
+          "box" : [
+            194.06664524245951,
+            292.13674988236744,
+            4.0614152202937248,
+            5.8718291054739211
+          ],
+          "owner" : "number 32@11"
+        }
+      ],
+      "outline" : {
+        "centre" : [
+          150,
+          105
+        ],
+        "kind" : "circle",
+        "radius" : 20
+      },
+      "paperCenter" : [
+        150,
+        105
+      ],
+      "paperFromMap" : [
+        1,
+        0,
+        0,
+        1,
+        90,
+        375
+      ],
+      "paperFromRotatedMap" : [
+        1,
+        0,
+        0,
+        1,
+        90,
+        375
+      ],
+      "range" : null,
+      "rotationDegrees" : 0,
+      "sizing" : "manual",
+      "symbolsFit" : false
+    }
+  ]
+}

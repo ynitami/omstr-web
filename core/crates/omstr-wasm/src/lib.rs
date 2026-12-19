@@ -1,5 +1,6 @@
 mod canvas;
 mod canvas_scenes;
+mod course_pdf;
 pub mod dock;
 mod every_course;
 mod project_file;
@@ -11,6 +12,7 @@ pub use canvas::status::{canvas_cursor, canvas_status};
 pub use canvas::views::CanvasCursor;
 pub use canvas::{counting_ids, mark_mesh, CanvasProbe, CanvasSession, MarkMesh};
 pub use every_course::{check_every_course, every_course_report, every_course_report_with, CheckUnderlays};
+pub use course_pdf::{CoursePdfWork, WrittenPdf};
 pub use canvas_scenes::{area_triangles, build_underlay_scene, BuiltUnderlayScene};
 pub use project_file::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError};
 pub use track::{choose_plan_candidate, TrackSession};

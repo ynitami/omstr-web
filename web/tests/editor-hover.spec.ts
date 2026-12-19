@@ -93,7 +93,7 @@ test.describe("光らせる物と状態の文", () => {
       expect((await statusLines(pane))[0]).toBe("モード: 線を切る");
       await enterStage(pane, 4);
       await chooseSlot(pane, "printArea");
-      expect((await statusLines(pane))[0]).toBe("モード: 印刷範囲を描く");
+      expect((await statusLines(pane))[0]).toBe("モード: 印刷範囲を動かす");
       expect(await cursor(pane)).toBe("crosshair");
       await enterStage(pane, 1);
       await chooseSlot(pane, "latLong");
@@ -106,10 +106,7 @@ test.describe("光らせる物と状態の文", () => {
   test("TheBoxBeingDraggedIsDrawnLastAndGoesOnRelease", async ({ playwright, browserName }) => {
     const { window: projects, pane } = await launchWithProject(playwright, browserName, "dragged-box");
     try {
-      const drags: { stage: number; slot: string; modifier: string | null; kind: string }[] = [
-        { stage: 2, slot: "select", modifier: "Shift", kind: "marquee-draft" },
-        { stage: 4, slot: "printArea", modifier: null, kind: "print-area-draft" },
-      ];
+      const drags: { stage: number; slot: string; modifier: string | null; kind: string }[] = [{ stage: 2, slot: "select", modifier: "Shift", kind: "marquee-draft" }];
       for (const drag of drags) {
         await enterStage(pane, drag.stage);
         await chooseSlot(pane, drag.slot);
@@ -128,6 +125,17 @@ test.describe("光らせる物と状態の文", () => {
         await drawn(pane);
         expect(await overlayKinds(pane), drag.kind).not.toContain(drag.kind);
       }
+      await enterStage(pane, 4);
+      await chooseSlot(pane, "printArea");
+      const start = await pageOf(pane, EMPTY);
+      const end = await pageOf(pane, { x: EMPTY.x + 30, y: EMPTY.y + 25 });
+      await pane.mouse.move(start.x, start.y);
+      await pane.mouse.down();
+      await pane.mouse.move(end.x, end.y, { steps: 8 });
+      await drawn(pane);
+      expect(await overlayKinds(pane)).not.toContain("print-area-draft");
+      await pane.mouse.up();
+      await drawn(pane);
     } finally {
       await projects.close();
     }

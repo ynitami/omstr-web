@@ -17,6 +17,8 @@ import type { PaperMapChoiceJson } from "./wasmTypes";
 import { EditorMenu } from "./editorMenu";
 import { UNWATCHED_FRAMES, type FrameWatch } from "./frameCosts";
 import { checkSourcesOf, EveryCourseCheck, type CheckFonts } from "./everyCourseCheck";
+import { exportCoursePdf, NO_COURSE_TO_EXPORT, NO_SHEET_TO_EXPORT } from "./coursePdfExport";
+import type { PdfTarget } from "../heavy/protocol";
 import { controlsPageView, courseSettingsPageView, type CoursePageActions } from "./coursePages";
 import { georeferencePageView } from "./georeferencePage";
 import { findingsPageView } from "./findingsPage";
@@ -36,6 +38,9 @@ import { customPageView } from "./customPage";
 import { whitePageView } from "./whitePage";
 import { mapSymbolsPageView, type MapSymbolsPageControl } from "./mapSymbolsPage";
 import { northLinesPageView } from "./northLinesPage";
+import { printAreaPageView } from "./printAreaPage";
+import { splitsPageView } from "./splitsPage";
+import { sheetsPageView } from "./sheetsPage";
 import { underlaysPageView } from "./underlaysPage";
 import type { EditorStateJson, GridReferenceJson } from "./wasmTypes";
 
@@ -43,6 +48,9 @@ const LEFT_WITH_WORKERS_KEY = "omstr-editor-left-with-workers";
 
 export class Editor {
   readonly view = new MapView();
+  private readonly viewports = new Map<boolean, { centre: MapPoint; pointsPerMm: number }>();
+  private shownPaper = false;
+  private fittedPaper: string | null = null;
   readonly chrome = new EditorChrome(this);
   readonly menu = new EditorMenu(this);
   private readonly pointer = new PointerInput(this);
@@ -152,6 +160,48 @@ export class Editor {
         stopDrawingHidden: () => this.look((session) => session.toggle_draws_hidden_symbols()),
         toggleInfo: (topic) => this.toggleInfo(topic),
       }),
+      sheets: sheetsPageView({
+        addSheet: () => this.change((session) => session.add_sheet()),
+        openSheet: (id) => this.look((session) => session.open_sheet_row(id)),
+        runSheetAction: (id, index) => this.change((session) => session.run_sheet_action(id, index)),
+        renameSheet: (name) => this.change((session) => session.rename_open_sheet(name)),
+        setPaper: (size, orientation) => this.change((session) => session.set_sheet_paper(size, orientation)),
+        setDrawsTitle: (draws) => this.change((session) => session.set_sheet_draws_title(draws)),
+        setDrawsCutLines: (draws) => this.change((session) => session.set_sheet_draws_cut_lines(draws)),
+        addWindow: () => this.change((session) => session.add_window_to_open_sheet()),
+        selectWindow: (id) => this.look((session) => session.select_window_row(id ?? undefined)),
+        runWindowAction: (id, index) => this.change((session) => session.run_window_action(id, index)),
+        setCourse: (course) => this.change((session) => session.set_window_course(course)),
+        setRange: (range) => this.change((session) => session.set_window_range(range)),
+        setShape: (shape) => this.change((session) => session.set_window_shape(shape)),
+        setSizing: (sizing) => this.change((session) => session.set_window_sizing(sizing)),
+        resize: (which, text) => this.change((session) => session.resize_window_from_text(which, text)),
+        rotate: (text) => this.change((session) => session.rotate_window_from_text(text)),
+        northUp: () => this.change((session) => session.turn_window_north_up()),
+        move: (axis, text) => this.change((session) => session.move_window_from_text(axis, text)),
+        setOmitsNorthLines: (omits) => this.change((session) => session.set_window_course_omits_north_lines(omits)),
+        openNorthLines: () => this.look((session) => session.open_north_line_page_of_window()),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
+      printArea: printAreaPageView({
+        choosePaper: (size, orientation) => this.change((session) => session.choose_print_paper(size, orientation)),
+        moveFrame: () => this.look((session) => session.use_print_area_tool(true)),
+        reset: () => this.change((session) => session.reset_print_area()),
+        stepCell: (larger) => this.change((session) => session.step_description_cell(larger)),
+        removeDescriptions: () => this.change((session) => session.remove_descriptions()),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
+      splits: splitsPageView({
+        openForks: () => this.showPage("forks"),
+        setMark: (range, index) => this.change((session) => session.set_split_point_mark(range, index)),
+        setNumbering: (range, index) => this.change((session) => session.set_split_point_numbering(range, index)),
+        move: (range, direction) => this.change((session) => session.move_split_point(range, direction)),
+        stop: (range) => this.change((session) => session.stop_split_point(range)),
+        openTarget: (range, index) => this.change((session) => session.open_split_print_target(range, index)),
+        arrange: () => this.change((session) => session.arrange_unplaced_split_ranges()),
+        showSheets: () => this.change((session) => session.show_sheets_of_stage_four()),
+        toggleInfo: (topic) => this.toggleInfo(topic),
+      }),
       controls: controlsPageView(coursePages),
       courseSettings: courseSettingsPageView(coursePages),
       georeference: georeferencePageView({
@@ -257,6 +307,7 @@ export class Editor {
         setLeg: (id, leg, course) => this.change((session) => session.set_relay_leg(id, leg, course ?? undefined)),
         buildAssignments: (id, entrants) => this.change((session) => session.build_assignments(id, entrants)),
         moveEntrant: (entrant, toClass) => this.change((session) => session.move_entrant(entrant, toClass)),
+        exportAssignmentPdf: (id) => void this.exportPdf({ kind: "assignment", competitionClass: id }),
       }),
       underlays: underlaysPageView({
         addFile: (file) => void this.addUnderlayFile(file).catch(unreadable),
@@ -286,6 +337,8 @@ export class Editor {
         deleteSubject: () => this.change((session) => session.card_delete()),
         goToStage: () => this.look((session) => session.card_go_to_stage()),
         applySection: () => this.change((session) => session.card_apply_section()),
+        toggleSplit: () => this.change((session) => session.card_toggle_split()),
+        openSplits: () => this.showPage("splits"),
         setAlongPath: (which, along) => this.change((session) => session.set_card_leg_along_path(which, along)),
         setMarked: (which, marked) => this.change((session) => session.set_card_leg_marked(which, marked)),
         straighten: () => this.change((session) => session.card_straighten_leg()),
@@ -385,6 +438,46 @@ export class Editor {
     void this.checkFonts(needsJapanese).then((fonts) => this.check.request(projectJson, fonts, checkSourcesOf(this.sources)));
   }
 
+  async exportCoursePdf(every: boolean): Promise<void> {
+    const course = this.state.course;
+    if (!every && course === null) {
+      this.document.look((session) => session.show_failure(NO_COURSE_TO_EXPORT));
+      this.refresh();
+      return;
+    }
+    await this.exportPdf(course === null || every ? { kind: "everyCourse", name: this.project.meta.name } : { kind: "course", course });
+  }
+
+  async exportSheetPdf(every: boolean): Promise<void> {
+    const sheets = this.state.sheets;
+    const open = sheets?.open?.id ?? null;
+    if (!every && open === null) {
+      this.document.look((session) => session.show_failure(NO_SHEET_TO_EXPORT));
+      this.refresh();
+      return;
+    }
+    const ids = (sheets?.rows ?? []).map((row) => row.id);
+    if (every && ids.length === 0) {
+      this.document.look((session) => session.show_failure(NO_SHEET_TO_EXPORT));
+      this.refresh();
+      return;
+    }
+    await this.exportPdf(every ? { kind: "sheets", sheets: ids, name: `${this.project.meta.name} 紙` } : { kind: "sheet", sheet: open! });
+  }
+
+  async exportDescriptionsPdf(): Promise<void> {
+    await this.exportPdf({ kind: "descriptions" });
+  }
+
+  private async exportPdf(target: PdfTarget): Promise<void> {
+    const loaded = new Set(this.state.underlays.filter((underlay) => underlay.status.kind === "loaded").map((underlay) => underlay.id));
+    const sources = { session: this.session, readMap: (id: string) => this.project.readMap(id), isLoaded: (id: string) => loaded.has(id), fonts: () => this.checkFonts(true) };
+    const outcome = await exportCoursePdf(sources, target);
+    if (outcome.kind === "failed") this.document.look((session) => session.show_failure(outcome.text));
+    else if (outcome.notice !== null) this.document.look((session) => session.show_info(outcome.notice!));
+    this.refresh();
+  }
+
   private async checkFonts(needsJapanese: boolean): Promise<CheckFonts> {
     if (!needsJapanese) return null;
     try {
@@ -442,6 +535,7 @@ export class Editor {
 
   refresh(): void {
     this.state = this.costs.measure("state", () => this.document.state());
+    this.followCanvasMode();
     rememberPlace(this.project.id, { stage: this.state.stage, course: this.state.course });
     this.costs.measure("chrome.render", () => this.chrome.render());
     this.costs.measure("card", () => this.card.render(this.state.card, this.state.revision));
@@ -452,6 +546,23 @@ export class Editor {
         this.requestFrame();
       }),
     );
+  }
+
+  private followCanvasMode(): void {
+    const { paper, paperFit } = this.state;
+    if (paper !== this.shownPaper) {
+      this.viewports.set(this.shownPaper, { centre: { ...this.view.centre }, pointsPerMm: this.view.pointsPerMm });
+      this.shownPaper = paper;
+      const saved = this.viewports.get(paper);
+      if (!(paper && paperFit !== this.fittedPaper) && saved) {
+        this.view.setViewport(saved.centre, saved.pointsPerMm);
+        return;
+      }
+    }
+    if (paper && paperFit !== this.fittedPaper) {
+      this.fittedPaper = paperFit;
+      this.fitAll();
+    }
   }
 
   showUnderlayText(): void {

@@ -72,7 +72,6 @@ export class KeyInput {
 
   private run(action: KeyAction): boolean {
     const { editor } = this;
-    const onMap = !editor.state.paper;
     switch (action.kind) {
       case "space":
         this.holdSpace(true);
@@ -85,13 +84,13 @@ export class KeyInput {
         editor.document.look((session) => session.escape("canvas"));
         break;
       case "delete":
-        if (onMap) editor.document.edit((session) => session.delete_key());
+        editor.document.edit((session) => session.delete_key());
         break;
       case "return":
-        if (onMap) editor.document.edit((session) => session.return_key());
+        editor.document.edit((session) => session.return_key());
         break;
       case "arrow":
-        if (onMap) editor.document.edit((session) => session.arrow_key(action.dx, action.dy));
+        editor.document.edit((session) => session.arrow_key(action.dx, action.dy));
         break;
       case "courseStep":
         editor.document.look((session) => session.step_course(action.offset));
@@ -104,6 +103,12 @@ export class KeyInput {
         break;
       case "save":
         void editor.saveNow();
+        return true;
+      case "exportCourse":
+        void editor.exportCoursePdf(false);
+        return true;
+      case "exportEveryCourse":
+        void editor.exportCoursePdf(true);
         return true;
       case "find":
         return editor.document.look((session) => session.can_search_symbols()) === true && editor.mapSymbols.focusSearch();
@@ -122,7 +127,6 @@ export class KeyInput {
         editor.fitAll();
         return true;
       case "letter": {
-        if (!onMap) return false;
         const result = editor.document.edit((session) => pressLetterKey(session, action.key));
         if (!result?.taken) return false;
         editor.failure = result.failure;

@@ -1,12 +1,14 @@
 use omstr_model::event::CourseID;
 use omstr_model::sheet::{PaperPoint, SheetWindowID, WindowShape};
-use omstr_model::sheet_layout::{SheetSize, WindowOutline, WindowSizing};
+use omstr_model::primitives::MapPoint;
+use omstr_model::sheet_layout::{SheetGeometry, SheetSize, WindowOutline, WindowSizing};
 use omstr_model::sheet_title::SheetTitle;
 use omstr_model::symbology::CourseSymbolCatalog;
 use omstr_path::Point;
 
 use super::pages::{PageRequest, SidebarPage};
 use super::DocumentState;
+use crate::map_press::DRAG_THRESHOLD_POINTS;
 use crate::north_line_rules::set_omits_north_lines;
 use crate::press_rules::Stage;
 use crate::sheet_editing::{self, layout_in, SheetContext};
@@ -52,6 +54,19 @@ pub struct PaperMenuItem {
     pub title: String,
     pub command: PaperMenuCommand,
     pub is_enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum PaperPressing {
+    Pressed { press: PaperPress, start: PaperPoint, points_per_mm: f64 },
+    Dragging(PaperGesture),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaperMove {
+    Waiting,
+    Pans,
+    Edits,
 }
 
 fn dial(points_per_mm: f64) -> DialSize {
@@ -271,5 +286,53 @@ impl DocumentState {
     pub fn set_omits_north_lines(&mut self, omits: bool, course: &CourseID) {
         let name = if omits { "磁北線を描かない" } else { "磁北線を描く" };
         self.perform(name, |event, _| set_omits_north_lines(event, omits, course));
+    }
+
+    pub fn paper_point_of(&self, pdf: MapPoint) -> Option<PaperPoint> {
+        let sheet = self.open_sheet()?;
+        let height = SheetGeometry::new(sheet.paper).paper_size.height;
+        Some(PaperPoint::new(pdf.x, height - pdf.y))
+    }
+
+    pub fn paper_pressing(&self) -> Option<&PaperPressing> {
+        self.paper_pressing.as_ref()
+    }
+
+    pub fn paper_press_down(&mut self, pdf: MapPoint, points_per_mm: f64, page: SidebarPage, context: &SheetContext) {
+        self.paper_pressing = None;
+        let Some(start) = self.paper_point_of(pdf) else { return };
+        let press = self.begin_paper_press(start, points_per_mm, page, context);
+        self.paper_pressing = press.map(|press| PaperPressing::Pressed { press, start, points_per_mm });
+    }
+
+    pub fn paper_press_moved(&mut self, pdf: MapPoint, constrained: bool) -> PaperMove {
+        let Some(point) = self.paper_point_of(pdf) else { return PaperMove::Waiting };
+        let gesture = match self.paper_pressing.clone() {
+            None => return PaperMove::Waiting,
+            Some(PaperPressing::Dragging(gesture)) => gesture,
+            Some(PaperPressing::Pressed { press, start, points_per_mm }) => {
+                if (point.x - start.x).hypot(point.y - start.y) < DRAG_THRESHOLD_POINTS / points_per_mm {
+                    return PaperMove::Waiting;
+                }
+                let gesture = self.start_paper_drag(&press);
+                self.paper_pressing = Some(PaperPressing::Dragging(gesture.clone()));
+                gesture
+            }
+        };
+        if gesture == PaperGesture::Pan {
+            return PaperMove::Pans;
+        }
+        self.paper_dragged(&gesture, point, constrained);
+        PaperMove::Edits
+    }
+
+    pub fn paper_press_up(&mut self, page: SidebarPage, context: &SheetContext) -> Option<PageRequest> {
+        match self.paper_pressing.take()? {
+            PaperPressing::Dragging(gesture) => {
+                self.paper_released(&gesture);
+                None
+            }
+            PaperPressing::Pressed { press, .. } => self.paper_clicked(&press, page, context),
+        }
     }
 }

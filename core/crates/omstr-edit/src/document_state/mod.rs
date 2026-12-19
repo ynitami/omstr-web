@@ -18,7 +18,10 @@ pub mod mask_list;
 pub mod pages;
 pub mod paper_press;
 pub mod sheet_rows;
+pub mod print_frame;
+pub mod sheet_texts;
 pub mod sheets;
+pub mod split_page;
 pub mod splits;
 pub mod symbol_hiding;
 pub mod underlays;
@@ -38,10 +41,12 @@ use std::collections::HashMap;
 
 use omstr_model::custom_objects::CustomObjectID;
 use omstr_model::event::{Course, CourseID, Event};
+use omstr_model::paper_frame::{PaperFrame, PaperFrameSource};
 use omstr_model::print_page::PrintPage;
 use omstr_model::forking::ForkID;
 use omstr_model::course_mask::{MaskEditID, MaskSectionID};
-use omstr_model::sheet::{SheetID, SheetWindowID};
+use omstr_model::sheet::{PrintSheet, SheetID, SheetWindowID};
+use omstr_model::sheet_layout::SheetWindowLayout;
 use omstr_model::primitives::MapPoint;
 use omstr_model::symbology::DescriptionColumn;
 use omstr_model::variations::Variation;
@@ -72,6 +77,7 @@ pub struct DocumentState {
     history: UndoHistory,
     random_bytes: RandomBytes,
     drag_origin: Option<Event>,
+    first_frame_while_dragging: Option<PaperFrame>,
     course_id: Option<CourseID>,
     preferred_variation: Option<Variation>,
     insertion_target: Option<InsertionAnchor>,
@@ -107,6 +113,7 @@ pub struct DocumentState {
     focused_fork: Option<ForkID>,
     pending_press: Option<PendingPress>,
     gesture: Option<Gesture>,
+    paper_pressing: Option<paper_press::PaperPressing>,
     open_sheet_id: Option<SheetID>,
     canvas_mode: CanvasMode,
     selected_window: Option<SheetWindowID>,
@@ -138,6 +145,7 @@ impl DocumentState {
             history: UndoHistory::new(),
             random_bytes,
             drag_origin: None,
+            first_frame_while_dragging: None,
             course_id,
             preferred_variation: None,
             insertion_target: None,
@@ -173,6 +181,7 @@ impl DocumentState {
             focused_fork: None,
             pending_press: None,
             gesture: None,
+            paper_pressing: None,
             open_sheet_id: None,
             canvas_mode: CanvasMode::Map,
             selected_window: None,
@@ -214,6 +223,10 @@ impl DocumentState {
 
     pub fn print_page(&self, course: &Course) -> Option<PrintPage> {
         self.layouts.print_page(&self.event, course)
+    }
+
+    pub fn window_layouts(&self, sheet: &PrintSheet) -> Vec<SheetWindowLayout<'static>> {
+        self.layouts.window_layouts(&self.event, sheet)
     }
 
     pub fn replace_kept_layouts(&mut self, layouts: CourseLayouts) -> CourseLayouts {
@@ -501,6 +514,7 @@ impl DocumentState {
     }
 
     pub fn begin_preview(&mut self) {
+        self.first_frame_while_dragging = self.paper_frame().filter(|frame| frame.source == PaperFrameSource::First);
         self.drag_origin = Some(self.event.clone());
     }
 
@@ -514,6 +528,7 @@ impl DocumentState {
 
     pub fn commit_preview(&mut self, name: &str) {
         let Some(origin) = self.drag_origin.take() else { return };
+        self.first_frame_while_dragging = None;
         if origin != self.event {
             self.revision += 1;
             self.history.record(origin, name);

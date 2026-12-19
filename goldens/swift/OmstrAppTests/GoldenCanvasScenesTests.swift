@@ -61,6 +61,18 @@ final class GoldenCanvasScenesTests: XCTestCase {
         }
     }
 
+    static func addOwnMarksWindow(_ event: inout Event) {
+        let sheet = event.addSheet()
+        try! event.renameSheet(sheet, to: "印")
+        try! event.setDrawsTitle(false, of: sheet)
+        let window = try! event.addWindow(to: sheet, course: CourseID("A"), at: PaperPoint(x: 100, y: 140))
+        try! event.rotateWindow(window, in: sheet, to: 45)
+    }
+
+    static var ownMarks: Scene {
+        Scene(name: "tags-paper-own-marks", underlay: .image, view: .courseA, stage: .output, edit: addOwnMarksWindow)
+    }
+
     static var added: [Scene] {
         [
             Scene(name: "white-add-edit", underlay: .ocadInsert, view: .courseA, stage: .whiteAndSpecial, edit: addWhite),
@@ -94,6 +106,21 @@ final class GoldenCanvasScenesTests: XCTestCase {
         }
         XCTAssertEqual(records.count, 23 + 4 + Self.added.count)
         try writeJSON(["scenes": records], to: "scenes.json")
+    }
+
+    func testGoldenWritePaperNoticeOwnMarks() throws {
+        let outPath = try XCTUnwrap(ProcessInfo.processInfo.environment["OMSTR_GOLDEN_OUT"], "OMSTR_GOLDEN_OUT is not set")
+        folder = URL(fileURLWithPath: outPath, isDirectory: true).appendingPathComponent("canvas-scenes", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let scene = Self.ownMarks
+        let directory = try TestFiles.directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (app, project) = try open(scene, in: directory)
+        defer { app.close() }
+        let sceneFolder = folder.appendingPathComponent(scene.name, isDirectory: true)
+        try FileManager.default.createDirectory(at: sceneFolder, withIntermediateDirectories: true)
+        try project.write(to: sceneFolder.appendingPathComponent("project.json"))
+        try writePaperNoticeTags(app, scene: scene.name, sheetName: "印", placementsSeen: ["leftTop", "rightTop"])
     }
 
     static func repositoryCoursePaint() throws -> URL {
@@ -233,9 +260,9 @@ final class GoldenCanvasScenesTests: XCTestCase {
         ], to: "\(scene).json")
     }
 
-    func writePaperNoticeTags(_ app: AppHarness, scene: String) throws {
+    func writePaperNoticeTags(_ app: AppHarness, scene: String, sheetName: String = "注意", placementsSeen: [String] = ["leftTop", "below"]) throws {
         let model = app.model
-        let sheet = try XCTUnwrap(model.event.sheets.first { $0.name == "注意" })
+        let sheet = try XCTUnwrap(model.event.sheets.first { $0.name == sheetName })
         model.openSheetPage(sheet.id)
         app.settle()
         model.selectedWindow = nil
@@ -282,8 +309,9 @@ final class GoldenCanvasScenesTests: XCTestCase {
             }
             return ["pointsPerMm": Double(pointsPerMm), "badges": badges.map(Self.rect), "title": title.map(Self.rect), "tags": tags]
         }
-        XCTAssertTrue(placements.contains("leftTop"), "\(scene): \(placements)")
-        XCTAssertTrue(placements.contains("below"), "\(scene): \(placements)")
+        for placement in placementsSeen {
+            XCTAssertTrue(placements.contains(placement), "\(scene): \(placements)")
+        }
         try writeJSON([
             "scene": scene,
             "sheet": open.id.rawValue,
