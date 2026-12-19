@@ -161,12 +161,18 @@ impl CanvasSession {
         self.printed_page.as_ref()
     }
 
+    fn screen_page_geometry(&self) -> Option<PageGeometry> {
+        let course = self.state.course()?;
+        let frame = self.state.paper_frame()?;
+        Some(PageGeometry { paper_size: frame.paper.millimetres(), print_area: frame.rect, paper_per_canonical: self.state.event().paper_per_canonical(course) })
+    }
+
     fn make_printed_page(&mut self, key: PrintedPageKey) -> Option<ScreenPrintedPage> {
         self.printed_underlays();
+        let geometry = self.screen_page_geometry()?;
         let state = &self.state;
         let event = state.event();
         let course: &Course = state.course()?;
-        let geometry = PageGeometry::of(event, course)?;
         let view = state.view();
         let layout = view.layout.clone()?;
         let underlays = &self.printed_underlays.underlays;
@@ -190,10 +196,10 @@ impl CanvasSession {
         if state.stage() != omstr_edit::press_rules::Stage::Output || !state.view().draws_printed_course() {
             return None;
         }
-        let event = state.event();
         let course = state.course()?;
-        let geometry = PageGeometry::of(event, course)?;
-        let frame = PastedDescriptions::make(event, course, &geometry)?.frame()?;
+        course.description_placement?;
+        let geometry = self.screen_page_geometry()?;
+        let frame = PastedDescriptions::make(state.event(), course, &geometry)?.frame()?;
         let map_from_paper = geometry.canonical_to_paper().inverted()?;
         let corners = [Point::new(frame.min_x(), frame.min_y()), Point::new(frame.max_x(), frame.max_y())].map(|corner| map_from_paper.apply(corner));
         Some(map_rect_of(Rect::from_corners(corners[0], corners[1])))

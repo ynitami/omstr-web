@@ -71,16 +71,35 @@ export function paperSizeOf(items: OverlayItem[]): PaperSize | null {
   return { width: Math.max(...points.map(([x]) => x)) - Math.min(...points.map(([x]) => x)), height: Math.max(...points.map(([, y]) => y)) - Math.min(...points.map(([, y]) => y)) };
 }
 
-function paintPaper(context: CanvasRenderingContext2D, view: CanvasView, devicePixelRatio: number, paper: Path2D, size: PaperSize, picture: CanvasImageSource | null) {
-  context.save();
+const PAPER_SHADOW_MARGIN = PAPER_SHADOW.blur * 2 + PAPER_SHADOW.offsetDown;
+
+type PaperShadow = { width: number; height: number; devicePixelRatio: number; image: OffscreenCanvas };
+
+let keptPaperShadow: PaperShadow | null = null;
+
+function paperShadow(width: number, height: number, devicePixelRatio: number): OffscreenCanvas {
+  const kept = keptPaperShadow;
+  if (kept && kept.width === width && kept.height === height && kept.devicePixelRatio === devicePixelRatio) return kept.image;
+  const margin = PAPER_SHADOW_MARGIN;
+  const image = new OffscreenCanvas(Math.ceil((width + margin * 2) * devicePixelRatio), Math.ceil((height + margin * 2) * devicePixelRatio));
+  const context = image.getContext("2d")!;
+  context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   context.shadowOffsetY = PAPER_SHADOW.offsetDown * devicePixelRatio;
   context.shadowBlur = PAPER_SHADOW.blur * devicePixelRatio;
   context.shadowColor = PAPER_SHADOW.color;
   context.fillStyle = "white";
-  context.fill(paper);
-  context.restore();
-  if (!picture) return;
+  context.fillRect(margin, margin, width, height);
+  keptPaperShadow = { width, height, devicePixelRatio, image };
+  return image;
+}
+
+function paintPaper(context: CanvasRenderingContext2D, view: CanvasView, devicePixelRatio: number, paper: Path2D, size: PaperSize, picture: CanvasImageSource | null) {
   const topLeft = overlayPoint(view, { x: 0, y: size.height }, { x: 0, y: 0 });
+  const shadow = paperShadow(size.width * view.pointsPerMm, size.height * view.pointsPerMm, devicePixelRatio);
+  context.drawImage(shadow, topLeft.x - PAPER_SHADOW_MARGIN, topLeft.y - PAPER_SHADOW_MARGIN, shadow.width / devicePixelRatio, shadow.height / devicePixelRatio);
+  context.fillStyle = "white";
+  context.fill(paper);
+  if (!picture) return;
   context.save();
   context.imageSmoothingQuality = "high";
   context.drawImage(picture, topLeft.x, topLeft.y, size.width * view.pointsPerMm, size.height * view.pointsPerMm);
