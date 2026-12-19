@@ -706,6 +706,21 @@ pub struct DescriptionTableView {
     pub cell: Option<String>,
     pub can_shrink: bool,
     pub can_grow: bool,
+    pub note: Option<String>,
+    pub corner: String,
+    pub corners: Vec<ChoiceView>,
+    pub place_title: String,
+    pub free_note: Option<String>,
+    pub picture: Option<DescriptionTablePictureView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionTablePictureJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionTablePictureView {
+    pub columns: f64,
+    pub rows: f64,
+    pub marks: Vec<DescriptionMarkView>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -1147,6 +1162,28 @@ pub struct DescriptionSymbolView {
     pub name: String,
     pub help: String,
     pub label: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionSymbolPictureJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionSymbolPictureView {
+    pub id: String,
+    pub wide: bool,
+    pub marks: Vec<DescriptionMarkView>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DescriptionMarkJson"))]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionMarkView {
+    pub fill: bool,
+    pub d: String,
+    pub width: f64,
+    pub cap: &'static str,
+    pub join: &'static str,
+    pub miter_limit: f64,
+    pub color: String,
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq)]
@@ -1679,6 +1716,8 @@ mod generated_typescript {
             DescriptionGridView::decl(&config),
             DescriptionGroupView::decl(&config),
             DescriptionSymbolView::decl(&config),
+            DescriptionSymbolPictureView::decl(&config),
+            DescriptionMarkView::decl(&config),
             ControlRowView::decl(&config),
             ControlsPageView::decl(&config),
             GeoreferencePageView::decl(&config),
@@ -1787,6 +1826,7 @@ mod generated_typescript {
             SheetsPageView::decl(&config),
             PrintFrameView::decl(&config),
             DescriptionTableView::decl(&config),
+            DescriptionTablePictureView::decl(&config),
             PrintAreaPageView::decl(&config),
             SplitRangeMarkView::decl(&config),
             SplitCardView::decl(&config),

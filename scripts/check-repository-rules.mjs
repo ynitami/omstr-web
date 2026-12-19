@@ -277,6 +277,22 @@ function purplePenNoticeProblems(notices, tracked) {
   return problems;
 }
 
+const shellNameBeforeNonAscii = /\$[A-Za-z_][A-Za-z0-9_]*(?=[^\x00-\x7F])/g;
+
+function shellVariableNameProblems(tracked) {
+  return tracked
+    .filter((path) => path.startsWith("scripts/") && path.endsWith(".sh"))
+    .flatMap((path) =>
+      readFileSync(resolve(root, path), "utf8")
+        .split("\n")
+        .flatMap((line, index) =>
+          [...line.matchAll(shellNameBeforeNonAscii)].map(
+            (match) => `${path}:${index + 1} の ${match[0]} の直後に ASCII でない文字が続く。macOS の /bin/sh（bash 3.2）は UTF-8 の locale でその文字を名前に含めて読む。\${${match[0].slice(1)}} と書く`,
+          ),
+        ),
+    );
+}
+
 const checks = [
   ["依存のライセンスと版（Rust）", () => cargoDependencyProblems()],
   ["依存のライセンスと版（npm）", () => npmDependencyProblems()],
@@ -284,6 +300,7 @@ const checks = [
   ["地図のファイルは fixtures/ の合成の見本だけ", (_notices, tracked) => mapDataProblems(tracked)],
   [".gitignore の .ocd と fixtures/ の例外", (_notices, tracked) => ocdIgnoreProblems(tracked)],
   ["Purple Pen の著作権表示とライセンス文", (notices, tracked) => purplePenNoticeProblems(notices, tracked)],
+  ["sh の変数の名前のすぐ後に ASCII でない文字を置かない", (_notices, tracked) => shellVariableNameProblems(tracked)],
 ];
 
 const notices = readFileSync(noticesPath, "utf8");

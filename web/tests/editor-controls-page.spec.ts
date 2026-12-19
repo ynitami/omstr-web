@@ -131,7 +131,7 @@ test.describe("コントロールのページ", () => {
       expect(rows.find((row) => row.code === "32")!.warns).toBe(true);
       await expect(pane.getByTestId("control-row-course-a-2").locator('[data-warns="true"]')).toHaveText("!");
       await expect(pane.getByTestId("control-row-course-a-1").locator('[data-warns="true"]')).toHaveCount(0);
-      await expect(pane.getByTestId("control-row-course-a-1").locator('[data-column="D"]')).toHaveText("1.7");
+      await expect(pane.getByTestId("control-row-course-a-1").locator('[data-column="D"] svg[data-symbol-picture="1.7"]')).toHaveCount(1);
     } finally {
       await projects.close();
     }

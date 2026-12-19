@@ -1,4 +1,5 @@
-import { liveWorkerCount } from "../heavy/runInWorker";
+import { liveWorkerCount, startedWorkerTasks } from "../heavy/runInWorker";
+import { CoursePdfWork } from "../pkg/omstr_wasm.js";
 import { OffscreenTarget } from "../canvas/compositor";
 import { pickTolerance, screenPoint, type MapPoint } from "../canvas/coordinates";
 import type { ProjectSession } from "../storage/projectSession";
@@ -16,6 +17,19 @@ function mapStrip(editor: Editor, centre: MapPoint, width: number, height: numbe
   target.dispose();
   editor.requestFrame();
   return Array.from({ length: width * height }, (_, index) => [pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2]]);
+}
+
+const mainThreadPdfWrites = { count: 0 };
+
+function countMainThreadPdfWrites() {
+  const prototype = CoursePdfWork.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+  for (const name of ["course_pdf", "every_course_zip", "sheet_pdf", "sheets_zip", "descriptions_pdf", "assignment_pdf"]) {
+    const write = prototype[name];
+    prototype[name] = function (this: unknown, ...args: unknown[]) {
+      mainThreadPdfWrites.count += 1;
+      return write.apply(this, args);
+    };
+  }
 }
 
 export function editorTesting(editor: Editor) {
@@ -65,6 +79,14 @@ export function editorTesting(editor: Editor) {
           const ends = part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [{ x: command[1], y: command[2] }] : []));
           return part.anchor && ends.length >= 2 ? [{ anchor: { x: part.anchor[0], y: part.anchor[1] }, from: ends[0], to: ends.at(-1)! }] : [];
         })),
+    overlayScreenPaths: (kind: string) =>
+      editor.overlayItems
+        .filter((item) => item.kind === kind)
+        .flatMap((item) => item.parts.flatMap((part) => (part.anchor ? [{ anchor: { x: part.anchor[0], y: part.anchor[1] }, points: part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [{ x: command[1], y: command[2] }] : [])) }] : []))),
+    overlayItemPoints: (kind: string) =>
+      editor.overlayItems
+        .filter((item) => item.kind === kind)
+        .map((item) => item.parts.flatMap((part) => (part.anchor ? [] : part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [{ x: command[1], y: command[2] }] : []))))),
     overlayPoints: (kind: string) =>
       editor.overlayItems
         .filter((item) => item.kind === kind)
@@ -85,7 +107,16 @@ export function editorTesting(editor: Editor) {
 }
 
 export function editorProbe(project: ProjectSession, editor: Editor, costs: FrameCosts) {
+  countMainThreadPdfWrites();
   return {
+    startedWorkerTasks: (task: Parameters<typeof startedWorkerTasks>[0]) => startedWorkerTasks(task),
+    mainThreadPdfWrites: () => mainThreadPdfWrites.count,
+    paperPicture: () => {
+      const sheet = editor.document.state().sheets?.open?.id ?? null;
+      const shown = sheet === null ? null : editor.paperPictures.image(sheet);
+      return { shown: shown?.key ?? null, building: editor.paperPictures.isBuilding, built: editor.paperPictures.built.map((record) => ({ ...record })) };
+    },
+    holdNextPaperPicture: (ms: number) => editor.paperPictures.holdNext(ms),
     frameCosts: () => costs.taken(),
     windowTags: () => windowTagsOf(editor.session, editor.view.canvasView.pointsPerMm),
     frameWorks: () => costs.works(),

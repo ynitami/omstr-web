@@ -196,7 +196,7 @@ impl CanvasSession {
     fn sourced_hits(&self, point: MapPoint, tolerance: f64) -> Result<CanvasHits, JsError> {
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
-        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: self.description_table_area() };
         later_stage_hits(&self.state, &sources, point, tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))
     }
 
@@ -398,7 +398,7 @@ impl CanvasSession {
     pub fn hover_at(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
-        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: self.description_table_area() };
         let found = hover_target(&mut self.state, &sources, MapPoint::new(x, y), tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))?;
         Ok(to_json(&found.map(|selection| selection_view(self.state.event(), &selection))))
     }

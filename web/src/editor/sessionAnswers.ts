@@ -10,6 +10,7 @@ import type {
   CardPointsJson,
   ClassesPageJson,
   DescriptionGridJson,
+  DescriptionSymbolPictureJson,
   DockSlotJson,
   EditorStateJson,
   FindingArrivalJson,
@@ -32,6 +33,10 @@ export function cardPointsOf(session: CanvasSession): CardPointsJson {
 
 export function descriptionGridOf(session: CanvasSession, column: string, query: string): DescriptionGridJson {
   return JSON.parse(session.description_grid(column, query));
+}
+
+export function descriptionSymbolPictures(): DescriptionSymbolPictureJson[] {
+  return JSON.parse(CanvasSession.description_symbol_pictures());
 }
 
 export function hitTestAt(session: CanvasSession, x: number, y: number, tolerance: number): HitTestJson {

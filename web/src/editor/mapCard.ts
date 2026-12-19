@@ -7,6 +7,7 @@ import type { CardDescriptionJson, CardJson, CardPointsJson, DescriptionCellJson
 
 export const CARD_WIDTH = 300;
 export const MAP_INSET = 12;
+const CARD_CELL = 40;
 
 export type CardActions = {
   close(): void;
@@ -75,7 +76,7 @@ function cellButton(cell: DescriptionCellJson, selected: boolean, warns: boolean
   press.className = "cell-button";
   press.dataset.testid = `description-column-${cell.column}`;
   press.setAttribute("aria-pressed", String(selected));
-  press.append(descriptionCell(cell, { warns, selected }));
+  press.append(descriptionCell(cell, { warns, selected, size: cell.wide ? undefined : CARD_CELL }));
   press.addEventListener("click", () => actions.selectField(cell.column));
   press.addEventListener("contextmenu", (event) => {
     event.preventDefault();

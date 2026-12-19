@@ -149,6 +149,9 @@ export async function waitEditorReady(page: Page): Promise<void> {
   await drawn(page);
 }
 
+export type PaperPictureKey = { document: number; sheet: string; pixelsPerMillimetre: number; underlays: [string, number][] };
+export type PaperPictureRecord = { key: PaperPictureKey; builtMs: number; timings: { pdfMs: number; rasterMs: number }; wasmMemoryBytes: number; width: number; height: number };
+
 export async function drawn(page: Page): Promise<number> {
   return page.evaluate(() => window.omstrEditorTesting!.drawn());
 }
@@ -273,9 +276,15 @@ declare global {
       overlayAnchors(kind: string): Point[];
       overlayMarks(kind: string): { anchor: Point; from: Point; to: Point }[];
       overlayPoints(kind: string): Point[];
+      overlayItemPoints(kind: string): Point[][];
+      overlayScreenPaths(kind: string): { anchor: Point; points: Point[] }[];
       show(course: string | null, overview: boolean): void;
     };
     omstrEditorProbe?: {
+      startedWorkerTasks(task: string): number;
+      mainThreadPdfWrites(): number;
+      paperPicture(): { shown: PaperPictureKey | null; building: boolean; built: PaperPictureRecord[] };
+      holdNextPaperPicture(ms: number): void;
       windowTags(): { text: string; selected: boolean }[];
       refusedWhileSourced(): string[];
       paintedClips(): number;

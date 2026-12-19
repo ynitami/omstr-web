@@ -70,6 +70,7 @@ pub mod map_symbols_page;
 pub mod map_scale;
 pub mod north_lines_page;
 pub mod print_area_page;
+mod printed_page;
 pub mod sheets_page;
 pub mod splits_page;
 mod overlay_json;
@@ -269,6 +270,8 @@ pub struct CanvasSession {
     every_course: Option<omstr_edit::document_state::finding_rows::EveryCourseFindings>,
     hiding_underlay: Option<UnderlayID>,
     map_scale_announced: bool,
+    printed_page: Option<printed_page::ScreenPrintedPage>,
+    printed_underlays: printed_page::PrintedUnderlays,
 }
 
 impl CanvasSession {
@@ -296,6 +299,8 @@ impl CanvasSession {
             every_course: None,
             hiding_underlay: None,
             map_scale_announced: false,
+            printed_page: None,
+            printed_underlays: printed_page::PrintedUnderlays::default(),
         }
     }
 
@@ -346,7 +351,7 @@ impl CanvasSession {
     pub(crate) fn press_input(&self, x: f64, y: f64, tolerance: f64) -> Result<PressInput, JsError> {
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
-        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: self.description_table_area() };
         canvas_press_input(&self.state, &sources, MapPoint::new(x, y), tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))
     }
 
@@ -370,7 +375,7 @@ impl CanvasSession {
     pub(crate) fn hit_report(&mut self, x: f64, y: f64, tolerance: f64) -> Result<String, JsError> {
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
-        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: self.description_table_area() };
         let point = MapPoint::new(x, y);
         let hits = later_stage_hits(&self.state, &sources, point, tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))?;
         Ok(format!("{hits:?}"))
@@ -379,7 +384,7 @@ impl CanvasSession {
     pub(crate) fn found_hover(&mut self, x: f64, y: f64, tolerance: f64) -> Result<Option<omstr_edit::picking::Selection>, JsError> {
         let custom = custom_painting(&self.state, &self.fonts);
         let measure = BundledTagFont(&self.fonts);
-        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+        let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: self.description_table_area() };
         hover_target(&mut self.state, &sources, MapPoint::new(x, y), tolerance).map_err(|missing| JsError::new(&format!("字形の無い字: {missing:?}")))
     }
 }
@@ -651,7 +656,7 @@ impl CanvasSession {
         let hover = match hover_at.as_slice() {
             [x, y] if !self.state.is_paper() => {
                 let measure = BundledTagFont(&self.fonts);
-                let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: None };
+                let sources = CanvasHitSources { measure: &measure, custom: &custom, description_table: self.description_table_area() };
                 hover_target(&mut self.state, &sources, MapPoint::new(*x, *y), 4.0 / points_per_mm).map_err(glyphs)?
             }
             _ => {
@@ -674,6 +679,9 @@ impl CanvasSession {
             sheet_notices: &notices,
         };
         let mut items = canvas_overlay(&self.state, &inputs).map_err(glyphs)?;
+        let (over_map, outline) = self.printed_page_items(points_per_mm);
+        let after_frame = items.iter().position(|item| item.kind == "print-frame").map_or(items.len(), |at| at + 1);
+        items.splice(after_frame..after_frame, over_map.into_iter().chain(outline));
         items.extend(drag_box(self.state.gesture()));
         Ok(overlay_json(&items))
     }

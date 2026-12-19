@@ -59,12 +59,64 @@ export function overlayPath(view: CanvasView, parts: OverlayPart[]): Path2D {
   return path;
 }
 
-export function paintOverlay(context: CanvasRenderingContext2D, view: CanvasView, devicePixelRatio: number, items: OverlayItem[]) {
+export const PAPER_KIND = "paper";
+const PAPER_SHADOW = { offsetDown: 2, blur: 6, color: "rgba(0, 0, 0, 0.3)" };
+
+export type PaperSize = { width: number; height: number };
+
+export function paperSizeOf(items: OverlayItem[]): PaperSize | null {
+  const paper = items.find((item) => item.kind === PAPER_KIND);
+  const points = paper?.parts.flatMap((part) => part.d.flatMap((command) => (command[0] === "M" || command[0] === "L" ? [[command[1], command[2]]] : []))) ?? [];
+  if (points.length === 0) return null;
+  return { width: Math.max(...points.map(([x]) => x)) - Math.min(...points.map(([x]) => x)), height: Math.max(...points.map(([, y]) => y)) - Math.min(...points.map(([, y]) => y)) };
+}
+
+const PAPER_SHADOW_MARGIN = PAPER_SHADOW.blur * 2 + PAPER_SHADOW.offsetDown;
+
+type PaperShadow = { width: number; height: number; devicePixelRatio: number; image: OffscreenCanvas };
+
+let keptPaperShadow: PaperShadow | null = null;
+
+function paperShadow(width: number, height: number, devicePixelRatio: number): OffscreenCanvas {
+  const kept = keptPaperShadow;
+  if (kept && kept.width === width && kept.height === height && kept.devicePixelRatio === devicePixelRatio) return kept.image;
+  const margin = PAPER_SHADOW_MARGIN;
+  const image = new OffscreenCanvas(Math.ceil((width + margin * 2) * devicePixelRatio), Math.ceil((height + margin * 2) * devicePixelRatio));
+  const context = image.getContext("2d")!;
+  context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  context.shadowOffsetY = PAPER_SHADOW.offsetDown * devicePixelRatio;
+  context.shadowBlur = PAPER_SHADOW.blur * devicePixelRatio;
+  context.shadowColor = PAPER_SHADOW.color;
+  context.fillStyle = "white";
+  context.fillRect(margin, margin, width, height);
+  keptPaperShadow = { width, height, devicePixelRatio, image };
+  return image;
+}
+
+function paintPaper(context: CanvasRenderingContext2D, view: CanvasView, devicePixelRatio: number, paper: Path2D, size: PaperSize, picture: CanvasImageSource | null) {
+  const topLeft = overlayPoint(view, { x: 0, y: size.height }, { x: 0, y: 0 });
+  const shadow = paperShadow(size.width * view.pointsPerMm, size.height * view.pointsPerMm, devicePixelRatio);
+  context.drawImage(shadow, topLeft.x - PAPER_SHADOW_MARGIN, topLeft.y - PAPER_SHADOW_MARGIN, shadow.width / devicePixelRatio, shadow.height / devicePixelRatio);
+  context.fillStyle = "white";
+  context.fill(paper);
+  if (!picture) return;
+  context.save();
+  context.imageSmoothingQuality = "high";
+  context.drawImage(picture, topLeft.x, topLeft.y, size.width * view.pointsPerMm, size.height * view.pointsPerMm);
+  context.restore();
+}
+
+export function paintOverlay(context: CanvasRenderingContext2D, view: CanvasView, devicePixelRatio: number, items: OverlayItem[], paperPicture: CanvasImageSource | null = null) {
   context.save();
   context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   context.clearRect(0, 0, view.cssWidth, view.cssHeight);
   for (const item of items) {
     const path = overlayPath(view, item.parts);
+    const paper = item.kind === PAPER_KIND ? paperSizeOf([item]) : null;
+    if (paper) {
+      paintPaper(context, view, devicePixelRatio, path, paper, paperPicture);
+      continue;
+    }
     context.save();
     if (item.clipOut.length > 0) {
       const clip = new Path2D();

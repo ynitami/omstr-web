@@ -95,6 +95,8 @@ export type PdfTarget =
   | { kind: "assignment"; competitionClass: string };
 export type CoursePdfRequest = { projectJson: Uint8Array; fonts: { regular: Uint8Array; bold: Uint8Array } | null; underlays: PdfUnderlaySource[]; target: PdfTarget };
 export type WrittenCoursePdf = { bytes: Uint8Array; name: string; notice: string | null };
+export type PaperPictureRequest = { pdf: CoursePdfRequest & { target: { kind: "sheet"; sheet: string } }; pixelsPerMillimetre: number; holdMs: number };
+export type PaperPicture = { bitmap: ImageBitmap; pixelsPerMillimetre: number; timings: { pdfMs: number; rasterMs: number }; wasmMemoryBytes: number };
 
 export type HeavyTasks = {
   coreVersion: { input: null; output: string };
@@ -109,6 +111,7 @@ export type HeavyTasks = {
   trackCandidates: { input: TrackCandidatesWork; output: string };
   judgeTrack: { input: TrackJudgmentWork; output: string };
   writeCoursePdf: { input: CoursePdfRequest; output: WrittenCoursePdf };
+  paperPicture: { input: PaperPictureRequest; output: PaperPicture };
 };
 
 export type HeavyTaskName = keyof HeavyTasks;

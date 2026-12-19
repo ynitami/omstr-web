@@ -1,4 +1,5 @@
 import { descriptionGrid } from "./descriptionGrid";
+import { descriptionSymbolPicture } from "./descriptionSymbolPicture";
 import { button, checkbox, formRow, infoButton, numberField, pageBox, sectionCaption, textField } from "./pageForm";
 import type { PageView } from "./sidebar";
 import type { ControlRowJson, DescriptionCellJson, DescriptionGridJson, EditorStateJson, SplitRangeMarkJson } from "./wasmTypes";
@@ -20,7 +21,10 @@ export type CoursePageActions = {
 
 const DESCRIPTION_COLUMNS = ["C", "D", "E", "F", "G", "H"];
 
-export function descriptionCell(cell: DescriptionCellJson, options: { warns?: boolean; selected?: boolean; testid?: string } = {}): HTMLElement {
+const LIST_CELL = 20;
+const LIST_WIDE_CELL = 15;
+
+export function descriptionCell(cell: DescriptionCellJson, options: { warns?: boolean; selected?: boolean; testid?: string; size?: number } = {}): HTMLElement {
   const box = document.createElement("span");
   box.className = cell.wide ? "description-cell wide" : "description-cell";
   box.dataset.column = cell.column;
@@ -30,7 +34,9 @@ export function descriptionCell(cell: DescriptionCellJson, options: { warns?: bo
   if (options.selected) box.dataset.selected = "true";
   box.title = cell.help;
   box.setAttribute("aria-label", options.warns ? `${cell.label}、定義が足りません` : cell.label);
-  box.textContent = cell.symbol ?? cell.text ?? (options.warns ? "!" : "");
+  const picture = cell.symbol === null ? null : descriptionSymbolPicture(cell.symbol, (options.size ?? (cell.wide ? LIST_WIDE_CELL : LIST_CELL)) - 2);
+  if (picture) box.append(picture);
+  else box.textContent = cell.symbol ?? cell.text ?? (options.warns ? "!" : "");
   return box;
 }
 

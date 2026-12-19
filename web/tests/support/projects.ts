@@ -35,9 +35,10 @@ export async function launchAt(
   browserName: string,
   userDataDir: string,
   server: SwitchableServer,
+  screen: { deviceScaleFactor?: number } = {},
 ): Promise<ProjectsWindow> {
   const browserType = playwright[browserName as keyof BrowserTypes];
-  const context = await launchDesktopPersistentContext(browserType, browserName, userDataDir);
+  const context = await launchDesktopPersistentContext(browserType, browserName, userDataDir, screen);
   const page = context.pages()[0] ?? (await context.newPage());
   const projectsUrl = projectsUrlOf(server);
   await page.goto(projectsUrl);
@@ -64,9 +65,9 @@ export async function storeWhere(page: Page): Promise<string | null> {
   return page.evaluate(() => (window as unknown as { omstrProjectsTesting: { where: string | null } }).omstrProjectsTesting.where);
 }
 
-export async function launchProjects(playwright: BrowserTypes, browserName: string, label: string): Promise<ProjectsWindow> {
+export async function launchProjects(playwright: BrowserTypes, browserName: string, label: string, screen: { deviceScaleFactor?: number } = {}): Promise<ProjectsWindow> {
   const server = await startSwitchableServer(distDir, { pagesRedirects: true });
-  const window = await launchAt(playwright, browserName, freshProfileDir(`${label}-${browserName}`), server);
+  const window = await launchAt(playwright, browserName, freshProfileDir(`${label}-${browserName}`), server, screen);
   await emptyOpfsLeftFromEarlierRuns(window.page);
   return window;
 }
