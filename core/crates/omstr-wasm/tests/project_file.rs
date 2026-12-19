@@ -1,5 +1,6 @@
 use omstr_model::project_format::ProjectFormat;
-use omstr_wasm::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError};
+use omstr_model::event::RuleSetReference;
+use omstr_wasm::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError, NEW_PROJECT_MAP_SCALE};
 use serde_json::{json, Value};
 
 fn repository_file(path: &str) -> Vec<u8> {
@@ -135,4 +136,24 @@ fn relinking_an_underlay_keeps_its_folder_takes_the_new_file_name_and_drops_the_
     assert_eq!((map.relative_path.as_str(), &map.bookmark, map.content_hash.as_deref()), ("../maps/地図.OCD", &None, Some("sha256:0000")));
     let photo = file.event().underlays.iter().find(|underlay| underlay.id.raw_value() == "underlay-photo").unwrap();
     assert_eq!(photo.relative_path, "photo.png");
+}
+
+#[test]
+fn a_new_project_is_an_empty_event_at_one_to_ten_thousand_with_the_current_rule_set() {
+    let event = ProjectFormat::decode(&ProjectFile::new_project("新しい大会").project_json().unwrap()).unwrap();
+    assert_eq!(event.name, "新しい大会");
+    assert_eq!(event.map_scale, NEW_PROJECT_MAP_SCALE);
+    assert_eq!(NEW_PROJECT_MAP_SCALE, 10000);
+    assert_eq!(event.rule_set, RuleSetReference::current());
+    assert!(event.underlays.is_empty());
+    assert!(event.controls.is_empty());
+    assert!(event.courses.is_empty());
+    assert_eq!(event.reference_underlay_id, None);
+}
+
+#[test]
+fn a_new_project_summary_has_no_courses_and_no_underlays() {
+    let summary: Value = serde_json::from_str(&ProjectFile::new_project("新しい大会").summary()).unwrap();
+    assert_eq!(summary["courseCount"], json!(0));
+    assert_eq!(summary["underlays"], json!([]));
 }

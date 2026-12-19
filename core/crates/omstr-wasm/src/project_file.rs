@@ -170,6 +170,8 @@ pub fn align_map_scale(event: &mut Event, underlay: &UnderlayID, ocad: &[u8]) ->
     Some(change)
 }
 
+pub const NEW_PROJECT_MAP_SCALE: i64 = 10000;
+
 #[wasm_bindgen]
 pub struct ProjectFile {
     event: Event,
@@ -183,6 +185,10 @@ impl ProjectFile {
 
 #[wasm_bindgen]
 impl ProjectFile {
+    pub fn new_project(name: &str) -> ProjectFile {
+        ProjectFile { event: Event::new(name, NEW_PROJECT_MAP_SCALE) }
+    }
+
     pub fn from_project_json(bytes: &[u8]) -> Result<ProjectFile, ProjectFileError> {
         Ok(ProjectFile { event: ProjectFormat::decode(bytes)? })
     }

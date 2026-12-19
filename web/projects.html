@@ -69,7 +69,8 @@
       .import-column { flex: 1 1 280px; display: flex; flex-direction: column; gap: 10px; }
       .list-column { flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
       h2 { font-size: 15px; margin: 0; }
-      .list-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+      .list-heading { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+      .list-heading [data-testid="new-project"] { margin-left: auto; }
 
       [data-testid="drop-zone"] { border: 2px dashed var(--drop); border-radius: 12px; background: var(--drop-surface); padding: 20px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
       [data-testid="drop-zone"].over { border-color: var(--accent); }
@@ -105,7 +106,7 @@
 
       button { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 7px; padding: 5px 12px; cursor: pointer; }
       button:hover:not(:disabled) { border-color: var(--accent); }
-      button[data-testid="edit-project"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+      button[data-testid="edit-project"], button[data-testid="new-project"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
       button[data-testid="remove-project"] { color: var(--warn); }
 
       [data-testid="opened-project"] { flex: 1 0 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
@@ -163,6 +164,7 @@
         <div class="list-heading">
           <h2 id="list-heading">端末内のプロジェクト</h2>
           <span data-testid="list-count" class="note"></span>
+          <button type="button" data-testid="new-project" disabled>新しいプロジェクト</button>
         </div>
         <div class="progress" data-testid="import-progress" aria-live="polite" hidden>
           <strong data-testid="import-progress-name"></strong>
