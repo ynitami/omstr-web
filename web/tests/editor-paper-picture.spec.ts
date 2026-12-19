@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { paperPictureLevel } from "../src/editor/paperPictureLevel.ts";
+import { expectScreenCanvasPixels } from "./support/coarseCanvasEdges.ts";
 import { judgeWithin, openPdfCheck, pdfFails, PIXELS_PER_MM, POINTS_PER_MM, TEXT_GROW_PIXELS, textRectOnPage, type PaperRect, type PixelRect } from "./support/coursePdf.ts";
 import { testOutDir } from "./support/environment.ts";
 import { drawn, mapState, mapView, type PaperPictureKey, type Point } from "./support/mapPage.ts";
@@ -302,7 +303,7 @@ test.describe("紙で見る画面の絵", () => {
         const judgement = judgeWithin(pdf, canvas, inside ?? { minX: 0, minY: 0, maxX: width, maxY: height }, [...written.texts, ...excluded]);
         test.info().annotations.push({ type: `紙の絵と PDF（${label}）`, description: JSON.stringify(judgement) });
         expect(judgement.counted, `${label}の絵に地図がある`).toBeGreaterThan(1000);
-        expect(pdfFails(judgement), `${label}の画素 ${JSON.stringify(judgement)}`).toBe(false);
+        expectScreenCanvasPixels(browserName, () => expect(pdfFails(judgement), `${label}の画素 ${JSON.stringify(judgement)}`).toBe(false));
       };
       await judgeArea("選んでいない窓", null, []);
 

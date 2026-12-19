@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { expectScreenCanvasPixels } from "./support/coarseCanvasEdges.ts";
 import { judgeWithin, openPdfCheck, pdfFails, PIXELS_PER_MM, POINTS_PER_MM, rasterize, sceneRecord, TEXT_GROW_PIXELS, textRectOnPage, type PaperRect, type PixelRect } from "./support/coursePdf.ts";
 import { drawn, enterStage, mapState, mapView } from "./support/mapPage.ts";
 import { farthestMm, mapOfPaper, PAPER_DISTANCE_MM, paperOfMap, type Page as PrintedPaper, type PaperRectMm } from "./support/pastedTable.ts";
@@ -126,7 +127,7 @@ test.describe("印刷の下見", () => {
       writeFileSync(resolve(testOutDir, `${browserName}-print-preview-table-pdf.png`), encodePng(written.picture));
       const judgement = judgeWithin(written.picture, shown, { minX: 0, minY: 0, maxX: shown.width, maxY: shown.height }, written.texts);
       test.info().annotations.push({ type: "下見の表と PDF の表", description: JSON.stringify(judgement) });
-      expect(pdfFails(judgement), `下見の表と PDF の表の画素 ${JSON.stringify(judgement)}`).toBe(false);
+      expectScreenCanvasPixels(browserName, () => expect(pdfFails(judgement), `下見の表と PDF の表の画素 ${JSON.stringify(judgement)}`).toBe(false));
     } finally {
       await projects.close();
     }

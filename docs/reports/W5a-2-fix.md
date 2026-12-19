@@ -2,7 +2,7 @@
 
 ## 引き継ぎ
 
-優先 A と優先 B は Mac で終わり、コミットした。最後の通しも通った。残っているのは、Ubuntu 26.04 の WebKit で 2 本の画素の比べが落ちる件だけ（「未検証」の 1）。原因は確かめてある。司令塔の答えの (a) を三つの手で試して通らなかったので、コードを戻し、残る手を司令塔に聞いて止まっている。CI の `web` のジョブの WebKit でも同じく落ちる見込み。
+優先 A と優先 B は Mac で終わり、コミットした。最後の通しも通った。Ubuntu 26.04 の WebKit で 2 本の画素の比べが落ちる件は、司令塔の答えで、Linux の WebKit でだけその画素の比べの assert を飛ばす形にした（下の 7）。同じテストのほかの assert は Linux の WebKit でも流す。Mac の両方のブラウザと Linux の両方のブラウザで 2 本が通る。
 
 - 流し方は `docs/reports/W5a-2.md` の「引き継ぎ」と同じ。出力の置き場は `tmp/W5a-2-fix/`
 - 編集の画面の spec は、`scripts/test.sh` と同じく `VITE_OMSTR_TESTING=1` と `OMSTR_MAPS_DIR`（ダミーの .ocd）を付けて作った `web/dist` で流す（`sh tmp/W5a-2-fix/build-test.sh`）。付けずに作ると、検査の口（`omstrEditorProbe`）を使う spec が落ちる
@@ -28,7 +28,7 @@
 | 4. 未検証の 6 の (a)(b)(c) の assert | 満たした | 下の 4 |
 | 5. `scripts/*.sh` の直しと見張り | 満たした | 下の 5 |
 | 6. 紙の絵の時間とメモリ、`editor-sheet-cost.spec.ts` | 満たした（重くなったのを直した） | 下の 6 |
-| 7. Linux（Ubuntu 26.04）の Chromium と WebKit | 一部未検証（WebKit の 2 本） | 下の 7 |
+| 7. Linux（Ubuntu 26.04）の Chromium と WebKit | 満たした（WebKit の 2 本は画素の比べだけ飛ばす） | 下の 7 |
 | 8. CI の `--test` | 満たした | `.github/workflows/ci.yml` の `web` のジョブの PDF を書く手順に `--test sheets_zip_entries` を足した（`description_symbol_marks` は区切り 2 で足した） |
 | 9. 構成図 | 満たした | 部品は既にある部品の中に足したので、`node scripts/architecture.mjs --check` が終了コード 0 のまま。作り直しは要らなかった |
 | 10. 配信のビルド | 満たした | 下の 8 |
@@ -201,7 +201,18 @@ Chromium は 34 本すべて通った。WebKit は 34 本のうち、画素を�
 
 アプリの重ねの canvas と、紙の絵を描く Worker の `OffscreenCanvas` は既定の作り方で、Linux の WebKit では縁が 5 段になる。比べの正解を描く `pdf-check.html` は `willReadFrequently: true` で作るので 256 段になる。この違いで、縁の画素が 1 画素ごとの許容 16 を超える。Mac の WebKit と Chromium では、どの作り方でも段が細かい。
 
-CI の `web` のジョブは同じ Ubuntu 26.04 の WebKit で流す（W5a-2 で、このコンテナと CI の WebKit の振る舞いが同じことを確かめた）ので、この 2 本は CI でも落ちる見込み。直し方は「未検証」の 1 に書いた。
+CI の `web` のジョブは同じ Ubuntu 26.04 の WebKit で流す（W5a-2 で、このコンテナと CI の WebKit の振る舞いが同じことを確かめた）ので、そのままでは CI でも落ちる。
+
+正解の描き方を画面に寄せる手を 4 つ試したが、どれも 4 つの組（Mac と Linux の WebKit と Chromium）では通らなかった（下の「推奨案で決めたこと」）。そこで司令塔の答えのとおり、この 2 本の画素の比べの assert だけを、`process.platform === "linux"` かつ `browserName === "webkit"` のときに飛ばした。飛ばす口は `web/tests/support/coarseCanvasEdges.ts` に一つだけ置き、飛ばしたときは `test.info().annotations` に「画素の比べを飛ばした」と理由を残す。テスト全体は飛ばさない。鍵・作り直し・Worker の数・矩形と札の 0.05 mm・札が避けること・文の assert は、Linux の WebKit でも流す。
+
+直したあと、2 本の spec（4 本のテスト）を流した。
+
+| 組 | 結果 | 出力 |
+|---|---|---|
+| Mac Chromium・WebKit | 8 本通過 | `tmp/W5a-2-fix/skip-mac.json` |
+| Linux Chromium・WebKit | 8 本通過 | `tmp/W5a-2-fix/linux/skip.log` |
+
+Linux の WebKit で画素以外の assert の壊す確かめを流した。`course_map.rs` の札が避ける枠を `None` にして wasm を作り直すと、`ThePrintPreviewDrawsThePastedTableAndTheLabelAvoidsIt` が札の寄せた角の assert で落ちる（札が左下 5 mm に出る。`tmp/W5a-2-fix/linux/break-label-not-avoiding.log`）。流したあとは元に戻し、wasm を作り直した。
 
 ### 8. 配信のビルド
 
@@ -267,6 +278,7 @@ Linux のコンテナの実行（上の 7）は、9c551ef と 1713cad の前の�
 | 紙の影は、ぼかした影を大きさごとに絵として控え、毎フレームは置くだけにする | 影を線形のグラデーションで描く（Swift のぼかした影と形が変わる） |
 | 画面の印刷の頁の形は、画面が出している枠から作る | 頁の鍵から文書の版を外す（測って変わらなかった） |
 | sh の誤りは `${名前}` に直し、`check-repository-rules.mjs` で見張る | shebang を bash にする（CI の `/bin/sh` は dash で、スクリプトは POSIX の sh） |
+| Linux の WebKit でだけ、画面の canvas と PDF の画素の比べ 2 本の assert を飛ばす（司令塔の決定）。Mac の WebKit と Linux の Chromium の比べで代える | (a) 正解を `willReadFrequently` の無い canvas で描く。`OffscreenCanvas` でも文書の `<canvas>` でも、Mac の WebKit で下見の表が 0.0174 で落ちた（前は 0.0015）。Linux の WebKit では紙の絵 0.0138・下見の表 0.298 で落ちた。Mac の WebKit は読み出しで描き方を CPU に替えないことも確かめた。4 つ目の手（正解を透明な canvas に描いて白に重ねる）も、Mac の WebKit で下見の表が 0.0174 で落ちた。Mac の WebKit では、画面に近い正解が下見の表では CPU の描き方、紙の絵では GPU の描き方で、一つの描き方では両方に合わない。(c) Linux の WebKit でだけ閾値を広げる。差の割合 0.298 を許す閾値では比べの意味が無くなる |
 
 ## 足した・変えたテスト
 
@@ -294,6 +306,8 @@ Linux のコンテナの実行（上の 7）は、9c551ef と 1713cad の前の�
 
 `editor-print-export.spec.ts` と `editor-print-preview.spec.ts` は、既にある `expect` を残したまま assert を足した。テストの許容は広げていない。比べから外した場面も無い。
 
+飛ばす assert を 2 か所に足した。`editor-paper-picture.spec.ts` の `ThePaperPictureIsTheSheetPdfPage`（選んでいない窓と選んだ窓）と、`editor-print-preview.spec.ts` の `ThePrintPreviewDrawsThePastedTableAndTheLabelAvoidsIt` の画素の比べ（`pdfFails`）を、Linux の WebKit のときだけ飛ばす。理由は、Linux の WebKit が画面の canvas の縁を粗い段で描き、PDF の正解と縁の画素が合わないため（上の 7）。ほかの組では今のまま比べ、閾値・場面は変えていない。
+
 ## 持ち主の確認
 
 | 項目 | 開く場所 | 操作 | 見るもの |
@@ -311,6 +325,7 @@ Linux のコンテナの実行（上の 7）は、9c551ef と 1713cad の前の�
 - 紙の絵を作り直している間、Swift は前の仕事を取り消す。Web は Worker の仕事を止めずに、届いた古い答えを捨てる。画面に出る絵の順は Swift と同じ
 - 紙の絵の鍵の「下絵の世代」は、下絵を読み込んだときと読み込み直したときにだけ変わる。下絵の白黒・薄くは Web では大会のデータに入るので、文書の版が変わって作り直す。Swift でも同じく作り直す
 - 定義表の欄の「start」の記号は、Swift と同じく欄の表の絵にだけ出る
+- Linux の WebKit は画面の canvas の縁を粗い段で描く。画面の canvas と PDF の画素の比べ（紙の絵・印刷の下見の表）は、Linux の WebKit では飛ばし、Mac の WebKit と Linux の Chromium の比べで代える
 
 ## 次の段へ
 
@@ -319,20 +334,7 @@ Linux のコンテナの実行（上の 7）は、9c551ef と 1713cad の前の�
 
 ## 未検証
 
-1. **Ubuntu 26.04 の WebKit の 2 本の画素の比べ**（`ThePaperPictureIsTheSheetPdfPage`・`ThePrintPreviewDrawsThePastedTableAndTheLabelAvoidsIt`）。Mac の両方のブラウザと Linux の Chromium では通る。原因は上の「7. Linux」のとおり、Linux の WebKit が既定の canvas の縁を 5 段で描くこと。埋める手は次のどれかで、どれもこの段の許された範囲の外か、比べを緩める向きなので、司令塔に聞いた
-   - (a) 正解を描く `pdf-check.html`（`web/src/pdfCheck/main.ts`）の `raster` に、`willReadFrequently` を付けない canvas で描く選び方を足し、この 2 本はそれで正解を描く。正解も画面と同じ縁の描き方になる。既にある比べは今のまま。`web/src/pdfCheck/` はこの段で変えてよい物の一覧に無い
-   - (b) この 2 本を Linux の WebKit でだけ飛ばし、Mac の WebKit と Linux の Chromium の通過で代える。比べから場面を外す向き
-   - (c) この 2 本の比べの閾値を Linux の WebKit でだけ広げる。許容を広げる向き
-   - 司令塔の答えは (a)。`pdf-check.html` に関数を足し（既にある `raster`・`rasterWithoutText` は変えない）、この 2 本の正解をそれで描いて試した。三つの手で通らなかったので、コードは元に戻した（コミットしていない）
-
-   | 手 | 正解を描いた canvas | Mac WebKit | Linux WebKit |
-   |---|---|---|---|
-   | 1 | `OffscreenCanvas`（`willReadFrequently` なし） | 紙の絵 0.0010 で通る。下見の表 0.0174 で落ちる（前は 0.0015 で通っていた） | 流していない |
-   | 2 | 文書に置いた `<canvas>`（`willReadFrequently` なし） | 1 と同じ値（紙の絵 0.0010 通過、下見の表 0.0174 落ち） | 紙の絵 0.0138（縁の無い所 0.0094・塊 0.058）、下見の表 0.298。どちらも落ちる |
-   | 3 | Mac で、読み出したあとに canvas の描き方が変わるか | 変わらない（同じ線を描き直しても CPU で描いた物との差は 742 画素のまま） | ― |
-
-   Linux の WebKit で手 2 が合わない理由も測った。画面の側は透明な重ねの canvas に描かれ、テストが白の上に重ねて読むので、縁の画素は 32・96・160・223 の 4 段になる。手 2 の正解は白で塗った canvas に描くので 0・64・128・191・255 の 5 段になる。段の並びがずれるので、同じ描き方の canvas を使っても縁は合わない（`tmp/W5a-2-fix/linux/screen-raster.log`）。Mac の WebKit では、GPU で描く canvas と CPU で描く canvas で縁の描き方が違う。画面の重ねの canvas と同じ所に寄るのは、下見の表では CPU の正解、紙の絵（Worker の `OffscreenCanvas` で作る）では GPU の正解だった
-   - 残る手は (b)（Linux の WebKit でだけ 2 本を飛ばす）か (c)（Linux の WebKit でだけ閾値を広げる）か、正解も透明な canvas に描いて白に重ねる 4 つ目の手。司令塔に聞いた
+無し。
 
 ## コミットの件名と変更ファイルの一覧
 
@@ -411,5 +413,12 @@ Linux のコンテナの実行（上の 7）は、9c551ef と 1713cad の前の�
 - `1713cad` Bring the sheet drags back under the editor-sheet-cost line
   - `core/crates/omstr-wasm/src/canvas/printed_page.rs`
   - `web/src/canvas/overlayPainter.ts`
-- （この報告のコミット）Write the W5a-2-fix report
+- `4086653` Write the W5a-2-fix report
   - `docs/reports/W5a-2-fix.md`
+- `5ca3e2d` Record why drawing the reference on a screen-like canvas did not fix Linux WebKit
+  - `docs/reports/W5a-2-fix.md`
+- （このコミット）Skip only the screen-canvas pixel comparisons on Linux WebKit
+  - `docs/reports/W5a-2-fix.md`
+  - `web/tests/editor-paper-picture.spec.ts`
+  - `web/tests/editor-print-preview.spec.ts`
+  - `web/tests/support/coarseCanvasEdges.ts`
