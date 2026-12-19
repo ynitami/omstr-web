@@ -1,4 +1,5 @@
 import init, { ProjectFile, underlay_kind_of } from "../pkg/omstr_wasm.js";
+import { showAboutThisBuild } from "../app/aboutThisBuild";
 import { registerServiceWorker } from "../app/serviceWorkerRegistration";
 import { runInWorker } from "../heavy/runInWorker";
 import { contentHash } from "../heavy/underlays";
@@ -34,6 +35,7 @@ import {
 import { StorageProblem, storageProblemOf } from "../storage/storageProblem";
 import { lookUpMap, pickedFilesOf, selectionOf, type MapLookup } from "../storage/swiftFolder";
 import { editorUrl } from "../routes";
+import { ImportProgress } from "./importProgress";
 
 function field<T extends HTMLElement = HTMLElement>(testId: string): T {
   const element = document.querySelector<T>(`[data-testid="${testId}"]`);
@@ -66,6 +68,13 @@ const saveInPlaceButton = field<HTMLButtonElement>("save-in-place");
 const saveAsButton = field<HTMLButtonElement>("save-as");
 const saveNowButton = field<HTMLButtonElement>("save-now");
 const closeButton = field<HTMLButtonElement>("close-project");
+const importProgress = new ImportProgress({
+  root: field("import-progress"),
+  name: field("import-progress-name"),
+  steps: field<HTMLOListElement>("import-progress-steps"),
+  bar: field<HTMLProgressElement>("import-progress-bar"),
+  detail: field("import-progress-detail"),
+});
 
 let store: ProjectStore | null = null;
 let deviceStore: DeviceProjectStore | null = null;
@@ -482,22 +491,27 @@ async function createProject(
 async function importArchive(file: File, handle: FileSystemFileHandle | null = null): Promise<void> {
   importStatus.textContent = `「${file.name}」を取り込んでいます…`;
   importStatus.dataset.kind = "";
+  importProgress.start(file.name, ["read", "check", "save", "open"]);
   void askToPersist();
   try {
     const bytes = await file.arrayBuffer();
+    importProgress.at("check");
     const read = unwrap(await runInWorker("readArchive", { bytes }, [bytes]));
     const maps = new Map(read.maps.map((map) => [map.id, map.bytes]));
+    importProgress.at("save", maps.size > 0 ? `地図 ${maps.size} 枚と一緒に保存しています` : "");
     const id = await createProject(stripExtension(file.name), read.projectJson, read.summary, maps, false, handle);
     const missing = read.summary.underlays.filter((underlay) => !maps.has(underlay.id)).length;
     importStatus.textContent = `「${file.name}」を取り込みました。${missing > 0 ? `地図の無い下絵が ${missing} あります。` : ""}${mapScaleChangeMessage(read.mapScaleChange)}`;
     importStatus.dataset.kind = "imported";
     await refreshList();
+    importProgress.at("open");
     await openProject(id);
   } catch (error) {
     importStatus.textContent = error instanceof ImportRefused ? error.message : problemText(error);
     importStatus.dataset.kind = error instanceof ImportRefused ? error.kind : storageProblemOf(error).kind;
     await refreshList();
   } finally {
+    importProgress.finish();
     importFinished();
   }
 }
@@ -522,13 +536,17 @@ async function importSwiftFolder(list: FileList): Promise<void> {
   void askToPersist();
   const lines: string[] = [];
   let lastImported: ProjectId | null = null;
-  for (const swiftPackage of selection.packages) {
+  for (const [index, swiftPackage] of selection.packages.entries()) {
+    const position = selection.packages.length > 1 ? `（${selection.packages.length} 件中 ${index + 1} 件目）` : "";
+    importProgress.start(`${swiftPackage.packagePath}${position}`, ["read", "maps", "save"]);
     try {
       const bytes = await swiftPackage.projectFile.arrayBuffer();
       const read = unwrap(await runInWorker("readSwiftProject", { bytes }, [bytes]));
       const maps = new Map<string, Uint8Array>();
       const missing: string[] = [];
-      for (const underlay of read.summary.underlays) {
+      const underlayCount = read.summary.underlays.length;
+      for (const [underlayIndex, underlay] of read.summary.underlays.entries()) {
+        importProgress.at("maps", `地図 ${underlayCount} 枚のうち ${underlayIndex + 1} 枚目を確かめています`, { done: underlayIndex, total: underlayCount });
         const lookup = lookUpMap(files, selection, swiftPackage, underlay.relativePath);
         if (!lookup.found) {
           missing.push(`${underlay.relativePath}（${MISSING_REASONS[lookup.reason]}）`);
@@ -546,6 +564,7 @@ async function importSwiftFolder(list: FileList): Promise<void> {
         }
         maps.set(underlay.id, mapBytes);
       }
+      importProgress.at("save");
       const aligned = unwrap(await runInWorker("alignMapScale", { projectJson: read.projectJson, maps: [...maps].map(([id, bytes]) => ({ id, bytes })) }));
       lastImported = await createProject(stripExtension(swiftPackage.packageName), aligned.projectJson, read.summary, maps, true, null);
       lines.push(
@@ -557,6 +576,7 @@ async function importSwiftFolder(list: FileList): Promise<void> {
       importStatus.dataset.kind = error instanceof ImportRefused ? error.kind : storageProblemOf(error).kind;
     }
   }
+  importProgress.finish();
   if (selection.selectedPackageItself) lines.push(".omstr のフォルダそのものを選ぶと隣の地図に届きません。地図と一緒に入っている親のフォルダを選ぶと、地図も取り込めます。");
   if (selection.packages.length > 1) lines.push(`${selection.packages.length} 件の .omstr を、それぞれ別のプロジェクトとして取り込みました。`);
   importStatus.textContent = lines.join("\n");
@@ -613,6 +633,7 @@ type Testing = {
   failNextSave(name: string): void;
   holdNextSave(): void;
   failImportAfterFirstMap(name: string): void;
+  holdImportAfterFirstMap(): void;
   readProjectJson(bytes: Uint8Array): string;
   encoded(bytes: Uint8Array): string;
   timeProjectJson(bytes: Uint8Array, runs: number): number[];
@@ -664,6 +685,13 @@ function testingHooks(): Testing {
         await fault();
       };
     },
+    holdImportAfterFirstMap: () => {
+      if (!deviceStore) return;
+      deviceStore.faults.afterFirstMap = () => {
+        document.body.dataset.importHeld = "true";
+        return new Promise<void>(() => undefined);
+      };
+    },
     readProjectJson: (bytes) => {
       try {
         const file = ProjectFile.from_project_json(bytes);
@@ -706,6 +734,7 @@ function testingHooks(): Testing {
 
 async function start(): Promise<void> {
   await init();
+  void showAboutThisBuild();
   wireInputs();
   (window as Window & { omstrProjectsTesting?: Testing }).omstrProjectsTesting = testingHooks();
   const opening = await openDeviceStore(() => {
