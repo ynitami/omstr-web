@@ -8,7 +8,7 @@ const noticesPath = resolve(root, "THIRD_PARTY_NOTICES.md");
 
 const allowedLicenses = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unlicense", "BSL-1.0", "Unicode-3.0", "MPL-2.0"];
 const allowedFontLicenses = ["OFL-1.1", "Apache-2.0"];
-const mapDataSuffixes = [".ocd", ".gpx", ".omap", ".xmap", ".ppen", ".omstr", ".omstrz"];
+const mapDataSuffixes = [".ocd", ".gpx", ".omap", ".xmap", ".ppen", ".omstr", ".omstrz", ".omz"];
 const mapDataHome = "fixtures/";
 const allowedLicensesHint = `足してよいのは ${allowedLicenses.join("・")}（OR で選べるならそのどれか。MPL-2.0 は手を加えずに使う）。縛るのは直接の依存と、WebAssembly と npm の本番の依存に入る物だけ`;
 const fontFiles = /^fonts\/[^/]+\.(?:ttf|otf|ttc|woff2?)$/i;

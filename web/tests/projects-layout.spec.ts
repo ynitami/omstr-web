@@ -153,7 +153,7 @@ test("端末内に保存できないブラウザでは、理由を出し、取�
     const downloadEvent = page.waitForEvent("download");
     await page.getByTestId("export-download").click();
     const download = await downloadEvent;
-    expect(download.suggestedFilename()).toBe("ditto-keep-parent.omstrz");
+    expect(download.suggestedFilename()).toBe("ditto-keep-parent.omz");
   } finally {
     await context.close();
     await server.close();

@@ -40,7 +40,7 @@ function analysisArchive(): Buffer {
 
 async function importAnalysisProject(page: Page): Promise<string> {
   await acceptDialogs(page);
-  await importArchive(page, { name: "分析.omstrz", buffer: analysisArchive() });
+  await importArchive(page, { name: "分析.omz", buffer: analysisArchive() });
   await expectImported(page);
   await expect(page.getByTestId("opened-project")).toBeVisible();
   const [id] = await projectIds(page);

@@ -113,7 +113,7 @@ class ImportRefused extends Error {
 }
 
 function stripExtension(name: string): string {
-  return name.replace(/\.(omstrz|zip|omstr)$/i, "") || name;
+  return name.replace(/\.(omz|omstrz|zip|omstr)$/i, "") || name;
 }
 
 async function askToPersist(): Promise<void> {

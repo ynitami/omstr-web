@@ -223,7 +223,7 @@ test.describe("書き出しと取り込みの往復", () => {
         const first = await openedJson(window.page);
         expect(first, sample).toBe(original);
         const exported = await exportDownload(window.page);
-        expect(exported.name, sample).toBe("sample.omstrz");
+        expect(exported.name, sample).toBe("sample.omz");
         await importArchive(window.page, exported.path);
         await expectImported(window.page);
         expect(await openedJson(window.page), sample).toBe(first);
@@ -243,7 +243,7 @@ test.describe("書き出しと取り込みの往復", () => {
     }
   });
 
-  test("取り込んだ .omstrz を書き出して取り込み直すと、文書は元のファイルを読んだ物と等しく、地図はバイトで等しい。地図の無い下絵も書き出し直せる", async ({ playwright, browserName }) => {
+  test("以前の .omstrz を取り込み、.omz で書き出して取り込み直すと、文書は元のファイルを読んだ物と等しく、地図はバイトで等しい。地図の無い下絵も書き出し直せる", async ({ playwright, browserName }) => {
     const window = await launchProjects(playwright, browserName, "archive-round");
     try {
       await skipWithoutOpfs(window.page, browserName);
@@ -260,7 +260,7 @@ test.describe("書き出しと取り込みの往復", () => {
       const first = await openedJson(window.page);
       expect(first).toBe(await encodedLikeTheApp(window.page, new Uint8Array(project)));
       const exported = await exportDownload(window.page);
-      expect(exported.name).toBe("大会.omstrz");
+      expect(exported.name).toBe("大会.omz");
       const entries = zipEntries(exported.bytes);
       expect([...entries.keys()].sort()).toEqual(["manifest.json", "maps/underlay-map.ocd", "project.json"]);
       expect(sha256Of(entries.get("maps/underlay-map.ocd")!)).toBe(sha256Of(readFileSync(syntheticMap)));
@@ -288,7 +288,7 @@ test.describe("書き出しと取り込みの往復", () => {
     }
   });
 
-  test("ページに落とした .omstrz を取り込む", async ({ playwright, browserName }) => {
+  test("ページに落とした .omz を取り込む", async ({ playwright, browserName }) => {
     const window = await launchProjects(playwright, browserName, "drop");
     try {
       await skipWithoutOpfs(window.page, browserName);
@@ -298,7 +298,7 @@ test.describe("書き出しと取り込みの往復", () => {
       ]);
       const transfer = await window.page.evaluateHandle((bytes) => {
         const data = new DataTransfer();
-        data.items.add(new File([new Uint8Array(bytes)], "落とした.omstrz", { type: "application/zip" }));
+        data.items.add(new File([new Uint8Array(bytes)], "落とした.omz", { type: "application/zip" }));
         return data;
       }, Array.from(archive));
       await window.page.dispatchEvent("[data-testid=drop-zone]", "drop", { dataTransfer: transfer });
@@ -311,21 +311,21 @@ test.describe("書き出しと取り込みの往復", () => {
 });
 
 const ERROR_CASES: { name: string; kind: string; text: string; bytes: () => Buffer }[] = [
-  { name: "broken.omstrz", kind: "archive.notAZip", text: "zip のファイルではありません", bytes: () => Buffer.from("this is not a zip file, only text that is long enough") },
+  { name: "broken.omz", kind: "archive.notAZip", text: "zip のファイルではありません", bytes: () => Buffer.from("this is not a zip file, only text that is long enough") },
   {
-    name: "newer.omstrz",
+    name: "newer.omz",
     kind: "archive.newerArchiveVersion",
     text: "zip の版 2",
     bytes: () => storedZip([["project.json", readFileSync(sampleProjectPath("format-v9"))], ["manifest.json", manifestOf({}, 2)]]),
   },
   {
-    name: "version-zero.omstrz",
+    name: "version-zero.omz",
     kind: "project.missingMigration",
     text: "版 0 の古いプロジェクトは読めません",
     bytes: () => storedZip([["project.json", readFileSync(sampleProjectPath("format-v0"))], ["manifest.json", manifestOf({})]]),
   },
   {
-    name: "version-twelve.omstrz",
+    name: "version-twelve.omz",
     kind: "project.newerVersion",
     text: "版 12",
     bytes: () => {
@@ -335,13 +335,13 @@ const ERROR_CASES: { name: string; kind: string; text: string; bytes: () => Buff
     },
   },
   {
-    name: "not-json.omstrz",
+    name: "not-json.omz",
     kind: "project.unreadableJson",
     text: "JSON として読めません",
     bytes: () => storedZip([["project.json", "{ this is not json"], ["manifest.json", manifestOf({})]]),
   },
   {
-    name: "missing-entry.omstrz",
+    name: "missing-entry.omz",
     kind: "archive.missingEntry",
     text: "maps/underlay-map.ocd",
     bytes: () => storedZip([["project.json", readFileSync(sampleProjectPath("format-v9"))], ["manifest.json", manifestOf({ "underlay-map": "maps/underlay-map.ocd" })]]),
