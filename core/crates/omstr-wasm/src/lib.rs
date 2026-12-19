@@ -14,7 +14,7 @@ pub use canvas::{counting_ids, mark_mesh, CanvasProbe, CanvasSession, MarkMesh};
 pub use every_course::{check_every_course, every_course_report, every_course_report_with, CheckUnderlays};
 pub use course_pdf::{CoursePdfWork, WrittenPdf};
 pub use canvas_scenes::{area_triangles, build_underlay_scene, BuiltUnderlayScene};
-pub use project_file::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError};
+pub use project_file::{ArchiveBuilder, ArchiveContents, ProjectFile, ProjectFileError, NEW_PROJECT_MAP_SCALE};
 pub use track::{choose_plan_candidate, TrackSession};
 
 use std::cell::OnceCell;

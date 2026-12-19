@@ -18,7 +18,7 @@ import {
 import { projectFileProblemOf, type ProjectFileOutcome } from "../storage/projectFileProblem";
 import { ProjectSession } from "../storage/projectSession";
 import type { FileStamp, MetaChange, ProjectId, ProjectListing, ProjectMeta, ProjectStore } from "../storage/projectStore";
-import type { ProjectSummary } from "../storage/projectSummary";
+import { parseProjectSummary, type ProjectSummary } from "../storage/projectSummary";
 import { ProjectRuns, runNameOf } from "../storage/runStore";
 import {
   ARCHIVE_EXTENSION,
@@ -47,6 +47,7 @@ const storageStatus = field("storage-status");
 const persistStatus = field("persist-status");
 const archiveInput = field<HTMLInputElement>("archive-file");
 const openWithHandleButton = field<HTMLButtonElement>("open-archive-with-handle");
+const newProjectButton = field<HTMLButtonElement>("new-project");
 const swiftFolderInput = field<HTMLInputElement>("swift-folder");
 const dropZone = field("drop-zone");
 const importStatus = field("import-status");
@@ -488,6 +489,28 @@ async function createProject(
   return created.id;
 }
 
+const NEW_PROJECT_NAME = "新しい大会";
+
+async function createNewProject(): Promise<void> {
+  newProjectButton.disabled = true;
+  try {
+    const file = ProjectFile.new_project(NEW_PROJECT_NAME);
+    const projectJson = file.project_json();
+    const summary = parseProjectSummary(file.summary());
+    file.free();
+    const id = await createProject(NEW_PROJECT_NAME, projectJson, summary, new Map(), true, null);
+    listStatus.textContent = `「${NEW_PROJECT_NAME}」を作りました。編集のページの「下絵を足す…」で地図を足せます。`;
+    await refreshList();
+    if (store?.where === "device") await openInEditor(id);
+    else await openProject(id);
+  } catch (error) {
+    listStatus.textContent = problemText(error);
+    await refreshList();
+  } finally {
+    newProjectButton.disabled = false;
+  }
+}
+
 async function importArchive(file: File, handle: FileSystemFileHandle | null = null): Promise<void> {
   importStatus.textContent = `「${file.name}」を取り込んでいます…`;
   importStatus.dataset.kind = "";
@@ -606,6 +629,7 @@ function wireInputs(): void {
   });
   openWithHandleButton.hidden = !canOpenWithHandle();
   openWithHandleButton.addEventListener("click", () => void openWithHandle());
+  newProjectButton.addEventListener("click", () => void createNewProject());
   for (const target of [document.body]) {
     target.addEventListener("dragover", (event) => {
       event.preventDefault();
@@ -757,6 +781,7 @@ async function start(): Promise<void> {
     storageStatus.dataset.state = "memory";
     storageStatus.classList.add("warn");
   }
+  newProjectButton.disabled = !store;
   if (navigator.storage?.persisted && store?.where === "device") {
     const persisted = await navigator.storage.persisted().catch(() => false);
     if (persisted) showPersist(true);
