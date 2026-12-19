@@ -2,7 +2,7 @@
 
 ## 引き継ぎ
 
-優先 A と優先 B は Mac で終わり、コミットした。最後の通しも通った。残っているのは、Ubuntu 26.04 の WebKit で 2 本の画素の比べが落ちる件の判断だけ（「未検証」の 1）。原因は確かめてある。直し方は許された範囲の外か、比べを緩める向きなので、司令塔に聞いて止まっている。CI の `web` のジョブの WebKit でも同じく落ちる見込み。
+優先 A と優先 B は Mac で終わり、コミットした。最後の通しも通った。残っているのは、Ubuntu 26.04 の WebKit で 2 本の画素の比べが落ちる件だけ（「未検証」の 1）。原因は確かめてある。司令塔の答えの (a) を三つの手で試して通らなかったので、コードを戻し、残る手を司令塔に聞いて止まっている。CI の `web` のジョブの WebKit でも同じく落ちる見込み。
 
 - 流し方は `docs/reports/W5a-2.md` の「引き継ぎ」と同じ。出力の置き場は `tmp/W5a-2-fix/`
 - 編集の画面の spec は、`scripts/test.sh` と同じく `VITE_OMSTR_TESTING=1` と `OMSTR_MAPS_DIR`（ダミーの .ocd）を付けて作った `web/dist` で流す（`sh tmp/W5a-2-fix/build-test.sh`）。付けずに作ると、検査の口（`omstrEditorProbe`）を使う spec が落ちる
@@ -323,7 +323,16 @@ Linux のコンテナの実行（上の 7）は、9c551ef と 1713cad の前の�
    - (a) 正解を描く `pdf-check.html`（`web/src/pdfCheck/main.ts`）の `raster` に、`willReadFrequently` を付けない canvas で描く選び方を足し、この 2 本はそれで正解を描く。正解も画面と同じ縁の描き方になる。既にある比べは今のまま。`web/src/pdfCheck/` はこの段で変えてよい物の一覧に無い
    - (b) この 2 本を Linux の WebKit でだけ飛ばし、Mac の WebKit と Linux の Chromium の通過で代える。比べから場面を外す向き
    - (c) この 2 本の比べの閾値を Linux の WebKit でだけ広げる。許容を広げる向き
-   - 推奨は (a)。比べる二つが同じ縁の描き方になり、閾値も場面も変えずに済む
+   - 司令塔の答えは (a)。`pdf-check.html` に関数を足し（既にある `raster`・`rasterWithoutText` は変えない）、この 2 本の正解をそれで描いて試した。三つの手で通らなかったので、コードは元に戻した（コミットしていない）
+
+   | 手 | 正解を描いた canvas | Mac WebKit | Linux WebKit |
+   |---|---|---|---|
+   | 1 | `OffscreenCanvas`（`willReadFrequently` なし） | 紙の絵 0.0010 で通る。下見の表 0.0174 で落ちる（前は 0.0015 で通っていた） | 流していない |
+   | 2 | 文書に置いた `<canvas>`（`willReadFrequently` なし） | 1 と同じ値（紙の絵 0.0010 通過、下見の表 0.0174 落ち） | 紙の絵 0.0138（縁の無い所 0.0094・塊 0.058）、下見の表 0.298。どちらも落ちる |
+   | 3 | Mac で、読み出したあとに canvas の描き方が変わるか | 変わらない（同じ線を描き直しても CPU で描いた物との差は 742 画素のまま） | ― |
+
+   Linux の WebKit で手 2 が合わない理由も測った。画面の側は透明な重ねの canvas に描かれ、テストが白の上に重ねて読むので、縁の画素は 32・96・160・223 の 4 段になる。手 2 の正解は白で塗った canvas に描くので 0・64・128・191・255 の 5 段になる。段の並びがずれるので、同じ描き方の canvas を使っても縁は合わない（`tmp/W5a-2-fix/linux/screen-raster.log`）。Mac の WebKit では、GPU で描く canvas と CPU で描く canvas で縁の描き方が違う。画面の重ねの canvas と同じ所に寄るのは、下見の表では CPU の正解、紙の絵（Worker の `OffscreenCanvas` で作る）では GPU の正解だった
+   - 残る手は (b)（Linux の WebKit でだけ 2 本を飛ばす）か (c)（Linux の WebKit でだけ閾値を広げる）か、正解も透明な canvas に描いて白に重ねる 4 つ目の手。司令塔に聞いた
 
 ## コミットの件名と変更ファイルの一覧
 
