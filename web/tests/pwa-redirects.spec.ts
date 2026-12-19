@@ -3,7 +3,7 @@ import { distDir, requiredEnv, updateBuildDirs } from "./support/environment.ts"
 import { startSwitchableServer } from "./support/switchableServer.ts";
 
 async function expectEntry(page: Page) {
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("omstr");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("O-mastery");
 }
 
 async function expectEditor(page: Page) {

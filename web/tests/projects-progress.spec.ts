@@ -7,7 +7,7 @@ test("入口のアドレスを開くと、プロジェクトの一覧に移る",
   await page.goto(`${urls.preview}/`);
 
   await expect(page).toHaveURL(/\/projects(\.html)?$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("omstr");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("O-mastery");
   await expect(page.getByTestId("project-list")).toBeAttached();
   await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
 });

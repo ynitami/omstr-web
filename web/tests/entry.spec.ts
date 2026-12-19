@@ -15,7 +15,7 @@ for (const server of servers) {
 
     await page.goto(`${server.url}/`);
 
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("omstr");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("O-mastery");
     await expect(page.getByTestId("core-version")).toHaveText(coreVersion());
     await expect(page.getByTestId("build-mark")).toHaveText(/^(?!―$)\S+$/);
     await expect(page.getByTestId("worker-result")).toHaveText(coreVersion());
