@@ -84,7 +84,7 @@ function legEnds(from: MapPointJson, to: MapPointJson): OverlayItem[] {
 
 function proposalItems(controls: ProposedControlJson[], kept: boolean[]): OverlayItem[] {
   return controls.map((control, index) =>
-    ring("analysis-proposal", control.at, control.maybe ? 6 : 8, kept[index] ? KEPT_COLOR : DROPPED_COLOR, control.maybe ? [3, 3] : []),
+    ring("analysis-proposal", control.at, control.maybe ? 6 : 8, kept[index] ? KEPT_COLOR : DROPPED_COLOR, control.maybe || control.how === "missed" ? [3, 3] : []),
   );
 }
 

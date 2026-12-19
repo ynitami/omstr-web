@@ -105,6 +105,7 @@ pub enum ProposedHowName {
     OtherCourse,
     Stop,
     Turn,
+    Missed,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -116,7 +117,7 @@ pub struct ProposedControlView {
     pub how_label: String,
     pub maybe: bool,
     pub at: MapPointView,
-    pub elapsed_s: f64,
+    pub elapsed_s: Option<f64>,
     pub plan_control: PlanControlView,
 }
 

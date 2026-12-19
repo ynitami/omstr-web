@@ -21,6 +21,7 @@ import {
   passageCorrection,
   runGpx,
   selectLeg,
+  sequenceCodes,
   sequenceElapsed,
   shiftedGpx,
   showOnMap,
@@ -43,6 +44,7 @@ import { launchProjects, skipWithoutOpfs, writeOpfsFiles, type ProjectsWindow } 
 const PASSAGE_TOLERANCE_S = 1;
 const ELAPSED = /^\d+:\d\d$/;
 const NO_PASSAGE = "通過が取れていません";
+const MISSED_LABEL = "取れなかった";
 const OFFSET_NOTE = "線を 1 つ決めると、ずれを直せます。";
 const DRAG_STEP_MM = 3;
 const PLANNED_LEG = `${expected.oneLeg.from}-${expected.oneLeg.to}`;
@@ -332,6 +334,62 @@ test.describe("ずれと通過の手直し", () => {
     }
   });
 
+  test("円に入らない GPX の並びの案は、入らなかったコントロールを「取れなかった」の印つきでコースの順に入れ、そのまま確かめるとその通過が取れていないと出て通過を直す場面に届き、外すこともできる", async ({ playwright, browserName }) => {
+    const opened = await openWith(playwright, browserName, "analysis-corrections-missed-proposal", missedGpx, "missed.gpx");
+    const { page, window } = opened;
+    try {
+      const problems = collectPageProblems(page);
+      const { code, index } = expected.missed;
+      const proposalHow = (how: string) => (how === "known" ? "course" : how);
+      expect(await sequenceCodes(page)).toEqual(expected.proposal.map((control) => ({ code: control.code, how: control.code === code ? "missed" : proposalHow(control.how), kept: true })));
+      const missedRow = page.locator(`[data-testid=sequence-row][data-code="${code}"]`);
+      await expect(missedRow.locator(".how")).toHaveText(MISSED_LABEL);
+      expect(await missedRow.getAttribute("data-elapsed-s")).toBeNull();
+
+      await missedRow.getByTestId("sequence-keep").uncheck();
+      await expect(missedRow).toHaveAttribute("data-kept", "false");
+      await missedRow.getByTestId("sequence-keep").check();
+      await page.getByTestId("confirm-sequence").click();
+      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
+      await waitAnalysisIdle(page);
+
+      const sequence = (await stored(page, opened)).sequence!;
+      expect(sequence.map((control) => control.code)).toEqual(expected.proposal.map((control) => control.code));
+      expect(sequence[index]).toEqual({ code, map: null, how: null });
+      const passage = (await judgedPassages(page))[index];
+      expect([passage.code, passage.source, passage.time]).toEqual([code, "missing", null]);
+      const [before, after] = [`${expected.sequence[index - 1]}-${code}`, `${code}-${expected.sequence[index + 1]}`];
+      const missingMark = `${code} の通過: 取れていません`;
+      expect(await rowOf(page, before)).toEqual({ from: "detected", to: "missing", time: NO_PASSAGE, marks: [missingMark] });
+      expect(await rowOf(page, after)).toEqual({ from: "missing", to: "detected", time: NO_PASSAGE, marks: [missingMark] });
+
+      await selectLeg(page, before);
+      await expect(page.getByTestId("leg-time")).toHaveText(`区間タイム ${NO_PASSAGE}`);
+      await enterPassageEditing(page, index);
+      expect(await trackLegs(page)).toEqual([before, after]);
+      await page.getByTestId("cancel-passage").click();
+      await expectEditingMode(page, "");
+      expect(problems).toEqual([]);
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("円に入らない GPX の並びの案で「取れなかった」コントロールを外して確かめると、そのコントロールは並びに入らない", async ({ playwright, browserName }) => {
+    const opened = await openWith(playwright, browserName, "analysis-corrections-missed-dropped", missedGpx, "missed.gpx");
+    const { page, window } = opened;
+    try {
+      const { code } = expected.missed;
+      await page.locator(`[data-testid=sequence-row][data-code="${code}"] [data-testid=sequence-keep]`).uncheck();
+      await confirmSequenceWithout(page, expected.removed);
+      const sequence = (await stored(page, opened)).sequence!;
+      expect(sequence.map((control) => control.code)).toEqual(expected.sequence.filter((control) => control !== code));
+      expect((await judgedPassages(page)).map((passage) => passage.code)).toEqual(expected.sequence.filter((control) => control !== code));
+    } finally {
+      await window.close();
+    }
+  });
+
   test("通過を直す場面に入った前後の区間は、あとで線を決めると軌跡を見て決めた（trackHidden: false）になり、地図のコントロールからも入れる", async ({ playwright, browserName }) => {
     const opened = await openConfirmed(playwright, browserName, "analysis-corrections-seen");
     const { page, window, id } = opened;
@@ -434,13 +492,10 @@ test.describe("ずれと通過の手直し", () => {
 
 test.describe("隣が取れていない通過と、通過が外れた区間のずれ", () => {
   test("隣の通過が欠けたコントロールで通過を直す場面に入ると、描いた区間がすべて知らせに出て、あとで線を決めるとその区間はどれも trackHidden: false になる", async ({ playwright, browserName }) => {
-    const opened = await openWith(playwright, browserName, "analysis-corrections-wide-window", missedGpx, "missed.gpx");
-    const { page, window, id, runId } = opened;
+    const opened = await openConfirmed(playwright, browserName, "analysis-corrections-wide-window", missedGpx, "missed.gpx");
+    const { page, window, id } = opened;
     try {
-      const added = await stored(page, opened);
-      await writeRunJson(page, id, runId, { ...added, sequence: expected.sequence.map((code) => ({ code, map: null, how: null })) });
-      await reopen(page);
-      await expect(analysisRoot(page)).toHaveAttribute("data-phase", "legs");
+      expect((await stored(page, opened)).sequence).toEqual(expected.sequence.map((code) => ({ code, map: null, how: null })));
 
       const keys = courseLegKeys();
       const missed = expected.missed.index;
@@ -556,7 +611,10 @@ test.describe("並びの案のずれ、区間タイムの出ない走り、見�
       const automatic = await sequenceElapsed(page);
       const near = (proposal: typeof original) =>
         proposal.length === original.length &&
-        proposal.every((control, index) => control.code === original[index].code && control.how === original[index].how && Math.abs(control.elapsedS - original[index].elapsedS) <= PASSAGE_TOLERANCE_S);
+        proposal.every((control, index) => {
+          const [time, originalTime] = [control.elapsedS, original[index].elapsedS];
+          return control.code === original[index].code && control.how === original[index].how && time !== null && originalTime !== null && Math.abs(time - originalTime) <= PASSAGE_TOLERANCE_S;
+        });
       expect(near(automatic), "自動のずれでは案の時刻が外れる").toBe(false);
       await confirmSequenceWithout(page, expected.removed);
       const shiftedId = (await storedRunIds(page, id)).find((runId) => runId !== originalId)!;

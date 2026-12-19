@@ -18,9 +18,9 @@ export type PlacedHowName = "stop" | "placed";
 
 export type PlanControlJson = { code: string, map: MapPointJson | null, how: PlacedHowName | null, };
 
-export type ProposedHowName = "course" | "mapSymbol" | "otherCourse" | "stop" | "turn";
+export type ProposedHowName = "course" | "mapSymbol" | "otherCourse" | "stop" | "turn" | "missed";
 
-export type ProposedControlJson = { code: string, how: ProposedHowName, howLabel: string, maybe: boolean, at: MapPointJson, elapsedS: number, planControl: PlanControlJson, };
+export type ProposedControlJson = { code: string, how: ProposedHowName, howLabel: string, maybe: boolean, at: MapPointJson, elapsedS: number | null, planControl: PlanControlJson, };
 
 export type TrackProposalAnswerJson = { "kind": "proposed", map: TrackMapJson, controls: Array<ProposedControlJson>, } | { "kind": "problem", problem: TrackProblemJson, };
 

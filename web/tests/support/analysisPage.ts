@@ -142,9 +142,12 @@ export async function sequenceCodes(page: Page): Promise<{ code: string; how: st
   );
 }
 
-export async function sequenceElapsed(page: Page): Promise<{ code: string; how: string; elapsedS: number }[]> {
+export async function sequenceElapsed(page: Page): Promise<{ code: string; how: string; elapsedS: number | null }[]> {
   return page.getByTestId("sequence-row").evaluateAll((rows) =>
-    rows.map((row) => ({ code: (row as HTMLElement).dataset.code!, how: (row as HTMLElement).dataset.how!, elapsedS: Number((row as HTMLElement).dataset.elapsedS) })),
+    rows.map((row) => {
+      const { code, how, elapsedS } = (row as HTMLElement).dataset;
+      return { code: code!, how: how!, elapsedS: elapsedS === undefined ? null : Number(elapsedS) };
+    }),
   );
 }
 

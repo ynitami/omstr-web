@@ -16,7 +16,7 @@ use omstr_track::analysis::RunAnalysis;
 use omstr_track::geo::Xy;
 use omstr_track::passage::Passage;
 use omstr_track::track::Sample;
-use omstr_track::report::{AlignmentSource, MapMillimetres, PassageSourceReport, PendingReasonReport, ProposedHowReport, Report};
+use omstr_track::report::{AlignmentSource, MapMillimetres, PassageSourceReport, PendingReasonReport, ProposedControlReport, ProposedHowReport, Report};
 use omstr_track::time::format_iso8601;
 use omstr_track::{analyze_on_map, analyze_sequence, Analysis, AnalysisSettings, MapFeatures, OffsetInput, PassageInput, PublishedCourse, RunInput};
 use wasm_bindgen::prelude::*;
@@ -133,6 +133,70 @@ fn proposed_how(how: ProposedHowReport) -> (ProposedHowName, &'static str, Optio
         ProposedHowReport::Stop => (ProposedHowName::Stop, "止まった所", Some(PlacedHowName::Stop)),
         ProposedHowReport::Turn => (ProposedHowName::Turn, "向きを変えた所", Some(PlacedHowName::Placed)),
     }
+}
+
+fn proposed_control(control: &ProposedControlReport) -> ProposedControlView {
+    let (how, label, placed) = proposed_how(control.how);
+    let at = point(control.at.map);
+    ProposedControlView {
+        code: control.code.clone(),
+        how,
+        how_label: label.to_string(),
+        maybe: matches!(how, ProposedHowName::Stop | ProposedHowName::Turn),
+        at,
+        elapsed_s: Some(control.elapsed_s),
+        plan_control: PlanControlView { code: control.code.clone(), map: placed.map(|_| at), how: placed },
+    }
+}
+
+fn missed_control(code: &str, at: MapPointView) -> ProposedControlView {
+    ProposedControlView {
+        code: code.to_string(),
+        how: ProposedHowName::Missed,
+        how_label: "取れなかった".to_string(),
+        maybe: false,
+        at,
+        elapsed_s: None,
+        plan_control: PlanControlView { code: code.to_string(), map: None, how: None },
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProposalEntry {
+    Proposed(usize),
+    Missed(usize),
+}
+
+pub fn with_missed_controls(proposed: &[Option<&str>], course: &[String]) -> Vec<ProposalEntry> {
+    let (rows, columns) = (proposed.len(), course.len());
+    let mut longest = vec![vec![0usize; columns + 1]; rows + 1];
+    for row in (0..rows).rev() {
+        for column in (0..columns).rev() {
+            longest[row][column] = if proposed[row] == Some(course[column].as_str()) {
+                longest[row + 1][column + 1] + 1
+            } else {
+                longest[row + 1][column].max(longest[row][column + 1])
+            };
+        }
+    }
+    let mut entries = Vec::with_capacity(rows + columns);
+    let (mut row, mut column) = (0, 0);
+    while row < rows && column < columns {
+        if proposed[row] == Some(course[column].as_str()) && longest[row][column] == longest[row + 1][column + 1] + 1 {
+            entries.push(ProposalEntry::Proposed(row));
+            row += 1;
+            column += 1;
+        } else if longest[row + 1][column] >= longest[row][column + 1] {
+            entries.push(ProposalEntry::Proposed(row));
+            row += 1;
+        } else {
+            entries.push(ProposalEntry::Missed(column));
+            column += 1;
+        }
+    }
+    entries.extend((row..rows).map(ProposalEntry::Proposed));
+    entries.extend((column..columns).map(ProposalEntry::Missed));
+    entries
 }
 
 pub fn plan_control(view: &PlanControlView) -> PlanControl {
@@ -638,23 +702,21 @@ impl TrackSession {
             Ok(report) => report,
             Err(problem) => return TrackProposalAnswer::Problem { problem },
         };
-        let proposal = &report.runs[0].sequence_proposal;
+        let run = &report.runs[0];
+        let proposal = &run.sequence_proposal;
         if proposal.iter().filter(|control| control.how == ProposedHowReport::Known).count() < 2 {
             return TrackProposalAnswer::Problem { problem: too_few_controls() };
         }
-        let controls = proposal
-            .iter()
-            .map(|control| {
-                let (how, label, placed) = proposed_how(control.how);
-                let at = point(control.at.map);
-                ProposedControlView {
-                    code: control.code.clone(),
-                    how,
-                    how_label: label.to_string(),
-                    maybe: matches!(how, ProposedHowName::Stop | ProposedHowName::Turn),
-                    at,
-                    elapsed_s: control.elapsed_s,
-                    plan_control: PlanControlView { code: control.code.clone(), map: placed.map(|_| at), how: placed },
+        let course_codes: &[String] = report.course.variations.iter().find(|variation| variation.code == run.variation).map_or(&[], |variation| &variation.controls);
+        let proposed_codes: Vec<Option<&str>> =
+            proposal.iter().map(|control| (control.how == ProposedHowReport::Known).then_some(control.code.as_str())).collect();
+        let controls = with_missed_controls(&proposed_codes, course_codes)
+            .into_iter()
+            .filter_map(|entry| match entry {
+                ProposalEntry::Proposed(index) => Some(proposed_control(&proposal[index])),
+                ProposalEntry::Missed(index) => {
+                    let code = &course_codes[index];
+                    report.course.controls.iter().find(|control| &control.code == code).map(|control| missed_control(code, point(control.at.map)))
                 }
             })
             .collect();

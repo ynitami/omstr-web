@@ -1013,7 +1013,7 @@ export class AnalysisPage {
     row.dataset.testid = "sequence-row";
     row.dataset.code = control.code;
     row.dataset.how = control.how;
-    row.dataset.elapsedS = String(control.elapsedS);
+    if (control.elapsedS !== null) row.dataset.elapsedS = String(control.elapsedS);
     row.dataset.kept = String(this.kept[index]);
     const keep = document.createElement("input");
     keep.type = "checkbox";
