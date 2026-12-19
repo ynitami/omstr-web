@@ -48,10 +48,10 @@ async function openScene(playwright: Parameters<typeof launchProjects>[0], brows
 }
 
 async function writtenInWorker(pane: Page, write: () => Promise<Download>): Promise<Download> {
-  const before = await pane.evaluate(() => window.omstrEditorTesting!.startedWorkerTasks("writeCoursePdf"));
+  const before = await pane.evaluate(() => window.omstrEditorProbe!.startedWorkerTasks("writeCoursePdf"));
   const download = await write();
-  expect(await pane.evaluate(() => window.omstrEditorTesting!.startedWorkerTasks("writeCoursePdf")), "書き出しは Worker で作る").toBe(before + 1);
-  expect(await pane.evaluate(() => window.omstrEditorTesting!.mainThreadPdfWrites()), "主スレッドでは PDF を作らない").toBe(0);
+  expect(await pane.evaluate(() => window.omstrEditorProbe!.startedWorkerTasks("writeCoursePdf")), "書き出しは Worker で作る").toBe(before + 1);
+  expect(await pane.evaluate(() => window.omstrEditorProbe!.mainThreadPdfWrites()), "主スレッドでは PDF を作らない").toBe(0);
   return download;
 }
 

@@ -270,10 +270,6 @@ declare global {
       saveNow(): Promise<void>;
       holdNextCheck(hold: { inWorkerMs: number; beforeShowingMs: number }): void;
       liveWorkers(): number;
-      startedWorkerTasks(task: string): number;
-      mainThreadPdfWrites(): number;
-      paperPicture(): { shown: PaperPictureKey | null; building: boolean; built: PaperPictureRecord[] };
-      holdNextPaperPicture(ms: number): void;
       loadedUnderlays(): string[];
       hoverAt(): Point | null;
       overlayKinds(): string[];
@@ -285,6 +281,10 @@ declare global {
       show(course: string | null, overview: boolean): void;
     };
     omstrEditorProbe?: {
+      startedWorkerTasks(task: string): number;
+      mainThreadPdfWrites(): number;
+      paperPicture(): { shown: PaperPictureKey | null; building: boolean; built: PaperPictureRecord[] };
+      holdNextPaperPicture(ms: number): void;
       windowTags(): { text: string; selected: boolean }[];
       refusedWhileSourced(): string[];
       paintedClips(): number;

@@ -33,7 +33,6 @@ function countMainThreadPdfWrites() {
 }
 
 export function editorTesting(editor: Editor) {
-  countMainThreadPdfWrites();
   return {
     state: () => editor.document.state(),
     view: () => editor.view.canvasView,
@@ -98,14 +97,6 @@ export function editorTesting(editor: Editor) {
     },
     holdNextCheck: (hold: CheckHold) => editor.check.holdNext(hold),
     liveWorkers: () => liveWorkerCount(),
-    startedWorkerTasks: (task: Parameters<typeof startedWorkerTasks>[0]) => startedWorkerTasks(task),
-    mainThreadPdfWrites: () => mainThreadPdfWrites.count,
-    paperPicture: () => {
-      const sheet = editor.document.state().sheets?.open?.id ?? null;
-      const shown = sheet === null ? null : editor.paperPictures.image(sheet);
-      return { shown: shown?.key ?? null, building: editor.paperPictures.isBuilding, built: editor.paperPictures.built.map((record) => ({ ...record })) };
-    },
-    holdNextPaperPicture: (ms: number) => editor.paperPictures.holdNext(ms),
     loadedUnderlays: () => editor.renderer.loadedUnderlays,
     drawn: async () => {
       await editor.relayering;
@@ -116,7 +107,16 @@ export function editorTesting(editor: Editor) {
 }
 
 export function editorProbe(project: ProjectSession, editor: Editor, costs: FrameCosts) {
+  countMainThreadPdfWrites();
   return {
+    startedWorkerTasks: (task: Parameters<typeof startedWorkerTasks>[0]) => startedWorkerTasks(task),
+    mainThreadPdfWrites: () => mainThreadPdfWrites.count,
+    paperPicture: () => {
+      const sheet = editor.document.state().sheets?.open?.id ?? null;
+      const shown = sheet === null ? null : editor.paperPictures.image(sheet);
+      return { shown: shown?.key ?? null, building: editor.paperPictures.isBuilding, built: editor.paperPictures.built.map((record) => ({ ...record })) };
+    },
+    holdNextPaperPicture: (ms: number) => editor.paperPictures.holdNext(ms),
     frameCosts: () => costs.taken(),
     windowTags: () => windowTagsOf(editor.session, editor.view.canvasView.pointsPerMm),
     frameWorks: () => costs.works(),

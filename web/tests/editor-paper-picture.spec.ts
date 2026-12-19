@@ -36,11 +36,11 @@ function withoutNotices(event: SceneEvent) {
 }
 
 async function pictureState(pane: Page) {
-  return pane.evaluate(() => window.omstrEditorTesting!.paperPicture());
+  return pane.evaluate(() => window.omstrEditorProbe!.paperPicture());
 }
 
 async function paperPictureTasks(pane: Page): Promise<number> {
-  return pane.evaluate(() => window.omstrEditorTesting!.startedWorkerTasks("paperPicture"));
+  return pane.evaluate(() => window.omstrEditorProbe!.startedWorkerTasks("paperPicture"));
 }
 
 async function revision(pane: Page): Promise<number> {
@@ -217,7 +217,7 @@ test.describe("紙で見る画面の絵", () => {
       expect(await paperPictureTasks(pane), "前のシートに戻ると作り直す").toBeGreaterThan(afterSwitch);
 
       await lookAt(pane, { x: 150, y: 105 }, 1.5);
-      await pane.evaluate(() => window.omstrEditorTesting!.holdNextPaperPicture(3_000));
+      await pane.evaluate(() => window.omstrEditorProbe!.holdNextPaperPicture(3_000));
       const shownBeforeMove = (await pictureState(pane)).shown;
       await dragPaper(pane, { x: 230, y: 120 }, { x: 236, y: 126 });
       const whileMoving = await pictureState(pane);
@@ -227,7 +227,7 @@ test.describe("紙で見る画面の絵", () => {
       expect(moved.document).toBe(await revision(pane));
       expect(moved.document).toBeGreaterThan(shownBeforeMove!.document);
 
-      await pane.evaluate(() => window.omstrEditorTesting!.holdNextPaperPicture(4_000));
+      await pane.evaluate(() => window.omstrEditorProbe!.holdNextPaperPicture(4_000));
       await dragPaper(pane, { x: 236, y: 126 }, { x: 240, y: 130 });
       await dragPaper(pane, { x: 240, y: 130 }, { x: 244, y: 134 });
       const last = await revision(pane);
@@ -274,7 +274,7 @@ test.describe("紙で見る画面の絵", () => {
 
       const records = (await pictureState(pane)).built;
       test.info().annotations.push({ type: "紙の絵を作った時間", description: JSON.stringify(records.map((record) => ({ sheet: record.key.sheet, level: record.key.pixelsPerMillimetre, builtMs: Math.round(record.builtMs), pdfMs: Math.round(record.timings.pdfMs), rasterMs: Math.round(record.timings.rasterMs), wasmMemoryBytes: record.wasmMemoryBytes }))) });
-      expect(await pane.evaluate(() => window.omstrEditorTesting!.mainThreadPdfWrites()), "主スレッドでは PDF を作らない").toBe(0);
+      expect(await pane.evaluate(() => window.omstrEditorProbe!.mainThreadPdfWrites()), "主スレッドでは PDF を作らない").toBe(0);
     } finally {
       await projects.close();
     }
